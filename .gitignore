@@ -1,2 +1,13 @@
 # Reference spreadsheet used only for the initial build-out
 docs/initial/example_monthly_budget-202610.xlsx
+
+# Dependencies and build output
+node_modules/
+.next/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local environment
+.env
+.env*.local

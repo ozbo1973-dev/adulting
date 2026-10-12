@@ -1,0 +1,29 @@
+{
+  "name": "adulting",
+  "private": true,
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @adulting/web dev",
+    "build": "pnpm --filter @adulting/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @adulting/database db:generate",
+    "db:migrate": "pnpm --filter @adulting/database db:migrate",
+    "db:setup": "pnpm db:up && pnpm db:migrate"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "16.4.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.56.0",
+    "vitest": "^5.0.0"
+  }
+}

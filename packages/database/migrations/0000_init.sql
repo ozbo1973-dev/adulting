@@ -1,0 +1,1 @@
+-- Baseline migration: establishes Drizzle's migration history. Feature tables arrive in later migrations.

@@ -1,0 +1,20 @@
+# Local Postgres for development. Production uses Neon; only DATABASE_URL changes.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: adulting
+      POSTGRES_PASSWORD: adulting
+      POSTGRES_DB: adulting
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adulting -d adulting"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  postgres-data:
