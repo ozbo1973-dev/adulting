@@ -7,5 +7,81 @@ A personal-management application that helps a user stay organized across areas 
 ### Finance
 
 **Baseline**:
-Optional figures a user enters for the year before they started using Adulting: closing account balances and income/expense totals, used as the starting point for changes and year-over-year comparisons.
+Optional figures a user enters for the calendar year before their first budget month (or a later-starting part of it): a closing balance per account as of Dec 31, and one income and one expense total for the whole budget. Used as the starting point for changes and year-over-year comparisons, and always shown as entered by the user. A user has at most one Baseline.
 _Avoid_: Opening import, prior-year data, starting totals
+
+**Budget**:
+A user's single financial plan: its categories, budget months, and collections of accounts.
+_Avoid_: Spreadsheet, ledger
+
+**Collection**:
+A named group of accounts within the budget (e.g. "Personal", "Rental property"); every account belongs to exactly one collection, and the budget view is the sum of all collections.
+_Avoid_: Portfolio, group, account set
+
+**Account**:
+A named thing the user holds a balance in (e.g. "Wells Fargo Joint", "Joint Citi Card"); its type makes it a cash account, another asset, or a liability.
+_Avoid_: Wallet, holding
+
+**Balance Snapshot**:
+A user-entered balance for an account as of a date; the only source of account balances and net worth. Liability balances are entered as positive amounts owed.
+_Avoid_: Statement, reading, valuation
+
+**Budget Month**:
+One calendar month of the budget, holding its own copy of categories and planned amounts; a new month starts as a copy of the latest one.
+_Avoid_: Period, cycle
+
+**Category**:
+A user-defined income or expense label that transactions are assigned to and that carries a planned amount in each budget month.
+_Avoid_: Bucket, envelope
+
+**Transaction**:
+Income received into, or an expense paid out of, a cash account, counted when the cash moves; paying a card or loan is an expense, and card purchases themselves are not transactions.
+_Avoid_: Entry, charge
+
+**Transfer**:
+A movement of money from one of the user's cash accounts to another of their accounts; never income or expense.
+_Avoid_: Move, internal transaction
+
+**Due Date**:
+A user-defined finance date to be reminded about (e.g. a bill or tax payment), optionally with an amount, an account and a monthly or yearly repeat; it never creates a transaction.
+_Avoid_: Bill, payment, deadline
+
+### Vehicles
+
+**Vehicle**:
+A car, truck, motorcycle or similar the user owns and keeps maintenance records for; an archived vehicle keeps its history but no longer has anything due.
+_Avoid_: Car, auto, asset
+
+**Maintenance Item**:
+Something the user keeps up with for a vehicle, mechanical work or a paperwork renewal such as registration, with a date interval, a mileage interval, both, or a single one-time due point. It repeats either from when it was last completed or on a fixed date.
+_Avoid_: Service, task, schedule, renewal
+
+**Service Record**:
+A record of maintenance actually done on a vehicle: date, mileage, cost and notes. It may complete several Maintenance Items at once, or none (e.g. a one-off repair).
+_Avoid_: Maintenance log, job, repair
+
+**Mileage Reading**:
+An odometer reading for a vehicle as of a date; the mileage on a Service Record also counts as one.
+_Avoid_: Odometer, current mileage
+
+**Due Soon**:
+A Maintenance Item within the user's due-soon window (by default 30 days or 500 miles) of its next due point; once either due point passes it is **Overdue**.
+_Avoid_: Upcoming, pending, late
+
+### Sign-in
+
+**Connected Account**:
+A Google or Microsoft account the user has linked to Adulting, used to sign in, to create calendar events, or both. Distinct from a finance **Account**.
+_Avoid_: Login, linked account, account (alone)
+
+### Reminders
+
+**Reminder**:
+A notice sent to the user, in the app and optionally by email, that something needs attention: a Maintenance Item becoming Due Soon or Overdue, an upcoming Appointment, or a finance due date.
+_Avoid_: Alert, notification (alone), alarm
+
+### Calendars
+
+**Appointment**:
+A scheduled time for something the user has to attend, with a title, date, time, location and notes, optionally linked to a Vehicle or Maintenance Item. It can be added to one connected calendar or downloaded as an `.ics` file.
+_Avoid_: Event, booking, meeting
