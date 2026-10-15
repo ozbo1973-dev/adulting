@@ -1,14 +1,27 @@
 import type { Database } from "@adulting/database";
 import { Hono } from "hono";
+import type { Auth } from "./auth";
+import { requireSession } from "./middleware/require-session";
 import { healthRoutes } from "./routes/health";
+import { meRoutes } from "./routes/me";
 
 export type AppDeps = {
   /** Resolved per request so the database is only connected once it is needed. */
   getDb: () => Database;
+  getAuth: () => Auth;
 };
 
 export function createApp(deps: AppDeps) {
-  return new Hono().basePath("/api/v1").route("/health", healthRoutes(deps));
+  const v1 = new Hono()
+    // Public so uptime checks can reach it; it reveals only whether the database answers.
+    // Registered before the session middleware, so it answers without reaching it.
+    .route("/health", healthRoutes(deps))
+    .use(requireSession(deps.getAuth))
+    .route("/me", meRoutes());
+
+  return new Hono()
+    .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))
+    .route("/api/v1", v1);
 }
 
 export type AppType = ReturnType<typeof createApp>;

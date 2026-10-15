@@ -13,8 +13,11 @@
   "dependencies": {
     "@adulting/database": "workspace:*",
     "@adulting/shared": "workspace:*",
+    "@adulting/validation": "workspace:*",
+    "better-auth": "1.7.7",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.13"
+    "hono": "^4.13.13",
+    "resend": "^6.33.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.0"

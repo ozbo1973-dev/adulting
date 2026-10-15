@@ -1,0 +1,58 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Field, FormMessage } from "@/components/auth/form-parts";
+import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth-client";
+
+export function SignInForm({ notice }: { notice?: string }) {
+  const router = useRouter();
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError(undefined);
+    const { error } = await authClient.signIn.email({
+      email: String(form.get("email")),
+      password: String(form.get("password")),
+    });
+    setPending(false);
+    if (error) {
+      setError(
+        // 403: email not verified; Better Auth has just sent a fresh verification link.
+        error.status === 403
+          ? "Verify your email before signing in. We've sent you a new verification link."
+          : (error.message ?? "Couldn't sign in. Try again."),
+      );
+      return;
+    }
+    router.replace("/");
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold">Sign in</h2>
+      {notice && <FormMessage tone="info">{notice}</FormMessage>}
+      <Field label="Email" id="email" type="email" autoComplete="email" />
+      <Field label="Password" id="password" type="password" autoComplete="current-password" />
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+      <Button type="submit" disabled={pending}>
+        {pending ? "Signing in…" : "Sign in"}
+      </Button>
+      <div className="flex justify-between text-sm">
+        <Link href="/forgot-password" className="text-muted-foreground underline-offset-4 hover:underline">
+          Forgot password?
+        </Link>
+        <Link href="/sign-up" className="underline-offset-4 hover:underline">
+          Create an account
+        </Link>
+      </div>
+    </form>
+  );
+}

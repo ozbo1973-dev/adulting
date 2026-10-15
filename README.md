@@ -6,15 +6,17 @@ A personal-management application that helps a user stay organized across areas 
 
 ```text
 apps/
-  web/            Next.js (App Router) web app; mounts the API at /api/v1
+  web/            Next.js (App Router) web app; mounts the API at /api/auth and /api/v1
 packages/
-  api/            Hono API (createApp) and its typed RPC client (@adulting/api/client)
+  api/            Hono API (createApp), Better Auth instance (createAuth) and the typed RPC client (@adulting/api/client)
   database/       Drizzle schema, client and migrations
   validation/     Shared Zod schemas
   shared/         Shared types, rules and utilities
 ```
 
-The API is not a separate service: Hono runs inside Next.js on the Node.js runtime (`apps/web/src/app/api/v1/[[...route]]/route.ts`). The web app calls it through the Hono RPC client, so request and response types come from the route definitions.
+The API is not a separate service: Hono runs inside Next.js on the Node.js runtime (`apps/web/src/app/api/[...route]/route.ts`). The web app calls it through the Hono RPC client, so request and response types come from the route definitions.
+
+Authentication is Better Auth (pinned version) on its Drizzle adapter, served by the same Hono app at `/api/auth/*`. Session middleware rejects every `/api/v1/*` request without a valid session, except the public `GET /api/v1/health`; that server-side check is the security boundary. Pages that need a user call `requireSession()` (`apps/web/src/server/session.ts`), which redirects signed-out visitors to `/sign-in`.
 
 ## Local setup
 
@@ -27,7 +29,7 @@ pnpm db:setup        # start local Postgres in Docker and apply migrations
 pnpm dev             # http://localhost:3000
 ```
 
-The home page shows whether the API can reach the database (`GET /api/v1/health`).
+Sign up at `/sign-up`. Without a `RESEND_API_KEY`, auth emails (verification, password reset) are printed to the dev server's console; open the link from there. The dashboard at `/` shows whether the API can reach the database (`GET /api/v1/health`).
 
 ## Environment variables
 
@@ -36,7 +38,10 @@ One `.env` at the repo root is read by both the web app and Drizzle Kit. In prod
 | Variable                     | Required | Description                                                                                                                                                                                       |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`               | Yes      | Postgres connection string (`postgres://` or `postgresql://`). Locally, the Docker database in `.env.example`; in production, the Neon pooled URL. Run migrations against Neon's unpooled URL. |
-| `RESEND_API_KEY`             | Later    | Resend API key for sending email (auth emails, reminders).                                                                                                                                        |
+| `BETTER_AUTH_SECRET`         | Yes      | Signs sessions and tokens; at least 32 characters (`openssl rand -base64 32`). Use a different value per environment.                                                                           |
+| `BETTER_AUTH_URL`            | Yes      | The app's public origin, used in emailed links. Locally `http://localhost:3000`.                                                                                                                 |
+| `RESEND_API_KEY`             | No       | Resend API key for sending email. Leave blank locally to print emails to the console instead. Required in production.                                                                           |
+| `EMAIL_FROM`                 | With key | Sender for Resend email, e.g. `Adulting <hello@your-domain>`; must be on a verified Resend domain. Required when `RESEND_API_KEY` is set.                                                       |
 | `QSTASH_URL`                 | Later    | QStash regional API endpoint. Locally, use the values printed by the QStash dev server (`npx @upstash/qstash-cli dev`), not production's.                                                      |
 | `QSTASH_TOKEN`               | Later    | QStash token for publishing messages and creating schedules.                                                                                                                                      |
 | `QSTASH_CURRENT_SIGNING_KEY` | Later    | Verifies that incoming requests came from QStash.                                                                                                                                                 |

@@ -1,12 +1,15 @@
 import { createApp } from "@adulting/api";
+import { getAuth } from "@/server/auth";
 import { getDb } from "@/server/db";
 
 export const runtime = "nodejs";
 
-const app = createApp({ getDb });
+// One Hono app serves Better Auth at /api/auth/* and the versioned API at /api/v1/*.
+const app = createApp({ getDb, getAuth });
 
 // Pass only the Request: Next's second argument (route context) is not Hono's env.
 const handler = (req: Request) => app.fetch(req);
 
 // Export each HTTP method as routes using it are added.
 export const GET = handler;
+export const POST = handler;

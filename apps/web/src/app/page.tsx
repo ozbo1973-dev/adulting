@@ -1,16 +1,27 @@
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { HealthStatus } from "@/components/health-status";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { requireSession } from "@/server/session";
 
-export default function Home() {
+export default async function Dashboard() {
+  const { user } = await requireSession();
+
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Adulting</h1>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <SignOutButton />
+        </div>
       </header>
-      <section className="rounded-lg border bg-card p-6 text-card-foreground">
-        <HealthStatus />
+      <section className="flex flex-col gap-2 rounded-lg border bg-card p-6 text-card-foreground">
+        <h2 className="text-lg font-semibold">Welcome, {user.name}</h2>
+        <p className="text-sm text-muted-foreground">
+          Nothing here yet. Your finances and vehicles will show up here.
+        </p>
       </section>
+      <HealthStatus />
     </main>
   );
 }
