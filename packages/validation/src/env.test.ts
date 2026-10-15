@@ -51,4 +51,34 @@ describe("serverEnvSchema", () => {
     expect(serverEnvSchema.safeParse(withKey).success).toBe(false);
     expect(serverEnvSchema.safeParse({ ...withKey, EMAIL_FROM: "Adulting <hello@example.com>" }).success).toBe(true);
   });
+
+  describe("BETTER_AUTH_URL on Vercel", () => {
+    const preview = {
+      ...valid,
+      BETTER_AUTH_URL: undefined,
+      VERCEL_ENV: "preview",
+      VERCEL_URL: "adulting-abc123-team.vercel.app",
+      VERCEL_BRANCH_URL: "adulting-git-feature-team.vercel.app",
+    };
+
+    it("falls back to the branch URL on a preview, so links stay stable across pushes", () => {
+      expect(serverEnvSchema.parse(preview).BETTER_AUTH_URL).toBe("https://adulting-git-feature-team.vercel.app");
+    });
+
+    it("falls back to the deployment URL when there is no branch URL", () => {
+      const env = serverEnvSchema.parse({ ...preview, VERCEL_BRANCH_URL: undefined });
+
+      expect(env.BETTER_AUTH_URL).toBe("https://adulting-abc123-team.vercel.app");
+    });
+
+    it("prefers an explicit BETTER_AUTH_URL", () => {
+      const env = serverEnvSchema.parse({ ...preview, BETTER_AUTH_URL: "https://preview.example.com" });
+
+      expect(env.BETTER_AUTH_URL).toBe("https://preview.example.com");
+    });
+
+    it("requires an explicit BETTER_AUTH_URL in production", () => {
+      expect(serverEnvSchema.safeParse({ ...preview, VERCEL_ENV: "production" }).success).toBe(false);
+    });
+  });
 });

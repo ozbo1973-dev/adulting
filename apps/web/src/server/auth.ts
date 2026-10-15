@@ -12,6 +12,8 @@ export function getAuth(): Auth {
     db: getDb(),
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
+    // On a preview, BETTER_AUTH_URL is the branch URL; the deployment's own URL must work too.
+    trustedOrigins: env.VERCEL_URL ? [`https://${env.VERCEL_URL}`] : [],
     // EMAIL_FROM is guaranteed by the env schema whenever a Resend key is set.
     sendEmail: createEmailSender({ resendApiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM ?? "" }),
     runInBackground: waitUntil,

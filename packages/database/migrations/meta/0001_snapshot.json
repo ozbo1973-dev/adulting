@@ -1,11 +1,11 @@
 {
-  "id": "f72d95b4-183e-4327-9a65-6b1aed7d895a",
+  "id": "4e8fd5e6-db98-486f-b4a3-5919a5f7317d",
   "prevId": "529b6e51-8488-4556-ab09-fb4d12fb44fb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.account": {
-      "name": "account",
+    "public.auth_account": {
+      "name": "auth_account",
       "schema": "",
       "columns": {
         "id": {
@@ -89,8 +89,8 @@
         }
       },
       "indexes": {
-        "account_user_id_idx": {
-          "name": "account_user_id_idx",
+        "auth_account_user_id_idx": {
+          "name": "auth_account_user_id_idx",
           "columns": [
             {
               "expression": "user_id",
@@ -106,9 +106,9 @@
         }
       },
       "foreignKeys": {
-        "account_user_id_user_id_fk": {
-          "name": "account_user_id_user_id_fk",
-          "tableFrom": "account",
+        "auth_account_user_id_user_id_fk": {
+          "name": "auth_account_user_id_user_id_fk",
+          "tableFrom": "auth_account",
           "tableTo": "user",
           "columnsFrom": [
             "user_id"

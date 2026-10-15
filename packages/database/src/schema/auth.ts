@@ -2,6 +2,7 @@ import { bigint, boolean, index, integer, pgTable, text, timestamp } from "drizz
 
 // Better Auth's core tables. Keys and field names must match its models (user, session, account,
 // verification, rateLimit); the Drizzle adapter maps them to these snake_case columns.
+// Its `account` model (a sign-in method) is `authAccount` here: Account is the finance domain's term.
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -35,8 +36,8 @@ export const session = pgTable(
   (table) => [index("session_user_id_idx").on(table.userId)],
 );
 
-export const account = pgTable(
-  "account",
+export const authAccount = pgTable(
+  "auth_account",
   {
     id: text("id").primaryKey(),
     accountId: text("account_id").notNull(),
@@ -56,7 +57,7 @@ export const account = pgTable(
       .notNull()
       .$onUpdate(() => new Date()),
   },
-  (table) => [index("account_user_id_idx").on(table.userId)],
+  (table) => [index("auth_account_user_id_idx").on(table.userId)],
 );
 
 export const verification = pgTable(

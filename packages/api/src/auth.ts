@@ -9,17 +9,21 @@ export type AuthConfig = {
   /** Public origin the app is served from; email links point here. */
   baseURL: string;
   secret: string;
+  /** Other origins allowed to call auth endpoints, e.g. a Vercel deployment's own URL. */
+  trustedOrigins?: string[];
   sendEmail: SendEmail;
   /** Keeps work alive after the response is sent (Vercel `waitUntil`); emails are never awaited by requests. */
   runInBackground?: (promise: Promise<unknown>) => void;
 };
 
-export function createAuth({ db, baseURL, secret, sendEmail, runInBackground }: AuthConfig) {
+export function createAuth({ db, baseURL, secret, trustedOrigins, sendEmail, runInBackground }: AuthConfig) {
   return betterAuth({
     baseURL,
     basePath: "/api/auth",
     secret,
+    trustedOrigins,
     database: drizzleAdapter(db, { provider: "pg", schema }),
+    account: { modelName: "authAccount" },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,

@@ -13,6 +13,7 @@
     "@adulting/api": "workspace:*",
     "@adulting/database": "workspace:*",
     "@adulting/validation": "workspace:*",
+    "@radix-ui/react-label": "^2.1.17",
     "@radix-ui/react-slot": "^1.2.0",
     "@vercel/functions": "^3.10.1",
     "better-auth": "1.7.7",

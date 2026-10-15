@@ -12,17 +12,37 @@ export const databaseEnvSchema = z.object({
   }),
 });
 
+const httpUrl = z.url({ protocol: /^https?$/, error: "BETTER_AUTH_URL must be the app's http(s) origin" });
+
 /** Environment variables the server needs; parsed once at startup of each server-side entry point. */
 export const serverEnvSchema = databaseEnvSchema
   .extend({
     BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
-    BETTER_AUTH_URL: z.url({ protocol: /^https?$/, error: "BETTER_AUTH_URL must be the app's http(s) origin" }),
+    BETTER_AUTH_URL: optional(httpUrl),
     RESEND_API_KEY: optional(z.string()),
     EMAIL_FROM: optional(z.string()),
+    // Set by Vercel: hostnames without a protocol.
+    VERCEL_ENV: optional(z.enum(["production", "preview", "development"])),
+    VERCEL_URL: optional(z.string()),
+    VERCEL_BRANCH_URL: optional(z.string()),
   })
   .refine((env) => !env.RESEND_API_KEY || env.EMAIL_FROM, {
     path: ["EMAIL_FROM"],
     error: "EMAIL_FROM is required when RESEND_API_KEY is set",
+  })
+  .transform((env, ctx) => {
+    // Previews get a new URL per deployment, so they fall back to Vercel's; production must be explicit.
+    const vercelHost = env.VERCEL_ENV === "production" ? undefined : (env.VERCEL_BRANCH_URL ?? env.VERCEL_URL);
+    const authUrl = env.BETTER_AUTH_URL ?? (vercelHost && `https://${vercelHost}`);
+    if (!authUrl) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["BETTER_AUTH_URL"],
+        message: "BETTER_AUTH_URL is required outside Vercel preview deployments",
+      });
+      return z.NEVER;
+    }
+    return { ...env, BETTER_AUTH_URL: authUrl };
   });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
