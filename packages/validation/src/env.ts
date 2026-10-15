@@ -4,13 +4,22 @@ import { z } from "zod";
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
 
-/** What database tooling (Drizzle Kit) needs, without the app's other secrets. */
-export const databaseEnvSchema = z.object({
+/** The database connection, shared by the server and migrations. */
+const databaseEnvSchema = z.object({
   DATABASE_URL: z.url({
     protocol: /^postgres(ql)?$/,
     error: "DATABASE_URL must be a postgres:// or postgresql:// connection string",
   }),
 });
+
+/** What Drizzle Kit migrations need: Neon's direct connection when set, since the pooled one is for the app. */
+export const migrationEnvSchema = databaseEnvSchema
+  .extend({
+    DATABASE_URL_UNPOOLED: optional(
+      z.url({ protocol: /^postgres(ql)?$/, error: "DATABASE_URL_UNPOOLED must be a postgres:// connection string" }),
+    ),
+  })
+  .transform((env) => ({ migrationUrl: env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL }));
 
 const httpUrl = z.url({ protocol: /^https?$/, error: "BETTER_AUTH_URL must be the app's http(s) origin" });
 
