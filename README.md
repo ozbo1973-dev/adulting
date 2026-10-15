@@ -31,11 +31,22 @@ The home page shows whether the API can reach the database (`GET /api/v1/health`
 
 ## Environment variables
 
-One `.env` at the repo root is read by both the web app and Drizzle Kit.
+One `.env` at the repo root is read by both the web app and Drizzle Kit. In production the values live in the Vercel project's environment variables; Neon and QStash are connected through the Vercel Marketplace, which sets their variables.
 
-| Variable       | Required | Description                                                                                                                                  |
-| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL` | Yes      | Postgres connection string (`postgres://` or `postgresql://`). Locally, the Docker database in `.env.example`; in production, the Neon URL. |
+| Variable                     | Required | Description                                                                                                                                                                                       |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | Yes      | Postgres connection string (`postgres://` or `postgresql://`). Locally, the Docker database in `.env.example`; in production, the Neon pooled URL. Run migrations against Neon's unpooled URL. |
+| `RESEND_API_KEY`             | Later    | Resend API key for sending email (auth emails, reminders).                                                                                                                                        |
+| `QSTASH_URL`                 | Later    | QStash regional API endpoint. Locally, use the values printed by the QStash dev server (`npx @upstash/qstash-cli dev`), not production's.                                                      |
+| `QSTASH_TOKEN`               | Later    | QStash token for publishing messages and creating schedules.                                                                                                                                      |
+| `QSTASH_CURRENT_SIGNING_KEY` | Later    | Verifies that incoming requests came from QStash.                                                                                                                                                 |
+| `QSTASH_NEXT_SIGNING_KEY`    | Later    | Next QStash signing key, used during key rotation.                                                                                                                                                |
+| `GOOGLE_CLIENT_ID`           | Later    | Google OAuth client ID (sign-in). Redirect URI: `<origin>/api/auth/callback/google`.                                                                                                             |
+| `GOOGLE_CLIENT_SECRET`       | Later    | Google OAuth client secret.                                                                                                                                                                       |
+| `MICROSOFT_CLIENT_ID`        | Later    | Microsoft Entra Application (client) ID (sign-in; multitenant + personal accounts). Redirect URI: `<origin>/api/auth/callback/microsoft`.                                                       |
+| `MICROSOFT_CLIENT_SECRET`    | Later    | Microsoft Entra client secret **Value** (not the Secret ID). Expires; renew before the expiry date.                                                                                              |
+
+"Later" variables are provisioned but not yet read by the app; they become required when the feature that uses them ships.
 
 ## Scripts
 
