@@ -5,6 +5,7 @@ import { requireSession } from "./middleware/require-session";
 import { connectedAccountsRoutes } from "./routes/connected-accounts";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
+import { preferencesRoutes } from "./routes/preferences";
 
 export type AppDeps = {
   /** Resolved per request so the database is only connected once it is needed. */
@@ -18,8 +19,9 @@ export function createApp(deps: AppDeps) {
     // Registered before the session middleware, so it answers without reaching it.
     .route("/health", healthRoutes(deps))
     .use(requireSession(deps.getAuth))
-    .route("/me", meRoutes())
-    .route("/connected-accounts", connectedAccountsRoutes(deps));
+    .route("/me", meRoutes(deps))
+    .route("/connected-accounts", connectedAccountsRoutes(deps))
+    .route("/preferences", preferencesRoutes(deps));
 
   return new Hono()
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))

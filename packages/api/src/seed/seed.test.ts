@@ -44,6 +44,17 @@ describe("db:seed", () => {
     expect(await (await me(app, cookiesFrom(res))).json()).toMatchObject({ email: "demo@adulting.local" });
   });
 
+  it("gives the demo user a name and a time zone", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+
+    expect(await (await me(app, cookie)).json()).toMatchObject({ name: "Demo User" });
+    const preferences = await app.request("/api/v1/preferences", { headers: { cookie } });
+    expect(await preferences.json()).toEqual({ timeZone: "America/Denver" });
+  });
+
   it("recreates the demo user on each run and leaves other users untouched", async () => {
     const { app, db, outbox } = await setup();
     const other = { name: "Avery", email: "avery@example.com", password: "correct horse battery" };
