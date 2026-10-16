@@ -13,3 +13,4 @@ const handler = (req: Request) => app.fetch(req);
 // Export each HTTP method as routes using it are added.
 export const GET = handler;
 export const POST = handler;
+export const PATCH = handler;

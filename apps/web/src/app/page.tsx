@@ -1,11 +1,15 @@
+import { getPreferences } from "@adulting/api";
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { HealthStatus } from "@/components/health-status";
+import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 export default async function Dashboard() {
   const { user } = await requireSession();
+  const { timeZone } = await getPreferences(getDb(), user.id);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
@@ -19,6 +23,7 @@ export default async function Dashboard() {
           <SignOutButton />
         </div>
       </header>
+      <DefaultTimeZone timeZone={timeZone} />
       <section className="flex flex-col gap-2 rounded-lg border bg-card p-6 text-card-foreground">
         <h2 className="text-lg font-semibold">Welcome, {user.name}</h2>
         <p className="text-sm text-muted-foreground">
