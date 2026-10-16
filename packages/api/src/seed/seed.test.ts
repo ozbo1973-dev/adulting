@@ -104,6 +104,33 @@ describe("db:seed", () => {
     }
   });
 
+  it("gives the demo user income and expense Categories and the last 3 Budget Months, planned", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const categories = (await (await app.request("/api/v1/categories", { headers: { cookie } })).json()) as {
+      type: string;
+    }[];
+    const months = (await (await app.request("/api/v1/budget-months", { headers: { cookie } })).json()) as {
+      month: string;
+    }[];
+    const plans = await Promise.all(
+      months.map(async ({ month }) => {
+        const res = await app.request(`/api/v1/budget-months/${month}`, { headers: { cookie } });
+        return (await res.json()) as { categories: { type: string; plannedCents: number }[] };
+      }),
+    );
+
+    expect(new Set(categories.map((category) => category.type))).toEqual(new Set(["income", "expense"]));
+    expect(months.map(({ month }) => month)).toEqual(["2026-08", "2026-09", "2026-10"]);
+    for (const plan of plans) {
+      expect(plan.categories.length).toBeGreaterThan(0);
+      expect(plan.categories.some((category) => category.type === "income" && category.plannedCents > 0)).toBe(true);
+      expect(plan.categories.some((category) => category.type === "expense" && category.plannedCents > 0)).toBe(true);
+    }
+  });
+
   it("recreates the demo user on each run and leaves other users untouched", async () => {
     const { app, db, outbox } = await setup();
     const other = { name: "Avery", email: "avery@example.com", password: "correct horse battery" };

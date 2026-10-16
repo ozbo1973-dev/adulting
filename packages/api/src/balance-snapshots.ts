@@ -2,7 +2,7 @@ import { schema, type Database } from "@adulting/database";
 import { accountKind } from "@adulting/shared";
 import type { BalanceSnapshotCreate, BalanceSnapshotUpdate } from "@adulting/validation";
 import { and, desc, eq } from "drizzle-orm";
-import { accountsWhere, type Account, type BudgetFailure } from "./budget";
+import { accountsWhere, unlessTaken, type Account, type BudgetFailure } from "./budget";
 import { isId } from "./id-param";
 
 /** A balance for an Account as of a date ("YYYY-MM-DD"), in cents; a liability's is the positive amount owed. */
@@ -38,17 +38,8 @@ function amountRefused(account: Account, amountCents: number): BudgetFailure | u
 const ONE_PER_DATE = "balance_snapshot_account_id_date_unique";
 
 /** Runs a write that may hit ONE_PER_DATE, which reports as `snapshot_date_taken`. */
-async function onePerDate<T>(write: () => Promise<T>): Promise<T | BudgetFailure> {
-  try {
-    return await write();
-  } catch (error) {
-    // Drizzle wraps the driver's error, which names the violated constraint.
-    const cause = (error as { cause?: { constraint?: string; constraint_name?: string } }).cause;
-    if (cause?.constraint === ONE_PER_DATE || cause?.constraint_name === ONE_PER_DATE) {
-      return { error: "snapshot_date_taken" };
-    }
-    throw error;
-  }
+function onePerDate<T>(write: () => Promise<T>): Promise<T | BudgetFailure> {
+  return unlessTaken(ONE_PER_DATE, { error: "snapshot_date_taken" }, write);
 }
 
 /** One of the user's Accounts with its Balance Snapshots, or undefined if they have no such Account. */

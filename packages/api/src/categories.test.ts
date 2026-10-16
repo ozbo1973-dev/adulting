@@ -1,0 +1,168 @@
+import { createTestDb } from "@adulting/database/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "./app";
+import { createAuth } from "./auth";
+import type { Email } from "./email";
+import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+
+async function setup() {
+  const db = await createTestDb();
+  const outbox: Email[] = [];
+  const auth = createAuth({
+    db,
+    baseURL: origin,
+    secret: testSecret,
+    sendEmail: async (email) => {
+      outbox.push(email);
+    },
+  });
+  const app = createApp({ getDb: () => db, getAuth: () => auth });
+
+  /** Signs up and verifies a user, returning their session cookie. */
+  async function signUp(name: string, email: string) {
+    const password = "correct horse battery";
+    await post(app, "/api/auth/sign-up/email", { name, email, password });
+    await app.request(linkIn(outbox.at(-1)));
+    return cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+  }
+
+  return { app, signUp };
+}
+
+type App = Awaited<ReturnType<typeof setup>>["app"];
+
+function send(app: App, method: string, path: string, cookie: string, body?: unknown) {
+  return app.request(path, {
+    method,
+    headers: { "content-type": "application/json", origin, cookie },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+type Created = { id: string };
+
+async function addCategory(app: App, cookie: string, name: string, type: "income" | "expense") {
+  return (await (await send(app, "POST", "/api/v1/categories", cookie, { name, type })).json()) as Created;
+}
+
+async function categoriesOf(app: App, cookie: string) {
+  return (await send(app, "GET", "/api/v1/categories", cookie)).json();
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("/api/v1/categories", () => {
+  it("starts with no Categories", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+
+    const res = await send(app, "GET", "/api/v1/categories", avery);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+  });
+
+  it("creates income and expense Categories, listed oldest first", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+
+    const res = await send(app, "POST", "/api/v1/categories", avery, { name: "Salary", type: "income" });
+    await addCategory(app, avery, "Groceries", "expense");
+
+    expect(res.status).toBe(201);
+    const salary = (await res.json()) as Created;
+    expect(salary).toEqual({ id: expect.any(String), name: "Salary", type: "income" });
+    expect(await categoriesOf(app, avery)).toEqual([
+      salary,
+      { id: expect.any(String), name: "Groceries", type: "expense" },
+    ]);
+  });
+
+  it("lists Categories in the order they were added, even when added in the same instant", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    const names = ["Salary", "Rent", "Groceries", "Utilities", "Fuel", "Dining"];
+    for (const name of names) await addCategory(app, avery, name, "expense");
+
+    const categories = (await categoriesOf(app, avery)) as { name: string }[];
+    expect(categories.map((category) => category.name)).toEqual(names);
+  });
+
+  it("renames and deletes a Category", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const food = await addCategory(app, avery, "Food", "expense");
+    const rent = await addCategory(app, avery, "Rent", "expense");
+
+    const renamed = await send(app, "PATCH", `/api/v1/categories/${food.id}`, avery, { name: "Groceries" });
+    const deleted = await send(app, "DELETE", `/api/v1/categories/${rent.id}`, avery);
+
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toEqual({ id: food.id, name: "Groceries", type: "expense" });
+    expect(deleted.status).toBe(204);
+    expect(await categoriesOf(app, avery)).toEqual([{ id: food.id, name: "Groceries", type: "expense" }]);
+  });
+});
+
+describe("another user's Categories", () => {
+  async function averyAndBlake() {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const blake = await signUp("Blake", "blake@example.com");
+    const salary = await addCategory(app, avery, "Salary", "income");
+    return { app, avery, blake, salary };
+  }
+
+  it("can't be listed, renamed or deleted", async () => {
+    const { app, avery, blake, salary } = await averyAndBlake();
+
+    const responses = [
+      await send(app, "PATCH", `/api/v1/categories/${salary.id}`, blake, { name: "Mine now" }),
+      await send(app, "DELETE", `/api/v1/categories/${salary.id}`, blake),
+    ];
+
+    expect(await categoriesOf(app, blake)).toEqual([]);
+    expect(responses.map((res) => res.status)).toEqual([404, 404]);
+    expect(await categoriesOf(app, avery)).toEqual([{ id: salary.id, name: "Salary", type: "income" }]);
+  });
+
+  it("are only for signed-in users", async () => {
+    const { app, salary } = await averyAndBlake();
+
+    const responses = [
+      await send(app, "GET", "/api/v1/categories", ""),
+      await send(app, "POST", "/api/v1/categories", "", { name: "Salary", type: "income" }),
+      await send(app, "PATCH", `/api/v1/categories/${salary.id}`, "", { name: "Pay" }),
+      await send(app, "DELETE", `/api/v1/categories/${salary.id}`, ""),
+    ];
+
+    expect(responses.map((res) => res.status)).toEqual([401, 401, 401, 401]);
+  });
+});
+
+describe("invalid Categories", () => {
+  async function messagesFrom(res: Response) {
+    const body = (await res.json()) as { issues: { message: string }[] };
+    return body.issues.map((issue) => issue.message);
+  }
+
+  it("explains what's wrong", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const salary = await addCategory(app, avery, "Salary", "income");
+
+    const blank = await send(app, "POST", "/api/v1/categories", avery, { name: " ", type: "savings" });
+    const retyped = await send(app, "PATCH", `/api/v1/categories/${salary.id}`, avery, { type: "expense" });
+
+    expect(blank.status).toBe(400);
+    expect(await messagesFrom(blank)).toEqual(["Enter a category name", "Choose income or expense"]);
+    // A Category's type can't change.
+    expect(retyped.status).toBe(400);
+    expect(await categoriesOf(app, avery)).toEqual([{ id: salary.id, name: "Salary", type: "income" }]);
+    expect((await send(app, "DELETE", "/api/v1/categories/not-an-id", avery)).status).toBe(404);
+  });
+});

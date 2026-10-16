@@ -20,10 +20,28 @@ export type BudgetFailure =
   | { error: "collection_not_empty"; accounts: number }
   | { error: "account_not_found" }
   | { error: "snapshot_date_taken" }
-  | { error: "negative_amount_owed" };
+  | { error: "negative_amount_owed" }
+  | { error: "category_not_found" }
+  | { error: "month_taken" };
 
 export function isFailure(result: object): result is BudgetFailure {
   return "error" in result;
+}
+
+/** Runs a write that may break the unique key `constraint`, which reports as `failure`. */
+export async function unlessTaken<T>(
+  constraint: string,
+  failure: BudgetFailure,
+  write: () => Promise<T>,
+): Promise<T | BudgetFailure> {
+  try {
+    return await write();
+  } catch (error) {
+    // Drizzle wraps the driver's error, which names the violated constraint.
+    const cause = (error as { cause?: { constraint?: string; constraint_name?: string } }).cause;
+    if (cause?.constraint === constraint || cause?.constraint_name === constraint) return failure;
+    throw error;
+  }
 }
 
 const collectionColumns = { id: schema.collection.id, name: schema.collection.name };
@@ -44,7 +62,7 @@ function ownAccount(userId: string, id: string) {
 }
 
 /** The user's Budget id, creating their Budget on first use. */
-async function budgetIdFor(db: Database, userId: string): Promise<string> {
+export async function budgetIdFor(db: Database, userId: string): Promise<string> {
   await db.insert(schema.budget).values({ userId }).onConflictDoNothing({ target: schema.budget.userId });
   const [row] = await db.select({ id: schema.budget.id }).from(schema.budget).where(eq(schema.budget.userId, userId));
   if (!row) throw new Error("the signed-in user no longer exists");
@@ -62,7 +80,7 @@ export function accountsWhere(db: Database, userId: string, where?: SQL) {
     .select(accountColumns)
     .from(schema.account)
     .where(and(eq(schema.account.userId, userId), where))
-    .orderBy(asc(schema.account.createdAt), asc(schema.account.id));
+    .orderBy(asc(schema.account.seq));
 }
 
 export async function getBudget(db: Database, userId: string): Promise<Budget> {
@@ -71,7 +89,7 @@ export async function getBudget(db: Database, userId: string): Promise<Budget> {
     .select(collectionColumns)
     .from(schema.collection)
     .where(eq(schema.collection.userId, userId))
-    .orderBy(asc(schema.collection.createdAt), asc(schema.collection.id));
+    .orderBy(asc(schema.collection.seq));
   const accounts = await accountsWhere(db, userId);
   return {
     id,

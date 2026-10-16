@@ -1,0 +1,155 @@
+import { schema, type Database } from "@adulting/database";
+import type { BudgetMonthCreate, PlannedAmount } from "@adulting/validation";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { budgetIdFor, isFailure, unlessTaken, type BudgetFailure } from "./budget";
+import { categoryColumns, type Category } from "./categories";
+
+/** A Category in one Budget Month's plan, with that month's planned amount in cents. */
+export type PlannedCategory = Category & { plannedCents: number };
+
+/** A Budget Month ("YYYY-MM") and its own plan: its Categories, oldest first, with their planned amounts. */
+export type BudgetMonth = { id: string; month: string; categories: PlannedCategory[] };
+
+export type BudgetMonthSummary = { id: string; month: string };
+
+const monthColumns = { id: schema.budgetMonth.id, month: schema.budgetMonth.month };
+
+const plannedColumns = { ...categoryColumns, plannedCents: schema.budgetMonthCategory.plannedCents };
+
+function ownMonth(userId: string, month: string) {
+  return and(eq(schema.budgetMonth.userId, userId), eq(schema.budgetMonth.month, month));
+}
+
+/** The unique key that keeps a Budget to one of each month. */
+const ONE_PER_MONTH = "budget_month_budget_id_month_unique";
+
+/** The plan of the Budget Month `budgetMonthId`, narrowed to one Category if `categoryId` is given. */
+function plannedCategories(db: Database, budgetMonthId: string, categoryId?: string) {
+  return db
+    .select(plannedColumns)
+    .from(schema.budgetMonthCategory)
+    .innerJoin(schema.category, eq(schema.category.id, schema.budgetMonthCategory.categoryId))
+    .where(
+      and(
+        eq(schema.budgetMonthCategory.budgetMonthId, budgetMonthId),
+        categoryId === undefined ? undefined : eq(schema.budgetMonthCategory.categoryId, categoryId),
+      ),
+    )
+    .orderBy(asc(schema.category.seq));
+}
+
+async function findMonth(db: Database, userId: string, month: string) {
+  const [row] = await db.select(monthColumns).from(schema.budgetMonth).where(ownMonth(userId, month));
+  return row;
+}
+
+/** The user's Budget Months, oldest first. */
+export function listBudgetMonths(db: Database, userId: string): Promise<BudgetMonthSummary[]> {
+  return db
+    .select(monthColumns)
+    .from(schema.budgetMonth)
+    .where(eq(schema.budgetMonth.userId, userId))
+    .orderBy(asc(schema.budgetMonth.month));
+}
+
+/** One of the user's Budget Months with its plan, or undefined if they haven't started that month. */
+export async function getBudgetMonth(db: Database, userId: string, month: string): Promise<BudgetMonth | undefined> {
+  const row = await findMonth(db, userId, month);
+  if (!row) return undefined;
+  return { ...row, categories: await plannedCategories(db, row.id) };
+}
+
+/**
+ * Starts a Budget Month as a copy of the latest one's Categories and planned amounts. The first month
+ * plans for every Category, at zero. From then on each month's plan is its own.
+ */
+export async function createBudgetMonth(
+  db: Database,
+  userId: string,
+  input: BudgetMonthCreate,
+): Promise<BudgetMonth | BudgetFailure> {
+  const budgetId = await budgetIdFor(db, userId);
+  const created = await unlessTaken(ONE_PER_MONTH, { error: "month_taken" }, () =>
+    db.transaction(async (tx) => {
+      const [latest] = await tx
+        .select({ id: schema.budgetMonth.id })
+        .from(schema.budgetMonth)
+        .where(eq(schema.budgetMonth.userId, userId))
+        .orderBy(desc(schema.budgetMonth.month))
+        .limit(1);
+      const plan = latest
+        ? await tx
+            .select({
+              categoryId: schema.budgetMonthCategory.categoryId,
+              plannedCents: schema.budgetMonthCategory.plannedCents,
+            })
+            .from(schema.budgetMonthCategory)
+            .where(eq(schema.budgetMonthCategory.budgetMonthId, latest.id))
+        : (
+            await tx
+              .select({ categoryId: schema.category.id })
+              .from(schema.category)
+              .where(eq(schema.category.userId, userId))
+          ).map(({ categoryId }) => ({ categoryId, plannedCents: 0 }));
+      const [row] = await tx
+        .insert(schema.budgetMonth)
+        .values({ userId, budgetId, month: input.month })
+        .returning(monthColumns);
+      if (plan.length > 0) {
+        await tx
+          .insert(schema.budgetMonthCategory)
+          .values(plan.map((line) => ({ userId, budgetMonthId: row!.id, ...line })));
+      }
+      return row!;
+    }),
+  );
+  if (isFailure(created)) return created;
+  return { ...created, categories: await plannedCategories(db, created.id) };
+}
+
+/** Plans `plannedCents` for one of the user's Categories in one of their months, adding it to that month's plan if needed. */
+export async function planCategory(
+  db: Database,
+  userId: string,
+  month: string,
+  categoryId: string,
+  input: PlannedAmount,
+): Promise<PlannedCategory | BudgetFailure> {
+  const budgetMonth = await findMonth(db, userId, month);
+  if (!budgetMonth) return { error: "not_found" };
+  const [category] = await db
+    .select({ id: schema.category.id })
+    .from(schema.category)
+    .where(and(eq(schema.category.id, categoryId), eq(schema.category.userId, userId)));
+  if (!category) return { error: "category_not_found" };
+  await db
+    .insert(schema.budgetMonthCategory)
+    .values({ userId, budgetMonthId: budgetMonth.id, categoryId, plannedCents: input.plannedCents })
+    .onConflictDoUpdate({
+      target: [schema.budgetMonthCategory.budgetMonthId, schema.budgetMonthCategory.categoryId],
+      set: { plannedCents: input.plannedCents },
+    });
+  const [planned] = await plannedCategories(db, budgetMonth.id, categoryId);
+  return planned ?? { error: "category_not_found" };
+}
+
+/** Takes a Category out of one of the user's months; the Category, and every other month, keep it. */
+export async function unplanCategory(
+  db: Database,
+  userId: string,
+  month: string,
+  categoryId: string,
+): Promise<{ deleted: true } | BudgetFailure> {
+  const budgetMonth = await findMonth(db, userId, month);
+  if (!budgetMonth) return { error: "not_found" };
+  const deleted = await db
+    .delete(schema.budgetMonthCategory)
+    .where(
+      and(
+        eq(schema.budgetMonthCategory.budgetMonthId, budgetMonth.id),
+        eq(schema.budgetMonthCategory.categoryId, categoryId),
+      ),
+    )
+    .returning({ categoryId: schema.budgetMonthCategory.categoryId });
+  return deleted.length > 0 ? { deleted: true } : { error: "category_not_found" };
+}

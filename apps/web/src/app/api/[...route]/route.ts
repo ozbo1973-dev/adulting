@@ -10,8 +10,9 @@ const app = createApp({ getDb, getAuth });
 // Pass only the Request: Next's second argument (route context) is not Hono's env.
 const handler = (req: Request) => app.fetch(req);
 
-// Export each HTTP method as routes using it are added.
+// Next answers 405 to any method not exported here, so export each one the API serves (route.test.ts checks).
 export const GET = handler;
 export const POST = handler;
+export const PUT = handler;
 export const PATCH = handler;
 export const DELETE = handler;

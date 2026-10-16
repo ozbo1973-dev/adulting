@@ -14,9 +14,12 @@ function refusalFor(failure: BudgetFailure): Refusal {
       return { status: 409, message: "This account already has a balance for that date. Edit that one instead." };
     case "negative_amount_owed":
       return { status: 400, message: "Enter what's owed on a liability as a positive amount." };
+    case "month_taken":
+      return { status: 409, message: "That month's budget has already been started." };
     case "not_found":
     case "collection_not_found":
     case "account_not_found":
+    case "category_not_found":
       return { status: 404 };
   }
 }

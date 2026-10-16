@@ -1,4 +1,4 @@
-import { ACCOUNT_TYPES } from "@adulting/shared";
+import { ACCOUNT_TYPES, CATEGORY_TYPES } from "@adulting/shared";
 import { z } from "zod";
 
 // The contract for /api/v1/budget, /collections and /accounts, shared by the API and the web app.
@@ -53,3 +53,36 @@ export type BalanceSnapshotCreate = z.infer<typeof balanceSnapshotCreateSchema>;
 export const balanceSnapshotUpdateSchema = balanceSnapshotCreateSchema.partial();
 
 export type BalanceSnapshotUpdate = z.infer<typeof balanceSnapshotUpdateSchema>;
+
+// The contract for /api/v1/categories and /budget-months.
+
+export const categoryTypeSchema = z.enum(CATEGORY_TYPES, "Choose income or expense");
+
+export const categoryCreateSchema = z.strictObject({
+  name: financeNameSchema("Enter a category name"),
+  type: categoryTypeSchema,
+});
+
+export type CategoryCreate = z.infer<typeof categoryCreateSchema>;
+
+/** A Category's type is fixed once created; only its name changes. */
+export const categoryRenameSchema = categoryCreateSchema.pick({ name: true });
+
+export type CategoryRename = z.infer<typeof categoryRenameSchema>;
+
+/** A Budget Month is named by its calendar month, "YYYY-MM". */
+export const monthSchema = z.string("Choose a month").regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month");
+
+export const budgetMonthCreateSchema = z.strictObject({ month: monthSchema });
+
+export type BudgetMonthCreate = z.infer<typeof budgetMonthCreateSchema>;
+
+/** A Category's planned amount in one Budget Month, in whole cents. */
+export const plannedAmountSchema = z.strictObject({
+  plannedCents: z
+    .int("Enter an amount in dollars and cents")
+    .min(0, "Enter a planned amount of zero or more")
+    .max(BALANCE_MAX_CENTS, "Enter a smaller amount"),
+});
+
+export type PlannedAmount = z.infer<typeof plannedAmountSchema>;
