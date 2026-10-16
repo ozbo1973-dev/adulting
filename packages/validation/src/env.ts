@@ -21,12 +21,17 @@ export const migrationEnvSchema = databaseEnvSchema
   })
   .transform((env) => ({ migrationUrl: env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL }));
 
+const betterAuthSecret = z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters");
+
+/** What the dev seed (`pnpm db:seed`) needs: the database, and the secret the app signs in with. */
+export const seedEnvSchema = databaseEnvSchema.extend({ BETTER_AUTH_SECRET: betterAuthSecret });
+
 const httpUrl = z.url({ protocol: /^https?$/, error: "BETTER_AUTH_URL must be the app's http(s) origin" });
 
 /** Environment variables the server needs; parsed once at startup of each server-side entry point. */
 export const serverEnvSchema = databaseEnvSchema
   .extend({
-    BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
+    BETTER_AUTH_SECRET: betterAuthSecret,
     BETTER_AUTH_URL: optional(httpUrl),
     RESEND_API_KEY: optional(z.string()),
     EMAIL_FROM: optional(z.string()),

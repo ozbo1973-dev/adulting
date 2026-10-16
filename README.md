@@ -67,6 +67,20 @@ One `.env` at the repo root is read by both the web app and Drizzle Kit. In prod
 | `pnpm db:up` / `db:down` | Start / stop the local Postgres container           |
 | `pnpm db:generate` | Generate a migration from schema changes                  |
 | `pnpm db:migrate`  | Apply migrations to `DATABASE_URL_UNPOOLED`, else `DATABASE_URL` |
+| `pnpm db:seed`     | Reset the dev demo user and its demo data (see below)     |
+
+## Demo data
+
+`pnpm db:seed` gives a local database a ready-to-use demo user, so screens can be tried without entering data by hand. Sign in with:
+
+- Email: `demo@adulting.local`
+- Password: `adulting-demo-password`
+
+Each run deletes the demo user and everything it owns, then recreates it; other users are left alone. Seeded dates are worked out from the day the seed runs. The demo user is created through Better Auth with its email already verified, so no email is sent.
+
+The seed refuses to run unless `DATABASE_URL` points at localhost. To seed another dev database by hand (e.g. the Preview Neon branch), set `DATABASE_URL` and `BETTER_AUTH_SECRET` for it and pass `pnpm db:seed --allow-remote`. Never seed production. Deploys never run the seed: `vercel-build` only migrates.
+
+The seed lives in `packages/api/src/seed/`, one file per module. A module adds a `SeedPart` to the list in `index.ts`, creating its data through the module's own create functions (the ones `/api/v1` uses). Every user-owned table's user foreign key is `ON DELETE CASCADE`, which is how a run clears the previous demo data.
 
 ## Deploying
 

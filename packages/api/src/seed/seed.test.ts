@@ -1,0 +1,67 @@
+import { createTestDb } from "@adulting/database/testing";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../app";
+import { createAuth } from "../auth";
+import type { Email } from "../email";
+import { cookiesFrom, linkIn, origin, post, testSecret } from "../test-helpers";
+import { DEMO_USER, seed } from ".";
+
+async function setup() {
+  const db = await createTestDb();
+  const outbox: Email[] = [];
+  const auth = createAuth({
+    db,
+    baseURL: origin,
+    secret: testSecret,
+    sendEmail: async (email) => {
+      outbox.push(email);
+    },
+  });
+  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  return { app, db, outbox };
+}
+
+type App = Awaited<ReturnType<typeof setup>>["app"];
+
+function signIn(app: App, email: string, password: string) {
+  return post(app, "/api/auth/sign-in/email", { email, password });
+}
+
+function me(app: App, cookie: string) {
+  return app.request("/api/v1/me", { headers: { cookie } });
+}
+
+const today = new Date(2026, 9, 16);
+
+describe("db:seed", () => {
+  it("creates a verified demo user who can sign in with the demo password", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const res = await signIn(app, DEMO_USER.email, DEMO_USER.password);
+
+    expect(res.status).toBe(200);
+    expect(await (await me(app, cookiesFrom(res))).json()).toMatchObject({ email: "demo@adulting.local" });
+  });
+
+  it("recreates the demo user on each run and leaves other users untouched", async () => {
+    const { app, db, outbox } = await setup();
+    const other = { name: "Avery", email: "avery@example.com", password: "correct horse battery" };
+    await post(app, "/api/auth/sign-up/email", other);
+    await app.request(linkIn(outbox.at(-1)));
+    const averySession = cookiesFrom(await signIn(app, other.email, other.password));
+
+    await seed({ db, secret: testSecret, today });
+    const firstDemoSession = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    await seed({ db, secret: testSecret, today });
+
+    const demo = await signIn(app, DEMO_USER.email, DEMO_USER.password);
+    const users = await db.query.user.findMany();
+    expect(demo.status).toBe(200);
+    // Avery's session, and the user behind it, survived both runs.
+    expect((await me(app, averySession)).status).toBe(200);
+    expect(users.map((user) => user.email).sort()).toEqual(["avery@example.com", "demo@adulting.local"]);
+    // The first run's demo user, and everything it owned, is gone.
+    expect((await me(app, firstDemoSession)).status).toBe(401);
+  });
+});
