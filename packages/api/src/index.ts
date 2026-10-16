@@ -10,6 +10,14 @@ export {
 export { getAccount, type AccountWithSnapshots, type BalanceSnapshot } from "./balance-snapshots";
 export { getBudget, type Account, type Budget, type Collection } from "./budget";
 export {
+  getBudgetMonth,
+  listBudgetMonths,
+  type BudgetMonth,
+  type BudgetMonthSummary,
+  type PlannedCategory,
+} from "./budget-months";
+export { listCategories, type Category } from "./categories";
+export {
   listSignInMethods,
   type ConnectedAccount,
   type ConnectedAccountUse,

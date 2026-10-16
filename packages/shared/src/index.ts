@@ -9,5 +9,7 @@ export {
   type AccountType,
 } from "./account-types";
 export { balanceAsOf, type DatedBalance } from "./balance-as-of";
+export { addMonths, formatMonth, monthOf } from "./budget-month";
 export { calendarDateIn, formatCalendarDate } from "./calendar-date";
+export { CATEGORY_TYPES, type CategoryType } from "./category-types";
 export { centsFromText, formatCents, textFromCents } from "./money";

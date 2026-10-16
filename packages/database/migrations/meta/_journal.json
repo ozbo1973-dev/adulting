@@ -36,6 +36,13 @@
       "when": 1792176094637,
       "tag": "0004_balance_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792179381890,
+      "tag": "0005_categories_and_budget_months",
+      "breakpoints": true
     }
   ]
 }

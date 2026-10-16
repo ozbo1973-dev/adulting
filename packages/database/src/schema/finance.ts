@@ -1,5 +1,19 @@
-import { ACCOUNT_TYPES } from "@adulting/shared";
-import { bigint, date, foreignKey, index, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { ACCOUNT_TYPES, CATEGORY_TYPES } from "@adulting/shared";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  check,
+  date,
+  foreignKey,
+  index,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 /** A user's single Budget, created the first time their finances are used. */
@@ -93,6 +107,88 @@ export const balanceSnapshot = pgTable(
       name: "balance_snapshot_account_fk",
       columns: [table.accountId, table.userId],
       foreignColumns: [account.id, account.userId],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const categoryType = pgEnum("category_type", CATEGORY_TYPES);
+
+/** A budget-level income or expense label; each Budget Month plans its own amount for it. */
+export const category = pgTable(
+  "category",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    budgetId: uuid("budget_id")
+      .notNull()
+      .references(() => budget.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    type: categoryType("type").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("category_budget_id_idx").on(table.budgetId),
+    // Target of `budget_month_category`'s composite foreign key.
+    unique("category_id_user_id_unique").on(table.id, table.userId),
+  ],
+);
+
+/** One calendar month of the Budget, named "YYYY-MM"; its plan is its own `budget_month_category` rows. */
+export const budgetMonth = pgTable(
+  "budget_month",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    budgetId: uuid("budget_id")
+      .notNull()
+      .references(() => budget.id, { onDelete: "cascade" }),
+    month: text("month").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("budget_month_budget_id_month_unique").on(table.budgetId, table.month),
+    check("budget_month_month_format", sql`${table.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    // Target of `budget_month_category`'s composite foreign key.
+    unique("budget_month_id_user_id_unique").on(table.id, table.userId),
+  ],
+);
+
+/** A Category in one Budget Month's plan, with that month's planned amount; no other month shares it. */
+export const budgetMonthCategory = pgTable(
+  "budget_month_category",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    budgetMonthId: uuid("budget_month_id").notNull(),
+    categoryId: uuid("category_id").notNull(),
+    plannedCents: bigint("planned_cents", { mode: "number" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    primaryKey({ columns: [table.budgetMonthId, table.categoryId] }),
+    index("budget_month_category_category_id_idx").on(table.categoryId),
+    // The month and the Category must both be this row's user's; deleting either deletes the row.
+    foreignKey({
+      name: "budget_month_category_month_fk",
+      columns: [table.budgetMonthId, table.userId],
+      foreignColumns: [budgetMonth.id, budgetMonth.userId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "budget_month_category_category_fk",
+      columns: [table.categoryId, table.userId],
+      foreignColumns: [category.id, category.userId],
     }).onDelete("cascade"),
   ],
 );
