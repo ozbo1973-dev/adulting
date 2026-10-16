@@ -1,0 +1,86 @@
+import { expect, test, type Page } from "@playwright/test";
+import { signIn } from "./sign-in";
+
+// One flow per finance page, each sending every HTTP method the page uses through Next to the API.
+let broken: string[];
+
+test.beforeEach(async ({ page }) => {
+  // A 405 (a method Next doesn't route) or 5xx is a wiring fault, never an answer the UI expects.
+  broken = [];
+  page.on("response", (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith("/api/") && (response.status() === 405 || response.status() >= 500)) {
+      broken.push(`${response.request().method()} ${pathname} → ${response.status()}`);
+    }
+  });
+  // Delete buttons ask first.
+  page.on("dialog", (dialog) => void dialog.accept());
+  await signIn(page);
+});
+
+test.afterEach(() => {
+  expect(broken, "API requests that failed").toEqual([]);
+});
+
+/** The form whose field is labelled `label`. */
+function formWith(page: Page, label: string) {
+  return page.locator("form").filter({ has: page.getByLabel(label) });
+}
+
+test("adds, renames and deletes a category", async ({ page }) => {
+  await page.goto("/finance/categories");
+  const form = formWith(page, "Add an expense category");
+  await form.getByLabel("Add an expense category").fill("Pet care");
+  await form.getByRole("button", { name: "Add" }).click();
+
+  const row = page.getByRole("listitem").filter({ hasText: "Pet care" });
+  await row.getByRole("button", { name: "Rename" }).click();
+  // While renaming, the name is only in the field, so the row is found by its form.
+  await page.getByLabel("Category name").fill("Pet supplies");
+  await formWith(page, "Category name").getByRole("button", { name: "Save" }).click();
+
+  const renamed = page.getByRole("listitem").filter({ hasText: "Pet supplies" });
+  await renamed.getByRole("button", { name: "Delete" }).click();
+  await expect(renamed).toHaveCount(0);
+});
+
+test("adds a category to this month, plans an amount and removes it", async ({ page }) => {
+  await page.goto("/finance/categories");
+  await formWith(page, "Add an expense category").getByLabel("Add an expense category").fill("Gym");
+  await formWith(page, "Add an expense category").getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Gym" })).toBeVisible();
+
+  await page.goto("/finance/budget");
+  const row = page.getByRole("listitem").filter({ hasText: "Gym" });
+  await row.getByRole("button", { name: "Add to this month" }).click();
+  await expect(row.getByRole("button", { name: "Edit" })).toBeVisible();
+
+  await row.getByRole("button", { name: "Edit" }).click();
+  await row.getByLabel("Planned for Gym").fill("45.50");
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText("$45.50");
+
+  await row.getByRole("button", { name: "Remove" }).click();
+  await expect(row.getByRole("button", { name: "Add to this month" })).toBeVisible();
+});
+
+test("adds a collection with an account, renames the account, then deletes both", async ({ page }) => {
+  await page.goto("/finance/accounts");
+  await page.getByLabel("New collection").fill("Holiday fund");
+  await page.getByRole("button", { name: "Add collection" }).click();
+
+  const collection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Holiday fund" }) });
+  await collection.getByLabel("Add an account").fill("Ally Savings");
+  await collection.getByRole("button", { name: "Add", exact: true }).click();
+
+  const account = collection.getByRole("listitem").filter({ hasText: "Ally Savings" });
+  await account.getByRole("button", { name: "Edit" }).click();
+  await collection.getByLabel("Account name").fill("Ally High Yield");
+  await formWith(page, "Account name").getByRole("button", { name: "Save" }).click();
+  const renamed = collection.getByRole("listitem").filter({ hasText: "Ally High Yield" });
+  await renamed.getByRole("button", { name: "Delete" }).click();
+  await expect(renamed).toHaveCount(0);
+
+  await collection.getByRole("button", { name: "Delete" }).click();
+  await expect(collection).toHaveCount(0);
+});

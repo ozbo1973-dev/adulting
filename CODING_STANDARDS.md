@@ -1,0 +1,23 @@
+# Coding standards
+
+Read at review. Each rule is a judgement call that no lint, typecheck or test can make; anything mechanical belongs in `eslint.config.mjs` or a test instead.
+
+## Migrations
+
+**A generated migration is a draft.** Drizzle Kit writes the schema change for an empty table. When a migration adds a `NOT NULL`, defaulted, generated or identity column to a table that already holds rows, it must say what each existing row gets, and that value must be the right one, not just a valid one. Check that:
+
+- existing rows get a value that means something, e.g. a creation-order column filled from `row_number() OVER (ORDER BY created_at, id)` rather than the physical order the identity happens to number them in;
+- a sequence behind a filled identity column is moved past the filled values (`setval`);
+- a migration that changes a populated table is called out in the PR's Merge Danger as a one-way door.
+
+## Hand-kept lists
+
+**Adding a member to a set means updating every list of that set.** When the diff adds a new HTTP method, route, enum value or `CategoryType`, find each place that lists the members by hand and check that it includes the new one. Prefer deriving the list from its source; failing that, a test that compares the two lists (as `apps/web/src/app/api/[...route]/route.test.ts` does for the methods Next routes).
+
+## Ordering
+
+**Every list the user sees sorts on a unique key.** A timestamp can tie (PGlite keeps only milliseconds), and ids are random, so neither one orders rows by when they were added. Order by `seq` for creation order, or end the `ORDER BY` on a key that is unique and means something. A test of the order adds rows in the same instant (`vi.useFakeTimers({ toFake: ["Date"] })`).
+
+## Pages
+
+**Every API request a page sends is covered by a flow in `apps/web/e2e/`.** API tests call the Hono app directly and never pass through Next's route handler or the page's client code. When the diff adds a page, or a button or form that calls the API, check that a Playwright flow clicks it.

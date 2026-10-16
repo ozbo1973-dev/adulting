@@ -24,3 +24,41 @@ jobs:
       - run: pnpm lint
       # Database tests run on in-memory PGlite, so no Postgres service is needed.
       - run: pnpm test
+
+  # Builds the app and drives its pages in a browser, so a request that never reaches the API fails here.
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: adulting
+          POSTGRES_PASSWORD: adulting
+          POSTGRES_DB: adulting
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U adulting -d adulting"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://adulting:adulting@localhost:5432/adulting
+      BETTER_AUTH_SECRET: ci-only-secret-that-is-32-chars-long
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @adulting/web exec playwright install --with-deps chromium
+      # Migrates, seeds the demo user, then builds and starts the app (apps/web/playwright.config.ts).
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report

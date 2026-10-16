@@ -12,6 +12,8 @@ Call the Skill tool with "tdd" where possible, at pre-agreed seams.
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 
+When the work adds or changes a page, give the page a flow in `apps/web/e2e/` that sends each API request the page makes, and run `pnpm test:e2e` (local Postgres from `pnpm db:up`) once at the end.
+
 Once done, call the Skill tool with "code-review" to review the work.
 
 Commit your work to the current branch.
