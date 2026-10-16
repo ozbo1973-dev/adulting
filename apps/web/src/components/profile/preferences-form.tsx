@@ -6,9 +6,9 @@ import { useState, useSyncExternalStore } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { browserTimeZone } from "@/lib/time-zone";
-import { cn } from "@/lib/utils";
 
 /**
  * Every preference in one form, saved together. A new preference adds its field below and its key to
@@ -68,24 +68,19 @@ function TimeZoneField({ value }: { value: string | null }) {
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor="timeZone">Time zone</Label>
-      <select
+      <NativeSelect
         id="timeZone"
         name="timeZone"
         value={selected}
         disabled={!inBrowser}
         onChange={(event) => setChosen(event.target.value)}
-        className={cn(
-          "h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none md:text-sm dark:bg-input/30",
-          "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          "disabled:cursor-not-allowed disabled:opacity-50",
-        )}
       >
         {zones.map((zone) => (
           <option key={zone} value={zone}>
             {zone.replaceAll("_", " ")}
           </option>
         ))}
-      </select>
+      </NativeSelect>
       <p className="text-sm text-muted-foreground">Reminders and due dates follow this time zone.</p>
     </div>
   );

@@ -1,36 +1,36 @@
-// The Account types and how they group (ADR 0001). Finance calculations decide what an Account counts
-// towards from its group: only cash Accounts take Transactions, liabilities are subtracted in net worth.
+// The Account types and their kinds (ADR 0001). Finance calculations decide what an Account counts
+// towards from its kind: only cash Accounts take Transactions, liabilities are subtracted in net worth.
 
-export type AccountGroup = "cash" | "liability" | "asset";
+export type AccountKind = "cash" | "liability" | "asset";
 
 const accountTypes = {
-  checking: { group: "cash", label: "Checking" },
-  savings: { group: "cash", label: "Savings" },
-  cash: { group: "cash", label: "Cash" },
-  credit_card: { group: "liability", label: "Credit Card" },
-  loan: { group: "liability", label: "Loan" },
-  mortgage: { group: "liability", label: "Mortgage" },
-  other_liability: { group: "liability", label: "Other liability" },
-  property: { group: "asset", label: "Property" },
-  investment: { group: "asset", label: "Investment" },
-  retirement: { group: "asset", label: "Retirement" },
-  insurance: { group: "asset", label: "Insurance" },
-  other_asset: { group: "asset", label: "Other asset" },
-} as const satisfies Record<string, { group: AccountGroup; label: string }>;
+  checking: { kind: "cash", label: "Checking" },
+  savings: { kind: "cash", label: "Savings" },
+  cash: { kind: "cash", label: "Cash" },
+  credit_card: { kind: "liability", label: "Credit Card" },
+  loan: { kind: "liability", label: "Loan" },
+  mortgage: { kind: "liability", label: "Mortgage" },
+  other_liability: { kind: "liability", label: "Other liability" },
+  property: { kind: "asset", label: "Property" },
+  investment: { kind: "asset", label: "Investment" },
+  retirement: { kind: "asset", label: "Retirement" },
+  insurance: { kind: "asset", label: "Insurance" },
+  other_asset: { kind: "asset", label: "Other asset" },
+} as const satisfies Record<string, { kind: AccountKind; label: string }>;
 
 export type AccountType = keyof typeof accountTypes;
 
 /** Every Account type, cash first, then liabilities, then assets. */
 export const ACCOUNT_TYPES = Object.keys(accountTypes) as [AccountType, ...AccountType[]];
 
-export const ACCOUNT_GROUPS: readonly AccountGroup[] = ["cash", "liability", "asset"];
+export const ACCOUNT_KINDS: readonly AccountKind[] = ["cash", "liability", "asset"];
 
-export function accountGroup(type: AccountType): AccountGroup {
-  return accountTypes[type].group;
+export function accountKind(type: AccountType): AccountKind {
+  return accountTypes[type].kind;
 }
 
 export function isCashAccount(type: AccountType) {
-  return accountGroup(type) === "cash";
+  return accountKind(type) === "cash";
 }
 
 export function accountTypeLabel(type: AccountType) {

@@ -13,8 +13,9 @@ import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
-import { AccountTypeSelect, NativeSelect } from "./native-select";
+import { AccountTypeSelect } from "./account-type-select";
 import { useApiAction } from "./use-api-action";
 
 /** The Budget's Collections and their Accounts, with every change to them made in place. */
@@ -104,18 +105,11 @@ function CollectionCard({ collection, collections }: { collection: Collection; c
             <Button variant="ghost" size="sm" onClick={() => setRenaming(true)}>
               Rename
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
+            <DeleteButton
+              confirmation={`Delete the collection "${collection.name}"?`}
               disabled={pending}
-              onClick={() => {
-                if (confirm(`Delete the collection "${collection.name}"?`)) {
-                  void run(() => getApiClient().api.v1.collections[":id"].$delete({ param }));
-                }
-              }}
-            >
-              Delete
-            </Button>
+              onConfirm={() => run(() => getApiClient().api.v1.collections[":id"].$delete({ param }))}
+            />
           </div>
         </header>
       )}
@@ -227,22 +221,38 @@ function AccountRow({ account, collections }: { account: Account; collections: C
             <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
               Edit
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
+            <DeleteButton
+              confirmation={`Delete the account "${account.name}"?`}
               disabled={pending}
-              onClick={() => {
-                if (confirm(`Delete the account "${account.name}"?`)) {
-                  void run(() => getApiClient().api.v1.accounts[":id"].$delete({ param }));
-                }
-              }}
-            >
-              Delete
-            </Button>
+              onConfirm={() => run(() => getApiClient().api.v1.accounts[":id"].$delete({ param }))}
+            />
           </div>
         </div>
       )}
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </li>
+  );
+}
+
+function DeleteButton({
+  confirmation,
+  disabled,
+  onConfirm,
+}: {
+  confirmation: string;
+  disabled: boolean;
+  onConfirm: () => Promise<unknown>;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={disabled}
+      onClick={() => {
+        if (confirm(confirmation)) void onConfirm();
+      }}
+    >
+      Delete
+    </Button>
   );
 }

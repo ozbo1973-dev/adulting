@@ -1,10 +1,10 @@
 // Types, rules and utilities shared by the API, the web app and the future mobile app.
 export {
-  ACCOUNT_GROUPS,
+  ACCOUNT_KINDS,
   ACCOUNT_TYPES,
-  accountGroup,
+  accountKind,
   accountTypeLabel,
   isCashAccount,
-  type AccountGroup,
+  type AccountKind,
   type AccountType,
 } from "./account-types";

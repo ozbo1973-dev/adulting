@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNT_TYPES, accountGroup, accountTypeLabel, isCashAccount } from "./account-types";
+import { ACCOUNT_TYPES, accountKind, accountTypeLabel, isCashAccount } from "./account-types";
 
 describe("account types", () => {
-  it("groups each type as cash, liability or asset", () => {
-    expect(ACCOUNT_TYPES.filter((type) => accountGroup(type) === "cash")).toEqual(["checking", "savings", "cash"]);
-    expect(ACCOUNT_TYPES.filter((type) => accountGroup(type) === "liability")).toEqual([
+  it("gives each type its kind: cash, liability or asset", () => {
+    expect(ACCOUNT_TYPES.filter((type) => accountKind(type) === "cash")).toEqual(["checking", "savings", "cash"]);
+    expect(ACCOUNT_TYPES.filter((type) => accountKind(type) === "liability")).toEqual([
       "credit_card",
       "loan",
       "mortgage",
       "other_liability",
     ]);
-    expect(ACCOUNT_TYPES.filter((type) => accountGroup(type) === "asset")).toEqual([
+    expect(ACCOUNT_TYPES.filter((type) => accountKind(type) === "asset")).toEqual([
       "property",
       "investment",
       "retirement",
