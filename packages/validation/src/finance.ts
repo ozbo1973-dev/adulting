@@ -31,3 +31,25 @@ export type AccountCreate = z.infer<typeof accountCreateSchema>;
 export const accountUpdateSchema = accountCreateSchema.partial();
 
 export type AccountUpdate = z.infer<typeof accountUpdateSchema>;
+
+// The contract for /api/v1/balance-snapshots.
+
+/** The largest balance a snapshot takes, in cents: a trillion dollars, either way. */
+export const BALANCE_MAX_CENTS = 100_000_000_000_000;
+
+export const balanceSnapshotCreateSchema = z.strictObject({
+  accountId: z.uuid("Choose an account"),
+  date: z.iso.date("Enter a date"),
+  /** Whole cents; a liability's balance is the positive amount owed. */
+  amountCents: z
+    .int("Enter an amount in dollars and cents")
+    .min(-BALANCE_MAX_CENTS, "Enter a smaller amount")
+    .max(BALANCE_MAX_CENTS, "Enter a smaller amount"),
+});
+
+export type BalanceSnapshotCreate = z.infer<typeof balanceSnapshotCreateSchema>;
+
+/** A partial update: only the fields sent change. Changing `accountId` moves the snapshot to another Account. */
+export const balanceSnapshotUpdateSchema = balanceSnapshotCreateSchema.partial();
+
+export type BalanceSnapshotUpdate = z.infer<typeof balanceSnapshotUpdateSchema>;

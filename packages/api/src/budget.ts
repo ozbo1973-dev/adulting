@@ -11,13 +11,16 @@ export type Collection = { id: string; name: string; accounts: Account[] };
 export type Budget = { id: string; collections: Collection[] };
 
 /**
- * Why a change to the Budget's structure didn't happen. Another user's Collections and Accounts are
- * "not found", as if they didn't exist.
+ * Why a change to the Budget didn't happen. Another user's Collections, Accounts and Balance Snapshots
+ * are "not found", as if they didn't exist.
  */
 export type BudgetFailure =
   | { error: "not_found" }
   | { error: "collection_not_found" }
-  | { error: "collection_not_empty"; accounts: number };
+  | { error: "collection_not_empty"; accounts: number }
+  | { error: "account_not_found" }
+  | { error: "snapshot_date_taken" }
+  | { error: "negative_amount_owed" };
 
 export function isFailure(result: object): result is BudgetFailure {
   return "error" in result;
@@ -54,7 +57,7 @@ async function ownsCollection(db: Database, userId: string, id: string) {
 }
 
 /** The user's Accounts that match `where`, oldest first. */
-function accountsWhere(db: Database, userId: string, where?: SQL) {
+export function accountsWhere(db: Database, userId: string, where?: SQL) {
   return db
     .select(accountColumns)
     .from(schema.account)

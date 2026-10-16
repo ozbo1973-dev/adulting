@@ -8,6 +8,7 @@ import {
   accountUpdateSchema,
   collectionInputSchema,
 } from "@adulting/validation";
+import Link from "next/link";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { AccountTypeSelect } from "./account-type-select";
+import { DeleteButton } from "./delete-button";
 import { useApiAction } from "./use-api-action";
 
 /** The Budget's Collections and their Accounts, with every change to them made in place. */
@@ -214,7 +216,9 @@ function AccountRow({ account, collections }: { account: Account; collections: C
       ) : (
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-col">
-            <span className="font-medium">{account.name}</span>
+            <Link href={`/finance/accounts/${account.id}`} className="font-medium underline-offset-4 hover:underline">
+              {account.name}
+            </Link>
             <span className="text-sm text-muted-foreground">{accountTypeLabel(account.type)}</span>
           </div>
           <div className="flex gap-1">
@@ -222,7 +226,7 @@ function AccountRow({ account, collections }: { account: Account; collections: C
               Edit
             </Button>
             <DeleteButton
-              confirmation={`Delete the account "${account.name}"?`}
+              confirmation={`Delete the account "${account.name}" and its balance history?`}
               disabled={pending}
               onConfirm={() => run(() => getApiClient().api.v1.accounts[":id"].$delete({ param }))}
             />
@@ -231,28 +235,5 @@ function AccountRow({ account, collections }: { account: Account; collections: C
       )}
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </li>
-  );
-}
-
-function DeleteButton({
-  confirmation,
-  disabled,
-  onConfirm,
-}: {
-  confirmation: string;
-  disabled: boolean;
-  onConfirm: () => Promise<unknown>;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={disabled}
-      onClick={() => {
-        if (confirm(confirmation)) void onConfirm();
-      }}
-    >
-      Delete
-    </Button>
   );
 }

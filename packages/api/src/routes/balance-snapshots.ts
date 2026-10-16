@@ -1,0 +1,29 @@
+import { balanceSnapshotCreateSchema, balanceSnapshotUpdateSchema } from "@adulting/validation";
+import { Hono } from "hono";
+import type { AppDeps } from "../app";
+import { createBalanceSnapshot, deleteBalanceSnapshot, updateBalanceSnapshot } from "../balance-snapshots";
+import { isFailure } from "../budget";
+import { idParam } from "../id-param";
+import { jsonBody } from "../json-body";
+import type { SessionEnv } from "../middleware/require-session";
+import { failureResponse } from "./budget-failure";
+
+/** The signed-in user's Balance Snapshots; another user's answer 404, as if they didn't exist. */
+export function balanceSnapshotsRoutes({ getDb }: AppDeps) {
+  return new Hono<SessionEnv>()
+    .post("/", jsonBody(balanceSnapshotCreateSchema), async (c) => {
+      const result = await createBalanceSnapshot(getDb(), c.get("user").id, c.req.valid("json"));
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.json(result, 201);
+    })
+    .patch("/:id", idParam(), jsonBody(balanceSnapshotUpdateSchema), async (c) => {
+      const result = await updateBalanceSnapshot(getDb(), c.get("user").id, c.req.valid("param").id, c.req.valid("json"));
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.json(result, 200);
+    })
+    .delete("/:id", idParam(), async (c) => {
+      const result = await deleteBalanceSnapshot(getDb(), c.get("user").id, c.req.valid("param").id);
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.body(null, 204);
+    });
+}
