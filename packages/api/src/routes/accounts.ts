@@ -1,6 +1,7 @@
 import { accountCreateSchema, accountUpdateSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import type { AppDeps } from "../app";
+import { getAccount } from "../balance-snapshots";
 import { createAccount, deleteAccount, isFailure, updateAccount } from "../budget";
 import { idParam } from "../id-param";
 import { jsonBody } from "../json-body";
@@ -10,6 +11,11 @@ import { failureResponse } from "./budget-failure";
 /** The signed-in user's Accounts; another user's answer 404, as if they didn't exist. */
 export function accountsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
+    .get("/:id", idParam(), async (c) => {
+      const account = await getAccount(getDb(), c.get("user").id, c.req.valid("param").id);
+      if (!account) return c.json({ error: "not_found" } as const, 404);
+      return c.json(account, 200);
+    })
     .post("/", jsonBody(accountCreateSchema), async (c) => {
       const result = await createAccount(getDb(), c.get("user").id, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);

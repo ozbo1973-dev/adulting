@@ -8,3 +8,6 @@ export {
   type AccountKind,
   type AccountType,
 } from "./account-types";
+export { balanceAsOf, type DatedBalance } from "./balance-as-of";
+export { calendarDateIn, formatCalendarDate } from "./calendar-date";
+export { centsFromText, formatCents, textFromCents } from "./money";

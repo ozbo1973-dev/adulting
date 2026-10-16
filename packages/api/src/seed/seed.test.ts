@@ -1,4 +1,5 @@
 import { createTestDb } from "@adulting/database/testing";
+import { accountKind, type AccountType } from "@adulting/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
 import { createAuth } from "../auth";
@@ -70,6 +71,37 @@ describe("db:seed", () => {
       new Set(["checking", "savings", "credit_card", "mortgage", "property", "investment", "retirement", "insurance"]),
     );
     expect(budget.collections[1]?.accounts.map((account) => account.type)).toEqual(["checking", "mortgage", "property"]);
+  });
+
+  it("gives every demo Account Balance Snapshots over the last few months, with liabilities paid down", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const budget = (await (await app.request("/api/v1/budget", { headers: { cookie } })).json()) as {
+      collections: { accounts: { id: string }[] }[];
+    };
+    const accounts = await Promise.all(
+      budget.collections
+        .flatMap((collection) => collection.accounts)
+        .map(async ({ id }) => {
+          const res = await app.request(`/api/v1/accounts/${id}`, { headers: { cookie } });
+          return (await res.json()) as { type: AccountType; snapshots: { date: string; amountCents: number }[] };
+        }),
+    );
+
+    for (const account of accounts) {
+      const dates = account.snapshots.map((snapshot) => snapshot.date);
+      expect(dates.length).toBeGreaterThanOrEqual(4);
+      expect(dates.every((date) => date >= "2026-04-01" && date <= "2026-10-16")).toBe(true);
+    }
+    const liabilities = accounts.filter((account) => accountKind(account.type) === "liability");
+    expect(liabilities).toHaveLength(3);
+    for (const { snapshots } of liabilities) {
+      // Newest first: the newest balance owed is below the oldest.
+      expect(snapshots[0]!.amountCents).toBeGreaterThan(0);
+      expect(snapshots[0]!.amountCents).toBeLessThan(snapshots.at(-1)!.amountCents);
+    }
   });
 
   it("recreates the demo user on each run and leaves other users untouched", async () => {

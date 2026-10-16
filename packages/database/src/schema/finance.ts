@@ -1,5 +1,5 @@
 import { ACCOUNT_TYPES } from "@adulting/shared";
-import { foreignKey, index, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, date, foreignKey, index, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 /** A user's single Budget, created the first time their finances are used. */
@@ -63,5 +63,36 @@ export const account = pgTable(
       columns: [table.collectionId, table.userId],
       foreignColumns: [collection.id, collection.userId],
     }),
+    // Target of `balance_snapshot`'s composite foreign key.
+    unique("account_id_user_id_unique").on(table.id, table.userId),
+  ],
+);
+
+/** A user-entered balance for an Account as of a date; liabilities are positive amounts owed (ADR 0001). */
+export const balanceSnapshot = pgTable(
+  "balance_snapshot",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    // One balance per Account per date, so "the latest snapshot on or before a date" is never a tie.
+    unique("balance_snapshot_account_id_date_unique").on(table.accountId, table.date),
+    // A snapshot's Account must be its own user's; deleting the Account deletes its snapshots.
+    foreignKey({
+      name: "balance_snapshot_account_fk",
+      columns: [table.accountId, table.userId],
+      foreignColumns: [account.id, account.userId],
+    }).onDelete("cascade"),
   ],
 );
