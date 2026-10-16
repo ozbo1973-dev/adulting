@@ -7,6 +7,7 @@ export {
   type OAuthClient,
   type SocialProvider,
 } from "./auth";
+export { getBudget, type Account, type Budget, type Collection } from "./budget";
 export {
   listSignInMethods,
   type ConnectedAccount,

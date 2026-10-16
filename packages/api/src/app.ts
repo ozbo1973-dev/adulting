@@ -2,6 +2,9 @@ import type { Database } from "@adulting/database";
 import { Hono } from "hono";
 import type { Auth } from "./auth";
 import { requireSession } from "./middleware/require-session";
+import { accountsRoutes } from "./routes/accounts";
+import { budgetRoutes } from "./routes/budget";
+import { collectionsRoutes } from "./routes/collections";
 import { connectedAccountsRoutes } from "./routes/connected-accounts";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
@@ -21,7 +24,10 @@ export function createApp(deps: AppDeps) {
     .use(requireSession(deps.getAuth))
     .route("/me", meRoutes(deps))
     .route("/connected-accounts", connectedAccountsRoutes(deps))
-    .route("/preferences", preferencesRoutes(deps));
+    .route("/preferences", preferencesRoutes(deps))
+    .route("/budget", budgetRoutes(deps))
+    .route("/collections", collectionsRoutes(deps))
+    .route("/accounts", accountsRoutes(deps));
 
   return new Hono()
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))

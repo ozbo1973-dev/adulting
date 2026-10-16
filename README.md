@@ -29,7 +29,7 @@ pnpm db:setup        # start local Postgres in Docker and apply migrations
 pnpm dev             # http://localhost:3000
 ```
 
-Sign up at `/sign-up`. Google and Microsoft sign-in buttons appear once their OAuth clients are set. Settings (`/settings`) edits your profile (name) and preferences (time zone, set from the browser's on first visit), lists Connected Accounts and lets you link and unlink sign-in methods. Without a `RESEND_API_KEY`, auth emails (verification, password reset) are printed to the dev server's console; open the link from there. The dashboard at `/` shows whether the API can reach the database (`GET /api/v1/health`).
+Sign up at `/sign-up`. Google and Microsoft sign-in buttons appear once their OAuth clients are set. Settings (`/settings`) edits your profile (name) and preferences (time zone, set from the browser's on first visit), lists Connected Accounts and lets you link and unlink sign-in methods. Collections and accounts (`/finance/accounts`, linked from the dashboard) sets up the structure of your Budget: named Collections, each holding typed Accounts. Without a `RESEND_API_KEY`, auth emails (verification, password reset) are printed to the dev server's console; open the link from there. The dashboard at `/` shows whether the API can reach the database (`GET /api/v1/health`).
 
 ## Environment variables
 
