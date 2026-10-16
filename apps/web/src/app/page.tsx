@@ -16,6 +16,9 @@ export default async function Dashboard() {
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Adulting</h1>
         <div className="flex items-center gap-2">
+          <Link href="/finance/accounts" className="text-sm underline-offset-4 hover:underline">
+            Accounts
+          </Link>
           <Link href="/settings" className="text-sm underline-offset-4 hover:underline">
             Settings
           </Link>

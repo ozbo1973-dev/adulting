@@ -1,0 +1,28 @@
+import { accountCreateSchema, accountUpdateSchema } from "@adulting/validation";
+import { Hono } from "hono";
+import type { AppDeps } from "../app";
+import { createAccount, deleteAccount, isFailure, updateAccount } from "../budget";
+import { idParam } from "../id-param";
+import { jsonBody } from "../json-body";
+import type { SessionEnv } from "../middleware/require-session";
+import { failureResponse } from "./budget-failure";
+
+/** The signed-in user's Accounts; another user's answer 404, as if they didn't exist. */
+export function accountsRoutes({ getDb }: AppDeps) {
+  return new Hono<SessionEnv>()
+    .post("/", jsonBody(accountCreateSchema), async (c) => {
+      const result = await createAccount(getDb(), c.get("user").id, c.req.valid("json"));
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.json(result, 201);
+    })
+    .patch("/:id", idParam(), jsonBody(accountUpdateSchema), async (c) => {
+      const result = await updateAccount(getDb(), c.get("user").id, c.req.valid("param").id, c.req.valid("json"));
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.json(result, 200);
+    })
+    .delete("/:id", idParam(), async (c) => {
+      const result = await deleteAccount(getDb(), c.get("user").id, c.req.valid("param").id);
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.body(null, 204);
+    });
+}

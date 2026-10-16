@@ -55,6 +55,23 @@ describe("db:seed", () => {
     expect(await preferences.json()).toEqual({ timeZone: "America/Denver" });
   });
 
+  it("gives the demo user Collections of cash, liability and asset Accounts", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const budget = (await (await app.request("/api/v1/budget", { headers: { cookie } })).json()) as {
+      collections: { name: string; accounts: { type: string }[] }[];
+    };
+
+    expect(budget.collections.map((collection) => collection.name)).toEqual(["Personal", "Rental property"]);
+    const types = new Set(budget.collections.flatMap((collection) => collection.accounts.map((account) => account.type)));
+    expect(types).toEqual(
+      new Set(["checking", "savings", "credit_card", "mortgage", "property", "investment", "retirement", "insurance"]),
+    );
+    expect(budget.collections[1]?.accounts.map((account) => account.type)).toEqual(["checking", "mortgage", "property"]);
+  });
+
   it("recreates the demo user on each run and leaves other users untouched", async () => {
     const { app, db, outbox } = await setup();
     const other = { name: "Avery", email: "avery@example.com", password: "correct horse battery" };
