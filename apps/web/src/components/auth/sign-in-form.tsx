@@ -7,9 +7,18 @@ import { Field, FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
-export function SignInForm({ notice }: { notice?: string }) {
+export function SignInForm({
+  notice,
+  initialError,
+  socialSignIn,
+}: {
+  notice?: string;
+  /** E.g. a failed Google or Microsoft sign-in, which comes back to this page as ?error=. */
+  initialError?: string;
+  socialSignIn?: React.ReactNode;
+}) {
   const router = useRouter();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState(initialError);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -39,6 +48,7 @@ export function SignInForm({ notice }: { notice?: string }) {
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">Sign in</h2>
       {notice && <FormMessage tone="info">{notice}</FormMessage>}
+      {socialSignIn}
       <Field label="Email" id="email" type="email" autoComplete="email" />
       <Field label="Password" id="password" type="password" autoComplete="current-password" />
       {error && <FormMessage tone="error">{error}</FormMessage>}

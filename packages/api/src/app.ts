@@ -2,6 +2,7 @@ import type { Database } from "@adulting/database";
 import { Hono } from "hono";
 import type { Auth } from "./auth";
 import { requireSession } from "./middleware/require-session";
+import { connectedAccountsRoutes } from "./routes/connected-accounts";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
 
@@ -17,7 +18,8 @@ export function createApp(deps: AppDeps) {
     // Registered before the session middleware, so it answers without reaching it.
     .route("/health", healthRoutes(deps))
     .use(requireSession(deps.getAuth))
-    .route("/me", meRoutes());
+    .route("/me", meRoutes())
+    .route("/connected-accounts", connectedAccountsRoutes(deps));
 
   return new Hono()
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))

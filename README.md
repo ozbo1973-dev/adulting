@@ -29,7 +29,7 @@ pnpm db:setup        # start local Postgres in Docker and apply migrations
 pnpm dev             # http://localhost:3000
 ```
 
-Sign up at `/sign-up`. Without a `RESEND_API_KEY`, auth emails (verification, password reset) are printed to the dev server's console; open the link from there. The dashboard at `/` shows whether the API can reach the database (`GET /api/v1/health`).
+Sign up at `/sign-up`. Google and Microsoft sign-in buttons appear once their OAuth clients are set. Settings (`/settings`) lists Connected Accounts and lets you link and unlink sign-in methods. Without a `RESEND_API_KEY`, auth emails (verification, password reset) are printed to the dev server's console; open the link from there. The dashboard at `/` shows whether the API can reach the database (`GET /api/v1/health`).
 
 ## Environment variables
 
@@ -47,10 +47,10 @@ One `.env` at the repo root is read by both the web app and Drizzle Kit. In prod
 | `QSTASH_TOKEN`               | Later    | QStash token for publishing messages and creating schedules.                                                                                                                                      |
 | `QSTASH_CURRENT_SIGNING_KEY` | Later    | Verifies that incoming requests came from QStash.                                                                                                                                                 |
 | `QSTASH_NEXT_SIGNING_KEY`    | Later    | Next QStash signing key, used during key rotation.                                                                                                                                                |
-| `GOOGLE_CLIENT_ID`           | Later    | Google OAuth client ID (sign-in). Redirect URI: `<origin>/api/auth/callback/google`.                                                                                                             |
-| `GOOGLE_CLIENT_SECRET`       | Later    | Google OAuth client secret.                                                                                                                                                                       |
-| `MICROSOFT_CLIENT_ID`        | Later    | Microsoft Entra Application (client) ID (sign-in; multitenant + personal accounts). Redirect URI: `<origin>/api/auth/callback/microsoft`.                                                       |
-| `MICROSOFT_CLIENT_SECRET`    | Later    | Microsoft Entra client secret **Value** (not the Secret ID). Expires; renew before the expiry date.                                                                                              |
+| `GOOGLE_CLIENT_ID`           | No       | Google OAuth client ID. Set with its secret to offer Sign in with Google; leave both blank to hide it. Redirect URI: `<origin>/api/auth/callback/google`.                                                                                                             |
+| `GOOGLE_CLIENT_SECRET`       | With ID  | Google OAuth client secret.                                                                                                                                                                       |
+| `MICROSOFT_CLIENT_ID`        | No       | Microsoft Entra Application (client) ID (multitenant + personal accounts). Set with its secret to offer Sign in with Microsoft. Redirect URI: `<origin>/api/auth/callback/microsoft`.                                                       |
+| `MICROSOFT_CLIENT_SECRET`    | With ID  | Microsoft Entra client secret **Value** (not the Secret ID). Expires; renew before the expiry date.                                                                                              |
 
 "Later" variables are provisioned but not yet read by the app; they become required when the feature that uses them ships.
 

@@ -30,6 +30,10 @@ export const serverEnvSchema = databaseEnvSchema
     BETTER_AUTH_URL: optional(httpUrl),
     RESEND_API_KEY: optional(z.string()),
     EMAIL_FROM: optional(z.string()),
+    GOOGLE_CLIENT_ID: optional(z.string()),
+    GOOGLE_CLIENT_SECRET: optional(z.string()),
+    MICROSOFT_CLIENT_ID: optional(z.string()),
+    MICROSOFT_CLIENT_SECRET: optional(z.string()),
     // Set by Vercel: hostnames without a protocol.
     VERCEL_ENV: optional(z.enum(["production", "preview", "development"])),
     VERCEL_URL: optional(z.string()),
@@ -38,6 +42,14 @@ export const serverEnvSchema = databaseEnvSchema
   .refine((env) => !env.RESEND_API_KEY || env.EMAIL_FROM, {
     path: ["EMAIL_FROM"],
     error: "EMAIL_FROM is required when RESEND_API_KEY is set",
+  })
+  .refine((env) => !env.GOOGLE_CLIENT_ID === !env.GOOGLE_CLIENT_SECRET, {
+    path: ["GOOGLE_CLIENT_SECRET"],
+    error: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET together, or neither",
+  })
+  .refine((env) => !env.MICROSOFT_CLIENT_ID === !env.MICROSOFT_CLIENT_SECRET, {
+    path: ["MICROSOFT_CLIENT_SECRET"],
+    error: "Set MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET together, or neither",
   })
   .transform((env, ctx) => {
     // Previews get a new URL per deployment, so they fall back to Vercel's; production must be explicit.
@@ -51,7 +63,16 @@ export const serverEnvSchema = databaseEnvSchema
       });
       return z.NEVER;
     }
-    return { ...env, BETTER_AUTH_URL: authUrl };
+    // Each sign-in provider is offered only once its OAuth client is configured.
+    const oauthClient = (clientId?: string, clientSecret?: string) =>
+      clientId && clientSecret ? { clientId, clientSecret } : undefined;
+    const google = oauthClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
+    const microsoft = oauthClient(env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET);
+    return {
+      ...env,
+      BETTER_AUTH_URL: authUrl,
+      socialProviders: { ...(google && { google }), ...(microsoft && { microsoft }) },
+    };
   });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

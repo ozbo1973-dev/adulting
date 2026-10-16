@@ -52,6 +52,32 @@ describe("serverEnvSchema", () => {
     expect(serverEnvSchema.safeParse({ ...withKey, EMAIL_FROM: "Adulting <hello@example.com>" }).success).toBe(true);
   });
 
+  describe("Google and Microsoft sign-in", () => {
+    it("is off when no OAuth client is set", () => {
+      const env = serverEnvSchema.parse({ ...valid, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" });
+
+      expect(env.socialProviders).toEqual({});
+    });
+
+    it("turns on each provider whose client ID and secret are both set", () => {
+      const env = serverEnvSchema.parse({
+        ...valid,
+        GOOGLE_CLIENT_ID: "google-id",
+        GOOGLE_CLIENT_SECRET: "google-secret",
+        MICROSOFT_CLIENT_ID: "",
+        MICROSOFT_CLIENT_SECRET: "",
+      });
+
+      expect(env.socialProviders).toEqual({ google: { clientId: "google-id", clientSecret: "google-secret" } });
+    });
+
+    it("rejects a client ID without its secret", () => {
+      const result = serverEnvSchema.safeParse({ ...valid, MICROSOFT_CLIENT_ID: "microsoft-id" });
+
+      expect(result.success).toBe(false);
+    });
+  });
+
   describe("BETTER_AUTH_URL on Vercel", () => {
     const preview = {
       ...valid,
