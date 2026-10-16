@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { serverEnvSchema } from "./env";
+import { migrationEnvSchema, serverEnvSchema } from "./env";
 
 const valid = {
   DATABASE_URL: "postgres://adulting:adulting@localhost:5432/adulting",
@@ -80,5 +80,20 @@ describe("serverEnvSchema", () => {
     it("requires an explicit BETTER_AUTH_URL in production", () => {
       expect(serverEnvSchema.safeParse({ ...preview, VERCEL_ENV: "production" }).success).toBe(false);
     });
+  });
+});
+
+describe("migrationEnvSchema", () => {
+  const pooled = "postgresql://user:pw@ep-cool-name-pooler.eu-central-1.aws.neon.tech/adulting?sslmode=require";
+  const direct = "postgresql://user:pw@ep-cool-name.eu-central-1.aws.neon.tech/adulting?sslmode=require";
+
+  it("migrates over Neon's unpooled connection when it is set", () => {
+    const env = migrationEnvSchema.parse({ DATABASE_URL: pooled, DATABASE_URL_UNPOOLED: direct });
+    expect(env.migrationUrl).toBe(direct);
+  });
+
+  it("falls back to DATABASE_URL locally", () => {
+    const env = migrationEnvSchema.parse({ DATABASE_URL: valid.DATABASE_URL, DATABASE_URL_UNPOOLED: "" });
+    expect(env.migrationUrl).toBe(valid.DATABASE_URL);
   });
 });

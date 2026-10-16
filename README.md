@@ -37,7 +37,8 @@ One `.env` at the repo root is read by both the web app and Drizzle Kit. In prod
 
 | Variable                     | Required | Description                                                                                                                                                                                       |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | Yes      | Postgres connection string (`postgres://` or `postgresql://`). Locally, the Docker database in `.env.example`; in production, the Neon pooled URL. Run migrations against Neon's unpooled URL. |
+| `DATABASE_URL`               | Yes      | Postgres connection string (`postgres://` or `postgresql://`). Locally, the Docker database in `.env.example`; in production, the Neon pooled URL. |
+| `DATABASE_URL_UNPOOLED`      | No       | Neon's direct (non-pooled) URL, set by the Neon integration. Migrations use it when set, otherwise `DATABASE_URL`. Leave unset locally. |
 | `BETTER_AUTH_SECRET`         | Yes      | Signs sessions and tokens; at least 32 characters (`openssl rand -base64 32`). Use a different value per environment (local, Preview, Production).                                              |
 | `BETTER_AUTH_URL`            | Yes*     | The app's public origin, used in emailed links. Locally `http://localhost:3000`; in production, the real domain. *Leave unset in Vercel Preview: it falls back to the branch URL (`VERCEL_BRANCH_URL`, else `VERCEL_URL`), and the deployment's own URL is trusted too. |
 | `RESEND_API_KEY`             | No       | Resend API key for sending email. Leave blank locally to print emails to the console instead. Required in production.                                                                           |
@@ -65,7 +66,11 @@ One `.env` at the repo root is read by both the web app and Drizzle Kit. In prod
 | `pnpm db:setup`    | `db:up` then `db:migrate`                                 |
 | `pnpm db:up` / `db:down` | Start / stop the local Postgres container           |
 | `pnpm db:generate` | Generate a migration from schema changes                  |
-| `pnpm db:migrate`  | Apply migrations to `DATABASE_URL`                        |
+| `pnpm db:migrate`  | Apply migrations to `DATABASE_URL_UNPOOLED`, else `DATABASE_URL` |
+
+## Deploying
+
+Vercel runs `vercel-build` in `apps/web`, which applies pending migrations before `next build`. A failed migration fails the build, so the deployment never goes live against a schema it doesn't match. Every Preview deployment migrates its own database too, so Preview must point at a separate Neon branch, never production's.
 
 ## Theming
 

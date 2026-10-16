@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "pnpm --filter @adulting/database db:migrate && next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit"
   },
