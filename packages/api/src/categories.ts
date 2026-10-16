@@ -19,7 +19,7 @@ export function listCategories(db: Database, userId: string): Promise<Category[]
     .select(categoryColumns)
     .from(schema.category)
     .where(eq(schema.category.userId, userId))
-    .orderBy(asc(schema.category.createdAt), asc(schema.category.id));
+    .orderBy(asc(schema.category.seq));
 }
 
 /** Adds a Category to the Budget. It joins no Budget Month until it's added to one. */

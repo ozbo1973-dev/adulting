@@ -1,5 +1,5 @@
 import { createTestDb } from "@adulting/database/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
@@ -49,6 +49,10 @@ async function categoriesOf(app: App, cookie: string) {
   return (await send(app, "GET", "/api/v1/categories", cookie)).json();
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("/api/v1/categories", () => {
   it("starts with no Categories", async () => {
     const { app, signUp } = await setup();
@@ -74,6 +78,18 @@ describe("/api/v1/categories", () => {
       salary,
       { id: expect.any(String), name: "Groceries", type: "expense" },
     ]);
+  });
+
+  it("lists Categories in the order they were added, even when added in the same instant", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    const names = ["Salary", "Rent", "Groceries", "Utilities", "Fuel", "Dining"];
+    for (const name of names) await addCategory(app, avery, name, "expense");
+
+    const categories = (await categoriesOf(app, avery)) as { name: string }[];
+    expect(categories.map((category) => category.name)).toEqual(names);
   });
 
   it("renames and deletes a Category", async () => {

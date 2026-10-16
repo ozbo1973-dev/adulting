@@ -1,5 +1,5 @@
 import { createTestDb } from "@adulting/database/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
@@ -42,6 +42,10 @@ function send(app: App, method: string, path: string, cookie: string, body?: unk
 async function budgetOf(app: App, cookie: string) {
   return (await send(app, "GET", "/api/v1/budget", cookie)).json();
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("/api/v1/budget", () => {
   it("starts blank, with one Budget per user created on first use", async () => {
@@ -96,6 +100,26 @@ describe("/api/v1/collections and /api/v1/accounts", () => {
       id: expect.any(String),
       collections: [{ id: personal.id, name: "Personal", accounts: [checking] }],
     });
+  });
+
+  it("lists Collections and Accounts in the order they were added, even when added in the same instant", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    const collectionNames = ["Personal", "Rental", "Cabin", "Boat"];
+    const collections: Created[] = [];
+    for (const name of collectionNames) {
+      collections.push((await (await send(app, "POST", "/api/v1/collections", avery, { name })).json()) as Created);
+    }
+    const accountNames = ["Checking", "Savings", "Card", "Mortgage", "Home", "Brokerage"];
+    for (const name of accountNames) {
+      await send(app, "POST", "/api/v1/accounts", avery, { name, type: "checking", collectionId: collections[0]?.id });
+    }
+
+    const budget = (await budgetOf(app, avery)) as { collections: { name: string; accounts: { name: string }[] }[] };
+    expect(budget.collections.map((collection) => collection.name)).toEqual(collectionNames);
+    expect(budget.collections[0]?.accounts.map((account) => account.name)).toEqual(accountNames);
   });
 });
 

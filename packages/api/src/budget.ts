@@ -80,7 +80,7 @@ export function accountsWhere(db: Database, userId: string, where?: SQL) {
     .select(accountColumns)
     .from(schema.account)
     .where(and(eq(schema.account.userId, userId), where))
-    .orderBy(asc(schema.account.createdAt), asc(schema.account.id));
+    .orderBy(asc(schema.account.seq));
 }
 
 export async function getBudget(db: Database, userId: string): Promise<Budget> {
@@ -89,7 +89,7 @@ export async function getBudget(db: Database, userId: string): Promise<Budget> {
     .select(collectionColumns)
     .from(schema.collection)
     .where(eq(schema.collection.userId, userId))
-    .orderBy(asc(schema.collection.createdAt), asc(schema.collection.id));
+    .orderBy(asc(schema.collection.seq));
   const accounts = await accountsWhere(db, userId);
   return {
     id,

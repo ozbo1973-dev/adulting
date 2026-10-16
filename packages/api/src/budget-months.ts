@@ -35,7 +35,7 @@ function plannedCategories(db: Database, budgetMonthId: string, categoryId?: str
         categoryId === undefined ? undefined : eq(schema.budgetMonthCategory.categoryId, categoryId),
       ),
     )
-    .orderBy(asc(schema.category.createdAt), asc(schema.category.id));
+    .orderBy(asc(schema.category.seq));
 }
 
 async function findMonth(db: Database, userId: string, month: string) {

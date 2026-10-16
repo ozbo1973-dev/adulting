@@ -43,6 +43,13 @@
       "when": 1792179381890,
       "tag": "0005_categories_and_budget_months",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792183828353,
+      "tag": "0006_creation_order",
+      "breakpoints": true
     }
   ]
 }

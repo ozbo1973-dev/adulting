@@ -38,6 +38,8 @@ export const collection = pgTable(
       .references(() => budget.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Creation order for listing: created_at can tie (PGlite keeps only milliseconds), and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
@@ -63,6 +65,8 @@ export const account = pgTable(
     name: text("name").notNull(),
     type: accountType("type").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Creation order for listing: created_at can tie (PGlite keeps only milliseconds), and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
@@ -127,6 +131,8 @@ export const category = pgTable(
     name: text("name").notNull(),
     type: categoryType("type").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Creation order for listing: created_at can tie (PGlite keeps only milliseconds), and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
