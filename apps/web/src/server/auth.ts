@@ -1,5 +1,5 @@
 import "server-only";
-import { createAuth, createEmailSender, type Auth } from "@adulting/api";
+import { createAuth, createEmailSender, type Auth, type SocialProvider } from "@adulting/api";
 import { waitUntil } from "@vercel/functions";
 import { getDb } from "./db";
 import { getServerEnv } from "./env";
@@ -17,6 +17,13 @@ export function getAuth(): Auth {
     // EMAIL_FROM is guaranteed by the env schema whenever a Resend key is set.
     sendEmail: createEmailSender({ resendApiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM ?? "" }),
     runInBackground: waitUntil,
+    socialProviders: env.socialProviders,
   });
   return auth;
+}
+
+/** The providers whose OAuth clients are configured, in the order their buttons appear. */
+export function getSocialProviders(): SocialProvider[] {
+  const { socialProviders } = getServerEnv();
+  return (["google", "microsoft"] as const).filter((provider) => socialProviders[provider]);
 }

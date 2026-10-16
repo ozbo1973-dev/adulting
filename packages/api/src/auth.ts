@@ -3,6 +3,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@adulting/validation";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import type { SendEmail } from "./email";
+import { encryptIdToken } from "./id-token";
 
 export type AuthConfig = {
   db: Database;
@@ -14,16 +15,45 @@ export type AuthConfig = {
   sendEmail: SendEmail;
   /** Keeps work alive after the response is sent (Vercel `waitUntil`); emails are never awaited by requests. */
   runInBackground?: (promise: Promise<unknown>) => void;
+  /** Sign in with Google / Microsoft; a provider is offered only when its OAuth client is configured. */
+  socialProviders?: Partial<Record<SocialProvider, OAuthClient>>;
 };
 
-export function createAuth({ db, baseURL, secret, trustedOrigins, sendEmail, runInBackground }: AuthConfig) {
+export type SocialProvider = "google" | "microsoft";
+
+export type OAuthClient = { clientId: string; clientSecret: string };
+
+/** The tenant id on every personal (consumer) Microsoft account's tokens. */
+const MICROSOFT_PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
+
+export function createAuth({
+  db,
+  baseURL,
+  secret,
+  trustedOrigins,
+  sendEmail,
+  runInBackground,
+  socialProviders = {},
+}: AuthConfig) {
   return betterAuth({
     baseURL,
     basePath: "/api/auth",
     secret,
     trustedOrigins,
     database: drizzleAdapter(db, { provider: "pg", schema }),
-    account: { modelName: "authAccount" },
+    account: {
+      modelName: "authAccount",
+      encryptOAuthTokens: true,
+      // Linking from settings happens while signed in, so the provider account may use another email.
+      // Automatic linking at sign-in still needs the same, verified email.
+      accountLinking: { enabled: true, allowDifferentEmails: true },
+    },
+    databaseHooks: {
+      account: {
+        create: { before: async (account) => ({ data: await encryptIdToken(account, secret) }) },
+        update: { before: async (account) => ({ data: await encryptIdToken(account, secret) }) },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
@@ -47,6 +77,29 @@ export function createAuth({ db, baseURL, secret, trustedOrigins, sendEmail, run
           subject: "Verify your Adulting email",
           text: `Verify your email address by opening this link:\n\n${url}`,
         }),
+    },
+    // Basic profile/email scopes only (each provider's defaults).
+    socialProviders: {
+      google: socialProviders.google,
+      microsoft: socialProviders.microsoft && {
+        ...socialProviders.microsoft,
+        tenantId: "common",
+        // Keeps a base64 photo out of the user row, and the Graph call out of every sign-in.
+        disableProfilePhoto: true,
+        // Personal accounts' emails are verified by Microsoft but rarely carry an email_verified claim,
+        // and some tokens carry the address only as the sign-in name. A work or school account's email
+        // is whatever its organisation set, so it stays unverified.
+        mapProfileToUser: (profile) =>
+          profile.tid === MICROSOFT_PERSONAL_TENANT
+            ? { emailVerified: true, email: profile.email ?? profile.preferred_username }
+            : {},
+      },
+    },
+    user: {
+      // Google and Microsoft sign-ins count as verified, so one whose email the provider hasn't verified
+      // is refused outright: no user is created, linked or emailed on the strength of an unproven address.
+      validateUserInfo: ({ user, source }) =>
+        source.method === "oauth" && !user.emailVerified ? { error: "unverified_provider_email" } : undefined,
     },
     rateLimit: { enabled: true, storage: "database" },
     advanced: {

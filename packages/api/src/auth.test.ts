@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
-
-const origin = "http://localhost:3000";
+import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
 
 async function setup() {
   const db = await createTestDb();
@@ -12,7 +11,7 @@ async function setup() {
   const auth = createAuth({
     db,
     baseURL: origin,
-    secret: "test-secret-that-is-at-least-32-characters",
+    secret: testSecret,
     sendEmail: async (email) => {
       outbox.push(email);
     },
@@ -24,30 +23,6 @@ async function setup() {
 type App = Awaited<ReturnType<typeof setup>>["app"];
 
 const credentials = { name: "Avery", email: "avery@example.com", password: "correct horse battery" };
-
-function post(app: App, path: string, body: unknown, headers: Record<string, string> = {}) {
-  return app.request(path, {
-    method: "POST",
-    headers: { "content-type": "application/json", origin, ...headers },
-    body: JSON.stringify(body),
-  });
-}
-
-/** The first link in the latest email, as a same-origin path. */
-function linkIn(email: Email | undefined) {
-  const url = email?.text.match(/https?:\/\/\S+/)?.[0];
-  if (!url) throw new Error("no link in email");
-  const { pathname, search } = new URL(url);
-  return pathname + search;
-}
-
-/** `name=value` pairs from Set-Cookie, ready to send back as a Cookie header. */
-function cookiesFrom(res: Response) {
-  return res.headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
-}
 
 async function signUpAndVerify(app: App, outbox: Email[]) {
   await post(app, "/api/auth/sign-up/email", credentials);
@@ -172,7 +147,7 @@ describe("auth emails", () => {
     const auth = createAuth({
       db,
       baseURL: origin,
-      secret: "test-secret-that-is-at-least-32-characters",
+      secret: testSecret,
       sendEmail: () => new Promise(() => {}),
       runInBackground: (promise) => background.push(promise),
     });
@@ -193,7 +168,7 @@ describe("a failed auth email", () => {
     const auth = createAuth({
       db,
       baseURL: origin,
-      secret: "test-secret-that-is-at-least-32-characters",
+      secret: testSecret,
       sendEmail: () => Promise.reject(new Error("Resend is down")),
       runInBackground: (promise) => background.push(promise),
     });

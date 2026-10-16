@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { HealthStatus } from "@/components/health-status";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -11,6 +12,9 @@ export default async function Dashboard() {
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Adulting</h1>
         <div className="flex items-center gap-2">
+          <Link href="/settings" className="text-sm underline-offset-4 hover:underline">
+            Settings
+          </Link>
           <ThemeToggle />
           <SignOutButton />
         </div>

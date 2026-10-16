@@ -1,3 +1,16 @@
 export { createApp, type AppDeps, type AppType } from "./app";
-export { createAuth, type Auth, type AuthConfig, type AuthSession } from "./auth";
+export {
+  createAuth,
+  type Auth,
+  type AuthConfig,
+  type AuthSession,
+  type OAuthClient,
+  type SocialProvider,
+} from "./auth";
+export {
+  listSignInMethods,
+  type ConnectedAccount,
+  type ConnectedAccountUse,
+  type SignInMethods,
+} from "./connected-accounts";
 export { createEmailSender, type Email, type SendEmail } from "./email";

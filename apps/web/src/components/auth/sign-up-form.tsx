@@ -7,7 +7,7 @@ import { Field, FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
-export function SignUpForm() {
+export function SignUpForm({ socialSignIn }: { socialSignIn?: React.ReactNode }) {
   const [error, setError] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -51,6 +51,7 @@ export function SignUpForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">Create an account</h2>
+      {socialSignIn}
       <Field label="Name" id="name" autoComplete="name" />
       <Field label="Email" id="email" type="email" autoComplete="email" />
       <Field
