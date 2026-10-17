@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     include: ["{apps,packages}/*/src/**/*.test.{ts,tsx}"],
     environment: "node",
-    // Booting an in-memory PGlite database takes a few seconds on a cold start.
+    // Booting an in-memory PGlite database can take a few seconds on a busy machine.
     testTimeout: 30_000,
   },
 });

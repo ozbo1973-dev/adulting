@@ -29,7 +29,8 @@ export async function listSignInMethods(db: Database, secret: string, userId: st
     .select()
     .from(schema.authAccount)
     .where(eq(schema.authAccount.userId, userId))
-    .orderBy(asc(schema.authAccount.createdAt));
+    // eslint-disable-next-line no-restricted-syntax -- Better Auth's table has no seq; id breaks ties.
+    .orderBy(asc(schema.authAccount.createdAt), asc(schema.authAccount.id));
   const removable = accounts.length > 1;
   const password = accounts.find((account) => account.providerId === "credential");
 

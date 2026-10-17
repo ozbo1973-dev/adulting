@@ -16,7 +16,7 @@ Read at review. Each rule is a judgement call that no lint, typecheck or test ca
 
 ## Ordering
 
-**Every list the user sees sorts on a unique key.** A timestamp can tie (PGlite keeps only milliseconds), and ids are random, so neither one orders rows by when they were added. Order by `seq` for creation order, or end the `ORDER BY` on a key that is unique and means something. A test of the order adds rows in the same instant (`vi.useFakeTimers({ toFake: ["Date"] })`).
+**Every list the user sees sorts on a unique key.** Lint rejects sorting by `createdAt` (order by `seq` for creation order; see `eslint.config.mjs`), but not other keys that can tie, such as a name or a date. End the `ORDER BY` on a key that is unique and means something; ids are random, so they break ties but don't order rows by when they were added. A test of the order adds rows in the same instant (`vi.useFakeTimers({ toFake: ["Date"] })`).
 
 ## Pages
 

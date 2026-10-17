@@ -27,4 +27,16 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ["packages/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: 'CallExpression[callee.property.name="orderBy"] > *.arguments MemberExpression[property.name="createdAt"]',
+          message: "Order by `seq` (creation order); created_at can tie.",
+        },
+      ],
+    },
+  },
 ]);
