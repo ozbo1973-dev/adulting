@@ -7,9 +7,19 @@ import * as schema from "./schema";
 
 const migrationsFolder = fileURLToPath(new URL("../migrations", import.meta.url));
 
+// Migrating takes seconds; loading an already-migrated data directory takes well under one.
+let migratedDataDir: Promise<Blob> | undefined;
+
+async function dumpMigratedDataDir(): Promise<Blob> {
+  const client = new PGlite();
+  await migrate(drizzle(client, { schema }), { migrationsFolder });
+  const dataDir = await client.dumpDataDir("none");
+  await client.close();
+  return dataDir;
+}
+
 /** A fresh in-memory Postgres with every migration applied. */
 export async function createTestDb(): Promise<Database> {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder });
-  return db;
+  migratedDataDir ??= dumpMigratedDataDir();
+  return drizzle(new PGlite({ loadDataDir: await migratedDataDir }), { schema });
 }

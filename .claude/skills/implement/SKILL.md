@@ -16,4 +16,4 @@ When the work adds or changes a page, give the page a flow in `apps/web/e2e/` th
 
 Once done, call the Skill tool with "code-review" to review the work.
 
-Commit your work to the current branch.
+Commit your work to the current branch. If that branch is `main`, first create `feature/<issue#>-<slug>` (e.g. `feature/24-categories-budget-months`) and commit there.

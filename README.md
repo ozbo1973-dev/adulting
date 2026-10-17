@@ -65,7 +65,7 @@ One `.env` at the repo root is read by both the web app and Drizzle Kit. In prod
 | `pnpm test`        | Vitest across the repo (database tests use in-memory PGlite) |
 | `pnpm db:setup`    | `db:up` then `db:migrate`                                 |
 | `pnpm db:up` / `db:down` | Start / stop the local Postgres container           |
-| `pnpm db:generate` | Generate a migration from schema changes                  |
+| `pnpm db:generate` | Generate a migration from schema changes (`--name <slug>` names it) |
 | `pnpm db:migrate`  | Apply migrations to `DATABASE_URL_UNPOOLED`, else `DATABASE_URL` |
 | `pnpm db:seed`     | Reset the dev demo user and its demo data (see below)     |
 
