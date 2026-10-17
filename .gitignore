@@ -11,3 +11,7 @@ next-env.d.ts
 # Local environment
 .env
 .env*.local
+
+# Playwright output
+test-results/
+playwright-report/
