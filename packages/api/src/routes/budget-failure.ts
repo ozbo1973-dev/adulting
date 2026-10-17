@@ -27,13 +27,21 @@ function refusalFor(failure: BudgetFailure): Refusal {
     case "payment_not_expense":
       return { status: 400, message: "Only an expense can pay a card or loan. Choose an expense category." };
     case "account_must_stay_cash":
-      return { status: 409, message: "This account has transactions, so it must stay a cash account." };
+      return { status: 409, message: "This account has transactions or transfers out, so it must stay a cash account." };
     case "account_must_stay_liability":
       return { status: 409, message: "Payments are linked to this account, so it must stay a liability." };
     case "account_has_transactions":
       return { status: 409, message: `Delete or move this account's ${transactions(failure.transactions)} before deleting it.` };
     case "category_has_transactions":
       return { status: 409, message: `Delete or recategorize this category's ${transactions(failure.transactions)} before deleting it.` };
+    case "transfer_not_from_cash":
+      return { status: 400, message: "Transfer from a cash account: checking, savings or cash." };
+    case "transfer_to_same_account":
+      return { status: 400, message: "Transfer to a different account than the one it came from." };
+    case "account_has_transfers": {
+      const transfers = failure.transfers === 1 ? "1 transfer" : `${failure.transfers} transfers`;
+      return { status: 409, message: `Delete or move this account's ${transfers} before deleting it.` };
+    }
     case "not_found":
     case "collection_not_found":
     case "account_not_found":

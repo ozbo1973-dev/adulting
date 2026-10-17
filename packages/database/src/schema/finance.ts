@@ -251,3 +251,49 @@ export const transaction = pgTable(
     }),
   ],
 );
+
+/**
+ * Money moved from one of the user's cash Accounts to another of their Accounts. Never income or
+ * expense, and never changes a balance: those come from Balance Snapshots only (ADR 0001).
+ */
+export const transfer = pgTable(
+  "transfer",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fromAccountId: uuid("from_account_id").notNull(),
+    toAccountId: uuid("to_account_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    /** Optional; empty when the user gave none. */
+    description: text("description").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Creation order for listing: created_at can tie (PGlite keeps only milliseconds), and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("transfer_user_id_date_idx").on(table.userId, table.date),
+    index("transfer_from_account_id_idx").on(table.fromAccountId),
+    index("transfer_to_account_id_idx").on(table.toAccountId),
+    check("transfer_amount_cents_positive", sql`${table.amountCents} > 0`),
+    check("transfer_between_two_accounts", sql`${table.fromAccountId} <> ${table.toAccountId}`),
+    // Both Accounts must be this row's user's. No ON DELETE action: an Account with Transfers can't be
+    // deleted, so no recorded movement goes missing. Deleting the user still cascades to all of them.
+    foreignKey({
+      name: "transfer_from_account_fk",
+      columns: [table.fromAccountId, table.userId],
+      foreignColumns: [account.id, account.userId],
+    }),
+    foreignKey({
+      name: "transfer_to_account_fk",
+      columns: [table.toAccountId, table.userId],
+      foreignColumns: [account.id, account.userId],
+    }),
+  ],
+);

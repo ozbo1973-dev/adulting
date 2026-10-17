@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./sign-in";
 
 // One flow per finance page, each sending every HTTP method the page uses through Next to the API.
+// Each starts signed in as the demo user (see sign-in.setup.ts).
 let broken: string[];
 
 test.beforeEach(async ({ page }) => {
@@ -15,7 +15,6 @@ test.beforeEach(async ({ page }) => {
   });
   // Delete buttons ask first.
   page.on("dialog", (dialog) => void dialog.accept());
-  await signIn(page);
 });
 
 test.afterEach(() => {
@@ -106,6 +105,33 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await page.getByRole("button", { name: "Filter" }).click();
   await expect(page).toHaveURL(/q=e2e\+coffee/);
   await expect(page.getByRole("heading", { name: "1 transaction" })).toBeVisible();
+
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("records, edits, finds and deletes a transfer", async ({ page }) => {
+  await page.goto("/finance/transfers");
+  const form = page.getByRole("form", { name: "Record a transfer" });
+  await form.getByLabel("Amount").fill("250");
+  await form.getByLabel("From", { exact: true }).selectOption({ label: "Wells Fargo Joint" });
+  await form.getByLabel("To", { exact: true }).selectOption({ label: "Ally Savings" });
+  await form.getByLabel("Description (optional)").fill("E2E rainy day");
+  await form.getByRole("button", { name: "Add" }).click();
+
+  const row = page.getByRole("listitem").filter({ hasText: "E2E rainy day" });
+  await expect(row).toContainText("$250.00");
+  await expect(row).toContainText("Wells Fargo Joint (Personal) → Ally Savings (Personal)");
+  await row.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByRole("form", { name: "Edit E2E rainy day" });
+  await edit.getByLabel("Amount").fill("300");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText("$300.00");
+
+  await page.getByLabel("Search descriptions").fill("e2e rainy");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(/q=e2e\+rainy/);
+  await expect(page.getByRole("heading", { name: "1 transfer" })).toBeVisible();
 
   await row.getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);

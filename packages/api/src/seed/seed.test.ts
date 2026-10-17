@@ -157,6 +157,31 @@ describe("db:seed", () => {
     }
   });
 
+  it("gives the demo user Transfers out of cash Accounts, including one across Collections", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
+    const budget = (await get("/api/v1/budget")) as {
+      collections: { id: string; accounts: { id: string; type: AccountType; collectionId: string }[] }[];
+    };
+    const accounts = budget.collections.flatMap((collection) => collection.accounts);
+    const accountOf = (id: string) => accounts.find((account) => account.id === id)!;
+    const transfers = (await get("/api/v1/transfers")) as { date: string; fromAccountId: string; toAccountId: string }[];
+
+    expect(transfers.length).toBeGreaterThan(3);
+    expect(transfers.every((transfer) => isCashAccount(accountOf(transfer.fromAccountId).type))).toBe(true);
+    expect(transfers.every((transfer) => transfer.date >= "2026-08-01" && transfer.date <= "2026-10-16")).toBe(true);
+    const kinds = new Set(transfers.map((transfer) => accountKind(accountOf(transfer.toAccountId).type)));
+    expect(kinds).toEqual(new Set(["cash", "asset"]));
+    expect(
+      transfers.some(
+        (transfer) => accountOf(transfer.fromAccountId).collectionId !== accountOf(transfer.toAccountId).collectionId,
+      ),
+    ).toBe(true);
+  });
+
   it("recreates the demo user on each run and leaves other users untouched", async () => {
     const { app, db, outbox } = await setup();
     const other = { name: "Avery", email: "avery@example.com", password: "correct horse battery" };

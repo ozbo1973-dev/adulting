@@ -27,6 +27,9 @@ export default async function BudgetMonthPage({ params }: { params: Promise<{ mo
           <Link href="/finance/transactions" className="text-sm underline-offset-4 hover:underline">
             Transactions
           </Link>
+          <Link href="/finance/transfers" className="text-sm underline-offset-4 hover:underline">
+            Transfers
+          </Link>
           <Link href="/finance/categories" className="text-sm underline-offset-4 hover:underline">
             Categories
           </Link>

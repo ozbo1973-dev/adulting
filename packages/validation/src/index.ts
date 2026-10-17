@@ -29,6 +29,9 @@ export {
   transactionCreateSchema,
   transactionFilterSchema,
   transactionUpdateSchema,
+  transferCreateSchema,
+  transferFilterSchema,
+  transferUpdateSchema,
   type AccountCreate,
   type AccountUpdate,
   type BalanceSnapshotCreate,
@@ -41,4 +44,7 @@ export {
   type TransactionCreate,
   type TransactionFilter,
   type TransactionUpdate,
+  type TransferCreate,
+  type TransferFilter,
+  type TransferUpdate,
 } from "./finance";

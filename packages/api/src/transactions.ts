@@ -34,12 +34,12 @@ function ownTransaction(userId: string, id: string) {
 }
 
 /** The first and last-plus-one days of `month` ("YYYY-MM"), as calendar dates. */
-function monthRange(month: string) {
+export function monthRange(month: string) {
   return { from: `${month}-01`, until: `${addMonths(month, 1)}-01` };
 }
 
 /** `text` as a LIKE pattern matching itself anywhere: its wildcards and escapes are taken literally. */
-function containing(text: string) {
+export function containing(text: string) {
   return `%${text.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
 }
 
