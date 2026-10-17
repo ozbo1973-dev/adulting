@@ -1,25 +1,27 @@
-import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { inject, onTestFinished } from "vitest";
 import type { Database } from "./client";
 import * as schema from "./schema";
 
-const migrationsFolder = fileURLToPath(new URL("../migrations", import.meta.url));
-
-// Migrating takes seconds; loading an already-migrated data directory takes well under one.
-let migratedDataDir: Promise<Blob> | undefined;
-
-async function dumpMigratedDataDir(): Promise<Blob> {
-  const client = new PGlite();
-  await migrate(drizzle(client, { schema }), { migrationsFolder });
-  const dataDir = await client.dumpDataDir("none");
-  await client.close();
-  return dataDir;
+declare module "vitest" {
+  export interface ProvidedContext {
+    /** A file holding the data directory of a PGlite database with every migration applied. */
+    migratedDataDir: string;
+  }
 }
 
-/** A fresh in-memory Postgres with every migration applied. */
+// The global setup migrated a database once; loading its data directory takes well under a second.
+let migratedDataDir: Promise<Blob> | undefined;
+
+/**
+ * A fresh in-memory Postgres with every migration applied, for the test that calls it. It is closed when
+ * that test finishes: each holds its own WebAssembly memory, and a run that kept them all open ran out.
+ */
 export async function createTestDb(): Promise<Database> {
-  migratedDataDir ??= dumpMigratedDataDir();
-  return drizzle(new PGlite({ loadDataDir: await migratedDataDir }), { schema });
+  migratedDataDir ??= readFile(inject("migratedDataDir")).then((bytes) => new Blob([bytes]));
+  const client = new PGlite({ loadDataDir: await migratedDataDir });
+  onTestFinished(() => client.close());
+  return drizzle(client, { schema });
 }

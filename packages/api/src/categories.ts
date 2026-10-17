@@ -1,7 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import type { CategoryType } from "@adulting/shared";
 import type { CategoryCreate, CategoryRename } from "@adulting/validation";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { budgetIdFor, type BudgetFailure } from "./budget";
 
 /** A budget-level income or expense label. */
@@ -47,8 +47,16 @@ export async function renameCategory(
   return row ?? { error: "not_found" };
 }
 
-/** Deletes one of the user's Categories, taking it out of every Budget Month's plan. */
+/**
+ * Deletes one of the user's Categories, taking it out of every Budget Month's plan, but only once it has
+ * no Transactions, so no recorded money goes missing from a month's actuals.
+ */
 export async function deleteCategory(db: Database, userId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
+  const [{ transactions } = { transactions: 0 }] = await db
+    .select({ transactions: count() })
+    .from(schema.transaction)
+    .where(and(eq(schema.transaction.categoryId, id), eq(schema.transaction.userId, userId)));
+  if (transactions > 0) return { error: "category_has_transactions", transactions };
   const deleted = await db.delete(schema.category).where(ownCategory(userId, id)).returning({ id: schema.category.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }

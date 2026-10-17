@@ -13,6 +13,7 @@ export {
 export {
   BALANCE_MAX_CENTS,
   FINANCE_NAME_MAX_LENGTH,
+  TRANSACTION_DESCRIPTION_MAX_LENGTH,
   accountCreateSchema,
   accountTypeSchema,
   accountUpdateSchema,
@@ -25,6 +26,9 @@ export {
   collectionInputSchema,
   monthSchema,
   plannedAmountSchema,
+  transactionCreateSchema,
+  transactionFilterSchema,
+  transactionUpdateSchema,
   type AccountCreate,
   type AccountUpdate,
   type BalanceSnapshotCreate,
@@ -34,4 +38,7 @@ export {
   type CategoryRename,
   type CollectionInput,
   type PlannedAmount,
+  type TransactionCreate,
+  type TransactionFilter,
+  type TransactionUpdate,
 } from "./finance";

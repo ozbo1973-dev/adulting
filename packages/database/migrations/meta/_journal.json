@@ -50,6 +50,13 @@
       "when": 1792183828353,
       "tag": "0006_creation_order",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792252784181,
+      "tag": "0007_transactions",
+      "breakpoints": true
     }
   ]
 }

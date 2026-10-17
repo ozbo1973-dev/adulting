@@ -1,0 +1,375 @@
+"use client";
+
+import type { Account, Category, Collection, Transaction } from "@adulting/api";
+import {
+  CATEGORY_TYPES,
+  accountKind,
+  centsFromText,
+  formatCalendarDate,
+  formatCents,
+  isCashAccount,
+  textFromCents,
+} from "@adulting/shared";
+import {
+  TRANSACTION_DESCRIPTION_MAX_LENGTH,
+  transactionCreateSchema,
+  transactionUpdateSchema,
+  type TransactionFilter,
+} from "@adulting/validation";
+import Form from "next/form";
+import Link from "next/link";
+import { useState } from "react";
+import { FormMessage } from "@/components/auth/form-parts";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { getApiClient } from "@/lib/api-client";
+import { categoryTypeHeadings } from "./category-list";
+import { DeleteButton } from "./delete-button";
+import { useApiAction } from "./use-api-action";
+
+/** The Budget's Accounts, Categories and their names, for picking and showing them. */
+type BudgetParts = { collections: Collection[]; categories: Category[] };
+
+/** Options for each Collection's Accounts that `include` allows, under the Collection's name. */
+function AccountOptions({ collections, include }: { collections: Collection[]; include: (account: Account) => boolean }) {
+  return collections.map((collection) => {
+    const accounts = collection.accounts.filter(include);
+    if (accounts.length === 0) return null;
+    return (
+      <optgroup key={collection.id} label={collection.name}>
+        {accounts.map((account) => (
+          <option key={account.id} value={account.id}>
+            {account.name}
+          </option>
+        ))}
+      </optgroup>
+    );
+  });
+}
+
+function CategoryOptions({ categories }: { categories: Category[] }) {
+  return CATEGORY_TYPES.map((type) => (
+    <optgroup key={type} label={categoryTypeHeadings[type]}>
+      {categories
+        .filter((category) => category.type === type)
+        .map((category) => (
+          <option key={category.id} value={category.id}>
+            {category.name}
+          </option>
+        ))}
+    </optgroup>
+  ));
+}
+
+const isLiability = (account: Account) => accountKind(account.type) === "liability";
+
+/** Narrows the list by month, Category, Account and Collection, and searches descriptions; the filters live in the URL. */
+export function TransactionFilters({ filters, collections, categories }: BudgetParts & { filters: TransactionFilter }) {
+  return (
+    // Remounted per filter set, so the fields show the filters in the URL after each navigation.
+    <Form
+      key={JSON.stringify(filters)}
+      action="/finance/transactions"
+      className="flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground"
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="filter-month">Month (leave blank for all)</Label>
+          <Input id="filter-month" name="month" type="month" defaultValue={filters.month ?? ""} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="filter-q">Search descriptions</Label>
+          <Input id="filter-q" name="q" type="search" defaultValue={filters.q ?? ""} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="filter-category">Category</Label>
+          <NativeSelect id="filter-category" name="categoryId" defaultValue={filters.categoryId ?? ""}>
+            <option value="">All categories</option>
+            <CategoryOptions categories={categories} />
+          </NativeSelect>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="filter-account">Account</Label>
+          <NativeSelect id="filter-account" name="accountId" defaultValue={filters.accountId ?? ""}>
+            <option value="">All accounts</option>
+            <AccountOptions collections={collections} include={(account) => isCashAccount(account.type)} />
+          </NativeSelect>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="filter-collection">Collection</Label>
+          <NativeSelect id="filter-collection" name="collectionId" defaultValue={filters.collectionId ?? ""}>
+            <option value="">All collections</option>
+            {collections.map((collection) => (
+              <option key={collection.id} value={collection.id}>
+                {collection.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <Button type="submit" variant="outline">
+          Filter
+        </Button>
+        <Link href="/finance/transactions" className="text-sm underline-offset-4 hover:underline">
+          This month
+        </Link>
+      </div>
+    </Form>
+  );
+}
+
+/** A Transaction form's fields, as the API takes them; no liability means it isn't a payment. */
+function transactionFields(form: HTMLFormElement) {
+  const data = new FormData(form);
+  return {
+    date: data.get("date"),
+    amountCents: centsFromText(String(data.get("amount") ?? "")),
+    description: data.get("description"),
+    categoryId: data.get("categoryId"),
+    accountId: data.get("accountId"),
+    liabilityAccountId: data.get("liabilityAccountId") || null,
+  };
+}
+
+/** The fields of a Transaction, empty for a new one. `idPrefix` keeps each form's labels to its own fields. */
+function TransactionFields({
+  idPrefix,
+  transaction,
+  today,
+  collections,
+  categories,
+}: BudgetParts & { idPrefix: string; transaction?: Transaction; today: string }) {
+  const id = (field: string) => `${idPrefix}-${field}`;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id("date")}>Date</Label>
+        <Input id={id("date")} name="date" type="date" defaultValue={transaction?.date ?? today} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id("amount")}>Amount</Label>
+        <Input
+          id={id("amount")}
+          name="amount"
+          inputMode="decimal"
+          placeholder="e.g. 84.12"
+          defaultValue={transaction ? textFromCents(transaction.amountCents) : undefined}
+        />
+      </div>
+      <div className="flex flex-col gap-1 sm:col-span-2">
+        <Label htmlFor={id("description")}>Description</Label>
+        <Input
+          id={id("description")}
+          name="description"
+          placeholder="e.g. Corner market"
+          maxLength={TRANSACTION_DESCRIPTION_MAX_LENGTH}
+          defaultValue={transaction?.description}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id("category")}>Category</Label>
+        <NativeSelect id={id("category")} name="categoryId" defaultValue={transaction?.categoryId ?? ""}>
+          <option value="" disabled>
+            Choose a category
+          </option>
+          <CategoryOptions categories={categories} />
+        </NativeSelect>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id("account")}>Account</Label>
+        <NativeSelect id={id("account")} name="accountId" defaultValue={transaction?.accountId ?? ""}>
+          <option value="" disabled>
+            Choose a cash account
+          </option>
+          <AccountOptions collections={collections} include={(account) => isCashAccount(account.type)} />
+        </NativeSelect>
+      </div>
+      <div className="flex flex-col gap-1 sm:col-span-2">
+        <Label htmlFor={id("liability")}>Pays off (card or loan payments only)</Label>
+        <NativeSelect id={id("liability")} name="liabilityAccountId" defaultValue={transaction?.liabilityAccountId ?? ""}>
+          <option value="">Nothing</option>
+          <AccountOptions collections={collections} include={isLiability} />
+        </NativeSelect>
+      </div>
+    </div>
+  );
+}
+
+/** The filtered Transactions, newest first, with totals, a form to record one and every change made in place. */
+export function TransactionList({
+  transactions,
+  collections,
+  categories,
+  today,
+}: BudgetParts & { transactions: Transaction[]; today: string }) {
+  const categoryOf = new Map(categories.map((category) => [category.id, category]));
+  const total = (type: "income" | "expense") =>
+    transactions
+      .filter((transaction) => categoryOf.get(transaction.categoryId)?.type === type)
+      .reduce((sum, transaction) => sum + transaction.amountCents, 0);
+  const hasCashAccount = collections.some((collection) => collection.accounts.some((account) => isCashAccount(account.type)));
+
+  return (
+    <div className="flex flex-col gap-6">
+      {hasCashAccount && categories.length > 0 ? (
+        <NewTransactionForm collections={collections} categories={categories} today={today} />
+      ) : (
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+          To record transactions, first add a checking, savings or cash{" "}
+          <Link href="/finance/accounts" className="underline underline-offset-4">
+            account
+          </Link>{" "}
+          and some{" "}
+          <Link href="/finance/categories" className="underline underline-offset-4">
+            categories
+          </Link>
+          .
+        </p>
+      )}
+      <section className="flex flex-col gap-2">
+        <header className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 className="text-lg font-semibold">
+            {transactions.length === 1 ? "1 transaction" : `${transactions.length} transactions`}
+          </h2>
+          <dl className="flex gap-4 text-sm tabular-nums">
+            <div className="flex gap-1">
+              <dt className="text-muted-foreground">Income</dt>
+              <dd className="font-semibold">{formatCents(total("income"))}</dd>
+            </div>
+            <div className="flex gap-1">
+              <dt className="text-muted-foreground">Expenses</dt>
+              <dd className="font-semibold">{formatCents(total("expense"))}</dd>
+            </div>
+          </dl>
+        </header>
+        {transactions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No transactions match.</p>
+        ) : (
+          <ul className="flex flex-col divide-y">
+            {transactions.map((transaction) => (
+              <TransactionRow
+                key={transaction.id}
+                transaction={transaction}
+                collections={collections}
+                categories={categories}
+                today={today}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function NewTransactionForm({ collections, categories, today }: BudgetParts & { today: string }) {
+  const { run, error, setError, pending } = useApiAction();
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const parsed = transactionCreateSchema.safeParse(transactionFields(form));
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (await run(() => getApiClient().api.v1.transactions.$post({ json: parsed.data }))) form.reset();
+  }
+
+  return (
+    <form onSubmit={onSubmit} aria-label="Record a transaction" className="flex flex-col gap-3 rounded-lg border border-dashed p-4">
+      <span className="text-sm font-medium">Record a transaction</span>
+      <TransactionFields idPrefix="new-transaction" collections={collections} categories={categories} today={today} />
+      <div>
+        <Button type="submit" disabled={pending}>
+          Add
+        </Button>
+      </div>
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </form>
+  );
+}
+
+function TransactionRow({
+  transaction,
+  collections,
+  categories,
+  today,
+}: BudgetParts & { transaction: Transaction; today: string }) {
+  const { run, error, setError, pending } = useApiAction();
+  const [editing, setEditing] = useState(false);
+  const param = { id: transaction.id };
+  const accounts = collections.flatMap((collection) => collection.accounts);
+  const account = accounts.find((candidate) => candidate.id === transaction.accountId);
+  const collection = collections.find((candidate) => candidate.id === account?.collectionId);
+  const paid = accounts.find((candidate) => candidate.id === transaction.liabilityAccountId);
+  const category = categories.find((candidate) => candidate.id === transaction.categoryId);
+  const sign = category?.type === "income" ? "+" : "−";
+
+  async function onSave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = transactionUpdateSchema.safeParse(transactionFields(event.currentTarget));
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (await run(() => getApiClient().api.v1.transactions[":id"].$patch({ param, json: parsed.data }))) {
+      setEditing(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      {editing ? (
+        <form onSubmit={onSave} aria-label={`Edit ${transaction.description}`} className="flex flex-col gap-3">
+          <TransactionFields
+            idPrefix={`transaction-${transaction.id}`}
+            transaction={transaction}
+            collections={collections}
+            categories={categories}
+            today={today}
+          />
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={pending}>
+              Save
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <div className="flex flex-col">
+            <span className="font-medium">{transaction.description}</span>
+            <span className="text-sm text-muted-foreground">
+              {formatCalendarDate(transaction.date)} · {category?.name} · {account?.name}
+              {collection ? ` (${collection.name})` : null}
+              {paid ? ` · Paid ${paid.name}` : null}
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="font-medium tabular-nums">
+              {sign}
+              {formatCents(transaction.amountCents)}
+            </span>
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+              <DeleteButton
+                confirmation={`Delete "${transaction.description}" from ${formatCalendarDate(transaction.date)}?`}
+                disabled={pending}
+                onConfirm={() => run(() => getApiClient().api.v1.transactions[":id"].$delete({ param }))}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </li>
+  );
+}

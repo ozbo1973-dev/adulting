@@ -198,3 +198,56 @@ export const budgetMonthCategory = pgTable(
     }).onDelete("cascade"),
   ],
 );
+
+/**
+ * Income received into, or an expense paid out of, a cash Account (ADR 0001); its Category says which.
+ * A payment on a card or loan is an expense that may name the liability Account it paid.
+ */
+export const transaction = pgTable(
+  "transaction",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id").notNull(),
+    categoryId: uuid("category_id").notNull(),
+    liabilityAccountId: uuid("liability_account_id"),
+    date: date("date", { mode: "string" }).notNull(),
+    /** Always positive: the Category's type says whether money came in or went out. */
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    description: text("description").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Creation order for listing: created_at can tie (PGlite keeps only milliseconds), and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("transaction_user_id_date_idx").on(table.userId, table.date),
+    index("transaction_account_id_idx").on(table.accountId),
+    index("transaction_category_id_idx").on(table.categoryId),
+    index("transaction_liability_account_id_idx").on(table.liabilityAccountId),
+    check("transaction_amount_cents_positive", sql`${table.amountCents} > 0`),
+    // The Accounts and Category must all be this row's user's. No ON DELETE action: an Account or
+    // Category with Transactions can't be deleted, so no recorded money goes missing. Deleting the user
+    // still cascades to all of them.
+    foreignKey({
+      name: "transaction_account_fk",
+      columns: [table.accountId, table.userId],
+      foreignColumns: [account.id, account.userId],
+    }),
+    foreignKey({
+      name: "transaction_category_fk",
+      columns: [table.categoryId, table.userId],
+      foreignColumns: [category.id, category.userId],
+    }),
+    foreignKey({
+      name: "transaction_liability_account_fk",
+      columns: [table.liabilityAccountId, table.userId],
+      foreignColumns: [account.id, account.userId],
+    }),
+  ],
+);

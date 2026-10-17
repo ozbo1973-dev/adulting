@@ -1,14 +1,20 @@
 import { schema, type Database } from "@adulting/database";
+import type { ActualLine } from "@adulting/shared";
 import type { BudgetMonthCreate, PlannedAmount } from "@adulting/validation";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { budgetIdFor, isFailure, unlessTaken, type BudgetFailure } from "./budget";
 import { categoryColumns, type Category } from "./categories";
+import { actualsForMonth } from "./transactions";
 
 /** A Category in one Budget Month's plan, with that month's planned amount in cents. */
 export type PlannedCategory = Category & { plannedCents: number };
 
-/** A Budget Month ("YYYY-MM") and its own plan: its Categories, oldest first, with their planned amounts. */
-export type BudgetMonth = { id: string; month: string; categories: PlannedCategory[] };
+/**
+ * A Budget Month ("YYYY-MM") and its own plan: its Categories, oldest first, with their planned amounts.
+ * Its actuals are what each Category's Transactions dated in the month add up to, planned or not; compare
+ * them with `planVsActual` from @adulting/shared.
+ */
+export type BudgetMonth = { id: string; month: string; categories: PlannedCategory[]; actuals: ActualLine[] };
 
 export type BudgetMonthSummary = { id: string; month: string };
 
@@ -38,6 +44,15 @@ function plannedCategories(db: Database, budgetMonthId: string, categoryId?: str
     .orderBy(asc(schema.category.seq));
 }
 
+/** A month with its plan and actuals. */
+async function withPlan(db: Database, userId: string, row: BudgetMonthSummary): Promise<BudgetMonth> {
+  return {
+    ...row,
+    categories: await plannedCategories(db, row.id),
+    actuals: await actualsForMonth(db, userId, row.month),
+  };
+}
+
 async function findMonth(db: Database, userId: string, month: string) {
   const [row] = await db.select(monthColumns).from(schema.budgetMonth).where(ownMonth(userId, month));
   return row;
@@ -56,7 +71,7 @@ export function listBudgetMonths(db: Database, userId: string): Promise<BudgetMo
 export async function getBudgetMonth(db: Database, userId: string, month: string): Promise<BudgetMonth | undefined> {
   const row = await findMonth(db, userId, month);
   if (!row) return undefined;
-  return { ...row, categories: await plannedCategories(db, row.id) };
+  return withPlan(db, userId, row);
 }
 
 /**
@@ -104,7 +119,7 @@ export async function createBudgetMonth(
     }),
   );
   if (isFailure(created)) return created;
-  return { ...created, categories: await plannedCategories(db, created.id) };
+  return withPlan(db, userId, created);
 }
 
 /** Plans `plannedCents` for one of the user's Categories in one of their months, adding it to that month's plan if needed. */

@@ -13,3 +13,10 @@ export { addMonths, formatMonth, monthOf } from "./budget-month";
 export { calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { CATEGORY_TYPES, type CategoryType } from "./category-types";
 export { centsFromText, formatCents, textFromCents } from "./money";
+export {
+  planVsActual,
+  type ActualLine,
+  type ComparedLine,
+  type ComparedTotals,
+  type PlanLine,
+} from "./plan-vs-actual";
