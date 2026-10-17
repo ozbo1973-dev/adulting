@@ -1,5 +1,5 @@
 import { createTestDb } from "@adulting/database/testing";
-import { accountKind, type AccountType } from "@adulting/shared";
+import { accountKind, isCashAccount, type AccountType } from "@adulting/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
 import { createAuth } from "../auth";
@@ -128,6 +128,32 @@ describe("db:seed", () => {
       expect(plan.categories.length).toBeGreaterThan(0);
       expect(plan.categories.some((category) => category.type === "income" && category.plannedCents > 0)).toBe(true);
       expect(plan.categories.some((category) => category.type === "expense" && category.plannedCents > 0)).toBe(true);
+    }
+  });
+
+  it("gives the demo user Transactions in cash Accounts across the seeded months, with a card payment linked", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
+    const budget = (await get("/api/v1/budget")) as { collections: { accounts: { id: string; name: string; type: AccountType }[] }[] };
+    const accounts = budget.collections.flatMap((collection) => collection.accounts);
+    const typeOf = (id: string) => accounts.find((account) => account.id === id)?.type;
+    const transactions = (await get("/api/v1/transactions")) as {
+      date: string;
+      accountId: string;
+      liabilityAccountId: string | null;
+    }[];
+
+    expect(transactions.every((transaction) => isCashAccount(typeOf(transaction.accountId)!))).toBe(true);
+    // Nothing after the day the seed runs.
+    expect(transactions.every((transaction) => transaction.date >= "2026-08-01" && transaction.date <= "2026-10-16")).toBe(true);
+    const payments = transactions.filter((transaction) => transaction.liabilityAccountId !== null);
+    expect(payments.map((payment) => typeOf(payment.liabilityAccountId!))).toContain("credit_card");
+    for (const month of ["2026-08", "2026-09", "2026-10"]) {
+      const { actuals } = (await get(`/api/v1/budget-months/${month}`)) as { actuals: unknown[] };
+      expect(actuals.length).toBeGreaterThan(3);
     }
   });
 

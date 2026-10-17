@@ -86,3 +86,44 @@ export const plannedAmountSchema = z.strictObject({
 });
 
 export type PlannedAmount = z.infer<typeof plannedAmountSchema>;
+
+// The contract for /api/v1/transactions.
+
+export const TRANSACTION_DESCRIPTION_MAX_LENGTH = 200;
+
+export const transactionCreateSchema = z.strictObject({
+  date: z.iso.date("Enter a date"),
+  /** Whole cents, always positive: the Category's type says whether it's income or an expense. */
+  amountCents: z
+    .int("Enter an amount in dollars and cents")
+    .min(1, "Enter an amount more than zero")
+    .max(BALANCE_MAX_CENTS, "Enter a smaller amount"),
+  description: z
+    .string("Enter a description")
+    .trim()
+    .min(1, "Enter a description")
+    .max(TRANSACTION_DESCRIPTION_MAX_LENGTH, `Use at most ${TRANSACTION_DESCRIPTION_MAX_LENGTH} characters`),
+  categoryId: z.uuid("Choose a category"),
+  /** The cash Account the money came into or went out of. */
+  accountId: z.uuid("Choose an account"),
+  /** For a payment on a card or loan: the liability Account it paid. */
+  liabilityAccountId: z.uuid("Choose a card or loan").nullable().optional(),
+});
+
+export type TransactionCreate = z.infer<typeof transactionCreateSchema>;
+
+/** A partial update: only the fields sent change. A `liabilityAccountId` of null unlinks the payment. */
+export const transactionUpdateSchema = transactionCreateSchema.partial();
+
+export type TransactionUpdate = z.infer<typeof transactionUpdateSchema>;
+
+/** Narrows the list of Transactions; every filter given must match. `q` searches descriptions. */
+export const transactionFilterSchema = z.object({
+  month: monthSchema.optional(),
+  categoryId: z.uuid().optional(),
+  accountId: z.uuid().optional(),
+  collectionId: z.uuid().optional(),
+  q: z.string().trim().max(TRANSACTION_DESCRIPTION_MAX_LENGTH).optional(),
+});
+
+export type TransactionFilter = z.infer<typeof transactionFilterSchema>;

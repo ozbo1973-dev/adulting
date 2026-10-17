@@ -12,6 +12,7 @@ import { connectedAccountsRoutes } from "./routes/connected-accounts";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
 import { preferencesRoutes } from "./routes/preferences";
+import { transactionsRoutes } from "./routes/transactions";
 
 export type AppDeps = {
   /** Resolved per request so the database is only connected once it is needed. */
@@ -33,7 +34,8 @@ export function createApp(deps: AppDeps) {
     .route("/accounts", accountsRoutes(deps))
     .route("/balance-snapshots", balanceSnapshotsRoutes(deps))
     .route("/categories", categoriesRoutes(deps))
-    .route("/budget-months", budgetMonthsRoutes(deps));
+    .route("/budget-months", budgetMonthsRoutes(deps))
+    .route("/transactions", transactionsRoutes(deps));
 
   return new Hono()
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))

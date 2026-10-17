@@ -1,7 +1,8 @@
 import { schema, type Database } from "@adulting/database";
-import type { AccountType } from "@adulting/shared";
+import { accountKind, isCashAccount, type AccountType } from "@adulting/shared";
 import type { AccountCreate, AccountUpdate, CollectionInput } from "@adulting/validation";
 import { and, asc, count, eq, notExists, type SQL } from "drizzle-orm";
+import { transactionsUsingAccount } from "./transactions";
 
 export type Account = { id: string; name: string; type: AccountType; collectionId: string };
 
@@ -22,7 +23,14 @@ export type BudgetFailure =
   | { error: "snapshot_date_taken" }
   | { error: "negative_amount_owed" }
   | { error: "category_not_found" }
-  | { error: "month_taken" };
+  | { error: "month_taken" }
+  | { error: "not_cash_account" }
+  | { error: "not_liability_account" }
+  | { error: "payment_not_expense" }
+  | { error: "account_must_stay_cash" }
+  | { error: "account_must_stay_liability" }
+  | { error: "account_has_transactions"; transactions: number }
+  | { error: "category_has_transactions"; transactions: number };
 
 export function isFailure(result: object): result is BudgetFailure {
   return "error" in result;
@@ -161,7 +169,10 @@ export async function createAccount(db: Database, userId: string, input: Account
   return row!;
 }
 
-/** Saves the changes in `update` to one of the user's Accounts; a new `collectionId` moves it. */
+/**
+ * Saves the changes in `update` to one of the user's Accounts; a new `collectionId` moves it. An Account
+ * with Transactions stays cash, and one that payments are linked to stays a liability (ADR 0001).
+ */
 export async function updateAccount(
   db: Database,
   userId: string,
@@ -174,11 +185,19 @@ export async function updateAccount(
     return { error: "collection_not_found" };
   }
   if (Object.keys(update).length === 0) return current;
+  if (update.type !== undefined && accountKind(update.type) !== accountKind(current.type)) {
+    const { inAccount, paying } = await transactionsUsingAccount(db, userId, id);
+    if (inAccount > 0 && !isCashAccount(update.type)) return { error: "account_must_stay_cash" };
+    if (paying > 0 && accountKind(update.type) !== "liability") return { error: "account_must_stay_liability" };
+  }
   const [row] = await db.update(schema.account).set(update).where(ownAccount(userId, id)).returning(accountColumns);
   return row ?? { error: "not_found" };
 }
 
+/** Deletes one of the user's Accounts, but only once no Transaction is in it or paid it. */
 export async function deleteAccount(db: Database, userId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
+  const { inAccount, paying } = await transactionsUsingAccount(db, userId, id);
+  if (inAccount + paying > 0) return { error: "account_has_transactions", transactions: inAccount + paying };
   const deleted = await db.delete(schema.account).where(ownAccount(userId, id)).returning({ id: schema.account.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }

@@ -24,6 +24,9 @@ export default async function BudgetMonthPage({ params }: { params: Promise<{ mo
         <h1 className="text-2xl font-semibold tracking-tight">{formatMonth(budgetMonth.month)}</h1>
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <Link href="/finance/transactions" className="text-sm underline-offset-4 hover:underline">
+            Transactions
+          </Link>
           <Link href="/finance/categories" className="text-sm underline-offset-4 hover:underline">
             Categories
           </Link>

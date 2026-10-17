@@ -1,7 +1,17 @@
 "use client";
 
-import type { BudgetMonth, Category, PlannedCategory } from "@adulting/api";
-import { CATEGORY_TYPES, addMonths, centsFromText, formatCents, formatMonth, textFromCents } from "@adulting/shared";
+import type { BudgetMonth, Category } from "@adulting/api";
+import {
+  CATEGORY_TYPES,
+  addMonths,
+  centsFromText,
+  formatCents,
+  formatMonth,
+  planVsActual,
+  textFromCents,
+  type CategoryType,
+  type ComparedLine,
+} from "@adulting/shared";
 import { budgetMonthCreateSchema, plannedAmountSchema } from "@adulting/validation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
 import { categoryTypeHeadings } from "./category-list";
 import { useApiAction } from "./use-api-action";
 
@@ -58,7 +69,24 @@ export function StartFirstMonth({ thisMonth }: { thisMonth: string }) {
   );
 }
 
-/** A Budget Month's plan by income and expenses, with every change to it made in this month only. */
+/** How far actual is from planned, in words: more income or spending than planned, or less. */
+function differenceText(type: CategoryType, differenceCents: number) {
+  if (differenceCents === 0) return "On plan";
+  const amount = formatCents(Math.abs(differenceCents));
+  if (type === "income") return differenceCents > 0 ? `${amount} more` : `${amount} short`;
+  return differenceCents > 0 ? `${amount} over` : `${amount} under`;
+}
+
+/** Bad news (less income, or more spending, than planned) stands out. */
+function differenceTone(type: CategoryType, differenceCents: number) {
+  const worse = type === "income" ? differenceCents < 0 : differenceCents > 0;
+  return worse ? "text-destructive" : "text-muted-foreground";
+}
+
+/**
+ * A Budget Month's plan by income and expenses against what its Transactions add up to, with every
+ * change to the plan made in this month only.
+ */
 export function BudgetMonthPlan({
   budgetMonth,
   months,
@@ -70,27 +98,46 @@ export function BudgetMonthPlan({
   /** Every Category in the Budget, planned this month or not. */
   categories: Category[];
 }) {
-  const planned = new Set(budgetMonth.categories.map((category) => category.id));
-  const unplanned = categories.filter((category) => !planned.has(category.id));
+  const compared = planVsActual({ categories, plan: budgetMonth.categories, actuals: budgetMonth.actuals });
+  const shown = new Set(CATEGORY_TYPES.flatMap((type) => compared[type].lines.map((line) => line.id)));
+  const unplanned = categories.filter((category) => !shown.has(category.id));
 
   return (
     <div className="flex flex-col gap-6">
       <MonthNav month={budgetMonth.month} months={months} />
+      <Link
+        href={`/finance/transactions?month=${budgetMonth.month}`}
+        className="text-sm underline-offset-4 hover:underline"
+      >
+        View this month&rsquo;s transactions
+      </Link>
       {CATEGORY_TYPES.map((type) => {
-        const ofType = budgetMonth.categories.filter((category) => category.type === type);
-        const total = ofType.reduce((sum, category) => sum + category.plannedCents, 0);
+        const { lines, plannedCents, actualCents, differenceCents } = compared[type];
         return (
           <section key={type} className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-            <header className="flex items-center justify-between gap-4">
+            <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h2 className="text-lg font-semibold">{categoryTypeHeadings[type]}</h2>
-              <span className="font-semibold tabular-nums">{formatCents(total)}</span>
+              <dl className="flex flex-wrap gap-x-4 text-sm tabular-nums">
+                <div className="flex gap-1">
+                  <dt className="text-muted-foreground">Planned</dt>
+                  <dd className="font-semibold">{formatCents(plannedCents)}</dd>
+                </div>
+                <div className="flex gap-1">
+                  <dt className="text-muted-foreground">Actual</dt>
+                  <dd className="font-semibold">{formatCents(actualCents)}</dd>
+                </div>
+                <div className="flex gap-1">
+                  <dt className="sr-only">Difference</dt>
+                  <dd className={differenceTone(type, differenceCents)}>{differenceText(type, differenceCents)}</dd>
+                </div>
+              </dl>
             </header>
-            {ofType.length === 0 ? (
+            {lines.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nothing planned for {type} this month.</p>
             ) : (
               <ul className="flex flex-col divide-y">
-                {ofType.map((category) => (
-                  <PlannedRow key={category.id} month={budgetMonth.month} category={category} />
+                {lines.map((line) => (
+                  <ComparedRow key={line.id} month={budgetMonth.month} line={line} />
                 ))}
               </ul>
             )}
@@ -167,10 +214,14 @@ function plannedRoute() {
   return getApiClient().api.v1["budget-months"][":month"].categories[":categoryId"];
 }
 
-function PlannedRow({ month, category }: { month: string; category: PlannedCategory }) {
+/**
+ * A Category's planned amount (editable) against its actual. One with Transactions but no plan this
+ * month can be added to the plan.
+ */
+function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
   const { run, error, setError, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
-  const param = { month, categoryId: category.id };
+  const param = { month, categoryId: line.id };
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -187,12 +238,12 @@ function PlannedRow({ month, category }: { month: string; category: PlannedCateg
     <li className="flex flex-col gap-2 py-3">
       {editing ? (
         <form onSubmit={onSave} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-          <span className="flex-1 font-medium">{category.name}</span>
+          <span className="flex-1 font-medium">{line.name}</span>
           <Input
             name="amount"
-            aria-label={`Planned for ${category.name}`}
+            aria-label={`Planned for ${line.name}`}
             inputMode="decimal"
-            defaultValue={textFromCents(category.plannedCents)}
+            defaultValue={textFromCents(line.plannedCents)}
             className="sm:w-36"
             autoFocus
           />
@@ -204,22 +255,49 @@ function PlannedRow({ month, category }: { month: string; category: PlannedCateg
           </Button>
         </form>
       ) : (
-        <div className="flex items-center justify-between gap-4">
-          <span className="font-medium">{category.name}</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex flex-col">
+            <span className="font-medium">{line.name}</span>
+            <span className={cn("text-sm", differenceTone(line.type, line.differenceCents))}>
+              {line.planned ? differenceText(line.type, line.differenceCents) : "Not in this month’s plan"}
+            </span>
+          </div>
           <div className="flex items-center gap-3">
-            <span className="tabular-nums">{formatCents(category.plannedCents)}</span>
+            <dl className="flex gap-4 text-sm tabular-nums">
+              <div className="flex flex-col items-end">
+                <dt className="text-muted-foreground">Planned</dt>
+                <dd>{formatCents(line.plannedCents)}</dd>
+              </div>
+              <div className="flex flex-col items-end">
+                <dt className="text-muted-foreground">Actual</dt>
+                <dd>{formatCents(line.actualCents)}</dd>
+              </div>
+            </dl>
             <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                Edit
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={pending}
-                onClick={() => void run(() => plannedRoute().$delete({ param }))}
-              >
-                Remove
-              </Button>
+              {line.planned ? (
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => void run(() => plannedRoute().$delete({ param }))}
+                  >
+                    Remove
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => void run(() => plannedRoute().$put({ param, json: { plannedCents: 0 } }))}
+                >
+                  Add to this month
+                </Button>
+              )}
             </div>
           </div>
         </div>

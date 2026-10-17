@@ -84,3 +84,39 @@ test("adds a collection with an account, renames the account, then deletes both"
   await collection.getByRole("button", { name: "Delete" }).click();
   await expect(collection).toHaveCount(0);
 });
+
+test("records, edits, finds and deletes a transaction", async ({ page }) => {
+  await page.goto("/finance/transactions");
+  const form = page.getByRole("form", { name: "Record a transaction" });
+  await form.getByLabel("Amount").fill("12.34");
+  await form.getByLabel("Description").fill("E2E coffee");
+  await form.getByLabel("Category").selectOption({ label: "Dining out" });
+  await form.getByLabel("Account").selectOption({ label: "Wells Fargo Joint" });
+  await form.getByRole("button", { name: "Add" }).click();
+
+  const row = page.getByRole("listitem").filter({ hasText: "E2E coffee" });
+  await expect(row).toContainText("$12.34");
+  await row.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByRole("form", { name: "Edit E2E coffee" });
+  await edit.getByLabel("Amount").fill("15");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText("$15.00");
+
+  await page.getByLabel("Search descriptions").fill("e2e coffee");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(/q=e2e\+coffee/);
+  await expect(page.getByRole("heading", { name: "1 transaction" })).toBeVisible();
+
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("shows a month's planned and actual amounts", async ({ page }) => {
+  await page.goto("/finance/budget");
+  const salary = page.getByRole("listitem").filter({ hasText: "Salary" });
+  await expect(salary).toContainText("Planned");
+  await expect(salary).toContainText("Actual");
+
+  await page.getByRole("link", { name: "View this month’s transactions" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Payroll deposit" })).toBeVisible();
+});

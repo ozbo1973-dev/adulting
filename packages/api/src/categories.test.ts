@@ -108,6 +108,38 @@ describe("/api/v1/categories", () => {
   });
 });
 
+describe("a Category with Transactions", () => {
+  it("can't be deleted until its Transactions are", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const groceries = await addCategory(app, avery, "Groceries", "expense");
+    const personal = (await (await send(app, "POST", "/api/v1/collections", avery, { name: "Personal" })).json()) as Created;
+    const checking = (await (
+      await send(app, "POST", "/api/v1/accounts", avery, { name: "Checking", type: "checking", collectionId: personal.id })
+    ).json()) as Created;
+    const transaction = (await (
+      await send(app, "POST", "/api/v1/transactions", avery, {
+        date: "2026-10-03",
+        amountCents: 8_412,
+        description: "Corner market",
+        categoryId: groceries.id,
+        accountId: checking.id,
+      })
+    ).json()) as Created;
+
+    const refused = await send(app, "DELETE", `/api/v1/categories/${groceries.id}`, avery);
+    await send(app, "DELETE", `/api/v1/transactions/${transaction.id}`, avery);
+    const deleted = await send(app, "DELETE", `/api/v1/categories/${groceries.id}`, avery);
+
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: "category_has_transactions",
+      message: "Delete or recategorize this category's 1 transaction before deleting it.",
+    });
+    expect(deleted.status).toBe(204);
+  });
+});
+
 describe("another user's Categories", () => {
   async function averyAndBlake() {
     const { app, signUp } = await setup();

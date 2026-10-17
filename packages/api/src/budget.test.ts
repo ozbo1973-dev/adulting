@@ -181,6 +181,85 @@ describe("changing Accounts", () => {
   });
 });
 
+describe("Accounts with Transactions", () => {
+  /** A user with a checking Account and a credit card, a checking expense and a card payment from checking. */
+  async function withTransactions() {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const personal = await createCollection(app, avery, "Personal");
+    const checking = await createAccount(app, avery, { name: "Checking", type: "checking", collectionId: personal.id });
+    const card = await createAccount(app, avery, { name: "Citi Card", type: "credit_card", collectionId: personal.id });
+    const savings = await createAccount(app, avery, { name: "Savings", type: "savings", collectionId: personal.id });
+    const groceries = (await (
+      await send(app, "POST", "/api/v1/categories", avery, { name: "Groceries", type: "expense" })
+    ).json()) as Created;
+    const transaction = { date: "2026-10-03", description: "Corner market", categoryId: groceries.id, accountId: checking.id };
+    await send(app, "POST", "/api/v1/transactions", avery, { ...transaction, amountCents: 8_412 });
+    await send(app, "POST", "/api/v1/transactions", avery, { ...transaction, amountCents: 60_000, liabilityAccountId: card.id });
+    return { app, avery, personal, checking, card, savings };
+  }
+
+  it("must stay cash, though they can change between checking, savings and cash", async () => {
+    const { app, avery, personal, checking } = await withTransactions();
+
+    const toSavings = await send(app, "PATCH", `/api/v1/accounts/${checking.id}`, avery, { type: "savings" });
+    const toCard = await send(app, "PATCH", `/api/v1/accounts/${checking.id}`, avery, { type: "credit_card" });
+    const toProperty = await send(app, "PATCH", `/api/v1/accounts/${checking.id}`, avery, { type: "property" });
+
+    expect(toSavings.status).toBe(200);
+    expect(await toSavings.json()).toEqual({ id: checking.id, name: "Checking", type: "savings", collectionId: personal.id });
+    for (const res of [toCard, toProperty]) {
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({
+        error: "account_must_stay_cash",
+        message: "This account has transactions, so it must stay a cash account.",
+      });
+    }
+    expect(await budgetOf(app, avery)).toMatchObject({ collections: [{ accounts: [{ id: checking.id, type: "savings" }, {}, {}] }] });
+  });
+
+  it("must stay a liability while payments are linked to them", async () => {
+    const { app, avery, card } = await withTransactions();
+
+    const toLoan = await send(app, "PATCH", `/api/v1/accounts/${card.id}`, avery, { type: "loan" });
+    const toChecking = await send(app, "PATCH", `/api/v1/accounts/${card.id}`, avery, { type: "checking" });
+
+    expect(toLoan.status).toBe(200);
+    expect(toChecking.status).toBe(409);
+    expect(await toChecking.json()).toEqual({
+      error: "account_must_stay_liability",
+      message: "Payments are linked to this account, so it must stay a liability.",
+    });
+  });
+
+  it("can change kind once they have none", async () => {
+    const { app, avery, savings } = await withTransactions();
+
+    const res = await send(app, "PATCH", `/api/v1/accounts/${savings.id}`, avery, { type: "investment" });
+
+    expect(res.status).toBe(200);
+  });
+
+  it("can't be deleted until their Transactions are", async () => {
+    const { app, avery, checking, card } = await withTransactions();
+
+    const inAccount = await send(app, "DELETE", `/api/v1/accounts/${checking.id}`, avery);
+    const paid = await send(app, "DELETE", `/api/v1/accounts/${card.id}`, avery);
+
+    expect(inAccount.status).toBe(409);
+    expect(await inAccount.json()).toEqual({
+      error: "account_has_transactions",
+      message: "Delete or move this account's 2 transactions before deleting it.",
+    });
+    expect(paid.status).toBe(409);
+    expect(await paid.json()).toMatchObject({ message: "Delete or move this account's 1 transaction before deleting it." });
+    const transactions = (await (await send(app, "GET", "/api/v1/transactions", avery)).json()) as Created[];
+    for (const { id } of transactions) await send(app, "DELETE", `/api/v1/transactions/${id}`, avery);
+    expect((await send(app, "DELETE", `/api/v1/accounts/${checking.id}`, avery)).status).toBe(204);
+    expect((await send(app, "DELETE", `/api/v1/accounts/${card.id}`, avery)).status).toBe(204);
+  });
+});
+
 describe("another user's Collections and Accounts", () => {
   async function averyAndBlake() {
     const { app, signUp } = await setup();

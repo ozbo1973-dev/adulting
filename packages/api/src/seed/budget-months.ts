@@ -25,11 +25,10 @@ const changes: Record<number, Record<string, number>> = {
 const MONTHS = 3;
 
 /** Income and expense Categories, and the last three Budget Months ending this month, with planned amounts. */
-export const seedBudgetMonths: SeedPart = async ({ db, userId, today }) => {
+export const seedBudgetMonths: SeedPart = async ({ db, userId, thisMonth }) => {
   const ids = new Map<string, string>();
   for (const [name, type] of categories) ids.set(name, (await createCategory(db, userId, { name, type })).id);
 
-  const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   for (let index = 0; index < MONTHS; index++) {
     const month = addMonths(thisMonth, index - (MONTHS - 1));
     await createBudgetMonth(db, userId, { month });
