@@ -166,7 +166,7 @@ export function TransferList({ transfers, collections, today }: Collections & { 
         <header className="flex flex-wrap items-baseline justify-between gap-x-4">
           <h2 className="text-lg font-semibold">{transfers.length === 1 ? "1 transfer" : `${transfers.length} transfers`}</h2>
           <dl className="flex gap-1 text-sm tabular-nums">
-            <dt className="text-muted-foreground">Moved</dt>
+            <dt className="text-muted-foreground">Transferred</dt>
             <dd className="font-semibold">{formatCents(total)}</dd>
           </dl>
         </header>
@@ -223,7 +223,7 @@ function TransferRow({ transfer, collections, today }: Collections & { transfer:
     const collection = collections.find((candidate) => candidate.id === account?.collectionId);
     return collection ? `${account?.name} (${collection.name})` : account?.name;
   };
-  const route = `${describe(transfer.fromAccountId)} → ${describe(transfer.toAccountId)}`;
+  const between = `${describe(transfer.fromAccountId)} → ${describe(transfer.toAccountId)}`;
   const name = transfer.description || "Transfer";
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
@@ -257,7 +257,7 @@ function TransferRow({ transfer, collections, today }: Collections & { transfer:
           <div className="flex flex-col">
             <span className="font-medium">{name}</span>
             <span className="text-sm text-muted-foreground">
-              {formatCalendarDate(transfer.date)} · {route}
+              {formatCalendarDate(transfer.date)} · {between}
             </span>
           </div>
           <div className="flex items-center gap-3">
