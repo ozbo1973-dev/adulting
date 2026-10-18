@@ -33,7 +33,7 @@ import { useApiAction } from "./use-api-action";
 type BudgetParts = { collections: Collection[]; categories: Category[] };
 
 /** Options for each Collection's Accounts that `include` allows, under the Collection's name. */
-function AccountOptions({ collections, include }: { collections: Collection[]; include: (account: Account) => boolean }) {
+export function AccountOptions({ collections, include }: { collections: Collection[]; include: (account: Account) => boolean }) {
   return collections.map((collection) => {
     const accounts = collection.accounts.filter(include);
     if (accounts.length === 0) return null;

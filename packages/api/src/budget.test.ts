@@ -212,7 +212,7 @@ describe("Accounts with Transactions", () => {
       expect(res.status).toBe(409);
       expect(await res.json()).toEqual({
         error: "account_must_stay_cash",
-        message: "This account has transactions, so it must stay a cash account.",
+        message: "This account has transactions or transfers out, so it must stay a cash account.",
       });
     }
     expect(await budgetOf(app, avery)).toMatchObject({ collections: [{ accounts: [{ id: checking.id, type: "savings" }, {}, {}] }] });
@@ -257,6 +257,63 @@ describe("Accounts with Transactions", () => {
     for (const { id } of transactions) await send(app, "DELETE", `/api/v1/transactions/${id}`, avery);
     expect((await send(app, "DELETE", `/api/v1/accounts/${checking.id}`, avery)).status).toBe(204);
     expect((await send(app, "DELETE", `/api/v1/accounts/${card.id}`, avery)).status).toBe(204);
+  });
+});
+
+describe("Accounts with Transfers", () => {
+  /** A user with checking, savings and a brokerage Account, and Transfers from checking to the other two. */
+  async function withTransfers() {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const personal = await createCollection(app, avery, "Personal");
+    const checking = await createAccount(app, avery, { name: "Checking", type: "checking", collectionId: personal.id });
+    const savings = await createAccount(app, avery, { name: "Savings", type: "savings", collectionId: personal.id });
+    const brokerage = await createAccount(app, avery, { name: "Brokerage", type: "investment", collectionId: personal.id });
+    const transfer = { date: "2026-10-02", amountCents: 50_000, fromAccountId: checking.id };
+    await send(app, "POST", "/api/v1/transfers", avery, { ...transfer, toAccountId: savings.id });
+    await send(app, "POST", "/api/v1/transfers", avery, { ...transfer, toAccountId: brokerage.id });
+    return { app, avery, checking, savings, brokerage };
+  }
+
+  it("must stay cash while money is transferred out of them", async () => {
+    const { app, avery, checking } = await withTransfers();
+
+    const toSavings = await send(app, "PATCH", `/api/v1/accounts/${checking.id}`, avery, { type: "savings" });
+    const toInvestment = await send(app, "PATCH", `/api/v1/accounts/${checking.id}`, avery, { type: "investment" });
+
+    expect(toSavings.status).toBe(200);
+    expect(toInvestment.status).toBe(409);
+    expect(await toInvestment.json()).toEqual({
+      error: "account_must_stay_cash",
+      message: "This account has transactions or transfers out, so it must stay a cash account.",
+    });
+  });
+
+  it("can change kind when money is only transferred into them", async () => {
+    const { app, avery, savings } = await withTransfers();
+
+    const res = await send(app, "PATCH", `/api/v1/accounts/${savings.id}`, avery, { type: "retirement" });
+
+    expect(res.status).toBe(200);
+  });
+
+  it("can't be deleted until their Transfers, at either end, are", async () => {
+    const { app, avery, checking, brokerage } = await withTransfers();
+
+    const from = await send(app, "DELETE", `/api/v1/accounts/${checking.id}`, avery);
+    const to = await send(app, "DELETE", `/api/v1/accounts/${brokerage.id}`, avery);
+
+    expect(from.status).toBe(409);
+    expect(await from.json()).toEqual({
+      error: "account_has_transfers",
+      message: "Delete or move this account's 2 transfers before deleting it.",
+    });
+    expect(to.status).toBe(409);
+    expect(await to.json()).toMatchObject({ message: "Delete or move this account's 1 transfer before deleting it." });
+    const transfers = (await (await send(app, "GET", "/api/v1/transfers", avery)).json()) as Created[];
+    for (const { id } of transfers) await send(app, "DELETE", `/api/v1/transfers/${id}`, avery);
+    expect((await send(app, "DELETE", `/api/v1/accounts/${checking.id}`, avery)).status).toBe(204);
+    expect((await send(app, "DELETE", `/api/v1/accounts/${brokerage.id}`, avery)).status).toBe(204);
   });
 });
 

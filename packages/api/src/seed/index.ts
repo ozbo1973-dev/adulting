@@ -5,6 +5,7 @@ import { seedBudgetMonths } from "./budget-months";
 import { resetDemoUser } from "./demo-user";
 import { seedProfile } from "./profile";
 import { seedTransactions } from "./transactions";
+import { seedTransfers } from "./transfers";
 
 export { DEMO_USER } from "./demo-user";
 
@@ -24,7 +25,7 @@ export type SeedPart = (context: SeedContext) => Promise<void>;
  * One part per module, each in its own file, run in order (later parts may rely on earlier ones' data).
  * A part creates its data through the module's own create functions, the ones `/api/v1` uses.
  */
-const parts: SeedPart[] = [seedProfile, seedBudget, seedBalanceSnapshots, seedBudgetMonths, seedTransactions];
+const parts: SeedPart[] = [seedProfile, seedBudget, seedBalanceSnapshots, seedBudgetMonths, seedTransactions, seedTransfers];
 
 /** `secret` is the BETTER_AUTH_SECRET the app runs with. */
 export async function seed({ db, secret, today }: { db: Database; secret: string; today: Date }) {

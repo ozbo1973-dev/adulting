@@ -127,3 +127,41 @@ export const transactionFilterSchema = z.object({
 });
 
 export type TransactionFilter = z.infer<typeof transactionFilterSchema>;
+
+// The contract for /api/v1/transfers.
+
+export const transferCreateSchema = z.strictObject({
+  date: z.iso.date("Enter a date"),
+  /** Whole cents, always positive. */
+  amountCents: z
+    .int("Enter an amount in dollars and cents")
+    .min(1, "Enter an amount more than zero")
+    .max(BALANCE_MAX_CENTS, "Enter a smaller amount"),
+  /** Optional; left out or blank, the Transfer has none. */
+  description: z
+    .string("Enter a description")
+    .trim()
+    .max(TRANSACTION_DESCRIPTION_MAX_LENGTH, `Use at most ${TRANSACTION_DESCRIPTION_MAX_LENGTH} characters`)
+    .optional(),
+  /** The cash Account the money left. */
+  fromAccountId: z.uuid("Choose the account it came from"),
+  /** Any other Account of the user's: the money went here. */
+  toAccountId: z.uuid("Choose the account it went to"),
+});
+
+export type TransferCreate = z.infer<typeof transferCreateSchema>;
+
+/** A partial update: only the fields sent change. */
+export const transferUpdateSchema = transferCreateSchema.partial();
+
+export type TransferUpdate = z.infer<typeof transferUpdateSchema>;
+
+/** Narrows the list of Transfers; every filter given must match. An Account or Collection matches either end. */
+export const transferFilterSchema = z.object({
+  month: monthSchema.optional(),
+  accountId: z.uuid().optional(),
+  collectionId: z.uuid().optional(),
+  q: z.string().trim().max(TRANSACTION_DESCRIPTION_MAX_LENGTH).optional(),
+});
+
+export type TransferFilter = z.infer<typeof transferFilterSchema>;

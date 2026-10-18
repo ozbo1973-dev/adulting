@@ -38,6 +38,9 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         <h1 className="text-2xl font-semibold tracking-tight">Transactions</h1>
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <Link href="/finance/transfers" className="text-sm underline-offset-4 hover:underline">
+            Transfers
+          </Link>
           <Link href="/finance/budget" className="text-sm underline-offset-4 hover:underline">
             Budget
           </Link>

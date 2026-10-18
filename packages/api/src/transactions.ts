@@ -1,8 +1,9 @@
 import { schema, type Database } from "@adulting/database";
-import { accountKind, addMonths, isCashAccount, type ActualLine } from "@adulting/shared";
+import { accountKind, isCashAccount, type ActualLine } from "@adulting/shared";
 import type { TransactionCreate, TransactionFilter, TransactionUpdate } from "@adulting/validation";
 import { and, desc, eq, gte, ilike, inArray, lt, sql, sum } from "drizzle-orm";
 import type { BudgetFailure } from "./budget";
+import { containing, monthRange } from "./list-filters";
 
 /**
  * Income received into, or an expense paid out of, a cash Account, on a calendar date ("YYYY-MM-DD").
@@ -31,16 +32,6 @@ const transactionColumns = {
 
 function ownTransaction(userId: string, id: string) {
   return and(eq(schema.transaction.id, id), eq(schema.transaction.userId, userId));
-}
-
-/** The first and last-plus-one days of `month` ("YYYY-MM"), as calendar dates. */
-function monthRange(month: string) {
-  return { from: `${month}-01`, until: `${addMonths(month, 1)}-01` };
-}
-
-/** `text` as a LIKE pattern matching itself anywhere: its wildcards and escapes are taken literally. */
-function containing(text: string) {
-  return `%${text.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
 }
 
 /** The user's Transactions matching every filter given, newest first and, within a day, last added first. */

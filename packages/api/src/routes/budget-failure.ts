@@ -3,17 +3,16 @@ import type { BudgetFailure } from "../budget";
 
 type Refusal = { status: 400 | 404 | 409; message?: string };
 
-function transactions(count: number) {
-  return count === 1 ? "1 transaction" : `${count} transactions`;
+/** `count` of `noun`, e.g. "1 transaction" or "3 transfers". */
+function counted(count: number, noun: string) {
+  return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 }
 
 /** How each failure is answered; a "not found" carries no message, as if the thing didn't exist. */
 function refusalFor(failure: BudgetFailure): Refusal {
   switch (failure.error) {
-    case "collection_not_empty": {
-      const accounts = failure.accounts === 1 ? "1 account" : `${failure.accounts} accounts`;
-      return { status: 409, message: `Move or delete this collection's ${accounts} before deleting it.` };
-    }
+    case "collection_not_empty":
+      return { status: 409, message: `Move or delete this collection's ${counted(failure.accounts, "account")} before deleting it.` };
     case "snapshot_date_taken":
       return { status: 409, message: "This account already has a balance for that date. Edit that one instead." };
     case "negative_amount_owed":
@@ -27,13 +26,19 @@ function refusalFor(failure: BudgetFailure): Refusal {
     case "payment_not_expense":
       return { status: 400, message: "Only an expense can pay a card or loan. Choose an expense category." };
     case "account_must_stay_cash":
-      return { status: 409, message: "This account has transactions, so it must stay a cash account." };
+      return { status: 409, message: "This account has transactions or transfers out, so it must stay a cash account." };
     case "account_must_stay_liability":
       return { status: 409, message: "Payments are linked to this account, so it must stay a liability." };
     case "account_has_transactions":
-      return { status: 409, message: `Delete or move this account's ${transactions(failure.transactions)} before deleting it.` };
+      return { status: 409, message: `Delete or move this account's ${counted(failure.transactions, "transaction")} before deleting it.` };
     case "category_has_transactions":
-      return { status: 409, message: `Delete or recategorize this category's ${transactions(failure.transactions)} before deleting it.` };
+      return { status: 409, message: `Delete or recategorize this category's ${counted(failure.transactions, "transaction")} before deleting it.` };
+    case "transfer_not_from_cash":
+      return { status: 400, message: "Transfer from a cash account: checking, savings or cash." };
+    case "transfer_to_same_account":
+      return { status: 400, message: "Transfer to a different account than the one it came from." };
+    case "account_has_transfers":
+      return { status: 409, message: `Delete or move this account's ${counted(failure.transfers, "transfer")} before deleting it.` };
     case "not_found":
     case "collection_not_found":
     case "account_not_found":

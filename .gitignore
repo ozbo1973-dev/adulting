@@ -15,3 +15,5 @@ next-env.d.ts
 # Playwright output
 test-results/
 playwright-report/
+# The demo user's saved sign-in
+apps/web/e2e/.auth/
