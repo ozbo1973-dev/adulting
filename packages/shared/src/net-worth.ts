@@ -51,7 +51,7 @@ function firstAfter<T extends DatedBalance>(snapshots: readonly T[], date: strin
  * The Accounts' balances at the end of a period and how they moved since the end of the one before. An
  * Account's balance is its latest snapshot on or before `asOf`, so with no new snapshot in the period the
  * last one carries forward with zero change. One first recorded during the period changes from its first
- * snapshot, as Year Totals measures a year with no earlier balance.
+ * snapshot, as the spec's year totals measure a year with no earlier balance.
  */
 export function netWorth({
   asOf,
@@ -78,12 +78,13 @@ export function netWorth({
       changeCents: latest.amountCents - before.amountCents,
     };
   });
-  const of = (debt: boolean, figure: (line: NetWorthLine) => number | null) =>
-    sum(lines.flatMap((line) => ((accountKind(line.type) === "liability") === debt ? [figure(line) ?? 0] : [])));
-  const assetsCents = of(false, (line) => line.balanceCents);
-  const debtCents = of(true, (line) => line.balanceCents);
-  const assetsChange = of(false, (line) => line.changeCents);
-  const debtChange = of(true, (line) => line.changeCents);
+  /** `figure` summed over the liabilities, or over everything else. */
+  const totalOver = (liabilities: boolean, figure: (line: NetWorthLine) => number | null) =>
+    sum(lines.flatMap((line) => ((accountKind(line.type) === "liability") === liabilities ? [figure(line) ?? 0] : [])));
+  const assetsCents = totalOver(false, (line) => line.balanceCents);
+  const debtCents = totalOver(true, (line) => line.balanceCents);
+  const assetsChange = totalOver(false, (line) => line.changeCents);
+  const debtChange = totalOver(true, (line) => line.changeCents);
   return {
     assetsCents,
     debtCents,

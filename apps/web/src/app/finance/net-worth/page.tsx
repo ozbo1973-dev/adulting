@@ -4,7 +4,7 @@ import { netWorthViewSchema } from "@adulting/validation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CollectionPicker } from "@/components/finance/collection-picker";
-import { NetWorthView } from "@/components/finance/net-worth-view";
+import { NetWorthView, netWorthHref } from "@/components/finance/net-worth-view";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -47,7 +47,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
         calculated from transactions or live prices.
       </p>
       <CollectionPicker
-        href={`/finance/net-worth?month=${view.data.month}`}
+        href={netWorthHref(view.data.month)}
         collectionId={view.data.collectionId}
         collections={budget.collections}
       />

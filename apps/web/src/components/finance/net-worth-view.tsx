@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { withCollection } from "./collection-href";
 
 /** The net worth page for the end of `month`, for the whole Budget or, given `collectionId`, one Collection. */
-function netWorthHref(month: string, collectionId?: string) {
+export function netWorthHref(month: string, collectionId?: string) {
   return withCollection(`/finance/net-worth?month=${month}`, collectionId);
 }
 
