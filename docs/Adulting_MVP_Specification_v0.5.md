@@ -94,7 +94,7 @@ adulting/
   - **Ending balance** = start + income − expenses ± net Transfers.
   - **Monthly savings/change** = income − expenses.
 
-Basis: [ADR 0001 — cash-basis budget with snapshot balances](adr/0001-cash-basis-budget-with-snapshot-balances.md).
+Basis: [ADR 0001 — cash-basis budget with snapshot balances](adr/0001-cash-basis-budget-with-snapshot-balances.md); how the starting balance falls back: [ADR 0003 — starting balance carries forward from the latest snapshot](adr/0003-starting-balance-carries-forward-from-the-latest-snapshot.md).
 
 ### 3. Finance: Transactions and Transfers — MVP
 
