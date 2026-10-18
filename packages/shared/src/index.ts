@@ -9,7 +9,7 @@ export {
   type AccountType,
 } from "./account-types";
 export { balanceAsOf, type DatedBalance } from "./balance-as-of";
-export { addMonths, formatMonth, monthOf } from "./budget-month";
+export { addMonths, formatMonth, lastDayOf, monthOf } from "./budget-month";
 export { calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { CATEGORY_TYPES, type CategoryType } from "./category-types";
 export { centsFromText, formatCents, textFromCents } from "./money";
@@ -20,6 +20,14 @@ export {
   type SummaryTransaction,
   type SummaryTransfer,
 } from "./monthly-summary";
+export {
+  changeLabel,
+  netWorth,
+  type NetWorth,
+  type NetWorthAccount,
+  type NetWorthChange,
+  type NetWorthLine,
+} from "./net-worth";
 export {
   planVsActual,
   type ActualLine,

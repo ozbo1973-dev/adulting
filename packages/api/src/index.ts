@@ -25,6 +25,7 @@ export {
 } from "./connected-accounts";
 export { createEmailSender, type Email, type SendEmail } from "./email";
 export { getMonthlySummary } from "./monthly-summary";
+export { getNetWorth } from "./net-worth";
 export { getPreferences, updatePreferences } from "./preferences";
 export { updateProfile, type Profile } from "./profile";
 export { listTransactions, type Transaction } from "./transactions";

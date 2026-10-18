@@ -1,7 +1,16 @@
 "use client";
 
 import type { AccountWithSnapshots, BalanceSnapshot } from "@adulting/api";
-import { accountKind, balanceAsOf, centsFromText, formatCalendarDate, formatCents, textFromCents } from "@adulting/shared";
+import {
+  accountKind,
+  balanceAsOf,
+  centsFromText,
+  changeLabel,
+  formatCalendarDate,
+  formatCents,
+  textFromCents,
+  type AccountKind,
+} from "@adulting/shared";
 import { balanceSnapshotCreateSchema, balanceSnapshotUpdateSchema } from "@adulting/validation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
@@ -23,7 +32,10 @@ function snapshotFields(form: HTMLFormElement) {
   return { date: data.get("date"), amountCents: centsFromText(String(data.get("amount") ?? "")) };
 }
 
-/** An Account's latest balance and its Balance Snapshot history, newest first, changed in place. */
+/**
+ * An Account's latest balance and its Balance Snapshot history, newest first, each with its change from the
+ * one before, changed in place.
+ */
 export function AccountBalances({ account, today }: { account: AccountWithSnapshots; today: string }) {
   const latest = balanceAsOf(account.snapshots, today);
 
@@ -47,8 +59,14 @@ export function AccountBalances({ account, today }: { account: AccountWithSnapsh
           <p className="text-sm text-muted-foreground">No balances recorded for this account yet.</p>
         ) : (
           <ul className="flex flex-col divide-y">
-            {account.snapshots.map((snapshot) => (
-              <SnapshotRow key={snapshot.id} snapshot={snapshot} label={balanceLabel(account)} />
+            {account.snapshots.map((snapshot, index) => (
+              <SnapshotRow
+                key={snapshot.id}
+                snapshot={snapshot}
+                previous={account.snapshots[index + 1]}
+                kind={accountKind(account.type)}
+                label={balanceLabel(account)}
+              />
             ))}
           </ul>
         )}
@@ -92,7 +110,18 @@ function NewSnapshotForm({ account, today }: { account: AccountWithSnapshots; to
   );
 }
 
-function SnapshotRow({ snapshot, label }: { snapshot: BalanceSnapshot; label: string }) {
+/** One snapshot; `previous`, the one dated before it, if any, gives its change. */
+function SnapshotRow({
+  snapshot,
+  previous,
+  kind,
+  label,
+}: {
+  snapshot: BalanceSnapshot;
+  previous?: BalanceSnapshot;
+  kind: AccountKind;
+  label: string;
+}) {
   const { run, error, setError, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: snapshot.id };
@@ -132,7 +161,14 @@ function SnapshotRow({ snapshot, label }: { snapshot: BalanceSnapshot; label: st
         <div className="flex items-center justify-between gap-4">
           <span className="text-sm text-muted-foreground">{formatCalendarDate(snapshot.date)}</span>
           <div className="flex items-center gap-3">
-            <span className="font-medium tabular-nums">{formatCents(snapshot.amountCents)}</span>
+            <div className="flex flex-col items-end">
+              <span className="font-medium tabular-nums">{formatCents(snapshot.amountCents)}</span>
+              {previous && (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {changeLabel(kind, snapshot.amountCents - previous.amountCents)}
+                </span>
+              )}
+            </div>
             <div className="flex gap-1">
               <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
                 Edit
