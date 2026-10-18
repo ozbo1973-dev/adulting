@@ -14,6 +14,13 @@ export { calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { CATEGORY_TYPES, type CategoryType } from "./category-types";
 export { centsFromText, formatCents, textFromCents } from "./money";
 export {
+  monthlySummary,
+  type MonthlySummary,
+  type SummaryAccount,
+  type SummaryTransaction,
+  type SummaryTransfer,
+} from "./monthly-summary";
+export {
   planVsActual,
   type ActualLine,
   type ComparedLine,

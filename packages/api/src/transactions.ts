@@ -1,6 +1,6 @@
 import { schema, type Database } from "@adulting/database";
 import { accountKind, isCashAccount, type ActualLine } from "@adulting/shared";
-import type { TransactionCreate, TransactionFilter, TransactionUpdate } from "@adulting/validation";
+import type { BudgetMonthView, TransactionCreate, TransactionFilter, TransactionUpdate } from "@adulting/validation";
 import { and, desc, eq, gte, ilike, inArray, lt, sql, sum } from "drizzle-orm";
 import type { BudgetFailure } from "./budget";
 import { containing, monthRange } from "./list-filters";
@@ -51,21 +51,31 @@ export function listTransactions(db: Database, userId: string, filter: Transacti
         // A Transaction's Collection is its Account's.
         collectionId === undefined
           ? undefined
-          : inArray(
-              schema.transaction.accountId,
-              db
-                .select({ id: schema.account.id })
-                .from(schema.account)
-                .where(and(eq(schema.account.collectionId, collectionId), eq(schema.account.userId, userId))),
-            ),
+          : inArray(schema.transaction.accountId, collectionAccountIds(db, userId, collectionId)),
         q ? ilike(schema.transaction.description, containing(q)) : undefined,
       ),
     )
     .orderBy(desc(schema.transaction.date), desc(schema.transaction.seq));
 }
 
-/** What each Category's Transactions in `month` add up to, in cents; Categories with none are left out. */
-export function actualsForMonth(db: Database, userId: string, month: string): Promise<ActualLine[]> {
+/** The ids of the user's Accounts in one of their Collections, as a subquery. */
+function collectionAccountIds(db: Database, userId: string, collectionId: string) {
+  return db
+    .select({ id: schema.account.id })
+    .from(schema.account)
+    .where(and(eq(schema.account.collectionId, collectionId), eq(schema.account.userId, userId)));
+}
+
+/**
+ * What each Category's Transactions in `month` add up to, in cents; Categories with none are left out.
+ * Given a `collectionId`, only that Collection's Transactions count.
+ */
+export function actualsForMonth(
+  db: Database,
+  userId: string,
+  month: string,
+  { collectionId }: BudgetMonthView = {},
+): Promise<ActualLine[]> {
   const { from, until } = monthRange(month);
   return db
     .select({ categoryId: schema.transaction.categoryId, actualCents: sum(schema.transaction.amountCents).mapWith(Number) })
@@ -75,6 +85,9 @@ export function actualsForMonth(db: Database, userId: string, month: string): Pr
         eq(schema.transaction.userId, userId),
         gte(schema.transaction.date, from),
         lt(schema.transaction.date, until),
+        collectionId === undefined
+          ? undefined
+          : inArray(schema.transaction.accountId, collectionAccountIds(db, userId, collectionId)),
       ),
     )
     .groupBy(schema.transaction.categoryId);

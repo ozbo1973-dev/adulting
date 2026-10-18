@@ -146,3 +146,45 @@ test("shows a month's planned and actual amounts", async ({ page }) => {
   await page.getByRole("link", { name: "View this month’s transactions" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Payroll deposit" })).toBeVisible();
 });
+
+test("summarizes a month for the whole budget or one collection, prompting for a missing snapshot", async ({ page }) => {
+  await page.goto("/finance/budget");
+  const summary = page.getByRole("region", { name: "Summary" });
+  await expect(summary).toContainText("Starting balance");
+  await expect(summary).toContainText("Ending balance");
+
+  await expect(async () => {
+    await page.getByLabel("Collection").selectOption({ label: "Rental property" });
+    await expect(page).toHaveURL(/collectionId=/, { timeout: 1_000 });
+  }).toPass();
+  await expect(summary).toContainText("Transfers in");
+  await expect(summary).toContainText("Net transfers");
+  await expect(page.getByRole("link", { name: "View this month’s transactions" })).toHaveAttribute("href", /collectionId=/);
+
+  // A Collection whose only cash Account has no snapshot yet.
+  await page.goto("/finance/accounts");
+  await page.getByLabel("New collection").fill("E2E summary");
+  await page.getByRole("button", { name: "Add collection" }).click();
+  const collection = page.locator("section").filter({ has: page.getByRole("heading", { name: "E2E summary" }) });
+  await collection.getByLabel("Add an account").fill("E2E Checking");
+  await collection.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(collection.getByRole("listitem").filter({ hasText: "E2E Checking" })).toBeVisible();
+
+  await page.goto("/finance/budget");
+  // Picking before the page hydrates changes nothing, so pick until the page follows.
+  await expect(async () => {
+    await page.getByLabel("Collection").selectOption({ label: "E2E summary" });
+    await expect(page).toHaveURL(/collectionId=/, { timeout: 1_000 });
+  }).toPass();
+  await expect(page.getByRole("region", { name: "Summary" })).toContainText("Add a balance snapshot");
+  await page.getByRole("link", { name: "Add a snapshot for E2E Checking" }).click();
+  // `pnpm dev` compiles the account page on its first visit, which can outlast the default wait.
+  await expect(page.getByRole("heading", { name: "E2E Checking" })).toBeVisible({ timeout: 20_000 });
+
+  await page.goto("/finance/accounts");
+  const account = collection.getByRole("listitem").filter({ hasText: "E2E Checking" });
+  await account.getByRole("button", { name: "Delete" }).click();
+  await expect(account).toHaveCount(0);
+  await collection.getByRole("button", { name: "Delete" }).click();
+  await expect(collection).toHaveCount(0);
+});

@@ -1,6 +1,6 @@
 import { schema, type Database } from "@adulting/database";
 import type { ActualLine } from "@adulting/shared";
-import type { BudgetMonthCreate, PlannedAmount } from "@adulting/validation";
+import type { BudgetMonthCreate, BudgetMonthView, PlannedAmount } from "@adulting/validation";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { budgetIdFor, isFailure, unlessTaken, type BudgetFailure } from "./budget";
 import { categoryColumns, type Category } from "./categories";
@@ -11,8 +11,8 @@ export type PlannedCategory = Category & { plannedCents: number };
 
 /**
  * A Budget Month ("YYYY-MM") and its own plan: its Categories, oldest first, with their planned amounts.
- * Its actuals are what each Category's Transactions dated in the month add up to, planned or not; compare
- * them with `planVsActual` from @adulting/shared.
+ * Its actuals are what each Category's Transactions dated in the month add up to, planned or not, in the
+ * whole Budget or the Collection viewed; compare them with `planVsActual` from @adulting/shared.
  */
 export type BudgetMonth = { id: string; month: string; categories: PlannedCategory[]; actuals: ActualLine[] };
 
@@ -44,16 +44,22 @@ function plannedCategories(db: Database, budgetMonthId: string, categoryId?: str
     .orderBy(asc(schema.category.seq));
 }
 
-/** A month with its plan and actuals. */
-async function withPlan(db: Database, userId: string, row: BudgetMonthSummary): Promise<BudgetMonth> {
+/** A month with its plan, and its actuals in `view`. */
+async function withPlan(
+  db: Database,
+  userId: string,
+  row: BudgetMonthSummary,
+  view: BudgetMonthView = {},
+): Promise<BudgetMonth> {
   return {
     ...row,
     categories: await plannedCategories(db, row.id),
-    actuals: await actualsForMonth(db, userId, row.month),
+    actuals: await actualsForMonth(db, userId, row.month, view),
   };
 }
 
-async function findMonth(db: Database, userId: string, month: string) {
+/** One of the user's Budget Months, without its plan, or undefined if they haven't started it. */
+export async function findMonth(db: Database, userId: string, month: string) {
   const [row] = await db.select(monthColumns).from(schema.budgetMonth).where(ownMonth(userId, month));
   return row;
 }
@@ -67,11 +73,19 @@ export function listBudgetMonths(db: Database, userId: string): Promise<BudgetMo
     .orderBy(asc(schema.budgetMonth.month));
 }
 
-/** One of the user's Budget Months with its plan, or undefined if they haven't started that month. */
-export async function getBudgetMonth(db: Database, userId: string, month: string): Promise<BudgetMonth | undefined> {
+/**
+ * One of the user's Budget Months with its plan, or undefined if they haven't started that month. Its
+ * actuals are the whole Budget's, or only one Collection's if `view` names it.
+ */
+export async function getBudgetMonth(
+  db: Database,
+  userId: string,
+  month: string,
+  view: BudgetMonthView = {},
+): Promise<BudgetMonth | undefined> {
   const row = await findMonth(db, userId, month);
   if (!row) return undefined;
-  return withPlan(db, userId, row);
+  return withPlan(db, userId, row, view);
 }
 
 /**
