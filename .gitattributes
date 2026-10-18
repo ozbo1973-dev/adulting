@@ -1,0 +1,2 @@
+# Check out every text file with LF endings, as CI does, whatever core.autocrlf says.
+* text=auto eol=lf

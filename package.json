@@ -9,7 +9,7 @@
     "dev": "pnpm --filter @adulting/web dev",
     "build": "pnpm --filter @adulting/web build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "pnpm --filter @adulting/web test:e2e",
