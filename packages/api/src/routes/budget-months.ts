@@ -1,5 +1,6 @@
-import { budgetMonthCreateSchema, monthSchema, plannedAmountSchema } from "@adulting/validation";
+import { budgetMonthCreateSchema, budgetMonthViewSchema, monthSchema, plannedAmountSchema } from "@adulting/validation";
 import { Hono } from "hono";
+import { validator } from "hono/validator";
 import { z } from "zod";
 import type { AppDeps } from "../app";
 import { isFailure } from "../budget";
@@ -7,9 +8,19 @@ import { createBudgetMonth, getBudgetMonth, listBudgetMonths, planCategory, unpl
 import { routeParams } from "../id-param";
 import { jsonBody } from "../json-body";
 import type { SessionEnv } from "../middleware/require-session";
+import { getMonthlySummary } from "../monthly-summary";
 import { failureResponse } from "./budget-failure";
 
 const monthParamSchema = z.object({ month: monthSchema });
+
+/** Which of the Budget's Collections to view, from the query string; a malformed one is a 400 with Zod's issues. */
+function viewQuery() {
+  return validator("query", (value, c) => {
+    const result = budgetMonthViewSchema.safeParse(value);
+    if (!result.success) return c.json({ error: "invalid_query", issues: result.error.issues } as const, 400);
+    return result.data;
+  });
+}
 
 const plannedCategoryParamSchema = z.object({ month: monthSchema, categoryId: z.uuid() });
 
@@ -24,10 +35,15 @@ export function budgetMonthsRoutes({ getDb }: AppDeps) {
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 201);
     })
-    .get("/:month", routeParams(monthParamSchema), async (c) => {
-      const month = await getBudgetMonth(getDb(), c.get("user").id, c.req.valid("param").month);
+    .get("/:month", routeParams(monthParamSchema), viewQuery(), async (c) => {
+      const month = await getBudgetMonth(getDb(), c.get("user").id, c.req.valid("param").month, c.req.valid("query"));
       if (!month) return c.json({ error: "not_found" } as const, 404);
       return c.json(month, 200);
+    })
+    .get("/:month/summary", routeParams(monthParamSchema), viewQuery(), async (c) => {
+      const result = await getMonthlySummary(getDb(), c.get("user").id, c.req.valid("param").month, c.req.valid("query"));
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.json(result, 200);
     })
     .put("/:month/categories/:categoryId", routeParams(plannedCategoryParamSchema), jsonBody(plannedAmountSchema), async (c) => {
       const { month, categoryId } = c.req.valid("param");

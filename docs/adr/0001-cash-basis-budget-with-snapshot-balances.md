@@ -10,5 +10,5 @@ Adulting's budget counts money when it leaves or enters a cash account (checking
 ## Consequences
 
 - Transactions require a cash-type account; liability and investment accounts only receive snapshots.
-- A budget month's starting balance is derived from cash-account snapshots, falling back to the prior month's computed ending balance.
+- A budget month's starting balance is derived from cash-account snapshots, falling back to the prior month's computed ending balance (see ADR 0003).
 - Moving to accrual or derived balances later means migrating existing user data, which is why this is recorded.

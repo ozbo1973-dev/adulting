@@ -24,10 +24,11 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { categoryTypeHeadings } from "./category-list";
+import { budgetMonthHref } from "./month-summary";
 import { useApiAction } from "./use-api-action";
 
-/** Starts the Budget Month `month` (a copy of the latest one), then shows it. */
-function useStartMonth() {
+/** Starts the Budget Month `month` (a copy of the latest one), then shows it, in the Collection viewed if any. */
+function useStartMonth(collectionId?: string) {
   const router = useRouter();
   const action = useApiAction();
 
@@ -38,7 +39,7 @@ function useStartMonth() {
       return;
     }
     if (await action.run(() => getApiClient().api.v1["budget-months"].$post({ json: parsed.data }))) {
-      router.push(`/finance/budget/${parsed.data.month}`);
+      router.push(budgetMonthHref(parsed.data.month, collectionId));
     }
   }
 
@@ -91,12 +92,15 @@ export function BudgetMonthPlan({
   budgetMonth,
   months,
   categories,
+  collectionId,
 }: {
   budgetMonth: BudgetMonth;
   /** Every started month, "YYYY-MM", oldest first. */
   months: string[];
   /** Every Category in the Budget, planned this month or not. */
   categories: Category[];
+  /** The Collection whose actuals are shown; the whole Budget's without one. Kept as the month changes. */
+  collectionId?: string;
 }) {
   const compared = planVsActual({ categories, plan: budgetMonth.categories, actuals: budgetMonth.actuals });
   const shown = new Set(CATEGORY_TYPES.flatMap((type) => compared[type].lines.map((line) => line.id)));
@@ -104,9 +108,9 @@ export function BudgetMonthPlan({
 
   return (
     <div className="flex flex-col gap-6">
-      <MonthNav month={budgetMonth.month} months={months} />
+      <MonthNav month={budgetMonth.month} months={months} collectionId={collectionId} />
       <Link
-        href={`/finance/transactions?month=${budgetMonth.month}`}
+        href={`/finance/transactions?month=${budgetMonth.month}${collectionId ? `&collectionId=${collectionId}` : ""}`}
         className="text-sm underline-offset-4 hover:underline"
       >
         View this month&rsquo;s transactions
@@ -165,9 +169,9 @@ export function BudgetMonthPlan({
   );
 }
 
-function MonthNav({ month, months }: { month: string; months: string[] }) {
+function MonthNav({ month, months, collectionId }: { month: string; months: string[]; collectionId?: string }) {
   const router = useRouter();
-  const { start, error, pending } = useStartMonth();
+  const { start, error, pending } = useStartMonth(collectionId);
   const index = months.indexOf(month);
   const previous = months[index - 1];
   const next = months[index + 1];
@@ -178,14 +182,14 @@ function MonthNav({ month, months }: { month: string; months: string[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {previous ? (
-            <Link href={`/finance/budget/${previous}`} className="text-sm underline-offset-4 hover:underline">
+            <Link href={budgetMonthHref(previous, collectionId)} className="text-sm underline-offset-4 hover:underline">
               &larr; {formatMonth(previous)}
             </Link>
           ) : null}
           <NativeSelect
             aria-label="Month"
             value={month}
-            onChange={(event) => router.push(`/finance/budget/${event.target.value}`)}
+            onChange={(event) => router.push(budgetMonthHref(event.target.value, collectionId))}
             className="w-44"
           >
             {months.map((option) => (
@@ -195,7 +199,7 @@ function MonthNav({ month, months }: { month: string; months: string[] }) {
             ))}
           </NativeSelect>
           {next ? (
-            <Link href={`/finance/budget/${next}`} className="text-sm underline-offset-4 hover:underline">
+            <Link href={budgetMonthHref(next, collectionId)} className="text-sm underline-offset-4 hover:underline">
               {formatMonth(next)} &rarr;
             </Link>
           ) : null}

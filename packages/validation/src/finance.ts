@@ -77,6 +77,11 @@ export const budgetMonthCreateSchema = z.strictObject({ month: monthSchema });
 
 export type BudgetMonthCreate = z.infer<typeof budgetMonthCreateSchema>;
 
+/** Narrows a Budget Month's actuals and summary to one Collection's Accounts; without it, the whole Budget's. */
+export const budgetMonthViewSchema = z.object({ collectionId: z.uuid().optional() });
+
+export type BudgetMonthView = z.infer<typeof budgetMonthViewSchema>;
+
 /** A Category's planned amount in one Budget Month, in whole cents. */
 export const plannedAmountSchema = z.strictObject({
   plannedCents: z

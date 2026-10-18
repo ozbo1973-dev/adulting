@@ -1,20 +1,36 @@
-import { getBudgetMonth, listBudgetMonths, listCategories } from "@adulting/api";
+import { getBudget, getBudgetMonth, getMonthlySummary, isFailure, listBudgetMonths, listCategories } from "@adulting/api";
 import { formatMonth } from "@adulting/shared";
-import { monthSchema } from "@adulting/validation";
+import { budgetMonthViewSchema, monthSchema } from "@adulting/validation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BudgetMonthPlan } from "@/components/finance/budget-month-plan";
+import { CollectionPicker, MonthSummary } from "@/components/finance/month-summary";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
-export default async function BudgetMonthPage({ params }: { params: Promise<{ month: string }> }) {
+type SearchParams = { [key: string]: string | string[] | undefined };
+
+/** A month for the whole Budget, or with `?collectionId=` for one of the user's Collections. */
+export default async function BudgetMonthPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ month: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
   const { user } = await requireSession();
   const month = monthSchema.safeParse((await params).month);
-  if (!month.success) notFound();
+  const view = budgetMonthViewSchema.safeParse({ collectionId: (await searchParams).collectionId || undefined });
+  if (!month.success || !view.success) notFound();
   const db = getDb();
-  const budgetMonth = await getBudgetMonth(db, user.id, month.data);
+  const budget = await getBudget(db, user.id);
+  const { collectionId } = view.data;
+  if (collectionId !== undefined && !budget.collections.some((collection) => collection.id === collectionId)) notFound();
+  const budgetMonth = await getBudgetMonth(db, user.id, month.data, view.data);
   if (!budgetMonth) notFound();
+  const summary = await getMonthlySummary(db, user.id, month.data, view.data);
+  if (isFailure(summary)) notFound();
   const months = (await listBudgetMonths(db, user.id)).map(({ month }) => month);
   const categories = await listCategories(db, user.id);
 
@@ -39,9 +55,12 @@ export default async function BudgetMonthPage({ params }: { params: Promise<{ mo
         </div>
       </header>
       <p className="text-sm text-muted-foreground">
-        This month&rsquo;s plan is its own: changing it leaves every other month as it is.
+        This month&rsquo;s plan is its own: changing it leaves every other month as it is. Viewing one collection
+        narrows the summary and actual amounts to its accounts; planned amounts are for the whole budget.
       </p>
-      <BudgetMonthPlan budgetMonth={budgetMonth} months={months} categories={categories} />
+      <CollectionPicker month={budgetMonth.month} collectionId={collectionId} collections={budget.collections} />
+      <MonthSummary month={budgetMonth.month} summary={summary} />
+      <BudgetMonthPlan budgetMonth={budgetMonth} months={months} categories={categories} collectionId={collectionId} />
     </main>
   );
 }

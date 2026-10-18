@@ -8,7 +8,7 @@ export {
   type SocialProvider,
 } from "./auth";
 export { getAccount, type AccountWithSnapshots, type BalanceSnapshot } from "./balance-snapshots";
-export { getBudget, type Account, type Budget, type Collection } from "./budget";
+export { getBudget, isFailure, type Account, type Budget, type Collection } from "./budget";
 export {
   getBudgetMonth,
   listBudgetMonths,
@@ -24,6 +24,7 @@ export {
   type SignInMethods,
 } from "./connected-accounts";
 export { createEmailSender, type Email, type SendEmail } from "./email";
+export { getMonthlySummary } from "./monthly-summary";
 export { getPreferences, updatePreferences } from "./preferences";
 export { updateProfile, type Profile } from "./profile";
 export { listTransactions, type Transaction } from "./transactions";
