@@ -188,3 +188,25 @@ test("summarizes a month for the whole budget or one collection, prompting for a
   await collection.getByRole("button", { name: "Delete" }).click();
   await expect(collection).toHaveCount(0);
 });
+
+test("shows assets, debt and net worth, with debt paid down, for the whole budget or one collection", async ({ page }) => {
+  await page.goto("/finance/net-worth");
+  const totals = page.getByRole("region", { name: /Totals on/ });
+  await expect(totals).toContainText("Assets");
+  await expect(totals).toContainText("Estimated net worth");
+  // The seed pays the card down by $482 every month.
+  const debt = page.getByRole("region", { name: "Debt" });
+  await expect(debt.getByRole("listitem").filter({ hasText: "Joint Citi Card" })).toContainText("Paid down $482.00");
+
+  await expect(async () => {
+    await page.getByLabel("Collection").selectOption({ label: "Rental property" });
+    await expect(page).toHaveURL(/collectionId=/, { timeout: 1_000 });
+  }).toPass();
+  const assets = page.getByRole("region", { name: "Assets" });
+  await expect(assets).toContainText("Maple Street Rental");
+  await expect(assets).not.toContainText("Wells Fargo Joint");
+
+  await page.getByRole("navigation", { name: "Month" }).getByRole("link").first().click();
+  await expect(page).toHaveURL(/month=\d{4}-\d{2}.*collectionId=/);
+  await expect(page.getByRole("region", { name: "Assets" })).toContainText("Maple Street Rental");
+});

@@ -11,6 +11,7 @@ import { collectionsRoutes } from "./routes/collections";
 import { connectedAccountsRoutes } from "./routes/connected-accounts";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
+import { netWorthRoutes } from "./routes/net-worth";
 import { preferencesRoutes } from "./routes/preferences";
 import { transactionsRoutes } from "./routes/transactions";
 import { transfersRoutes } from "./routes/transfers";
@@ -37,7 +38,8 @@ export function createApp(deps: AppDeps) {
     .route("/categories", categoriesRoutes(deps))
     .route("/budget-months", budgetMonthsRoutes(deps))
     .route("/transactions", transactionsRoutes(deps))
-    .route("/transfers", transfersRoutes(deps));
+    .route("/transfers", transfersRoutes(deps))
+    .route("/net-worth", netWorthRoutes(deps));
 
   return new Hono()
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))

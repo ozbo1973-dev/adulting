@@ -82,6 +82,13 @@ export const budgetMonthViewSchema = z.object({ collectionId: z.uuid().optional(
 
 export type BudgetMonthView = z.infer<typeof budgetMonthViewSchema>;
 
+// The contract for /api/v1/net-worth.
+
+/** Net worth at the end of `month`, for the whole Budget or one Collection's Accounts. */
+export const netWorthViewSchema = z.object({ month: monthSchema, collectionId: z.uuid().optional() });
+
+export type NetWorthView = z.infer<typeof netWorthViewSchema>;
+
 /** A Category's planned amount in one Budget Month, in whole cents. */
 export const plannedAmountSchema = z.strictObject({
   plannedCents: z

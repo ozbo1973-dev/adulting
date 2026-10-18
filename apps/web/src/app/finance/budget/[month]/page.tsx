@@ -4,7 +4,8 @@ import { budgetMonthViewSchema, monthSchema } from "@adulting/validation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BudgetMonthPlan } from "@/components/finance/budget-month-plan";
-import { CollectionPicker, MonthSummary } from "@/components/finance/month-summary";
+import { CollectionPicker } from "@/components/finance/collection-picker";
+import { MonthSummary } from "@/components/finance/month-summary";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -58,7 +59,7 @@ export default async function BudgetMonthPage({
         This month&rsquo;s plan is its own: changing it leaves every other month as it is. Viewing one collection
         narrows the summary and actual amounts to its accounts; planned amounts are for the whole budget.
       </p>
-      <CollectionPicker month={budgetMonth.month} collectionId={collectionId} collections={budget.collections} />
+      <CollectionPicker href={`/finance/budget/${budgetMonth.month}`} collectionId={collectionId} collections={budget.collections} />
       <MonthSummary month={budgetMonth.month} summary={summary} />
       <BudgetMonthPlan budgetMonth={budgetMonth} months={months} categories={categories} collectionId={collectionId} />
     </main>

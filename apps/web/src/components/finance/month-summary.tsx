@@ -1,44 +1,13 @@
 "use client";
 
-import type { Collection } from "@adulting/api";
 import { formatCalendarDate, formatCents, type MonthlySummary } from "@adulting/shared";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
+import { withCollection } from "./collection-href";
 
 /** A Budget Month's page, for the whole Budget or, given `collectionId`, one Collection. */
 export function budgetMonthHref(month: string, collectionId?: string) {
-  return collectionId ? `/finance/budget/${month}?collectionId=${collectionId}` : `/finance/budget/${month}`;
-}
-
-/** Chooses whether the month shows the whole Budget or one Collection. */
-export function CollectionPicker({
-  month,
-  collectionId,
-  collections,
-}: {
-  month: string;
-  collectionId?: string;
-  collections: Collection[];
-}) {
-  const router = useRouter();
-
-  return (
-    <NativeSelect
-      aria-label="Collection"
-      value={collectionId ?? ""}
-      onChange={(event) => router.push(budgetMonthHref(month, event.target.value || undefined))}
-      className="w-48"
-    >
-      <option value="">All collections</option>
-      {collections.map((collection) => (
-        <option key={collection.id} value={collection.id}>
-          {collection.name}
-        </option>
-      ))}
-    </NativeSelect>
-  );
+  return withCollection(`/finance/budget/${month}`, collectionId);
 }
 
 /** An amount that may not be known yet: without a starting balance there is no ending balance either. */
