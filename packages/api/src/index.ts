@@ -24,6 +24,7 @@ export {
   type SignInMethods,
 } from "./connected-accounts";
 export { createEmailSender, type Email, type SendEmail } from "./email";
+export { getInvestments } from "./investments";
 export { getMonthlySummary } from "./monthly-summary";
 export { getNetWorth } from "./net-worth";
 export { getPreferences, updatePreferences } from "./preferences";

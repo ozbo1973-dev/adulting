@@ -31,6 +31,9 @@ export default async function Dashboard() {
           <Link href="/finance/net-worth" className="text-sm underline-offset-4 hover:underline">
             Net worth
           </Link>
+          <Link href="/finance/investments" className="text-sm underline-offset-4 hover:underline">
+            Retirement and investments
+          </Link>
           <Link href="/settings" className="text-sm underline-offset-4 hover:underline">
             Settings
           </Link>

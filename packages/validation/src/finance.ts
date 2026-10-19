@@ -89,6 +89,13 @@ export const netWorthViewSchema = z.object({ month: monthSchema, collectionId: z
 
 export type NetWorthView = z.infer<typeof netWorthViewSchema>;
 
+// The contract for /api/v1/investments.
+
+/** Investment, Retirement and Insurance Accounts' balances on `date`. */
+export const investmentsViewSchema = z.object({ date: z.iso.date("Enter a date") });
+
+export type InvestmentsView = z.infer<typeof investmentsViewSchema>;
+
 /** A Category's planned amount in one Budget Month, in whole cents. */
 export const plannedAmountSchema = z.strictObject({
   plannedCents: z
