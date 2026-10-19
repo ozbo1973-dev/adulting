@@ -13,3 +13,7 @@ The five default triage labels, plus `parent-spec` to mark the spec issue that t
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Finance views
+
+Adding or changing a finance page or view: see `docs/agents/finance-view.md` for the files to copy and the gotchas.

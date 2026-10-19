@@ -1,0 +1,23 @@
+# Adding a finance view
+
+A finance view (Net worth, Investments, Monthly Summary, Year Totals) runs through every package. Copy Net worth: read its files below, in this order, rather than surveying the other views.
+
+| Layer | Net worth's file | Wire it up in |
+| --- | --- | --- |
+| Calculation, pure | `packages/shared/src/net-worth.ts` (+ `.test.ts`) | `packages/shared/src/index.ts` |
+| Query contract | `netWorthViewSchema` in `packages/validation/src/finance.ts` | `packages/validation/src/index.ts` |
+| Loader | `packages/api/src/net-worth.ts` (+ `.test.ts`, through the Hono app) | `packages/api/src/index.ts` |
+| Route | `packages/api/src/routes/net-worth.ts` | `.route(...)` in `packages/api/src/app.ts` |
+| Page, server | `apps/web/src/app/finance/net-worth/page.tsx` | a link in `apps/web/src/app/page.tsx` |
+| View, server | `apps/web/src/components/finance/net-worth-view.tsx` | |
+| Flow | a `test(...)` in `apps/web/e2e/finance.spec.ts` | |
+
+The page calls the loader directly (`getNetWorth(getDb(), user.id, view)`); only client components go through `getApiClient()`.
+
+## Gotchas
+
+- **Server components can't call helpers exported from a `"use client"` module.** Typecheck and lint pass; the page fails at render. Shared formatting helpers live in plain modules such as `apps/web/src/components/finance/category-figures.ts`.
+- **Some tests pin exact shapes with `toEqual`** (`net-worth.test.ts` in shared and API, `profile.test.ts`, `seed/seed.test.ts`). A field added to `NetWorthLine` or to preferences fails them by design: add the field to their expectations.
+- **A preference** is a key in `preferenceSchemas` (`packages/validation/src/profile.ts`) plus a nullable column on `user_preferences` and a migration (`pnpm db:generate`); `getPreferences` reads every key, and typecheck fails until the column exists.
+- **e2e clicks on client controls can land before hydration.** Wrap the click and its first assertion in `expect(async () => { ... }).toPass()`, as the existing flows do. The global setup reseeds the demo user each run, so state a flow saves (a dismissed prompt) starts fresh.
+- **The seed is relative to today**, so flows assert patterns (`/\d{4}/`), not year-specific figures.
