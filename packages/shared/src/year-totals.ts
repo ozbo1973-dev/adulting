@@ -85,7 +85,7 @@ export function yearTotals({
   categories: readonly { id: string; name: string; type: CategoryType }[];
   /** Each planned amount in each of the year's Budget Months. */
   plans: readonly { categoryId: string; plannedCents: number }[];
-  /** What each Category's Transactions dated in the year add up to. */
+  /** What each Category's Transactions dated in the months the year's Budget Months cover add up to. */
   actuals: readonly ActualLine[];
   /** The Accounts in view, with their Balance Snapshots in any order. */
   accounts: readonly NetWorthAccount[];

@@ -4,7 +4,7 @@ import { yearTotalsViewSchema } from "@adulting/validation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaselinePrompt } from "@/components/finance/baseline-prompt";
-import { YearTotalsView } from "@/components/finance/year-totals-view";
+import { YearTotalsView, type YearOption } from "@/components/finance/year-totals-view";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -19,7 +19,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
   const { timeZone, baselinePromptDismissed } = await getPreferences(db, user.id);
   const months = (await listBudgetMonths(db, user.id)).map(({ month }) => month);
   // Months come oldest first, so their years do too.
-  const years = [...new Set(months.map((month) => month.slice(0, 4)))].map((each) => ({
+  const years = [...new Set(months.map((month) => month.slice(0, 4)))].map((each): YearOption => ({
     year: each,
     label: yearLabel(each, months.filter((month) => month.startsWith(`${each}-`))),
   }));
@@ -58,7 +58,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
           </Link>
         </div>
       </header>
-      {baselinePromptDismissed !== true && <BaselinePrompt />}
+      {fallback !== undefined && baselinePromptDismissed !== true && <BaselinePrompt />}
       {content}
     </main>
   );

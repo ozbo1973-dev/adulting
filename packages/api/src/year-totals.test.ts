@@ -135,6 +135,21 @@ describe("year totals", () => {
     });
   });
 
+  it("counts only Transactions in the months the year's Budget Months cover, as a partial year has no figures before it", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, checking, salary } = await withBudget("Avery", "avery@example.com", context, ["2026-10", "2026-12"]);
+    // Before the first Budget Month.
+    await transaction(app, cookie, checking.id, salary.id, "2026-09-30", 999_999);
+    // Between Budget Months, so covered.
+    await transaction(app, cookie, checking.id, salary.id, "2026-11-15", 500_000);
+    await transaction(app, cookie, checking.id, salary.id, "2026-12-31", 100_000);
+
+    const { body } = await yearTotalsOf(app, cookie, "?year=2026");
+
+    expect(body).toMatchObject({ label: "2026 (Oct–Dec)", cashFlow: { incomeCents: 600_000 } });
+  });
+
   it("is not found for a year without Budget Months", async () => {
     const context = await setup();
     const { cookie } = await withBudget("Avery", "avery@example.com", context, ["2026-10"]);

@@ -4,6 +4,7 @@ import {
   accountTypeLabel,
   formatCalendarDate,
   formatCents,
+  formatMonth,
   type ComparedLine,
   type NetWorthLine,
   type YearTotals,
@@ -12,6 +13,9 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
 import { Change } from "./net-worth-view";
+
+/** A year with Budget Months, "YYYY", and its label (`yearLabel`). */
+export type YearOption = { year: string; label: string };
 
 /** The Year Totals page for `year`, "YYYY". */
 export function yearTotalsHref(year: string) {
@@ -28,7 +32,7 @@ function Figure({ label, value, strong, tone }: { label: string; value: string; 
 }
 
 /** Every year with Budget Months, by its label; the one in view isn't a link. */
-function YearNav({ year, years }: { year: string; years: { year: string; label: string }[] }) {
+function YearNav({ year, years }: { year: string; years: YearOption[] }) {
   return (
     <nav aria-label="Year" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {years.map((each) =>
@@ -106,8 +110,11 @@ function AccountRow({ year, line }: { year: string; line: NetWorthLine }) {
  * expenses, savings, and each Category's actual against its plan summed over the year), and balance
  * movements, from Balance Snapshots (by Account, by type and as net worth).
  */
-export function YearTotalsView({ totals, years }: { totals: YearTotals; years: { year: string; label: string }[] }) {
-  const { cashFlow, balances } = totals;
+export function YearTotalsView({ totals, years }: { totals: YearTotals; years: YearOption[] }) {
+  const { cashFlow, balances, months } = totals;
+  // A year in view has at least one Budget Month.
+  const [first, last] = [formatMonth(months[0]!), formatMonth(months.at(-1)!)];
+  const covered = first === last ? first : `${first} to ${last}`;
   const saved = cashFlow.savingsCents >= 0;
   const yearEnd = formatCalendarDate(`${totals.year}-12-31`);
 
@@ -164,8 +171,8 @@ export function YearTotalsView({ totals, years }: { totals: YearTotals; years: {
           );
         })}
         <p className="text-xs text-muted-foreground">
-          From your transactions dated in {totals.year}; planned amounts are summed over its budget months. Transfers
-          and account balances aren&rsquo;t part of cash flow.
+          From your transactions dated in {covered}, the months your budget covers this year; planned amounts are summed
+          over its budget months. Transfers and account balances aren&rsquo;t part of cash flow.
         </p>
       </section>
       <section
