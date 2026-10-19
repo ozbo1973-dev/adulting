@@ -12,6 +12,16 @@ export { balanceAsOf, type DatedBalance } from "./balance-as-of";
 export { addMonths, formatMonth, lastDayOf, monthOf } from "./budget-month";
 export { calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { CATEGORY_TYPES, type CategoryType } from "./category-types";
+export {
+  INVESTMENT_TYPES,
+  investments,
+  isInvestmentType,
+  type InvestmentAccount,
+  type InvestmentLine,
+  type Investments,
+  type InvestmentType,
+  type InvestmentTypeTotal,
+} from "./investments";
 export { centsFromText, formatCents, textFromCents } from "./money";
 export {
   monthlySummary,

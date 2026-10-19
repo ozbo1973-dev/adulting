@@ -210,3 +210,27 @@ test("shows assets, debt and net worth, with debt paid down, for the whole budge
   await expect(page).toHaveURL(/month=\d{4}-\d{2}.*collectionId=/);
   await expect(page.getByRole("region", { name: "Assets" })).toContainText("Maple Street Rental");
 });
+
+test("shows investment, retirement and insurance balances as entered, totalled by type, with their changes", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Retirement and investments" }).click();
+  await expect(page).toHaveURL(/\/finance\/investments$/);
+  await expect(page.getByText(/aren.t live market prices/)).toBeVisible();
+
+  // The seed adds $1,283.10 to the 401(k) every month.
+  const retirement = page.getByRole("region", { name: "Retirement", exact: true });
+  const fidelity = retirement.getByRole("listitem").filter({ hasText: "Fidelity 401(k)" });
+  await expect(fidelity).toContainText("Up $1,283.10");
+  await expect(fidelity).toContainText(/Entered as of/);
+  await expect(page.getByRole("region", { name: "Investment", exact: true })).toContainText("Vanguard Brokerage");
+  await expect(page.getByRole("region", { name: "Insurance", exact: true })).toContainText("Whole Life Policy");
+  // Cash Accounts aren't in view.
+  await expect(page.getByRole("main")).not.toContainText("Wells Fargo Joint");
+
+  const totals = page.getByRole("region", { name: "Totals" });
+  await expect(totals).toContainText("Retirement");
+  await expect(totals).toContainText("Total");
+
+  await fidelity.getByRole("link", { name: "Fidelity 401(k)" }).click();
+  await expect(page.getByRole("heading", { name: "Fidelity 401(k)" })).toBeVisible();
+});

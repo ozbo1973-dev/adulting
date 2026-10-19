@@ -1,7 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import { accountKind } from "@adulting/shared";
 import type { BalanceSnapshotCreate, BalanceSnapshotUpdate } from "@adulting/validation";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, lte } from "drizzle-orm";
 import { accountsWhere, unlessTaken, type Account, type BudgetFailure } from "./budget";
 import { isId } from "./id-param";
 
@@ -17,6 +17,22 @@ const snapshotColumns = {
   date: schema.balanceSnapshot.date,
   amountCents: schema.balanceSnapshot.amountCents,
 };
+
+/** `accounts`, each with its Balance Snapshots dated on or before `date`, in any order. */
+export async function withSnapshotsUpTo<A extends { id: string }>(db: Database, accounts: readonly A[], date: string) {
+  const ids = accounts.map((account) => account.id);
+  const snapshots =
+    ids.length === 0
+      ? []
+      : await db
+          .select(snapshotColumns)
+          .from(schema.balanceSnapshot)
+          .where(and(inArray(schema.balanceSnapshot.accountId, ids), lte(schema.balanceSnapshot.date, date)));
+  return accounts.map((account) => ({
+    ...account,
+    snapshots: snapshots.filter((snapshot) => snapshot.accountId === account.id),
+  }));
+}
 
 function ownSnapshot(userId: string, id: string) {
   return and(eq(schema.balanceSnapshot.id, id), eq(schema.balanceSnapshot.userId, userId));
