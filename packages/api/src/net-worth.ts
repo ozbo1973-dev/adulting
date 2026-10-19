@@ -1,7 +1,8 @@
 import { schema, type Database } from "@adulting/database";
 import { addMonths, lastDayOf, netWorth, type NetWorth } from "@adulting/shared";
 import type { NetWorthView } from "@adulting/validation";
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { withSnapshotsUpTo } from "./balance-snapshots";
 import { accountsWhere } from "./budget";
 
 /**
@@ -17,27 +18,13 @@ export async function getNetWorth(db: Database, userId: string, { month, collect
     userId,
     collectionId === undefined ? undefined : eq(schema.account.collectionId, collectionId),
   );
-  const ids = accounts.map((account) => account.id);
-  const snapshots =
-    ids.length === 0
-      ? []
-      : await db
-          .select({
-            accountId: schema.balanceSnapshot.accountId,
-            date: schema.balanceSnapshot.date,
-            amountCents: schema.balanceSnapshot.amountCents,
-          })
-          .from(schema.balanceSnapshot)
-          .where(and(inArray(schema.balanceSnapshot.accountId, ids), lte(schema.balanceSnapshot.date, asOf)));
-
   return netWorth({
     asOf,
     since,
-    accounts: accounts.map(({ id, name, type }) => ({
-      id,
-      name,
-      type,
-      snapshots: snapshots.filter((snapshot) => snapshot.accountId === id),
-    })),
+    accounts: await withSnapshotsUpTo(
+      db,
+      accounts.map(({ id, name, type }) => ({ id, name, type })),
+      asOf,
+    ),
   });
 }

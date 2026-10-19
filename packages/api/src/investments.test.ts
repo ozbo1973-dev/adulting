@@ -107,7 +107,7 @@ describe("investments", () => {
         {
           type: "retirement",
           totalCents: 10_000_000,
-          changeCents: 0,
+          changeCents: null,
           accounts: [
             {
               id: retirement.id,
@@ -123,7 +123,7 @@ describe("investments", () => {
         {
           type: "insurance",
           totalCents: 0,
-          changeCents: 0,
+          changeCents: null,
           accounts: [
             { id: policy.id, name: "Policy", type: "insurance", balanceCents: null, date: null, previousDate: null, changeCents: null },
           ],

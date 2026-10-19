@@ -14,13 +14,17 @@ function Change({ changeCents }: { changeCents: number }) {
   return <span className={cn("text-xs tabular-nums", tone)}>{changeLabel("asset", changeCents)}</span>;
 }
 
-function Total({ label, cents, changeCents }: { label: string; cents: number; changeCents: number }) {
+function Total({ label, cents, changeCents }: { label: string; cents: number; changeCents: number | null }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-2">
       <dt className="font-medium">{label}</dt>
       <dd className="flex flex-col items-end">
         <span className="font-semibold tabular-nums">{formatCents(cents)}</span>
-        <Change changeCents={changeCents} />
+        {changeCents === null ? (
+          <span className="text-xs text-muted-foreground">No earlier snapshot</span>
+        ) : (
+          <Change changeCents={changeCents} />
+        )}
       </dd>
     </div>
   );

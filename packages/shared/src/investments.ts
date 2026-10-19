@@ -32,8 +32,8 @@ export type InvestmentTypeTotal = {
   type: InvestmentType;
   /** The sum of its Accounts' balances. */
   totalCents: number;
-  /** The sum of its Accounts' changes. */
-  changeCents: number;
+  /** The sum of its Accounts' changes; null when none of them has an earlier snapshot to change from. */
+  changeCents: number | null;
   /** Its Accounts, in the order given. */
   accounts: InvestmentLine[];
 };
@@ -41,14 +41,20 @@ export type InvestmentTypeTotal = {
 export type Investments = {
   /** Every type's total. */
   totalCents: number;
-  /** Every type's change. */
-  changeCents: number;
+  /** Every type's change; null when no Account has an earlier snapshot to change from. */
+  changeCents: number | null;
   /** Each type in view, in `INVESTMENT_TYPES` order, even with no Accounts. */
   types: InvestmentTypeTotal[];
 };
 
 function sum(cents: number[]) {
   return cents.reduce((total, each) => total + each, 0);
+}
+
+/** The sum of the changes there are, or null with none: no change to show isn't "no change". */
+function sumOfChanges(changes: (number | null)[]) {
+  const known = changes.filter((change) => change !== null);
+  return known.length === 0 ? null : sum(known);
 }
 
 /**
@@ -80,13 +86,13 @@ export function investments({ asOf, accounts }: { asOf: string; accounts: readon
     return {
       type,
       totalCents: sum(ofType.map((line) => line.balanceCents ?? 0)),
-      changeCents: sum(ofType.map((line) => line.changeCents ?? 0)),
+      changeCents: sumOfChanges(ofType.map((line) => line.changeCents)),
       accounts: ofType,
     };
   });
   return {
     totalCents: sum(types.map((each) => each.totalCents)),
-    changeCents: sum(types.map((each) => each.changeCents)),
+    changeCents: sumOfChanges(types.map((each) => each.changeCents)),
     types,
   };
 }

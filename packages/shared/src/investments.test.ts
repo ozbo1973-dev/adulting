@@ -97,7 +97,8 @@ describe("investments", () => {
         changeCents: null,
       },
     ]);
-    expect(result.types.map((each) => each.changeCents)).toEqual([0, 300_000, 0]);
+    // Neither the new Account nor the policy has an earlier snapshot to change from.
+    expect(result.types.map((each) => each.changeCents)).toEqual([null, 300_000, null]);
     expect(result.changeCents).toBe(300_000);
   });
 
@@ -119,5 +120,15 @@ describe("investments", () => {
     });
 
     expect(result.types[0]!.accounts[0]).toMatchObject({ balanceCents: 2_100_000, previousDate: "2026-03-31", changeCents: 100_000 });
+  });
+
+  it("has no total change when no Account in it has an earlier snapshot", () => {
+    const result = investments({
+      asOf: "2026-10-18",
+      accounts: [{ id: "policy", name: "Policy", type: "insurance", snapshots: [{ date: "2026-05-01", amountCents: 1_000_000 }] }],
+    });
+
+    expect(result.changeCents).toBeNull();
+    expect(result.types.map((each) => each.changeCents)).toEqual([null, null, null]);
   });
 });
