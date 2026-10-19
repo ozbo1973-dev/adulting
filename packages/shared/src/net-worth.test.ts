@@ -53,7 +53,13 @@ describe("net worth", () => {
     });
 
     expect(result.accounts).toEqual([
-      expect.objectContaining({ id: "savings", balanceCents: 530_000, date: "2026-10-20", changeCents: 30_000 }),
+      expect.objectContaining({
+        id: "savings",
+        balanceCents: 530_000,
+        date: "2026-10-20",
+        changeCents: 30_000,
+        sinceDate: "2026-09-15",
+      }),
       // Debt down 500 is 500 paid down.
       expect.objectContaining({ id: "card", balanceCents: 150_000, changeCents: -50_000 }),
     ]);
@@ -95,8 +101,8 @@ describe("net worth", () => {
     });
 
     expect(result.accounts).toEqual([
-      expect.objectContaining({ id: "brokerage", balanceCents: 1_050_000, changeCents: 50_000 }),
-      expect.objectContaining({ id: "loan", balanceCents: 800_000, changeCents: 0 }),
+      expect.objectContaining({ id: "brokerage", balanceCents: 1_050_000, changeCents: 50_000, sinceDate: "2026-10-10" }),
+      expect.objectContaining({ id: "loan", balanceCents: 800_000, changeCents: 0, sinceDate: "2026-10-12" }),
     ]);
     expect(result.change).toEqual({ assetsCents: 50_000, debtCents: 0, netWorthCents: 50_000 });
   });
@@ -118,6 +124,7 @@ describe("net worth", () => {
       balanceCents: null,
       date: null,
       changeCents: null,
+      sinceDate: null,
     });
     expect(result.debtCents).toBe(0);
     expect(result.netWorthCents).toBe(100_000);

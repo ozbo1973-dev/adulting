@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
-import { categoryTypeHeadings } from "./category-list";
+import { categoryTypeHeadings } from "./category-figures";
 import { DeleteButton } from "./delete-button";
 import { useApiAction } from "./use-api-action";
 

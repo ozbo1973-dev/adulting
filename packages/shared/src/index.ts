@@ -45,3 +45,11 @@ export {
   type ComparedTotals,
   type PlanLine,
 } from "./plan-vs-actual";
+export {
+  yearLabel,
+  yearTotals,
+  type YearBalances,
+  type YearCashFlow,
+  type YearTotals,
+  type YearTypeTotal,
+} from "./year-totals";

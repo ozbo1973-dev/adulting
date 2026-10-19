@@ -51,7 +51,7 @@ describe("/api/v1/preferences", () => {
     const res = await get(app, "/api/v1/preferences", avery);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ timeZone: null });
+    expect(await res.json()).toEqual({ timeZone: null, baselinePromptDismissed: null });
   });
 
   it("saves a user's time zone for them alone", async () => {
@@ -62,9 +62,9 @@ describe("/api/v1/preferences", () => {
     const res = await patch(app, "/api/v1/preferences", { timeZone: "America/Denver" }, avery);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ timeZone: "America/Denver" });
-    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toEqual({ timeZone: "America/Denver" });
-    expect(await (await get(app, "/api/v1/preferences", blake)).json()).toEqual({ timeZone: null });
+    expect(await res.json()).toMatchObject({ timeZone: "America/Denver" });
+    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toMatchObject({ timeZone: "America/Denver" });
+    expect(await (await get(app, "/api/v1/preferences", blake)).json()).toMatchObject({ timeZone: null });
   });
 
   it("can't be pointed at another user's preferences", async () => {
@@ -76,8 +76,8 @@ describe("/api/v1/preferences", () => {
     const res = await patch(app, "/api/v1/preferences", { userId: blakeId, timeZone: "Asia/Tokyo" }, avery);
 
     expect(res.status).toBe(400);
-    expect(await (await get(app, "/api/v1/preferences", blake)).json()).toEqual({ timeZone: null });
-    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toEqual({ timeZone: null });
+    expect(await (await get(app, "/api/v1/preferences", blake)).json()).toMatchObject({ timeZone: null });
+    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toMatchObject({ timeZone: null });
   });
 
   it("rejects a time zone that doesn't exist", async () => {
@@ -87,7 +87,7 @@ describe("/api/v1/preferences", () => {
     const res = await patch(app, "/api/v1/preferences", { timeZone: "Mars/Olympus_Mons" }, avery);
 
     expect(res.status).toBe(400);
-    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toEqual({ timeZone: null });
+    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toMatchObject({ timeZone: null });
   });
 
   it("can't clear a time zone once set", async () => {
@@ -98,7 +98,7 @@ describe("/api/v1/preferences", () => {
     const res = await patch(app, "/api/v1/preferences", { timeZone: null }, avery);
 
     expect(res.status).toBe(400);
-    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toEqual({ timeZone: "Europe/London" });
+    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toMatchObject({ timeZone: "Europe/London" });
   });
 
   it("stores a time zone under its canonical name", async () => {
@@ -107,7 +107,7 @@ describe("/api/v1/preferences", () => {
 
     const res = await patch(app, "/api/v1/preferences", { timeZone: "america/new_york" }, avery);
 
-    expect(await res.json()).toEqual({ timeZone: "America/New_York" });
+    expect(await res.json()).toMatchObject({ timeZone: "America/New_York" });
   });
 
   it("leaves preferences that aren't sent unchanged", async () => {
@@ -117,7 +117,22 @@ describe("/api/v1/preferences", () => {
 
     const res = await patch(app, "/api/v1/preferences", {}, avery);
 
-    expect(await res.json()).toEqual({ timeZone: "Europe/London" });
+    expect(await res.json()).toMatchObject({ timeZone: "Europe/London" });
+  });
+
+  it("remembers that the user dismissed the prompt to add a Baseline, alongside their time zone", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    await patch(app, "/api/v1/preferences", { timeZone: "Europe/London" }, avery);
+
+    const res = await patch(app, "/api/v1/preferences", { baselinePromptDismissed: true }, avery);
+
+    expect(res.status).toBe(200);
+    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toEqual({
+      timeZone: "Europe/London",
+      baselinePromptDismissed: true,
+    });
+    expect((await patch(app, "/api/v1/preferences", { baselinePromptDismissed: "yes" }, avery)).status).toBe(400);
   });
 
   it("is only for signed-in users", async () => {

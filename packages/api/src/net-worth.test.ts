@@ -92,10 +92,34 @@ describe("net worth", () => {
       debtCents: 20_050_000,
       netWorthCents: -14_930_000,
       accounts: [
-        { id: checking.id, name: "Checking", type: "checking", balanceCents: 120_000, date: "2026-10-01", changeCents: 20_000 },
+        {
+          id: checking.id,
+          name: "Checking",
+          type: "checking",
+          balanceCents: 120_000,
+          date: "2026-10-01",
+          changeCents: 20_000,
+          sinceDate: "2026-09-01",
+        },
         // No snapshot since March: carried forward, unchanged.
-        { id: brokerage.id, name: "Brokerage", type: "investment", balanceCents: 5_000_000, date: "2026-03-01", changeCents: 0 },
-        { id: card.id, name: "Card", type: "credit_card", balanceCents: 50_000, date: "2026-10-31", changeCents: -30_000 },
+        {
+          id: brokerage.id,
+          name: "Brokerage",
+          type: "investment",
+          balanceCents: 5_000_000,
+          date: "2026-03-01",
+          changeCents: 0,
+          sinceDate: "2026-03-01",
+        },
+        {
+          id: card.id,
+          name: "Card",
+          type: "credit_card",
+          balanceCents: 50_000,
+          date: "2026-10-31",
+          changeCents: -30_000,
+          sinceDate: "2026-09-30",
+        },
         // First recorded in October.
         {
           id: mortgage.id,
@@ -104,6 +128,7 @@ describe("net worth", () => {
           balanceCents: 20_000_000,
           date: "2026-10-15",
           changeCents: 0,
+          sinceDate: "2026-10-15",
         },
       ],
       change: { assetsCents: 20_000, debtCents: -30_000, netWorthCents: 50_000 },

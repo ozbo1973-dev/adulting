@@ -35,6 +35,7 @@ export {
   transferCreateSchema,
   transferFilterSchema,
   transferUpdateSchema,
+  yearTotalsViewSchema,
   type AccountCreate,
   type AccountUpdate,
   type BalanceSnapshotCreate,
@@ -53,4 +54,5 @@ export {
   type TransferCreate,
   type TransferFilter,
   type TransferUpdate,
+  type YearTotalsView,
 } from "./finance";

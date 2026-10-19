@@ -70,13 +70,20 @@ function collectionAccountIds(db: Database, userId: string, collectionId: string
  * What each Category's Transactions in `month` add up to, in cents; Categories with none are left out.
  * Given a `collectionId`, only that Collection's Transactions count.
  */
-export function actualsForMonth(
+export function actualsForMonth(db: Database, userId: string, month: string, view: BudgetMonthView = {}): Promise<ActualLine[]> {
+  return actualsBetween(db, userId, monthRange(month), view);
+}
+
+/**
+ * What each Category's Transactions dated from `from` until (not on) `until` add up to, in cents;
+ * Categories with none are left out. Given a `collectionId`, only that Collection's Transactions count.
+ */
+export function actualsBetween(
   db: Database,
   userId: string,
-  month: string,
+  { from, until }: { from: string; until: string },
   { collectionId }: BudgetMonthView = {},
 ): Promise<ActualLine[]> {
-  const { from, until } = monthRange(month);
   return db
     .select({ categoryId: schema.transaction.categoryId, actualCents: sum(schema.transaction.amountCents).mapWith(Number) })
     .from(schema.transaction)

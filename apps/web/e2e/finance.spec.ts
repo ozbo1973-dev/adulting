@@ -234,3 +234,40 @@ test("shows investment, retirement and insurance balances as entered, totalled b
   await fidelity.getByRole("link", { name: "Fidelity 401(k)" }).click();
   await expect(page.getByRole("heading", { name: "Fidelity 401(k)" })).toBeVisible();
 });
+
+test("shows a year's cash flow and balance movements apart, and remembers dismissing the Baseline prompt", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Year totals" }).click();
+  await expect(page).toHaveURL(/\/finance\/year-totals$/);
+
+  // The seed's three months are a partial year, labelled with the months covered.
+  await expect(page.getByRole("navigation", { name: "Year" }).locator("[aria-current=page]")).toHaveText(
+    /^\d{4} \([A-Z][a-z]{2}(–[A-Z][a-z]{2})?\)$/,
+  );
+
+  const cashFlow = page.getByRole("region", { name: "Cash flow" });
+  await expect(cashFlow).toContainText("Income");
+  await expect(cashFlow).toContainText("Expenses");
+  const salary = cashFlow.getByRole("region", { name: "Income by category" }).getByRole("listitem").filter({ hasText: "Salary" });
+  await expect(salary).toContainText("Planned");
+  await expect(salary).toContainText("Actual");
+  await expect(cashFlow).not.toContainText("Net worth");
+
+  const balances = page.getByRole("region", { name: "Balance movements" });
+  await expect(balances).toContainText("Estimated net worth");
+  await expect(balances.getByRole("region", { name: "By type" })).toContainText("Credit Card");
+  // The seed pays the card down every month.
+  await expect(
+    balances.getByRole("region", { name: "By account" }).getByRole("listitem").filter({ hasText: "Joint Citi Card" }),
+  ).toContainText("Paid down");
+
+  const prompt = page.getByRole("region", { name: "Add a Baseline" });
+  // Clicking before the page hydrates does nothing, so click until the prompt goes.
+  await expect(async () => {
+    await prompt.getByRole("button", { name: "Dismiss" }).click();
+    await expect(prompt).toHaveCount(0, { timeout: 1_000 });
+  }).toPass();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Cash flow" })).toBeVisible();
+  await expect(prompt).toHaveCount(0);
+});

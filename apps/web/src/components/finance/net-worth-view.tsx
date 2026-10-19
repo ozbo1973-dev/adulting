@@ -27,7 +27,8 @@ function tone(kind: AccountKind, changeCents: number) {
   return better ? "text-success" : "text-destructive";
 }
 
-function Change({ kind, changeCents }: { kind: AccountKind; changeCents: number }) {
+/** A change in a balance of `kind`, coloured as good or bad news. */
+export function Change({ kind, changeCents }: { kind: AccountKind; changeCents: number }) {
   return <span className={cn("text-xs tabular-nums", tone(kind, changeCents))}>{changeLabel(kind, changeCents)}</span>;
 }
 

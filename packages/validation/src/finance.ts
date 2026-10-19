@@ -96,6 +96,13 @@ export const investmentsViewSchema = z.object({ date: z.iso.date("Enter a date")
 
 export type InvestmentsView = z.infer<typeof investmentsViewSchema>;
 
+// The contract for /api/v1/year-totals.
+
+/** One calendar year of the Budget, "YYYY". */
+export const yearTotalsViewSchema = z.object({ year: z.string("Choose a year").regex(/^\d{4}$/, "Choose a year") });
+
+export type YearTotalsView = z.infer<typeof yearTotalsViewSchema>;
+
 /** A Category's planned amount in one Budget Month, in whole cents. */
 export const plannedAmountSchema = z.strictObject({
   plannedCents: z
