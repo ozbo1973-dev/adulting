@@ -34,6 +34,9 @@ export default async function Dashboard() {
           <Link href="/finance/investments" className="text-sm underline-offset-4 hover:underline">
             Retirement and investments
           </Link>
+          <Link href="/finance/year-totals" className="text-sm underline-offset-4 hover:underline">
+            Year totals
+          </Link>
           <Link href="/settings" className="text-sm underline-offset-4 hover:underline">
             Settings
           </Link>

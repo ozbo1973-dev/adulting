@@ -36,6 +36,8 @@ export const timeZoneSchema = z.string().transform((value, ctx) => {
 /** Each preference and the values it takes. A new preference is a new key here and a new column on `user_preferences`. */
 const preferenceSchemas = {
   timeZone: timeZoneSchema,
+  /** Whether the user dismissed Year Totals' prompt to add a Baseline. */
+  baselinePromptDismissed: z.boolean(),
 };
 
 /**

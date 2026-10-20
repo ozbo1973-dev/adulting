@@ -31,3 +31,4 @@ export { getPreferences, updatePreferences } from "./preferences";
 export { updateProfile, type Profile } from "./profile";
 export { listTransactions, type Transaction } from "./transactions";
 export { listTransfers, type Transfer } from "./transfers";
+export { getYearTotals } from "./year-totals";

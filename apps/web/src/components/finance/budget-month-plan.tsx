@@ -9,7 +9,6 @@ import {
   formatMonth,
   planVsActual,
   textFromCents,
-  type CategoryType,
   type ComparedLine,
 } from "@adulting/shared";
 import { budgetMonthCreateSchema, plannedAmountSchema } from "@adulting/validation";
@@ -23,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { categoryTypeHeadings } from "./category-list";
+import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
 import { budgetMonthHref } from "./month-summary";
 import { useApiAction } from "./use-api-action";
 
@@ -68,20 +67,6 @@ export function StartFirstMonth({ thisMonth }: { thisMonth: string }) {
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </form>
   );
-}
-
-/** How far actual is from planned, in words: more income or spending than planned, or less. */
-function differenceText(type: CategoryType, differenceCents: number) {
-  if (differenceCents === 0) return "On plan";
-  const amount = formatCents(Math.abs(differenceCents));
-  if (type === "income") return differenceCents > 0 ? `${amount} more` : `${amount} short`;
-  return differenceCents > 0 ? `${amount} over` : `${amount} under`;
-}
-
-/** Bad news (less income, or more spending, than planned) stands out. */
-function differenceTone(type: CategoryType, differenceCents: number) {
-  const worse = type === "income" ? differenceCents < 0 : differenceCents > 0;
-  return worse ? "text-destructive" : "text-muted-foreground";
 }
 
 /**

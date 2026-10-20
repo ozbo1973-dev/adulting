@@ -53,7 +53,7 @@ describe("db:seed", () => {
 
     expect(await (await me(app, cookie)).json()).toMatchObject({ name: "Demo User" });
     const preferences = await app.request("/api/v1/preferences", { headers: { cookie } });
-    expect(await preferences.json()).toEqual({ timeZone: "America/Denver" });
+    expect(await preferences.json()).toEqual({ timeZone: "America/Denver", baselinePromptDismissed: null });
   });
 
   it("gives the demo user Collections of cash, liability and asset Accounts", async () => {

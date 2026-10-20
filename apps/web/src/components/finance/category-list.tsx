@@ -9,10 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
+import { categoryTypeHeadings } from "./category-figures";
 import { DeleteButton } from "./delete-button";
 import { useApiAction } from "./use-api-action";
-
-export const categoryTypeHeadings: Record<CategoryType, string> = { income: "Income", expense: "Expenses" };
 
 const placeholders: Record<CategoryType, string> = { income: "e.g. Salary", expense: "e.g. Groceries" };
 
