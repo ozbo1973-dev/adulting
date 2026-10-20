@@ -13,6 +13,7 @@ import {
 } from "@adulting/shared";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { withCollection } from "./collection-href";
 
 /** The net worth page for the end of `month`, for the whole Budget or, given `collectionId`, one Collection. */
@@ -51,9 +52,10 @@ function AccountRow({ line }: { line: NetWorthLine }) {
         <Link href={`/finance/accounts/${line.id}`} className="font-medium underline-offset-4 hover:underline">
           {line.name}
         </Link>
-        <span className="text-xs text-muted-foreground">
+        <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           {accountTypeLabel(line.type)}
           {line.date && ` · as of ${formatCalendarDate(line.date)}`}
+          {line.baseline && <BaselineMark />}
         </span>
       </div>
       {line.balanceCents === null || line.changeCents === null ? (
@@ -64,6 +66,7 @@ function AccountRow({ line }: { line: NetWorthLine }) {
         <div className="flex flex-col items-end">
           <span className="tabular-nums">{formatCents(line.balanceCents)}</span>
           <Change kind={accountKind(line.type)} changeCents={line.changeCents} />
+          {line.sinceBaseline && <BaselineMark />}
         </div>
       )}
     </li>
@@ -131,6 +134,7 @@ export function NetWorthView({ month, collectionId, netWorth }: { month: string;
           {formatCalendarDate(lastDayOf(previous))}. An account with no new snapshot carries its last one forward,
           unchanged, and one first recorded this month changes from its first snapshot.
         </p>
+        {netWorth.accounts.some((line) => line.baseline || line.sinceBaseline) && <BaselineNote />}
       </section>
       {netWorth.accounts.length === 0 ? (
         <p className="text-sm">

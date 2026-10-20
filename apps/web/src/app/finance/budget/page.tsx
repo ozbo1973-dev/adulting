@@ -1,13 +1,17 @@
-import { getPreferences, listBudgetMonths, listCategories } from "@adulting/api";
+import { getBaseline, getPreferences, listBudgetMonths, listCategories } from "@adulting/api";
 import { calendarDateIn, monthOf } from "@adulting/shared";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BaselineMark } from "@/components/finance/baseline-mark";
 import { StartFirstMonth } from "@/components/finance/budget-month-plan";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
-/** Opens this month's plan, or the latest month's; with no months yet, offers to start the first. */
+/**
+ * Opens this month's plan, or the latest month's; with no months yet, offers an optional Baseline and then
+ * to start the first month.
+ */
 export default async function BudgetPage() {
   const { user } = await requireSession();
   const db = getDb();
@@ -16,6 +20,7 @@ export default async function BudgetPage() {
   const thisMonth = monthOf(calendarDateIn(timeZone ?? "UTC"));
   if (months.length > 0) redirect(`/finance/budget/${months.includes(thisMonth) ? thisMonth : months.at(-1)}`);
   const categories = await listCategories(db, user.id);
+  const baseline = await getBaseline(db, user.id);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
@@ -47,6 +52,32 @@ export default async function BudgetPage() {
           </>
         )}
       </p>
+      <section aria-labelledby="baseline-step" className="flex flex-col gap-2 rounded-lg border border-dashed p-4 text-sm">
+        <h2 id="baseline-step" className="font-medium">
+          Optional: add a Baseline
+        </h2>
+        {baseline ? (
+          <p className="flex flex-wrap items-center gap-2">
+            Your Baseline covers {baseline.label}. <BaselineMark />
+            <Link href="/finance/baseline" className="underline underline-offset-4">
+              Edit your Baseline
+            </Link>
+          </p>
+        ) : (
+          <>
+            <p className="text-muted-foreground">
+              Enter each account&rsquo;s balance on Dec 31 of the year before you start, and that year&rsquo;s income
+              and expenses, so your first year has something to compare with. Skip it and start your first month
+              below; you can add one later from Year totals.
+            </p>
+            <p>
+              <Link href="/finance/baseline" className="underline underline-offset-4">
+                Add a Baseline
+              </Link>
+            </p>
+          </>
+        )}
+      </section>
       <StartFirstMonth thisMonth={thisMonth} />
     </main>
   );

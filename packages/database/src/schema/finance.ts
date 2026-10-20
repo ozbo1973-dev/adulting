@@ -86,6 +86,41 @@ export const account = pgTable(
   ],
 );
 
+/**
+ * A user's optional Baseline (at most one): the calendar year before their first Budget Month, from
+ * `start_month` to Dec, with budget-wide income and expense totals they entered. Its Dec 31 closing balances
+ * are Balance Snapshots tagged with its id.
+ */
+export const baseline = pgTable(
+  "baseline",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: "cascade" }),
+    budgetId: uuid("budget_id")
+      .notNull()
+      .references(() => budget.id, { onDelete: "cascade" }),
+    /** "YYYY-MM": the Baseline's year, and the month it starts in. */
+    startMonth: text("start_month").notNull(),
+    incomeCents: bigint("income_cents", { mode: "number" }).notNull(),
+    expenseCents: bigint("expense_cents", { mode: "number" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check("baseline_start_month_format", sql`${table.startMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("baseline_income_cents_not_negative", sql`${table.incomeCents} >= 0`),
+    check("baseline_expense_cents_not_negative", sql`${table.expenseCents} >= 0`),
+    // Target of `balance_snapshot`'s composite foreign key.
+    unique("baseline_id_user_id_unique").on(table.id, table.userId),
+  ],
+);
+
 /** A user-entered balance for an Account as of a date; liabilities are positive amounts owed (ADR 0001). */
 export const balanceSnapshot = pgTable(
   "balance_snapshot",
@@ -97,6 +132,8 @@ export const balanceSnapshot = pgTable(
     accountId: uuid("account_id").notNull(),
     date: date("date", { mode: "string" }).notNull(),
     amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    /** Set on the Baseline's Dec 31 balances; null on every snapshot the user records as usual. */
+    baselineId: uuid("baseline_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -104,6 +141,13 @@ export const balanceSnapshot = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    index("balance_snapshot_baseline_id_idx").on(table.baselineId),
+    // A Baseline balance's Baseline must be its own user's; removing the Baseline removes its balances.
+    foreignKey({
+      name: "balance_snapshot_baseline_fk",
+      columns: [table.baselineId, table.userId],
+      foreignColumns: [baseline.id, baseline.userId],
+    }).onDelete("cascade"),
     // One balance per Account per date, so "the latest snapshot on or before a date" is never a tie.
     unique("balance_snapshot_account_id_date_unique").on(table.accountId, table.date),
     // A snapshot's Account must be its own user's; deleting the Account deletes its snapshots.

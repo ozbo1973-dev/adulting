@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
@@ -17,9 +18,12 @@ export function BaselinePrompt() {
       <p>
         A Baseline is your figures for the year before you started: each account&rsquo;s balance on Dec 31, and that
         year&rsquo;s income and expenses. With one, your first year changes from those balances and has a year to
-        compare with. Adding a Baseline is coming soon.
+        compare with.
       </p>
-      <div>
+      <div className="flex items-center gap-2">
+        <Button asChild size="sm">
+          <Link href="/finance/baseline">Add a Baseline</Link>
+        </Button>
         <Button
           variant="outline"
           size="sm"

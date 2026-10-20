@@ -7,10 +7,13 @@ import {
   formatMonth,
   type ComparedLine,
   type NetWorthLine,
+  type YearCashFlow,
+  type YearComparison,
   type YearTotals,
 } from "@adulting/shared";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
 import { Change } from "./net-worth-view";
 
@@ -50,6 +53,47 @@ function YearNav({ year, years }: { year: string; years: YearOption[] }) {
   );
 }
 
+/** The year's cash flow beside the Baseline's, entered by the user; budget-wide, as the Baseline is. */
+function ComparedCashFlow({ label, cashFlow, comparison }: { label: string; cashFlow: YearCashFlow; comparison: YearComparison }) {
+  const rows: [string, (each: YearCashFlow) => string][] = [
+    ["Income", (each) => formatCents(each.incomeCents)],
+    ["Expenses", (each) => formatCents(each.expenseCents)],
+    // Signed, as either column may have spent more than it earned.
+    ["Saved", (each) => formatCents(each.savingsCents)],
+  ];
+  return (
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="text-left align-bottom">
+          <th scope="col" className="sr-only">
+            Figure
+          </th>
+          <th scope="col" className="py-1 text-right font-medium">
+            {label}
+          </th>
+          <th scope="col" className="py-1 text-right font-medium">
+            <span className="flex flex-col items-end gap-0.5">
+              {comparison.label}
+              <BaselineMark />
+            </span>
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y">
+        {rows.map(([name, figure]) => (
+          <tr key={name}>
+            <th scope="row" className="py-1 text-left font-normal text-muted-foreground">
+              {name}
+            </th>
+            <td className="py-1 text-right tabular-nums">{figure(cashFlow)}</td>
+            <td className="py-1 text-right tabular-nums text-muted-foreground">{figure(comparison.cashFlow)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function CategoryRow({ line }: { line: ComparedLine }) {
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm">
@@ -81,9 +125,10 @@ function AccountRow({ year, line }: { year: string; line: NetWorthLine }) {
         <Link href={`/finance/accounts/${line.id}`} className="font-medium underline-offset-4 hover:underline">
           {line.name}
         </Link>
-        <span className="text-xs text-muted-foreground">
+        <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           {accountTypeLabel(line.type)}
           {line.date && ` · as of ${formatCalendarDate(line.date)}`}
+          {line.baseline && <BaselineMark />}
         </span>
       </div>
       {line.balanceCents === null || line.changeCents === null || line.sinceDate === null ? (
@@ -94,10 +139,11 @@ function AccountRow({ year, line }: { year: string; line: NetWorthLine }) {
         <div className="flex flex-col items-end">
           <span className="tabular-nums">{formatCents(line.balanceCents)}</span>
           <Change kind={accountKind(line.type)} changeCents={line.changeCents} />
-          <span className="text-xs text-muted-foreground">
+          <span className="flex flex-wrap items-center justify-end gap-1 text-xs text-muted-foreground">
             {line.sinceDate.startsWith(year)
               ? `from its first snapshot, ${formatCalendarDate(line.sinceDate)}`
               : `since ${formatCalendarDate(line.sinceDate)}`}
+            {line.sinceBaseline && <BaselineMark />}
           </span>
         </div>
       )}
@@ -111,7 +157,8 @@ function AccountRow({ year, line }: { year: string; line: NetWorthLine }) {
  * movements, from Balance Snapshots (by Account, by type and as net worth).
  */
 export function YearTotalsView({ totals, years }: { totals: YearTotals; years: YearOption[] }) {
-  const { cashFlow, balances, months } = totals;
+  const { cashFlow, comparison, balances, months } = totals;
+  const fromBaseline = balances.accounts.some((line) => line.baseline || line.sinceBaseline);
   // A year in view has at least one Budget Month.
   const [first, last] = [formatMonth(months[0]!), formatMonth(months.at(-1)!)];
   const covered = first === last ? first : `${first} to ${last}`;
@@ -125,16 +172,20 @@ export function YearTotalsView({ totals, years }: { totals: YearTotals; years: Y
         <h2 id="year-cash-flow" className="text-lg font-semibold">
           Cash flow
         </h2>
-        <dl className="flex flex-col divide-y text-sm">
-          <Figure label="Income" value={formatCents(cashFlow.incomeCents)} />
-          <Figure label="Expenses" value={formatCents(cashFlow.expenseCents)} />
-          <Figure
-            label={saved ? "Saved" : "Spent more than earned"}
-            value={formatCents(Math.abs(cashFlow.savingsCents))}
-            strong
-            tone={saved ? undefined : "text-destructive"}
-          />
-        </dl>
+        {comparison ? (
+          <ComparedCashFlow label={totals.label} cashFlow={cashFlow} comparison={comparison} />
+        ) : (
+          <dl className="flex flex-col divide-y text-sm">
+            <Figure label="Income" value={formatCents(cashFlow.incomeCents)} />
+            <Figure label="Expenses" value={formatCents(cashFlow.expenseCents)} />
+            <Figure
+              label={saved ? "Saved" : "Spent more than earned"}
+              value={formatCents(Math.abs(cashFlow.savingsCents))}
+              strong
+              tone={saved ? undefined : "text-destructive"}
+            />
+          </dl>
+        )}
         {CATEGORY_TYPES.map((type) => {
           const { lines, plannedCents, actualCents, differenceCents } = totals.categories[type];
           return (
@@ -173,7 +224,9 @@ export function YearTotalsView({ totals, years }: { totals: YearTotals; years: Y
         <p className="text-xs text-muted-foreground">
           From your transactions dated in {covered}, the months your budget covers this year; planned amounts are summed
           over its budget months. Transfers and account balances aren&rsquo;t part of cash flow.
+          {comparison && " The Baseline's income and expenses are one total each for your whole budget."}
         </p>
+        {comparison && <BaselineNote />}
       </section>
       <section
         aria-labelledby="year-balance-movements"
@@ -251,6 +304,7 @@ export function YearTotalsView({ totals, years }: { totals: YearTotals; years: Y
           latest snapshot on or before {yearEnd}; its change is from its last snapshot before {totals.year} or, with
           none, from its first snapshot in {totals.year}.
         </p>
+        {fromBaseline && <BaselineNote />}
       </section>
     </div>
   );

@@ -68,14 +68,26 @@ describe("investments", () => {
 
     const lines = result.types.flatMap((each) => each.accounts);
     expect(lines).toEqual([
-      { id: "new", name: "New", type: "investment", balanceCents: null, date: null, previousDate: null, changeCents: null },
+      {
+        id: "new",
+        name: "New",
+        type: "investment",
+        balanceCents: null,
+        date: null,
+        baseline: false,
+        previousDate: null,
+        previousBaseline: false,
+        changeCents: null,
+      },
       {
         id: "401k",
         name: "401(k)",
         type: "retirement",
         balanceCents: 10_500_000,
         date: "2026-09-30",
+        baseline: false,
         previousDate: "2026-06-30",
+        previousBaseline: false,
         changeCents: 500_000,
       },
       {
@@ -84,7 +96,9 @@ describe("investments", () => {
         type: "retirement",
         balanceCents: 2_800_000,
         date: "2026-07-01",
+        baseline: false,
         previousDate: "2026-01-01",
+        previousBaseline: false,
         changeCents: -200_000,
       },
       {
@@ -93,7 +107,9 @@ describe("investments", () => {
         type: "insurance",
         balanceCents: 1_000_000,
         date: "2026-05-01",
+        baseline: false,
         previousDate: null,
+        previousBaseline: false,
         changeCents: null,
       },
     ]);
@@ -130,5 +146,23 @@ describe("investments", () => {
 
     expect(result.changeCents).toBeNull();
     expect(result.types.map((each) => each.changeCents)).toEqual([null, null, null]);
+  });
+
+  it("marks a balance, or the one it changed from, that the user entered as their Baseline", () => {
+    const result = investments({
+      asOf: "2026-06-30",
+      accounts: [
+        { id: "ira", name: "IRA", type: "retirement", snapshots: [{ date: "2025-12-31", baseline: true, amountCents: 900_000 }] },
+        {
+          id: "brokerage",
+          name: "Brokerage",
+          type: "investment",
+          snapshots: [{ date: "2025-12-31", baseline: true, amountCents: 100_000 }, { date: "2026-06-01", amountCents: 120_000 }],
+        },
+      ],
+    });
+
+    expect(result.types[1]!.accounts[0]).toMatchObject({ balanceCents: 900_000, baseline: true, previousBaseline: false });
+    expect(result.types[0]!.accounts[0]).toMatchObject({ changeCents: 20_000, baseline: false, previousBaseline: true });
   });
 });

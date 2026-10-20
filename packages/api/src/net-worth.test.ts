@@ -98,8 +98,10 @@ describe("net worth", () => {
           type: "checking",
           balanceCents: 120_000,
           date: "2026-10-01",
+          baseline: false,
           changeCents: 20_000,
           sinceDate: "2026-09-01",
+          sinceBaseline: false,
         },
         // No snapshot since March: carried forward, unchanged.
         {
@@ -108,8 +110,10 @@ describe("net worth", () => {
           type: "investment",
           balanceCents: 5_000_000,
           date: "2026-03-01",
+          baseline: false,
           changeCents: 0,
           sinceDate: "2026-03-01",
+          sinceBaseline: false,
         },
         {
           id: card.id,
@@ -117,8 +121,10 @@ describe("net worth", () => {
           type: "credit_card",
           balanceCents: 50_000,
           date: "2026-10-31",
+          baseline: false,
           changeCents: -30_000,
           sinceDate: "2026-09-30",
+          sinceBaseline: false,
         },
         // First recorded in October.
         {
@@ -127,8 +133,10 @@ describe("net worth", () => {
           type: "mortgage",
           balanceCents: 20_000_000,
           date: "2026-10-15",
+          baseline: false,
           changeCents: 0,
           sinceDate: "2026-10-15",
+          sinceBaseline: false,
         },
       ],
       change: { assetsCents: 20_000, debtCents: -30_000, netWorthCents: 50_000 },

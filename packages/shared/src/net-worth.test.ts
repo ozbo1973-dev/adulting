@@ -123,8 +123,10 @@ describe("net worth", () => {
       type: "credit_card",
       balanceCents: null,
       date: null,
+      baseline: false,
       changeCents: null,
       sinceDate: null,
+      sinceBaseline: false,
     });
     expect(result.debtCents).toBe(0);
     expect(result.netWorthCents).toBe(100_000);

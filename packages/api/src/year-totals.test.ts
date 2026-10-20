@@ -183,6 +183,43 @@ describe("year totals", () => {
     });
   });
 
+  it("compares the first year with the Baseline and changes its Accounts from their Baseline balances", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, checking, card, salary } = await withBudget("Avery", "avery@example.com", context, ["2026-10", "2026-12", "2027-01"]);
+    await send(app, "PUT", "/api/v1/baseline", cookie, {
+      startMonth: "2024-08",
+      incomeCents: 2_000_000,
+      expenseCents: 1_700_000,
+      balances: [{ accountId: checking.id, amountCents: 300_000 }],
+    });
+    await transaction(app, cookie, checking.id, salary.id, "2026-10-15", 500_000);
+    await snapshot(app, cookie, checking.id, "2026-12-31", 800_000);
+    // Left out of the Baseline, so it changes from its first snapshot.
+    await snapshot(app, cookie, card.id, "2026-10-01", 40_000);
+    await snapshot(app, cookie, card.id, "2026-12-01", 10_000);
+
+    const first = await yearTotalsOf(app, cookie, "?year=2026");
+    const later = await yearTotalsOf(app, cookie, "?year=2027");
+
+    expect(first.body).toMatchObject({
+      label: "2026 (Oct–Dec)",
+      cashFlow: { incomeCents: 500_000 },
+      comparison: {
+        label: "2024 (Aug–Dec)",
+        cashFlow: { incomeCents: 2_000_000, expenseCents: 1_700_000, savingsCents: 300_000 },
+      },
+      balances: {
+        accounts: [
+          { id: checking.id, changeCents: 500_000, sinceDate: "2024-12-31", sinceBaseline: true },
+          { id: card.id, changeCents: -30_000, sinceDate: "2026-10-01", sinceBaseline: false },
+        ],
+      },
+    });
+    // Only the first year follows the Baseline.
+    expect(later.body).toMatchObject({ comparison: null });
+  });
+
   it("needs a session", async () => {
     const { app } = await setup();
 

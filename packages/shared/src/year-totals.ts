@@ -1,27 +1,11 @@
 // Year Totals: one calendar year of the Budget. Cash flow (income, expenses, savings) comes from
 // Transactions and balance movements from Balance Snapshots; the two are never combined (ADR 0001).
 import { ACCOUNT_TYPES, type AccountType } from "./account-types";
+import { baselineLabel } from "./baseline";
+import { yearLabel } from "./budget-month";
 import type { CategoryType } from "./category-types";
 import { netWorth, type NetWorthAccount, type NetWorthChange, type NetWorthLine } from "./net-worth";
 import { planVsActual, type ActualLine, type ComparedTotals } from "./plan-vs-actual";
-
-const shortMonth = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short" });
-
-function monthName(month: string) {
-  return shortMonth.format(new Date(`${month}-01T00:00:00Z`));
-}
-
-/**
- * A year for people, from the Budget Months it has ("YYYY-MM", in any order): "2026" when they run from
- * January to December, and otherwise with the months covered, e.g. "2026 (Oct–Dec)".
- */
-export function yearLabel(year: string, months: readonly string[]) {
-  const sorted = [...months].sort();
-  const first = sorted[0];
-  const last = sorted.at(-1);
-  if (first === undefined || last === undefined || (first === `${year}-01` && last === `${year}-12`)) return year;
-  return first === last ? `${year} (${monthName(first)})` : `${year} (${monthName(first)}–${monthName(last)})`;
-}
 
 /** One type's Accounts added up: their balances, and their changes; null when none of them has a balance. */
 export type YearTypeTotal = { type: AccountType; balanceCents: number; changeCents: number | null };
@@ -46,6 +30,12 @@ export type YearCashFlow = {
   savingsCents: number;
 };
 
+/** What the year's cash flow is compared with: the Baseline's, entered by the user, by its label. */
+export type YearComparison = { label: string; cashFlow: YearCashFlow };
+
+/** A Baseline's period and its budget-wide income and expense totals, as the user entered them. */
+export type BaselineCashFlow = { startMonth: string; incomeCents: number; expenseCents: number };
+
 export type YearTotals = {
   year: string;
   /** The year for people, with the months covered when partial (`yearLabel`). */
@@ -53,6 +43,8 @@ export type YearTotals = {
   /** The year's Budget Months, oldest first. */
   months: string[];
   cashFlow: YearCashFlow;
+  /** The Baseline's cash flow to compare with, when one was given; null otherwise. */
+  comparison: YearComparison | null;
   /**
    * Each Category's planned amounts summed over the year's Budget Months against its Transactions in the
    * year: those planned in any month, in the order given, then any others with Transactions.
@@ -67,7 +59,8 @@ function sum(cents: number[]) {
 
 /**
  * One calendar year's totals. An Account's change over the year is its last snapshot on or before Dec 31
- * against the prior year's last; one with no snapshot before the year changes from the year's first.
+ * against the prior year's last, which may be its Baseline balance; one with no snapshot before the year,
+ * Baseline or not, changes from the year's first.
  */
 export function yearTotals({
   year,
@@ -76,6 +69,7 @@ export function yearTotals({
   plans,
   actuals,
   accounts,
+  baseline,
 }: {
   /** "YYYY". */
   year: string;
@@ -89,6 +83,11 @@ export function yearTotals({
   actuals: readonly ActualLine[];
   /** The Accounts in view, with their Balance Snapshots in any order. */
   accounts: readonly NetWorthAccount[];
+  /**
+   * The Baseline to compare the year's cash flow with. Its totals are the whole Budget's, so leave it out
+   * of a single Collection's view.
+   */
+  baseline?: BaselineCashFlow;
 }): YearTotals {
   const plannedOf = new Map<string, number>();
   for (const { categoryId, plannedCents } of plans) {
@@ -122,6 +121,16 @@ export function yearTotals({
     label: yearLabel(year, months),
     months: [...months].sort(),
     cashFlow: { incomeCents, expenseCents, savingsCents: incomeCents - expenseCents },
+    comparison: baseline
+      ? {
+          label: baselineLabel(baseline.startMonth),
+          cashFlow: {
+            incomeCents: baseline.incomeCents,
+            expenseCents: baseline.expenseCents,
+            savingsCents: baseline.incomeCents - baseline.expenseCents,
+          },
+        }
+      : null,
     categories: byType,
     balances: {
       accounts: worth.accounts,

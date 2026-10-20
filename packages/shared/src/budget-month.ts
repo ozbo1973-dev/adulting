@@ -25,3 +25,21 @@ const monthFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "
 export function formatMonth(month: string) {
   return monthFormat.format(new Date(`${month}-01T00:00:00Z`));
 }
+
+const shortMonth = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short" });
+
+function monthName(month: string) {
+  return shortMonth.format(new Date(`${month}-01T00:00:00Z`));
+}
+
+/**
+ * A year for people, from the Budget Months it has ("YYYY-MM", in any order): "2026" when they run from
+ * January to December, and otherwise with the months covered, e.g. "2026 (Oct–Dec)".
+ */
+export function yearLabel(year: string, months: readonly string[]) {
+  const sorted = [...months].sort();
+  const first = sorted[0];
+  const last = sorted.at(-1);
+  if (first === undefined || last === undefined || (first === `${year}-01` && last === `${year}-12`)) return year;
+  return first === last ? `${year} (${monthName(first)})` : `${year} (${monthName(first)}–${monthName(last)})`;
+}

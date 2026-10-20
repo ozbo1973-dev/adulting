@@ -22,8 +22,12 @@ export type InvestmentLine = {
   /** Its latest snapshot on or before `asOf`, and that snapshot's date; null when it has none yet. */
   balanceCents: number | null;
   date: string | null;
+  /** Whether that snapshot is a Baseline balance, entered by the user. */
+  baseline: boolean;
   /** The date of the snapshot before that one; null when it has no earlier snapshot. */
   previousDate: string | null;
+  /** Whether the snapshot before is a Baseline balance. */
+  previousBaseline: boolean;
   /** How much the balance moved between those two snapshots; null without both. */
   changeCents: number | null;
 };
@@ -65,7 +69,9 @@ function sumOfChanges(changes: (number | null)[]) {
 export function investments({ asOf, accounts }: { asOf: string; accounts: readonly InvestmentAccount[] }): Investments {
   const lines = accounts.map(({ id, name, type, snapshots }): InvestmentLine => {
     const latest = balanceAsOf(snapshots, asOf);
-    if (!latest) return { id, name, type, balanceCents: null, date: null, previousDate: null, changeCents: null };
+    if (!latest) {
+      return { id, name, type, balanceCents: null, date: null, baseline: false, previousDate: null, previousBaseline: false, changeCents: null };
+    }
     // One balance per Account per date, so the latest snapshot dated before it is the one before.
     const previous = balanceAsOf(
       snapshots.filter((snapshot) => snapshot.date < latest.date),
@@ -77,7 +83,9 @@ export function investments({ asOf, accounts }: { asOf: string; accounts: readon
       type,
       balanceCents: latest.amountCents,
       date: latest.date,
+      baseline: latest.baseline === true,
       previousDate: previous?.date ?? null,
+      previousBaseline: previous?.baseline === true,
       changeCents: previous ? latest.amountCents - previous.amountCents : null,
     };
   });

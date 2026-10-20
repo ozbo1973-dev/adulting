@@ -34,7 +34,11 @@ export type BudgetFailure =
   | { error: "category_has_transactions"; transactions: number }
   | { error: "transfer_not_from_cash" }
   | { error: "transfer_to_same_account" }
-  | { error: "account_has_transfers"; transfers: number };
+  | { error: "account_has_transfers"; transfers: number }
+  | { error: "baseline_overlaps_budget" }
+  | { error: "baseline_date_taken" }
+  | { error: "baseline_balance" }
+  | { error: "month_in_baseline"; baselineYear: string };
 
 export function isFailure(result: object): result is BudgetFailure {
   return "error" in result;

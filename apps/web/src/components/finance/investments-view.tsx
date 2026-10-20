@@ -8,6 +8,7 @@ import {
 } from "@adulting/shared";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { BaselineMark, BaselineNote } from "./baseline-mark";
 
 function Change({ changeCents }: { changeCents: number }) {
   const tone = changeCents === 0 ? "text-muted-foreground" : changeCents > 0 ? "text-success" : "text-destructive";
@@ -37,7 +38,12 @@ function AccountRow({ line }: { line: InvestmentLine }) {
         <Link href={`/finance/accounts/${line.id}`} className="font-medium underline-offset-4 hover:underline">
           {line.name}
         </Link>
-        {line.date && <span className="text-xs text-muted-foreground">Entered as of {formatCalendarDate(line.date)}</span>}
+        {line.date && (
+          <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+            Entered as of {formatCalendarDate(line.date)}
+            {line.baseline && <BaselineMark />}
+          </span>
+        )}
       </div>
       {line.balanceCents === null ? (
         <Link href={`/finance/accounts/${line.id}`} className="text-sm underline underline-offset-4">
@@ -51,7 +57,10 @@ function AccountRow({ line }: { line: InvestmentLine }) {
           ) : (
             <span className="flex flex-col items-end">
               <Change changeCents={line.changeCents} />
-              <span className="text-xs text-muted-foreground">since {formatCalendarDate(line.previousDate)}</span>
+              <span className="flex flex-wrap items-center justify-end gap-1 text-xs text-muted-foreground">
+                since {formatCalendarDate(line.previousDate)}
+                {line.previousBaseline && <BaselineMark />}
+              </span>
             </span>
           )}
         </div>
@@ -84,6 +93,9 @@ export function InvestmentsView({ investments }: { investments: Investments }) {
           Each balance is the latest snapshot you entered for the account; its change is from the snapshot you
           entered before it, so accounts can change over different dates.
         </p>
+        {investments.types.some((each) => each.accounts.some((line) => line.baseline || line.previousBaseline)) && (
+          <BaselineNote />
+        )}
       </section>
       {empty ? (
         <p className="text-sm">

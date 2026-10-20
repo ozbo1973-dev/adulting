@@ -86,7 +86,12 @@ describe("db:seed", () => {
         .flatMap((collection) => collection.accounts)
         .map(async ({ id }) => {
           const res = await app.request(`/api/v1/accounts/${id}`, { headers: { cookie } });
-          return (await res.json()) as { type: AccountType; snapshots: { date: string; amountCents: number }[] };
+          const account = (await res.json()) as {
+            type: AccountType;
+            snapshots: { date: string; amountCents: number; baseline: boolean }[];
+          };
+          // The Baseline's Dec 31 balances are seeded with the Baseline.
+          return { ...account, snapshots: account.snapshots.filter((snapshot) => !snapshot.baseline) };
         }),
     );
 
@@ -180,6 +185,32 @@ describe("db:seed", () => {
         (transfer) => accountOf(transfer.fromAccountId).collectionId !== accountOf(transfer.toAccountId).collectionId,
       ),
     ).toBe(true);
+  });
+
+  it("gives the demo user a Baseline for the year before their first Budget Month, with Dec 31 balances and totals", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
+    const budget = (await get("/api/v1/budget")) as { collections: { accounts: { id: string; name: string }[] }[] };
+    const nameOf = new Map(budget.collections.flatMap((collection) => collection.accounts).map((account) => [account.id, account.name]));
+    const baseline = (await get("/api/v1/baseline")) as {
+      year: string;
+      incomeCents: number;
+      expenseCents: number;
+      balances: { accountId: string; amountCents: number }[];
+    };
+
+    expect(baseline).toMatchObject({ year: "2025" });
+    expect(baseline.incomeCents).toBeGreaterThan(0);
+    expect(baseline.expenseCents).toBeGreaterThan(0);
+    const balances = new Map(baseline.balances.map((balance) => [nameOf.get(balance.accountId), balance.amountCents]));
+    expect(balances.get("Wells Fargo Joint")).toBeGreaterThan(0);
+    // Opened in 2026: one Account at 0, and one with no Baseline balance.
+    expect(balances.get("Rental Checking")).toBe(0);
+    expect(balances.has("Whole Life Policy")).toBe(false);
+    expect(balances.size).toBe(nameOf.size - 1);
   });
 
   it("recreates the demo user on each run and leaves other users untouched", async () => {

@@ -4,6 +4,7 @@ import type { Auth } from "./auth";
 import { requireSession } from "./middleware/require-session";
 import { accountsRoutes } from "./routes/accounts";
 import { balanceSnapshotsRoutes } from "./routes/balance-snapshots";
+import { baselineRoutes } from "./routes/baseline";
 import { budgetRoutes } from "./routes/budget";
 import { budgetMonthsRoutes } from "./routes/budget-months";
 import { categoriesRoutes } from "./routes/categories";
@@ -37,6 +38,7 @@ export function createApp(deps: AppDeps) {
     .route("/collections", collectionsRoutes(deps))
     .route("/accounts", accountsRoutes(deps))
     .route("/balance-snapshots", balanceSnapshotsRoutes(deps))
+    .route("/baseline", baselineRoutes(deps))
     .route("/categories", categoriesRoutes(deps))
     .route("/budget-months", budgetMonthsRoutes(deps))
     .route("/transactions", transactionsRoutes(deps))

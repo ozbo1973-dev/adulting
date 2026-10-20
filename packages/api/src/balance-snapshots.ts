@@ -1,12 +1,15 @@
 import { schema, type Database } from "@adulting/database";
 import { accountKind } from "@adulting/shared";
 import type { BalanceSnapshotCreate, BalanceSnapshotUpdate } from "@adulting/validation";
-import { and, desc, eq, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { accountsWhere, unlessTaken, type Account, type BudgetFailure } from "./budget";
 import { isId } from "./id-param";
 
-/** A balance for an Account as of a date ("YYYY-MM-DD"), in cents; a liability's is the positive amount owed. */
-export type BalanceSnapshot = { id: string; accountId: string; date: string; amountCents: number };
+/**
+ * A balance for an Account as of a date ("YYYY-MM-DD"), in cents; a liability's is the positive amount owed.
+ * `baseline` marks one of the Baseline's Dec 31 balances, which changes only with the Baseline.
+ */
+export type BalanceSnapshot = { id: string; accountId: string; date: string; amountCents: number; baseline: boolean };
 
 /** An Account with its Balance Snapshots, newest first. */
 export type AccountWithSnapshots = Account & { snapshots: BalanceSnapshot[] };
@@ -16,6 +19,7 @@ const snapshotColumns = {
   accountId: schema.balanceSnapshot.accountId,
   date: schema.balanceSnapshot.date,
   amountCents: schema.balanceSnapshot.amountCents,
+  baseline: sql<boolean>`${schema.balanceSnapshot.baselineId} is not null`.mapWith(Boolean),
 };
 
 /** `accounts`, each with its Balance Snapshots dated on or before `date`, in any order. */
@@ -51,7 +55,7 @@ function amountRefused(account: Account, amountCents: number): BudgetFailure | u
 }
 
 /** The unique key that keeps an Account to one snapshot per date. */
-const ONE_PER_DATE = "balance_snapshot_account_id_date_unique";
+export const ONE_PER_DATE = "balance_snapshot_account_id_date_unique";
 
 /** Runs a write that may hit ONE_PER_DATE, which reports as `snapshot_date_taken`. */
 function onePerDate<T>(write: () => Promise<T>): Promise<T | BudgetFailure> {
@@ -99,6 +103,7 @@ export async function updateBalanceSnapshot(
 ): Promise<BalanceSnapshot | BudgetFailure> {
   const [current] = await db.select(snapshotColumns).from(schema.balanceSnapshot).where(ownSnapshot(userId, id));
   if (!current) return { error: "not_found" };
+  if (current.baseline) return { error: "baseline_balance" };
   const changed = { ...current, ...update };
   const account = await ownAccount(db, userId, changed.accountId);
   if (!account) return { error: update.accountId === undefined ? "not_found" : "account_not_found" };
@@ -120,6 +125,12 @@ export async function deleteBalanceSnapshot(
   userId: string,
   id: string,
 ): Promise<{ deleted: true } | BudgetFailure> {
+  const [baseline] = await db
+    .select({ id: schema.balanceSnapshot.id })
+    .from(schema.balanceSnapshot)
+    .where(and(ownSnapshot(userId, id), isNotNull(schema.balanceSnapshot.baselineId)));
+  // A Baseline balance changes only with the Baseline.
+  if (baseline) return { error: "baseline_balance" };
   const deleted = await db
     .delete(schema.balanceSnapshot)
     .where(ownSnapshot(userId, id))
