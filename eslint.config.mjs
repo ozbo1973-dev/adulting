@@ -30,6 +30,8 @@ export default defineConfig([
   {
     files: ["packages/**/*.ts"],
     rules: {
+      // A module that imports one that imports it back can read the other's exports before they exist.
+      "import/no-cycle": "error",
       "no-restricted-syntax": [
         "error",
         {
