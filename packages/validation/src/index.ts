@@ -58,3 +58,16 @@ export {
   type TransferUpdate,
   type YearTotalsView,
 } from "./finance";
+export {
+  VEHICLE_NAME_MAX_LENGTH,
+  mileageReadingCreateSchema,
+  mileageReadingUpdateSchema,
+  vehicleCreateSchema,
+  vehicleFilterSchema,
+  vehicleUpdateSchema,
+  type MileageReadingCreate,
+  type MileageReadingUpdate,
+  type VehicleCreate,
+  type VehicleFilter,
+  type VehicleUpdate,
+} from "./vehicles";

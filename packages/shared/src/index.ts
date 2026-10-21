@@ -30,6 +30,7 @@ export {
   type InvestmentType,
   type InvestmentTypeTotal,
 } from "./investments";
+export { latestMileage, staleMileageDays, type DatedMileage } from "./mileage";
 export { centsFromText, formatCents, textFromCents } from "./money";
 export {
   monthlySummary,

@@ -40,25 +40,8 @@ export type BudgetFailure =
   | { error: "baseline_balance" }
   | { error: "month_in_baseline"; baselineYear: string };
 
-export function isFailure(result: object): result is BudgetFailure {
-  return "error" in result;
-}
-
-/** Runs a write that may break the unique key `constraint`, which reports as `failure`. */
-export async function unlessTaken<T>(
-  constraint: string,
-  failure: BudgetFailure,
-  write: () => Promise<T>,
-): Promise<T | BudgetFailure> {
-  try {
-    return await write();
-  } catch (error) {
-    // Drizzle wraps the driver's error, which names the violated constraint.
-    const cause = (error as { cause?: { constraint?: string; constraint_name?: string } }).cause;
-    if (cause?.constraint === constraint || cause?.constraint_name === constraint) return failure;
-    throw error;
-  }
-}
+// Shared with the other modules' failures; finance code imports them from here.
+export { isFailure, unlessTaken } from "./failure";
 
 const collectionColumns = { id: schema.collection.id, name: schema.collection.name };
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clickUntil, TRY_TIMEOUT } from "./retry";
 
 // One flow per finance page, each sending every HTTP method the page uses through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts).
@@ -301,18 +302,16 @@ test("edits, removes and adds the Baseline, and remembers dismissing the prompt 
   await expect(page.getByRole("region", { name: "Cash flow" })).toContainText("$123,456.78");
 
   await page.goto("/finance/baseline");
-  await expect(async () => {
-    await page.getByRole("button", { name: "Delete" }).click();
-    await expect(page.getByRole("link", { name: "Skip for now" })).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  await clickUntil(page.getByRole("button", { name: "Delete" }), () =>
+    expect(page.getByRole("link", { name: "Skip for now" })).toBeVisible({ timeout: TRY_TIMEOUT }),
+  );
 
   await openFirstYear(page);
   await expect(page.getByRole("region", { name: "Cash flow" })).not.toContainText("Baseline (entered by you)");
   const prompt = page.getByRole("region", { name: "Add a Baseline" });
-  await expect(async () => {
-    await prompt.getByRole("button", { name: "Dismiss" }).click();
-    await expect(prompt).toHaveCount(0, { timeout: 1_000 });
-  }).toPass();
+  await clickUntil(prompt.getByRole("button", { name: "Dismiss" }), () =>
+    expect(prompt).toHaveCount(0, { timeout: TRY_TIMEOUT }),
+  );
   await page.reload();
   await expect(page.getByRole("region", { name: "Cash flow" })).toBeVisible();
   await expect(prompt).toHaveCount(0);

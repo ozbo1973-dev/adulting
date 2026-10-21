@@ -1,0 +1,105 @@
+import { expect, test, type Page } from "@playwright/test";
+import { actUntil, clickUntil, TRY_TIMEOUT } from "./retry";
+
+// One flow per Vehicles page action, each sending every HTTP method the page uses through Next to the API.
+// Each starts signed in as the demo user (see sign-in.setup.ts), whose seeded "Work truck" has stale mileage.
+let broken: string[];
+
+test.beforeEach(async ({ page }) => {
+  // A 405 (a method Next doesn't route) or 5xx is a wiring fault, never an answer the UI expects.
+  broken = [];
+  page.on("response", (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith("/api/") && (response.status() === 405 || response.status() >= 500)) {
+      broken.push(`${response.request().method()} ${pathname} → ${response.status()}`);
+    }
+  });
+  // Delete buttons ask first.
+  page.on("dialog", (dialog) => void dialog.accept());
+});
+
+test.afterEach(() => {
+  expect(broken, "API requests that failed").toEqual([]);
+});
+
+/** Adds a Vehicle named `name` from the Vehicles page and opens it. */
+async function addVehicle(page: Page, name: string) {
+  await page.goto("/vehicles");
+  // A submit before hydration reloads the page instead, so it's retried until the Vehicle is listed.
+  await expect(async () => {
+    await page.getByLabel("Name").fill(name);
+    await page.getByLabel("Make").fill("Subaru");
+    await page.getByRole("button", { name: "Add vehicle" }).click();
+    await expect(page.getByRole("link", { name }).first()).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await page.getByRole("link", { name }).first().click();
+  // `pnpm dev` compiles the vehicle page on its first visit, which can outlast the default wait.
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible({ timeout: 20_000 });
+}
+
+test("adds a vehicle, edits its details, archives it and unarchives it from the list", async ({ page }) => {
+  await addVehicle(page, "E2E Outback");
+
+  await clickUntil(page.getByRole("button", { name: "Edit details" }), () =>
+    expect(page.getByLabel("Model")).toBeVisible({ timeout: TRY_TIMEOUT }),
+  );
+  await page.getByLabel("Model").fill("Outback");
+  await page.getByLabel("Year").fill("2020");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "E2E Outback" }).locator("..")).toContainText("2020 Subaru Outback");
+
+  await page.getByRole("button", { name: "Archive E2E Outback" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "This vehicle is archived" })).toBeVisible();
+
+  await page.goto("/vehicles");
+  await expect(page.getByRole("list", { name: "Active vehicles" })).not.toContainText("E2E Outback");
+  const archived = page.getByRole("list", { name: "Archived vehicles" });
+  await clickUntil(archived.getByRole("button", { name: "Unarchive E2E Outback" }).first(), () =>
+    expect(page.getByRole("list", { name: "Active vehicles" })).toContainText("E2E Outback", { timeout: TRY_TIMEOUT }),
+  );
+});
+
+test("records, edits and deletes a mileage reading", async ({ page }) => {
+  await addVehicle(page, "E2E Forester");
+  await expect(page.getByText("No mileage yet")).toBeVisible();
+
+  const form = page.locator("form").filter({ has: page.getByLabel("Mileage", { exact: true }) });
+  await expect(async () => {
+    await form.getByLabel("Mileage", { exact: true }).fill("12,345");
+    await form.getByRole("button", { name: "Add" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: "12,345 mi" })).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+
+  const row = page.getByRole("listitem").filter({ hasText: "12,345 mi" });
+  await row.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("listitem").getByLabel("Mileage").fill("12,400");
+  await page.getByRole("listitem").getByRole("button", { name: "Save" }).click();
+  const edited = page.getByRole("listitem").filter({ hasText: "12,400 mi" });
+  await expect(edited).toBeVisible();
+
+  await edited.getByRole("button", { name: "Delete" }).click();
+  await expect(edited).toHaveCount(0);
+  await expect(page.getByText("No mileage recorded for this vehicle yet.")).toBeVisible();
+});
+
+test("updates stale mileage from the prompt", async ({ page }) => {
+  await page.goto("/vehicles");
+  await page.getByRole("link", { name: "Work truck" }).click();
+  const prompt = page.getByRole("region", { name: /Mileage last updated \d+ days ago/ });
+  await expect(prompt).toBeVisible({ timeout: 20_000 });
+
+  const update = prompt.getByRole("button", { name: "Update mileage" });
+  await actUntil(
+    update,
+    async () => {
+      await prompt.getByLabel("Today’s mileage").fill("122,900", { timeout: TRY_TIMEOUT });
+      await update.click({ timeout: TRY_TIMEOUT });
+    },
+    () => expect(prompt).toHaveCount(0, { timeout: TRY_TIMEOUT }),
+  );
+  await expect(page.getByText("122,900 mi").first()).toBeVisible();
+
+  // Put the seeded stale mileage back, so a retried run finds the prompt again.
+  await page.getByRole("listitem").filter({ hasText: "122,900 mi" }).getByRole("button", { name: "Delete" }).click();
+  await expect(prompt).toBeVisible();
+});

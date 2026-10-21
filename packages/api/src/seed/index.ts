@@ -7,6 +7,7 @@ import { resetDemoUser } from "./demo-user";
 import { seedProfile } from "./profile";
 import { seedTransactions } from "./transactions";
 import { seedTransfers } from "./transfers";
+import { seedVehicles } from "./vehicles";
 
 export { DEMO_USER } from "./demo-user";
 
@@ -34,6 +35,7 @@ const parts: SeedPart[] = [
   seedBaseline,
   seedTransactions,
   seedTransfers,
+  seedVehicles,
 ];
 
 /** `secret` is the BETTER_AUTH_SECRET the app runs with. */
