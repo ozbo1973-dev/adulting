@@ -1,0 +1,179 @@
+"use client";
+
+import type { MileageReading, VehicleWithReadings } from "@adulting/api";
+import { formatCalendarDate, staleMileageDays } from "@adulting/shared";
+import { mileageReadingCreateSchema, mileageReadingUpdateSchema } from "@adulting/validation";
+import { useState } from "react";
+import { FormMessage } from "@/components/auth/form-parts";
+import { DeleteButton } from "@/components/finance/delete-button";
+import { useApiAction } from "@/components/finance/use-api-action";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getApiClient } from "@/lib/api-client";
+import { formatMileage, mileageFromText } from "./vehicle-text";
+
+/** The date and mileage fields of a reading form, as the API takes them. */
+function readingFields(form: HTMLFormElement) {
+  const data = new FormData(form);
+  return { date: data.get("date"), mileage: mileageFromText(String(data.get("mileage") ?? "")) };
+}
+
+/** Records a reading for `vehicleId`; resets the form once it's saved. */
+function useRecordReading(vehicleId: string) {
+  const action = useApiAction();
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const parsed = mileageReadingCreateSchema.safeParse({ vehicleId, ...readingFields(form) });
+    if (!parsed.success) {
+      action.setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (await action.run(() => getApiClient().api.v1["mileage-readings"].$post({ json: parsed.data }))) form.reset();
+  }
+
+  return { ...action, onSubmit };
+}
+
+/**
+ * A Vehicle's latest mileage, a prompt to update it once it's stale (an active Vehicle's only), and its
+ * Mileage Readings, newest first, changed in place.
+ */
+export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReadings; today: string }) {
+  const latest = vehicle.latestMileage;
+  // An archived Vehicle has nothing due, so it isn't asked for mileage.
+  const staleDays = latest && !vehicle.archived ? staleMileageDays(latest, today) : undefined;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="flex flex-col gap-1 rounded-lg border bg-card p-6 text-card-foreground">
+        <h2 className="text-sm font-medium text-muted-foreground">Mileage</h2>
+        {latest ? (
+          <>
+            <p className="text-3xl font-semibold tabular-nums">{formatMileage(latest.mileage)}</p>
+            <p className="text-sm text-muted-foreground">As of {formatCalendarDate(latest.date)}</p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">No mileage yet. Add a reading below.</p>
+        )}
+      </section>
+      {staleDays !== undefined && <StaleMileagePrompt vehicleId={vehicle.id} days={staleDays} today={today} />}
+      <NewReadingForm vehicleId={vehicle.id} today={today} />
+      <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">Mileage history</h2>
+        {vehicle.readings.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No mileage recorded for this vehicle yet.</p>
+        ) : (
+          <ul className="flex flex-col divide-y">
+            {vehicle.readings.map((reading) => (
+              <ReadingRow key={reading.id} reading={reading} today={today} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** "Mileage last updated N days ago", with a field to record today's mileage there and then. */
+function StaleMileagePrompt({ vehicleId, days, today }: { vehicleId: string; days: number; today: string }) {
+  const { onSubmit, error, pending } = useRecordReading(vehicleId);
+
+  return (
+    <section aria-labelledby="stale-mileage" className="flex flex-col gap-2 rounded-md border border-dashed p-4 text-sm">
+      <h2 id="stale-mileage" className="font-semibold">
+        Mileage last updated {days} days ago
+      </h2>
+      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+        <input type="hidden" name="date" value={today} />
+        <div className="flex flex-1 flex-col gap-1">
+          <Label htmlFor="quick-mileage">Today&rsquo;s mileage</Label>
+          <Input id="quick-mileage" name="mileage" inputMode="numeric" placeholder="e.g. 43,760" />
+        </div>
+        <Button type="submit" size="sm" disabled={pending}>
+          Update mileage
+        </Button>
+      </form>
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </section>
+  );
+}
+
+function NewReadingForm({ vehicleId, today }: { vehicleId: string; today: string }) {
+  const { onSubmit, error, pending } = useRecordReading(vehicleId);
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2 rounded-lg border border-dashed p-4">
+      <span className="text-sm font-medium">Record a mileage reading</span>
+      <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="new-reading-date">Date</Label>
+          <Input id="new-reading-date" name="date" type="date" defaultValue={today} max={today} className="sm:w-44" />
+        </div>
+        <div className="flex flex-1 flex-col gap-1">
+          <Label htmlFor="new-reading-mileage">Mileage</Label>
+          <Input id="new-reading-mileage" name="mileage" inputMode="numeric" placeholder="e.g. 43,760" />
+        </div>
+        <Button type="submit" disabled={pending}>
+          Add
+        </Button>
+      </div>
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </form>
+  );
+}
+
+function ReadingRow({ reading, today }: { reading: MileageReading; today: string }) {
+  const { run, error, setError, pending } = useApiAction();
+  const [editing, setEditing] = useState(false);
+  const param = { id: reading.id };
+
+  async function onSave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = mileageReadingUpdateSchema.safeParse(readingFields(event.currentTarget));
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (await run(() => getApiClient().api.v1["mileage-readings"][":id"].$patch({ param, json: parsed.data }))) {
+      setEditing(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      {editing ? (
+        <form onSubmit={onSave} className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <Input name="date" type="date" aria-label="Date" defaultValue={reading.date} max={today} className="sm:w-44" />
+          <Input name="mileage" aria-label="Mileage" inputMode="numeric" defaultValue={reading.mileage} autoFocus />
+          <Button type="submit" size="sm" disabled={pending}>
+            Save
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+            Cancel
+          </Button>
+        </form>
+      ) : (
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-sm text-muted-foreground">{formatCalendarDate(reading.date)}</span>
+          <div className="flex items-center gap-3">
+            <span className="font-medium tabular-nums">{formatMileage(reading.mileage)}</span>
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+              <DeleteButton
+                confirmation={`Delete the mileage reading for ${formatCalendarDate(reading.date)}?`}
+                disabled={pending}
+                onConfirm={() => run(() => getApiClient().api.v1["mileage-readings"][":id"].$delete({ param }))}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </li>
+  );
+}

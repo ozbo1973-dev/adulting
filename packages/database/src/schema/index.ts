@@ -6,3 +6,4 @@
 export * from "./auth";
 export * from "./finance";
 export * from "./preferences";
+export * from "./vehicles";

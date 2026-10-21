@@ -1,5 +1,5 @@
 import { createTestDb } from "@adulting/database/testing";
-import { accountKind, isCashAccount, type AccountType } from "@adulting/shared";
+import { accountKind, isCashAccount, staleMileageDays, type AccountType } from "@adulting/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
 import { createAuth } from "../auth";
@@ -211,6 +211,32 @@ describe("db:seed", () => {
     expect(balances.get("Rental Checking")).toBe(0);
     expect(balances.has("Whole Life Policy")).toBe(false);
     expect(balances.size).toBe(nameOf.size - 1);
+  });
+
+  it("gives the demo user two active Vehicles and one archived, with Mileage Readings, one of them stale", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
+    type Listed = { id: string; latestMileage: { date: string; mileage: number } | null };
+    const active = (await get("/api/v1/vehicles")) as Listed[];
+    const archived = (await get("/api/v1/vehicles?archived=true")) as Listed[];
+
+    expect(active).toHaveLength(2);
+    expect(archived).toHaveLength(1);
+    // The seed runs on 2026-10-16: one Vehicle read within the last 30 days, one more than 30 days ago.
+    expect(active.map((vehicle) => staleMileageDays(vehicle.latestMileage!, "2026-10-16"))).toEqual([
+      undefined,
+      expect.any(Number),
+    ]);
+    for (const vehicle of [...active, ...archived]) {
+      const { readings } = (await get(`/api/v1/vehicles/${vehicle.id}`)) as { readings: { mileage: number }[] };
+      expect(readings.length).toBeGreaterThan(1);
+      // Newest first, and the odometer only goes up.
+      const mileages = readings.map((reading) => reading.mileage);
+      expect(mileages).toEqual([...mileages].sort((a, b) => b - a));
+    }
   });
 
   it("recreates the demo user on each run and leaves other users untouched", async () => {
