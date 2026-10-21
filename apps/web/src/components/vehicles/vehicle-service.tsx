@@ -1,0 +1,219 @@
+"use client";
+
+import type { MaintenanceItem, ServiceRecord } from "@adulting/api";
+import { formatCalendarDate, formatCents, textFromCents } from "@adulting/shared";
+import {
+  SERVICE_RECORD_NOTES_MAX_LENGTH,
+  SERVICE_RECORD_SHOP_MAX_LENGTH,
+  serviceRecordCreateSchema,
+  serviceRecordUpdateSchema,
+} from "@adulting/validation";
+import { useState } from "react";
+import { FormMessage } from "@/components/auth/form-parts";
+import { DeleteButton } from "@/components/finance/delete-button";
+import { useApiAction } from "@/components/finance/use-api-action";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getApiClient } from "@/lib/api-client";
+import { formatMileage, serviceRecordFields } from "./vehicle-text";
+
+type Items = Pick<MaintenanceItem, "id" | "name">[];
+
+/**
+ * A Vehicle's service history, newest first, changed in place, with a form to log a service that completes any
+ * of its Maintenance Items `items`.
+ */
+export function VehicleService({
+  vehicleId,
+  records,
+  items,
+  today,
+}: {
+  vehicleId: string;
+  records: ServiceRecord[];
+  items: Items;
+  today: string;
+}) {
+  return (
+    <section aria-labelledby="service-history" className="flex flex-col gap-3">
+      <h2 id="service-history" className="text-lg font-semibold">
+        Service history
+      </h2>
+      {records.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No service records yet. Log one below.</p>
+      ) : (
+        <ul aria-label="Service records" className="flex flex-col divide-y">
+          {records.map((record) => (
+            <RecordRow key={record.id} record={record} items={items} today={today} />
+          ))}
+        </ul>
+      )}
+      <NewRecordForm vehicleId={vehicleId} items={items} today={today} />
+    </section>
+  );
+}
+
+function RecordRow({ record, items, today }: { record: ServiceRecord; items: Items; today: string }) {
+  const { run, error, setError, pending } = useApiAction();
+  const [editing, setEditing] = useState(false);
+  const param = { id: record.id };
+  const label = `Service on ${formatCalendarDate(record.date)}`;
+
+  async function onSave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = serviceRecordUpdateSchema.safeParse(serviceRecordFields(event.currentTarget));
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (await run(() => getApiClient().api.v1["service-records"][":id"].$patch({ param, json: parsed.data }))) {
+      setEditing(false);
+    }
+  }
+
+  return (
+    <li aria-label={label} className="flex flex-col gap-2 py-3">
+      {editing ? (
+        <form onSubmit={onSave} className="flex flex-col gap-3 rounded-lg border p-4">
+          <RecordInputs idPrefix={`edit-${record.id}`} record={record} items={items} today={today} />
+          <p className="text-sm text-muted-foreground">
+            Ticking an item completes it. Unticking one leaves it as it is.
+          </p>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={pending}>
+              Save
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <span className="font-medium">{formatCalendarDate(record.date)}</span>
+              <span className="text-sm text-muted-foreground tabular-nums">{formatMileage(record.mileage)}</span>
+              {record.costCents !== null && <span className="text-sm tabular-nums">{formatCents(record.costCents)}</span>}
+            </div>
+            <span className="text-sm">
+              {record.maintenanceItems.length === 0
+                ? "No maintenance items completed"
+                : record.maintenanceItems.map((item) => item.name).join(", ")}
+            </span>
+            {record.shop && <span className="text-sm text-muted-foreground">{record.shop}</span>}
+            {record.notes && <span className="text-sm text-muted-foreground">{record.notes}</span>}
+          </div>
+          <div className="flex gap-1">
+            <Button variant="ghost" size="sm" aria-label={`Edit ${label}`} onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+            <DeleteButton
+              confirmation={`Delete the service on ${formatCalendarDate(record.date)}? The items it completed stay as they are.`}
+              disabled={pending}
+              onConfirm={() => run(() => getApiClient().api.v1["service-records"][":id"].$delete({ param }))}
+            />
+          </div>
+        </div>
+      )}
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </li>
+  );
+}
+
+function NewRecordForm({ vehicleId, items, today }: { vehicleId: string; items: Items; today: string }) {
+  const { run, error, setError, pending } = useApiAction();
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const parsed = serviceRecordCreateSchema.safeParse({ vehicleId, ...serviceRecordFields(form) });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (await run(() => getApiClient().api.v1["service-records"].$post({ json: parsed.data }))) form.reset();
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      aria-label="Log a service record"
+      className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
+    >
+      <span className="text-sm font-medium">Log a service record</span>
+      <RecordInputs idPrefix="new-record" items={items} today={today} />
+      <p className="text-sm text-muted-foreground">
+        Each item ticked is next due from this service. Log a renewal here too, with the fee as the cost.
+      </p>
+      <div>
+        <Button type="submit" disabled={pending}>
+          Log service record
+        </Button>
+      </div>
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </form>
+  );
+}
+
+/** The fields of a Service Record form, with a box to tick for each item it completes; `idPrefix` keeps ids unique. */
+function RecordInputs({
+  idPrefix,
+  record,
+  items,
+  today,
+}: {
+  idPrefix: string;
+  record?: ServiceRecord;
+  items: Items;
+  today: string;
+}) {
+  const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={`${idPrefix}-${name}`}>{label}</Label>
+      <Input id={`${idPrefix}-${name}`} name={name} {...props} />
+    </div>
+  );
+  const completed = new Set(record?.maintenanceItems.map((item) => item.id));
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {field("date", "Date", { type: "date", defaultValue: record?.date ?? today, max: today })}
+      {field("mileage", "Mileage at service", { defaultValue: record?.mileage ?? "", inputMode: "numeric", placeholder: "e.g. 43,760" })}
+      {field("cost", "Cost (optional)", {
+        defaultValue: record?.costCents == null ? "" : textFromCents(record.costCents),
+        inputMode: "decimal",
+        placeholder: "e.g. 89.95",
+      })}
+      {field("shop", "Shop (optional)", {
+        defaultValue: record?.shop ?? "",
+        maxLength: SERVICE_RECORD_SHOP_MAX_LENGTH,
+        placeholder: "e.g. Main St Auto",
+      })}
+      <div className="sm:col-span-2">
+        {field("notes", "Notes (optional)", {
+          defaultValue: record?.notes ?? "",
+          maxLength: SERVICE_RECORD_NOTES_MAX_LENGTH,
+        })}
+      </div>
+      {items.length > 0 && (
+        <fieldset className="flex flex-col gap-2 sm:col-span-2">
+          <legend className="mb-1 text-sm font-medium">Maintenance items completed</legend>
+          {items.map((item) => (
+            <label key={item.id} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="maintenanceItemIds"
+                value={item.id}
+                defaultChecked={completed.has(item.id)}
+                className="size-4 accent-primary"
+              />
+              {item.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </div>
+  );
+}

@@ -61,7 +61,7 @@ Something the user keeps up with for a vehicle, mechanical work or a paperwork r
 _Avoid_: Service, task, schedule, renewal
 
 **Service Record**:
-A record of maintenance actually done on a vehicle: date, mileage, cost and notes. It may complete several Maintenance Items at once, or none (e.g. a one-off repair).
+A record of maintenance actually done on a vehicle: date, mileage, cost, shop and notes. It may complete several Maintenance Items at once, or none (e.g. a one-off repair). A renewal is logged as one, with the fee as its cost.
 _Avoid_: Maintenance log, job, repair
 
 **Mileage Reading**:

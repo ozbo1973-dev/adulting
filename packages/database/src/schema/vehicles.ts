@@ -11,6 +11,7 @@ import {
   text,
   timestamp,
   unique,
+  primaryKey,
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
@@ -43,7 +44,7 @@ export const vehicle = pgTable(
   },
   (table) => [
     check("vehicle_purchase_price_cents_not_negative", sql`${table.purchasePriceCents} >= 0`),
-    // Target of `mileage_reading`'s and `maintenance_item`'s composite foreign keys.
+    // Target of the composite foreign keys of `mileage_reading`, `maintenance_item` and `service_record`.
     unique("vehicle_id_user_id_unique").on(table.id, table.userId),
   ],
 );
@@ -114,11 +115,79 @@ export const maintenanceItem = pgTable(
     check("maintenance_item_interval_miles_positive", sql`${table.intervalMiles} > 0`),
     check("maintenance_item_last_done_mileage_not_negative", sql`${table.lastDoneMileage} >= 0`),
     check("maintenance_item_due_mileage_not_negative", sql`${table.dueMileage} >= 0`),
+    // Target of `service_record_item`'s composite foreign key.
+    unique("maintenance_item_id_user_id_unique").on(table.id, table.userId),
     // An item's Vehicle must be its own user's; a Vehicle's items go with it.
     foreignKey({
       name: "maintenance_item_vehicle_fk",
       columns: [table.vehicleId, table.userId],
       foreignColumns: [vehicle.id, vehicle.userId],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * Maintenance actually done on a Vehicle, or a renewal with its fee as the cost. Its mileage counts as a Mileage
+ * Reading. The Maintenance Items it completed are in `service_record_item`.
+ */
+export const serviceRecord = pgTable(
+  "service_record",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    vehicleId: uuid("vehicle_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    mileage: integer("mileage").notNull(),
+    // Each null when the user hasn't given it.
+    costCents: bigint("cost_cents", { mode: "number" }),
+    shop: text("shop"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Creation order for listing records on the same date: created_at can tie, and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check("service_record_mileage_not_negative", sql`${table.mileage} >= 0`),
+    check("service_record_cost_cents_not_negative", sql`${table.costCents} >= 0`),
+    // Target of `service_record_item`'s composite foreign key.
+    unique("service_record_id_user_id_unique").on(table.id, table.userId),
+    // A record's Vehicle must be its own user's; a Vehicle's records go with it.
+    foreignKey({
+      name: "service_record_vehicle_fk",
+      columns: [table.vehicleId, table.userId],
+      foreignColumns: [vehicle.id, vehicle.userId],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** A Maintenance Item a Service Record completed; both are the same user's, on the same Vehicle. */
+export const serviceRecordItem = pgTable(
+  "service_record_item",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    serviceRecordId: uuid("service_record_id").notNull(),
+    maintenanceItemId: uuid("maintenance_item_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.serviceRecordId, table.maintenanceItemId] }),
+    // Deleting either the record or the item drops the link.
+    foreignKey({
+      name: "service_record_item_record_fk",
+      columns: [table.serviceRecordId, table.userId],
+      foreignColumns: [serviceRecord.id, serviceRecord.userId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "service_record_item_item_fk",
+      columns: [table.maintenanceItemId, table.userId],
+      foreignColumns: [maintenanceItem.id, maintenanceItem.userId],
     }).onDelete("cascade"),
   ],
 );

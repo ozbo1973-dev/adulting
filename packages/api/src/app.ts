@@ -17,6 +17,7 @@ import { meRoutes } from "./routes/me";
 import { mileageReadingsRoutes } from "./routes/mileage-readings";
 import { netWorthRoutes } from "./routes/net-worth";
 import { preferencesRoutes } from "./routes/preferences";
+import { serviceRecordsRoutes } from "./routes/service-records";
 import { transactionsRoutes } from "./routes/transactions";
 import { transfersRoutes } from "./routes/transfers";
 import { vehiclesRoutes } from "./routes/vehicles";
@@ -51,7 +52,8 @@ export function createApp(deps: AppDeps) {
     .route("/year-totals", yearTotalsRoutes(deps))
     .route("/vehicles", vehiclesRoutes(deps))
     .route("/mileage-readings", mileageReadingsRoutes(deps))
-    .route("/maintenance-items", maintenanceItemsRoutes(deps));
+    .route("/maintenance-items", maintenanceItemsRoutes(deps))
+    .route("/service-records", serviceRecordsRoutes(deps));
 
   return new Hono()
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))

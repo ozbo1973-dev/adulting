@@ -104,7 +104,26 @@ function ItemRow({ item }: { item: MaintenanceItem }) {
             <span className="text-sm text-muted-foreground">{scheduleDescription(item)}</span>
             {item.nextDue === null ? (
               item.lastDoneDate && (
-                <span className="text-sm text-muted-foreground">Done {formatCalendarDate(item.lastDoneDate)}</span>
+                <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  Done {formatCalendarDate(item.lastDoneDate)}
+                  {/* Undoes a completion logged by mistake, which taking it out of its Service Record doesn't. */}
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    disabled={pending}
+                    onClick={() =>
+                      run(() =>
+                        getApiClient().api.v1["maintenance-items"][":id"].$patch({
+                          param,
+                          json: { lastDoneDate: null, lastDoneMileage: null },
+                        }),
+                      )
+                    }
+                  >
+                    Mark not done
+                  </Button>
+                </span>
               )
             ) : (
               <span className="text-sm">

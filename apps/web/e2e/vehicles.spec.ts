@@ -142,6 +142,65 @@ test("adds a maintenance item, overrides its next due date, and deletes it", asy
   await expect(oilChange).toHaveCount(0);
 });
 
+test("logs a service record that completes maintenance items, edits it, deletes it and undoes a completion", async ({ page }) => {
+  await addVehicle(page, "E2E Crosstrek");
+  const itemForm = page.getByRole("form", { name: "Add a maintenance item" });
+  const oilChange = page.getByRole("listitem", { name: "Oil change" });
+  await expect(async () => {
+    await itemForm.getByLabel("Item").fill("Oil change");
+    await itemForm.getByLabel("Every (months)").fill("6");
+    await itemForm.getByLabel("Last done", { exact: true }).fill("2020-01-15");
+    await itemForm.getByRole("button", { name: "Add item" }).click();
+    await expect(oilChange).toBeVisible({ timeout: TRY_TIMEOUT });
+  }).toPass();
+  await expect(oilChange).toContainText("Overdue");
+  const recall = page.getByRole("listitem", { name: "Recall fix" });
+  await itemForm.getByLabel("Item").fill("Recall fix");
+  await itemForm.getByLabel("Repeats").selectOption({ label: "One-time" });
+  await itemForm.getByLabel("Due date").fill("2099-01-01");
+  await itemForm.getByRole("button", { name: "Add item" }).click();
+  await expect(recall).toContainText("Not due yet");
+  await expect(page.getByText("No service records yet.")).toBeVisible();
+
+  const form = page.getByRole("form", { name: "Log a service record" });
+  const records = page.getByRole("list", { name: "Service records" });
+  await form.getByLabel("Mileage at service").fill("20,000");
+  await form.getByLabel("Cost (optional)").fill("89.95");
+  await form.getByLabel("Shop (optional)").fill("Main St Auto");
+  await form.getByLabel("Oil change").check();
+  await form.getByLabel("Recall fix").check();
+  await form.getByRole("button", { name: "Log service record" }).click();
+  const record = records.getByRole("listitem");
+  await expect(record).toContainText("20,000 mi");
+  await expect(record).toContainText("$89.95");
+  await expect(record).toContainText("Oil change, Recall fix");
+  await expect(recall).toContainText("Done");
+  // Done today, so it's next due six months on.
+  await expect(oilChange).toContainText("Not due yet");
+
+  await record.getByRole("button", { name: /^Edit Service on/ }).click();
+  await record.getByLabel("Shop (optional)").fill("Quick Lube");
+  await record.getByRole("button", { name: "Save" }).click();
+  await expect(record).toContainText("Quick Lube");
+
+  await record.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("No service records yet.")).toBeVisible();
+  // Deleting the record leaves the items done; a one-time item's completion is undone on the item.
+  await expect(oilChange).toContainText("Not due yet");
+  await recall.getByRole("button", { name: "Mark not done" }).click();
+  await expect(recall).toContainText("Not due yet");
+});
+
+test("shows the demo user's service history", async ({ page }) => {
+  await page.goto("/vehicles");
+  await page.getByRole("link", { name: "Blue Civic" }).click();
+  const records = page.getByRole("list", { name: "Service records" });
+  await expect(records).toBeVisible({ timeout: 20_000 });
+
+  await expect(records.getByRole("listitem").filter({ hasText: "Oil change, Tire rotation" })).toBeVisible();
+  await expect(records.getByRole("listitem").filter({ hasText: "No maintenance items completed" })).toBeVisible();
+});
+
 test("shows the demo user's Due Soon and Overdue items", async ({ page }) => {
   await page.goto("/vehicles");
   await page.getByRole("link", { name: "Work truck" }).click();

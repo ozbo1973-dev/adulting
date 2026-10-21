@@ -14,7 +14,7 @@ export const MILEAGE_MAX = 10_000_000;
 const PURCHASE_PRICE_MAX_CENTS = 10_000_000_000;
 
 /** An optional text detail: blank is the same as none, and none is null. */
-function detailSchema(max: number, tooLong: string) {
+export function detailSchema(max: number, tooLong: string) {
   return z
     .string()
     .trim()

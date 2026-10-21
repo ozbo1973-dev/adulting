@@ -35,7 +35,7 @@ export type MileageReading = { id: string; vehicleId: string; date: string; mile
 export type VehicleWithReadings = Vehicle & { readings: MileageReading[] };
 
 /**
- * Why a change to a Vehicle, its readings or its Maintenance Items didn't happen. Another user's are
+ * Why a change to a Vehicle, its readings, Maintenance Items or Service Records didn't happen. Another user's are
  * "not found", as if they didn't exist.
  */
 export type VehicleFailure =
@@ -43,6 +43,8 @@ export type VehicleFailure =
   | { error: "vehicle_not_found" }
   | { error: "reading_date_taken" }
   | { error: "reading_in_future" }
+  | { error: "service_in_future" }
+  | { error: "item_not_on_vehicle" }
   | { error: "invalid_schedule"; message: string };
 
 const vehicleColumns = {
@@ -81,17 +83,17 @@ function onePerDate<T>(write: () => Promise<T>): Promise<T | VehicleFailure> {
   return unlessTaken(ONE_PER_DATE, { error: "reading_date_taken" }, write);
 }
 
-/** Whether `date` is after today in the user's time zone (UTC until they save one): an odometer can't be read ahead. */
-async function isAfterToday(db: Database, userId: string, date: string) {
+/**
+ * Whether `date` is after today in the user's time zone (UTC until they save one): an odometer can't be read, nor
+ * a service done, ahead.
+ */
+export async function isAfterToday(db: Database, userId: string, date: string) {
   const { timeZone } = await getPreferences(db, userId);
   // ISO calendar dates sort as strings.
   return date > calendarDateIn(timeZone ?? "UTC");
 }
 
-/**
- * Every dated mileage known for each of `vehicleIds`: their Mileage Readings. Service Records' mileage
- * joins here once they exist, so the latest mileage counts both.
- */
+/** Every dated mileage known for each of `vehicleIds`: their Mileage Readings and their Service Records'. */
 async function mileagesFor(db: Database, vehicleIds: string[]): Promise<Map<string, DatedMileage[]>> {
   const byVehicle = new Map<string, DatedMileage[]>(vehicleIds.map((id) => [id, []]));
   if (vehicleIds.length === 0) return byVehicle;
@@ -99,7 +101,11 @@ async function mileagesFor(db: Database, vehicleIds: string[]): Promise<Map<stri
     .select({ vehicleId: schema.mileageReading.vehicleId, date: schema.mileageReading.date, mileage: schema.mileageReading.mileage })
     .from(schema.mileageReading)
     .where(inArray(schema.mileageReading.vehicleId, vehicleIds));
-  for (const { vehicleId, date, mileage } of readings) byVehicle.get(vehicleId)?.push({ date, mileage });
+  const records = await db
+    .select({ vehicleId: schema.serviceRecord.vehicleId, date: schema.serviceRecord.date, mileage: schema.serviceRecord.mileage })
+    .from(schema.serviceRecord)
+    .where(inArray(schema.serviceRecord.vehicleId, vehicleIds));
+  for (const { vehicleId, date, mileage } of [...readings, ...records]) byVehicle.get(vehicleId)?.push({ date, mileage });
   return byVehicle;
 }
 

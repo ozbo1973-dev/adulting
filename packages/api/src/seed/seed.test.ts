@@ -269,6 +269,19 @@ describe("db:seed", () => {
     expect(items.some((item) => item.nextDue?.overridden)).toBe(true);
   });
 
+  it("gives the demo user Service Records, one completing several Maintenance Items and a one-off repair", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
+    const records = (await get("/api/v1/service-records")) as { maintenanceItems: unknown[] }[];
+
+    const completed = records.map((record) => record.maintenanceItems.length);
+    expect(Math.max(...completed)).toBeGreaterThan(1);
+    expect(completed).toContain(0);
+  });
+
   it("recreates the demo user on each run and leaves other users untouched", async () => {
     const { app, db, outbox } = await setup();
     const other = { name: "Avery", email: "avery@example.com", password: "correct horse battery" };
