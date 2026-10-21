@@ -1,5 +1,6 @@
 // A Vehicle's mileage comes from its dated readings: its Mileage Readings and, once they exist, the mileage on
 // its Service Records. Only the latest counts; there is no projection between readings.
+import { daysBetween } from "./calendar-date";
 
 /** A mileage as of a calendar date ("YYYY-MM-DD"), from a Mileage Reading or a Service Record. */
 export type DatedMileage = { date: string; mileage: number };
@@ -21,11 +22,6 @@ export function latestMileage<T extends DatedMileage>(readings: readonly T[]): T
     }
   }
   return latest;
-}
-
-/** Whole days from one calendar date to a later one. */
-function daysBetween(from: string, to: string) {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
 /**

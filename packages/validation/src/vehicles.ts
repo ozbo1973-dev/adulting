@@ -8,7 +8,7 @@ export const VEHICLE_NAME_MAX_LENGTH = 100;
 const VEHICLE_YEAR_MIN = 1886;
 
 /** The largest odometer reading taken: well beyond any real odometer. */
-const MILEAGE_MAX = 10_000_000;
+export const MILEAGE_MAX = 10_000_000;
 
 /** The largest purchase price taken, in cents: a hundred million dollars. */
 const PURCHASE_PRICE_MAX_CENTS = 10_000_000_000;

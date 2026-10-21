@@ -35,14 +35,15 @@ export type MileageReading = { id: string; vehicleId: string; date: string; mile
 export type VehicleWithReadings = Vehicle & { readings: MileageReading[] };
 
 /**
- * Why a change to a Vehicle or its readings didn't happen. Another user's Vehicles and readings are
+ * Why a change to a Vehicle, its readings or its Maintenance Items didn't happen. Another user's are
  * "not found", as if they didn't exist.
  */
 export type VehicleFailure =
   | { error: "not_found" }
   | { error: "vehicle_not_found" }
   | { error: "reading_date_taken" }
-  | { error: "reading_in_future" };
+  | { error: "reading_in_future" }
+  | { error: "invalid_schedule"; message: string };
 
 const vehicleColumns = {
   id: schema.vehicle.id,
@@ -100,6 +101,12 @@ async function mileagesFor(db: Database, vehicleIds: string[]): Promise<Map<stri
     .where(inArray(schema.mileageReading.vehicleId, vehicleIds));
   for (const { vehicleId, date, mileage } of readings) byVehicle.get(vehicleId)?.push({ date, mileage });
   return byVehicle;
+}
+
+/** The latest mileage of each of `vehicleIds`, or null for one with no reading. */
+export async function latestMileages(db: Database, vehicleIds: string[]): Promise<Map<string, number | null>> {
+  const mileages = await mileagesFor(db, vehicleIds);
+  return new Map([...mileages].map(([id, dated]) => [id, latestMileage(dated)?.mileage ?? null]));
 }
 
 /** The user's Vehicles matching `where`, oldest first, each with its latest mileage. */

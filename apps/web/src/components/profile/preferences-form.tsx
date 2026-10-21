@@ -1,10 +1,12 @@
 "use client";
 
+import { DEFAULT_DUE_SOON_WINDOW } from "@adulting/shared";
 import { preferencesUpdateSchema, type Preferences } from "@adulting/validation";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
@@ -23,7 +25,16 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const parsed = preferencesUpdateSchema.safeParse({ timeZone: form.get("timeZone") });
+    const whole = (name: string) => {
+      const text = String(form.get(name) ?? "").trim().replace(/,/g, "");
+      // NaN for a figure that isn't whole, which the contract refuses.
+      return /^\d+$/.test(text) ? Number(text) : Number.NaN;
+    };
+    const parsed = preferencesUpdateSchema.safeParse({
+      timeZone: form.get("timeZone"),
+      dueSoonDays: whole("dueSoonDays"),
+      dueSoonMiles: whole("dueSoonMiles"),
+    });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message);
       return;
@@ -44,6 +55,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <TimeZoneField value={preferences.timeZone} />
+      <DueSoonFields days={preferences.dueSoonDays} miles={preferences.dueSoonMiles} />
       {error && <FormMessage tone="error">{error}</FormMessage>}
       {saved && <FormMessage tone="info">Preferences saved.</FormMessage>}
       <Button type="submit" className="self-start" disabled={pending}>
@@ -83,5 +95,37 @@ function TimeZoneField({ value }: { value: string | null }) {
       </NativeSelect>
       <p className="text-sm text-muted-foreground">Reminders and due dates follow this time zone.</p>
     </div>
+  );
+}
+
+/** The due-soon window, showing the default until the user sets their own. */
+function DueSoonFields({ days, miles }: { days: number | null; miles: number | null }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm font-medium">Due soon</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="dueSoonDays">Days before the due date</Label>
+          <Input
+            id="dueSoonDays"
+            name="dueSoonDays"
+            inputMode="numeric"
+            defaultValue={days ?? DEFAULT_DUE_SOON_WINDOW.days}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="dueSoonMiles">Miles before the due mileage</Label>
+          <Input
+            id="dueSoonMiles"
+            name="dueSoonMiles"
+            inputMode="numeric"
+            defaultValue={miles ?? DEFAULT_DUE_SOON_WINDOW.miles}
+          />
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        A maintenance item shows as due soon within either of these of its next due date or mileage.
+      </p>
+    </fieldset>
   );
 }

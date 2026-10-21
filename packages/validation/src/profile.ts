@@ -38,6 +38,13 @@ const preferenceSchemas = {
   timeZone: timeZoneSchema,
   /** Whether the user dismissed Year Totals' prompt to add a Baseline. */
   baselinePromptDismissed: z.boolean(),
+  /** How many days before its due date a Maintenance Item is Due Soon; DEFAULT_DUE_SOON_WINDOW's until set. */
+  dueSoonDays: z.int("Enter the due-soon days in whole days").min(1, "Enter at least 1 day").max(365, "Enter at most 365 days"),
+  /** How many miles before its due mileage a Maintenance Item is Due Soon; DEFAULT_DUE_SOON_WINDOW's until set. */
+  dueSoonMiles: z
+    .int("Enter the due-soon miles in whole miles")
+    .min(1, "Enter at least 1 mile")
+    .max(10_000, "Enter at most 10,000 miles"),
 };
 
 /**

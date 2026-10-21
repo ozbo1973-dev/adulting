@@ -1,9 +1,10 @@
-import { getPreferences, getVehicle, type Vehicle } from "@adulting/api";
+import { getPreferences, getVehicle, listMaintenanceItems, type Vehicle } from "@adulting/api";
 import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/shared";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ArchiveButton, VehicleDetails } from "@/components/vehicles/vehicle-form";
+import { VehicleMaintenance } from "@/components/vehicles/vehicle-maintenance";
 import { VehicleMileage } from "@/components/vehicles/vehicle-mileage";
 import { vehicleDescription } from "@/components/vehicles/vehicle-text";
 import { getDb } from "@/server/db";
@@ -14,7 +15,10 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
   const db = getDb();
   const vehicle = await getVehicle(db, user.id, (await params).id);
   if (!vehicle) notFound();
-  const { timeZone } = await getPreferences(db, user.id);
+  const [{ timeZone }, items] = await Promise.all([
+    getPreferences(db, user.id),
+    listMaintenanceItems(db, user.id, { vehicleId: vehicle.id }),
+  ]);
   const description = vehicleDescription(vehicle);
 
   return (
@@ -39,6 +43,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
       <VehicleDetails vehicle={vehicle}>
         <DetailList vehicle={vehicle} />
       </VehicleDetails>
+      <VehicleMaintenance vehicleId={vehicle.id} items={items} />
       <VehicleMileage vehicle={vehicle} today={calendarDateIn(timeZone ?? "UTC")} />
       <div className="flex justify-end">
         <ArchiveButton vehicle={vehicle} />

@@ -1,6 +1,6 @@
 import { createTestDb } from "@adulting/database/testing";
 import { accountKind, isCashAccount, staleMileageDays, type AccountType } from "@adulting/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app";
 import { createAuth } from "../auth";
 import type { Email } from "../email";
@@ -53,7 +53,12 @@ describe("db:seed", () => {
 
     expect(await (await me(app, cookie)).json()).toMatchObject({ name: "Demo User" });
     const preferences = await app.request("/api/v1/preferences", { headers: { cookie } });
-    expect(await preferences.json()).toEqual({ timeZone: "America/Denver", baselinePromptDismissed: null });
+    expect(await preferences.json()).toEqual({
+      timeZone: "America/Denver",
+      baselinePromptDismissed: null,
+      dueSoonDays: null,
+      dueSoonMiles: null,
+    });
   });
 
   it("gives the demo user Collections of cash, liability and asset Accounts", async () => {
@@ -237,6 +242,31 @@ describe("db:seed", () => {
       const mileages = readings.map((reading) => reading.mileage);
       expect(mileages).toEqual([...mileages].sort((a, b) => b - a));
     }
+  });
+
+  it("gives the demo user Maintenance Items in each repeat mode, some Due Soon and some Overdue", async () => {
+    // Statuses are worked out on the day the seed runs: noon on 2026-10-16 in the demo user's Denver.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-16T18:00:00Z"));
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const items = (await (await app.request("/api/v1/maintenance-items", { headers: { cookie } })).json()) as {
+      repeat: string;
+      status: string | null;
+      nextDue: { overridden: boolean } | null;
+    }[];
+    vi.useRealTimers();
+
+    expect(new Set(items.map((item) => item.repeat))).toEqual(new Set(["from_completion", "fixed_date", "one_time"]));
+    const statuses = items.map((item) => item.status);
+    expect(statuses).toContain("due_soon");
+    expect(statuses).toContain("overdue");
+    expect(statuses).toContain("done");
+    // The archived Vehicle's item has nothing due.
+    expect(statuses).toContain(null);
+    expect(items.some((item) => item.nextDue?.overridden)).toBe(true);
   });
 
   it("recreates the demo user on each run and leaves other users untouched", async () => {

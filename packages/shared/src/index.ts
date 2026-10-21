@@ -30,6 +30,17 @@ export {
   type InvestmentType,
   type InvestmentTypeTotal,
 } from "./investments";
+export {
+  DEFAULT_DUE_SOON_WINDOW,
+  MAINTENANCE_REPEATS,
+  dueStatus,
+  nextDue,
+  type DueSoonWindow,
+  type DueStatus,
+  type MaintenanceRepeat,
+  type MaintenanceSchedule,
+  type NextDue,
+} from "./maintenance";
 export { latestMileage, staleMileageDays, type DatedMileage } from "./mileage";
 export { centsFromText, formatCents, textFromCents } from "./money";
 export {

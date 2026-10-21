@@ -51,8 +51,42 @@ describe("/api/v1/preferences", () => {
     const res = await get(app, "/api/v1/preferences", avery);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ timeZone: null, baselinePromptDismissed: null });
+    expect(await res.json()).toEqual({
+      timeZone: null,
+      baselinePromptDismissed: null,
+      dueSoonDays: null,
+      dueSoonMiles: null,
+    });
   });
+
+  it("saves a user's due-soon window", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+
+    const res = await patch(app, "/api/v1/preferences", { dueSoonDays: 14, dueSoonMiles: 250 }, avery);
+
+    expect(res.status).toBe(200);
+    expect(await (await get(app, "/api/v1/preferences", avery)).json()).toMatchObject({
+      dueSoonDays: 14,
+      dueSoonMiles: 250,
+    });
+  });
+
+  it.each([{ dueSoonDays: 0 }, { dueSoonDays: 1.5 }, { dueSoonMiles: 0 }, { dueSoonMiles: null }])(
+    "refuses a due-soon window of %o",
+    async (window) => {
+      const { app, signUp } = await setup();
+      const avery = await signUp("Avery", "avery@example.com");
+
+      const res = await patch(app, "/api/v1/preferences", window, avery);
+
+      expect(res.status).toBe(400);
+      expect(await (await get(app, "/api/v1/preferences", avery)).json()).toMatchObject({
+        dueSoonDays: null,
+        dueSoonMiles: null,
+      });
+    },
+  );
 
   it("saves a user's time zone for them alone", async () => {
     const { app, signUp } = await setup();
@@ -131,6 +165,8 @@ describe("/api/v1/preferences", () => {
     expect(await (await get(app, "/api/v1/preferences", avery)).json()).toEqual({
       timeZone: "Europe/London",
       baselinePromptDismissed: true,
+      dueSoonDays: null,
+      dueSoonMiles: null,
     });
     expect((await patch(app, "/api/v1/preferences", { baselinePromptDismissed: "yes" }, avery)).status).toBe(400);
   });

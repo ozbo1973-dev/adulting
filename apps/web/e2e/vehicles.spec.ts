@@ -103,3 +103,51 @@ test("updates stale mileage from the prompt", async ({ page }) => {
   await page.getByRole("listitem").filter({ hasText: "122,900 mi" }).getByRole("button", { name: "Delete" }).click();
   await expect(prompt).toBeVisible();
 });
+
+test("adds a maintenance item, overrides its next due date, and deletes it", async ({ page }) => {
+  await addVehicle(page, "E2E Impreza");
+  await expect(page.getByText("Nothing to keep up with yet")).toBeVisible();
+
+  const form = page.getByRole("form", { name: "Add a maintenance item" });
+  const oilChange = page.getByRole("listitem", { name: "Oil change" });
+  await expect(async () => {
+    await form.getByLabel("Item").fill("Oil change");
+    await form.getByLabel("Every (months)").fill("6");
+    await form.getByLabel("Every (miles)").fill("5,000");
+    await form.getByLabel("Last done", { exact: true }).fill("2020-01-15");
+    await form.getByRole("button", { name: "Add item" }).click();
+    await expect(oilChange).toBeVisible({ timeout: TRY_TIMEOUT });
+  }).toPass();
+  // Six months after it was last done is long past.
+  await expect(oilChange).toContainText("Overdue");
+  await expect(oilChange).toContainText("Next due Jul 15, 2020");
+
+  await oilChange.getByRole("button", { name: "Edit Oil change" }).click();
+  await oilChange.getByLabel("Next due date (optional)").fill("2099-01-01");
+  await oilChange.getByRole("button", { name: "Save" }).click();
+  await expect(oilChange).toContainText("Next due Jan 1, 2099 (set directly)");
+  await expect(oilChange).toContainText("Not due yet");
+
+  // A second mode, so the form's repeat choice goes through too.
+  await form.getByLabel("Item").fill("Registration renewal");
+  await form.getByLabel("Repeats").selectOption({ label: "On a fixed date" });
+  await form.getByLabel("Every (months)").fill("12");
+  await form.getByLabel("Next due date").fill("2099-03-31");
+  await form.getByRole("button", { name: "Add item" }).click();
+  await expect(page.getByRole("listitem", { name: "Registration renewal" })).toContainText(
+    "Every 12 months, on a fixed date",
+  );
+
+  await oilChange.getByRole("button", { name: "Delete" }).click();
+  await expect(oilChange).toHaveCount(0);
+});
+
+test("shows the demo user's Due Soon and Overdue items", async ({ page }) => {
+  await page.goto("/vehicles");
+  await page.getByRole("link", { name: "Work truck" }).click();
+  const items = page.getByRole("list", { name: "Maintenance items" });
+  await expect(items).toBeVisible({ timeout: 20_000 });
+
+  await expect(items.getByRole("listitem", { name: "Registration renewal" })).toContainText("Overdue");
+  await expect(items.getByRole("listitem", { name: "Cabin air filter" })).toContainText("Due soon");
+});

@@ -85,6 +85,13 @@
       "when": 1792545341479,
       "tag": "0011_vehicles",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1792554438358,
+      "tag": "0012_maintenance_items",
+      "breakpoints": true
     }
   ]
 }

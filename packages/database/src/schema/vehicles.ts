@@ -1,5 +1,18 @@
+import { MAINTENANCE_REPEATS } from "@adulting/shared";
 import { sql } from "drizzle-orm";
-import { bigint, check, date, foreignKey, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  check,
+  date,
+  foreignKey,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 /** A Vehicle the user keeps records for. An archived one (`archived_at` set) keeps its history. */
@@ -30,7 +43,7 @@ export const vehicle = pgTable(
   },
   (table) => [
     check("vehicle_purchase_price_cents_not_negative", sql`${table.purchasePriceCents} >= 0`),
-    // Target of `mileage_reading`'s composite foreign key.
+    // Target of `mileage_reading`'s and `maintenance_item`'s composite foreign keys.
     unique("vehicle_id_user_id_unique").on(table.id, table.userId),
   ],
 );
@@ -59,6 +72,51 @@ export const mileageReading = pgTable(
     // A reading's Vehicle must be its own user's; a Vehicle's readings go with it.
     foreignKey({
       name: "mileage_reading_vehicle_fk",
+      columns: [table.vehicleId, table.userId],
+      foreignColumns: [vehicle.id, vehicle.userId],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const maintenanceRepeat = pgEnum("maintenance_repeat", MAINTENANCE_REPEATS);
+
+/**
+ * Something the user keeps up with for a Vehicle. Its due point is worked out by `nextDue` in @adulting/shared:
+ * `due_date`/`due_mileage` are the due point set directly (the manual override, a fixed date's due date, or a
+ * one-time item's due point), and `last_done_*` its last completion (a one-time item is done once set).
+ */
+export const maintenanceItem = pgTable(
+  "maintenance_item",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    vehicleId: uuid("vehicle_id").notNull(),
+    name: text("name").notNull(),
+    repeat: maintenanceRepeat("repeat").notNull(),
+    intervalMonths: integer("interval_months"),
+    intervalMiles: integer("interval_miles"),
+    lastDoneDate: date("last_done_date", { mode: "string" }),
+    lastDoneMileage: integer("last_done_mileage"),
+    dueDate: date("due_date", { mode: "string" }),
+    dueMileage: integer("due_mileage"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Creation order for listing: created_at can tie (PGlite keeps only milliseconds), and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check("maintenance_item_interval_months_positive", sql`${table.intervalMonths} > 0`),
+    check("maintenance_item_interval_miles_positive", sql`${table.intervalMiles} > 0`),
+    check("maintenance_item_last_done_mileage_not_negative", sql`${table.lastDoneMileage} >= 0`),
+    check("maintenance_item_due_mileage_not_negative", sql`${table.dueMileage} >= 0`),
+    // An item's Vehicle must be its own user's; a Vehicle's items go with it.
+    foreignKey({
+      name: "maintenance_item_vehicle_fk",
       columns: [table.vehicleId, table.userId],
       foreignColumns: [vehicle.id, vehicle.userId],
     }).onDelete("cascade"),
