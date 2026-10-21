@@ -8,6 +8,11 @@ export function calendarDateIn(timeZone: string, instant: Date = new Date()) {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/** Whole days from one calendar date to another; negative when `to` is earlier. */
+export function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
 const dayFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
 
 /** A calendar date for people, e.g. "2026-03-01" → "Mar 1, 2026". */

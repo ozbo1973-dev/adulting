@@ -1,4 +1,4 @@
-import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 /**
@@ -13,6 +13,10 @@ export const userPreferences = pgTable("user_preferences", {
   timeZone: text("time_zone"),
   /** Whether the user dismissed Year Totals' prompt to add a Baseline. */
   baselinePromptDismissed: boolean("baseline_prompt_dismissed"),
+  /** How many days before its due date a Maintenance Item is Due Soon. */
+  dueSoonDays: integer("due_soon_days"),
+  /** How many miles before its due mileage a Maintenance Item is Due Soon. */
+  dueSoonMiles: integer("due_soon_miles"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

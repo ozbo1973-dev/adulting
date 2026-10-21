@@ -71,3 +71,14 @@ export {
   type VehicleFilter,
   type VehicleUpdate,
 } from "./vehicles";
+export {
+  MAINTENANCE_ITEM_NAME_MAX_LENGTH,
+  maintenanceItemCreateSchema,
+  maintenanceItemFilterSchema,
+  maintenanceItemUpdateSchema,
+  maintenanceScheduleIssue,
+  scheduleOf,
+  type MaintenanceItemCreate,
+  type MaintenanceItemFilter,
+  type MaintenanceItemUpdate,
+} from "./maintenance";

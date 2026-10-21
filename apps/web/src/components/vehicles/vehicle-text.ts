@@ -1,5 +1,5 @@
-import type { Vehicle } from "@adulting/api";
-import { centsFromText } from "@adulting/shared";
+import type { MaintenanceItem, Vehicle } from "@adulting/api";
+import { centsFromText, formatCalendarDate, type DueStatus, type MaintenanceRepeat } from "@adulting/shared";
 
 // Formatting and form parsing for Vehicles, in a plain module so server components can call it too.
 
@@ -39,4 +39,74 @@ export function vehicleFields(form: HTMLFormElement) {
     // NaN for an amount that isn't one, which the contract refuses.
     purchasePriceCents: price === "" ? null : (centsFromText(price) ?? Number.NaN),
   };
+}
+
+/** How each repeat mode reads in a Maintenance Item form. */
+export const repeatLabels: Record<MaintenanceRepeat, string> = {
+  from_completion: "From when last done",
+  fixed_date: "On a fixed date",
+  one_time: "One-time",
+};
+
+/** How each status reads; a status is null on an archived Vehicle, which has nothing due. */
+export const dueStatusLabels: Record<DueStatus, string> = {
+  overdue: "Overdue",
+  due_soon: "Due soon",
+  not_due: "Not due yet",
+  unscheduled: "No due point yet",
+  done: "Done",
+};
+
+/** How often an item comes round, e.g. "Every 6 months or 5,000 mi, from when last done". */
+export function scheduleDescription(item: Pick<MaintenanceItem, "repeat" | "intervalMonths" | "intervalMiles">) {
+  const every = [
+    item.intervalMonths === null ? null : item.intervalMonths === 1 ? "1 month" : `${item.intervalMonths} months`,
+    item.intervalMiles === null ? null : formatMileage(item.intervalMiles),
+  ].filter((part) => part !== null);
+  switch (item.repeat) {
+    case "from_completion":
+      return `Every ${every.join(" or ")}, from when last done`;
+    case "fixed_date":
+      return `Every ${every.join(" or ")}, on a fixed date`;
+    case "one_time":
+      return "One-time";
+  }
+}
+
+/** When an item is next due, e.g. "Nov 1, 2026 or 44,000 mi, whichever comes first"; undefined with no due point. */
+export function nextDueDescription(item: Pick<MaintenanceItem, "nextDue">) {
+  const { nextDue } = item;
+  if (nextDue === null) return undefined;
+  const points = [
+    nextDue.date === null ? null : formatCalendarDate(nextDue.date),
+    nextDue.mileage === null ? null : formatMileage(nextDue.mileage),
+  ].filter((point) => point !== null);
+  if (points.length === 0) return undefined;
+  return points.length === 2 ? `${points.join(" or ")}, whichever comes first` : points[0];
+}
+
+/** A Maintenance Item form's fields, as the API takes them; fields its repeat mode doesn't use are cleared. */
+export function maintenanceItemFields(form: HTMLFormElement) {
+  const data = new FormData(form);
+  const text = (name: string) => String(data.get(name) ?? "").trim();
+  const whole = (name: string) => (text(name) === "" ? null : mileageFromText(text(name)));
+  const date = (name: string) => (text(name) === "" ? null : text(name));
+  const repeat = text("repeat") as MaintenanceRepeat;
+  const common = { name: data.get("name"), repeat };
+  switch (repeat) {
+    case "fixed_date":
+      return { ...common, intervalMonths: whole("intervalMonths"), intervalMiles: null, dueDate: date("dueDate"), dueMileage: null };
+    case "one_time":
+      return { ...common, intervalMonths: null, intervalMiles: null, dueDate: date("dueDate"), dueMileage: whole("dueMileage") };
+    default:
+      return {
+        ...common,
+        intervalMonths: whole("intervalMonths"),
+        intervalMiles: whole("intervalMiles"),
+        lastDoneDate: date("lastDoneDate"),
+        lastDoneMileage: whole("lastDoneMileage"),
+        dueDate: date("dueDate"),
+        dueMileage: whole("dueMileage"),
+      };
+  }
 }
