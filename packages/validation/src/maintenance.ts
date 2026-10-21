@@ -1,6 +1,6 @@
 import { MAINTENANCE_REPEATS, type MaintenanceSchedule } from "@adulting/shared";
 import { z } from "zod";
-import { MILEAGE_MAX } from "./vehicles";
+import { MILEAGE_MAX } from "./mileage";
 
 // The contract for /api/v1/maintenance-items, shared by the API and the web app.
 
@@ -77,19 +77,29 @@ export function scheduleOf(item: Partial<MaintenanceSchedule> & Pick<Maintenance
   };
 }
 
+/** A new item's fields: it repeats from completion unless `repeat` says otherwise. */
+const newItemFieldSchemas = { ...itemFieldSchemas, repeat: itemFieldSchemas.repeat.default("from_completion") };
+
+/** Refuses an item whose schedule doesn't fit its repeat mode. */
+function fitsItsRepeatMode(item: Partial<MaintenanceSchedule> & Pick<MaintenanceSchedule, "repeat">, ctx: z.RefinementCtx) {
+  const issue = maintenanceScheduleIssue(scheduleOf(item));
+  if (issue !== undefined) ctx.addIssue({ code: "custom", message: issue });
+}
+
 /** A new Maintenance Item for a Vehicle; it repeats from completion unless `repeat` says otherwise. */
 export const maintenanceItemCreateSchema = z
-  .strictObject({
-    vehicleId: z.uuid("Choose a vehicle"),
-    ...itemFieldSchemas,
-    repeat: itemFieldSchemas.repeat.default("from_completion"),
-  })
-  .superRefine((item, ctx) => {
-    const issue = maintenanceScheduleIssue(scheduleOf(item));
-    if (issue !== undefined) ctx.addIssue({ code: "custom", message: issue });
-  });
+  .strictObject({ vehicleId: z.uuid("Choose a vehicle"), ...newItemFieldSchemas })
+  .superRefine(fitsItsRepeatMode);
 
 export type MaintenanceItemCreate = z.infer<typeof maintenanceItemCreateSchema>;
+
+/** The most starting Maintenance Items a new Vehicle takes. */
+export const STARTING_ITEMS_MAX = 50;
+
+/** A Maintenance Item added with a new Vehicle, so it has no `vehicleId` yet. */
+export const startingItemSchema = z.strictObject(newItemFieldSchemas).superRefine(fitsItsRepeatMode);
+
+export type StartingItem = z.infer<typeof startingItemSchema>;
 
 /**
  * A partial update: only the fields sent change, and null clears one; a due date or mileage set directly is

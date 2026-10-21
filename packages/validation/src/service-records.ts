@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { MILEAGE_MAX, detailSchema } from "./vehicles";
+import { MILEAGE_MAX } from "./mileage";
+import { detailSchema } from "./vehicles";
 
 // The contract for /api/v1/service-records, shared by the API and the web app.
 

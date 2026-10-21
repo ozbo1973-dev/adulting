@@ -22,19 +22,25 @@ test.afterEach(() => {
   expect(broken, "API requests that failed").toEqual([]);
 });
 
-/** Adds a Vehicle named `name` from the Vehicles page and opens it. */
+/** Opens the Vehicle named `name` from the Vehicles page. */
+async function openVehicle(page: Page, name: string) {
+  await page.getByRole("link", { name }).first().click();
+  // `pnpm dev` compiles the vehicle page on its first visit, which can outlast the default wait.
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible({ timeout: 20_000 });
+}
+
+/** Adds a Vehicle named `name` from the Vehicles page, with nothing from the starting list, and opens it. */
 async function addVehicle(page: Page, name: string) {
   await page.goto("/vehicles");
   // A submit before hydration reloads the page instead, so it's retried until the Vehicle is listed.
   await expect(async () => {
     await page.getByLabel("Name").fill(name);
     await page.getByLabel("Make").fill("Subaru");
+    await page.getByLabel("Registration renewal", { exact: true }).uncheck();
     await page.getByRole("button", { name: "Add vehicle" }).click();
-    await expect(page.getByRole("link", { name }).first()).toBeVisible({ timeout: 2_000 });
+    await expect(page.getByRole("link", { name }).first()).toBeVisible({ timeout: TRY_TIMEOUT });
   }).toPass();
-  await page.getByRole("link", { name }).first().click();
-  // `pnpm dev` compiles the vehicle page on its first visit, which can outlast the default wait.
-  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible({ timeout: 20_000 });
+  await openVehicle(page, name);
 }
 
 test("adds a vehicle, edits its details, archives it and unarchives it from the list", async ({ page }) => {
@@ -57,6 +63,38 @@ test("adds a vehicle, edits its details, archives it and unarchives it from the 
   await clickUntil(archived.getByRole("button", { name: "Unarchive E2E Outback" }).first(), () =>
     expect(page.getByRole("list", { name: "Active vehicles" })).toContainText("E2E Outback", { timeout: TRY_TIMEOUT }),
   );
+});
+
+test("adds a vehicle with exactly the ticked items from the starting list, at the intervals chosen", async ({ page }) => {
+  await page.goto("/vehicles");
+  const name = "E2E Ascent";
+  // Registration renewal starts ticked, so it asks for the expiry date before anything is added.
+  await expect(async () => {
+    await page.getByLabel("Name").fill(name);
+    await page.getByRole("button", { name: "Add vehicle" }).click();
+    await expect(page.getByText("Registration renewal: Enter the date it next falls due")).toBeVisible({
+      timeout: TRY_TIMEOUT,
+    });
+  }).toPass();
+
+  await page.getByLabel("Oil change", { exact: true }).check();
+  await page.getByLabel("Oil change every (months)").fill("4");
+  await page.getByLabel("Oil change every (miles)").fill("3,000");
+  // Edited but left unticked, so it isn't added.
+  await page.getByLabel("Tire rotation every (miles)").fill("9,000");
+  await page.getByLabel("Current registration expires").fill("2099-03-31");
+  await page.getByRole("button", { name: "Add vehicle" }).click();
+  await expect(page.getByRole("link", { name }).first()).toBeVisible();
+
+  await openVehicle(page, name);
+  const items = page.getByRole("list", { name: "Maintenance items" });
+  await expect(items.getByRole("listitem")).toHaveCount(2);
+  await expect(items.getByRole("listitem", { name: "Oil change" })).toContainText(
+    "Every 4 months or 3,000 mi, from when last done",
+  );
+  const registration = items.getByRole("listitem", { name: "Registration renewal" });
+  await expect(registration).toContainText("Every 12 months, on a fixed date");
+  await expect(registration).toContainText("Next due Mar 31, 2099");
 });
 
 test("records, edits and deletes a mileage reading", async ({ page }) => {

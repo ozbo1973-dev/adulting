@@ -81,6 +81,7 @@ export {
   type MaintenanceItemCreate,
   type MaintenanceItemFilter,
   type MaintenanceItemUpdate,
+  type StartingItem,
 } from "./maintenance";
 export {
   SERVICE_RECORD_NOTES_MAX_LENGTH,

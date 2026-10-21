@@ -42,6 +42,7 @@ export {
   type MaintenanceSchedule,
   type NextDue,
 } from "./maintenance";
+export { SUGGESTED_MAINTENANCE_ITEMS, type MaintenanceSuggestion } from "./maintenance-suggestions";
 export { latestMileage, staleMileageDays, type DatedMileage } from "./mileage";
 export { centsFromText, formatCents, textFromCents } from "./money";
 export {
