@@ -1,5 +1,6 @@
 // The due rules for Maintenance Items: when each is next due, and whether it's Due Soon or Overdue.
 import { daysBetween } from "./calendar-date";
+import type { DatedMileage } from "./mileage";
 
 /** How a Maintenance Item repeats: from when it was last completed, on a fixed date, or not at all. */
 export const MAINTENANCE_REPEATS = ["from_completion", "fixed_date", "one_time"] as const;
@@ -55,6 +56,32 @@ export function nextDue(schedule: MaintenanceSchedule): NextDue | undefined {
     mileage: dueMileage ?? mileage,
     overridden: dueDate !== null || dueMileage !== null,
   };
+}
+
+/**
+ * What completing an item on `done` (a Service Record's date and mileage) changes in its schedule: repeating from
+ * completion, it's next due from then and a due point set directly is cleared; on a fixed date, the date it falls
+ * due moves on by its interval, however early or late it was done; a one-time item is done. Undefined when `done`
+ * is earlier than the item's last completion, as when logging old history, which changes nothing; on a fixed date,
+ * also when it's no later than the last (the date has moved on for that day) or a whole interval or more before
+ * the date it falls due (the completion that set that date, or an earlier one).
+ */
+export function completeMaintenance(schedule: MaintenanceSchedule, done: DatedMileage): Partial<MaintenanceSchedule> | undefined {
+  const { repeat, intervalMonths, lastDoneDate, dueDate } = schedule;
+  // ISO calendar dates sort as strings.
+  if (lastDoneDate !== null && done.date < lastDoneDate) return undefined;
+  const lastDone = { lastDoneDate: done.date, lastDoneMileage: done.mileage };
+  switch (repeat) {
+    case "from_completion":
+      return { ...lastDone, dueDate: null, dueMileage: null };
+    case "fixed_date": {
+      if (dueDate === null || intervalMonths === null) return lastDone;
+      if (done.date === lastDoneDate || done.date <= addMonthsToDate(dueDate, -intervalMonths)) return undefined;
+      return { ...lastDone, dueDate: addMonthsToDate(dueDate, intervalMonths) };
+    }
+    case "one_time":
+      return lastDone;
+  }
 }
 
 /** How close to its due point a Maintenance Item may get before it's Due Soon, unless the user sets their own. */

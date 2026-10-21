@@ -1,4 +1,4 @@
-import { getPreferences, getVehicle, listMaintenanceItems, type Vehicle } from "@adulting/api";
+import { getPreferences, getVehicle, listMaintenanceItems, listServiceRecords, type Vehicle } from "@adulting/api";
 import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/shared";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ArchiveButton, VehicleDetails } from "@/components/vehicles/vehicle-form";
 import { VehicleMaintenance } from "@/components/vehicles/vehicle-maintenance";
 import { VehicleMileage } from "@/components/vehicles/vehicle-mileage";
+import { VehicleService } from "@/components/vehicles/vehicle-service";
 import { vehicleDescription } from "@/components/vehicles/vehicle-text";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -15,10 +16,12 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
   const db = getDb();
   const vehicle = await getVehicle(db, user.id, (await params).id);
   if (!vehicle) notFound();
-  const [{ timeZone }, items] = await Promise.all([
+  const [{ timeZone }, items, records] = await Promise.all([
     getPreferences(db, user.id),
     listMaintenanceItems(db, user.id, { vehicleId: vehicle.id }),
+    listServiceRecords(db, user.id, { vehicleId: vehicle.id }),
   ]);
+  const today = calendarDateIn(timeZone ?? "UTC");
   const description = vehicleDescription(vehicle);
 
   return (
@@ -44,7 +47,8 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
         <DetailList vehicle={vehicle} />
       </VehicleDetails>
       <VehicleMaintenance vehicleId={vehicle.id} items={items} />
-      <VehicleMileage vehicle={vehicle} today={calendarDateIn(timeZone ?? "UTC")} />
+      <VehicleService vehicleId={vehicle.id} records={records} items={items} today={today} />
+      <VehicleMileage vehicle={vehicle} today={today} />
       <div className="flex justify-end">
         <ArchiveButton vehicle={vehicle} />
       </div>

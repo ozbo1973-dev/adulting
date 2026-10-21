@@ -10,6 +10,10 @@ function refusalFor(failure: VehicleFailure): Refusal {
       return { status: 409, message: "This vehicle already has a mileage reading for that date. Edit that one instead." };
     case "reading_in_future":
       return { status: 400, message: "Enter a date no later than today." };
+    case "service_in_future":
+      return { status: 400, message: "Enter a service date no later than today." };
+    case "item_not_on_vehicle":
+      return { status: 400, message: "Choose maintenance items of this vehicle." };
     case "invalid_schedule":
       return { status: 400, message: failure.message };
     case "not_found":
@@ -18,7 +22,7 @@ function refusalFor(failure: VehicleFailure): Refusal {
   }
 }
 
-/** The response for a change to a Vehicle, its readings or its Maintenance Items that didn't happen. */
+/** The response for a change to a Vehicle, its readings, Maintenance Items or Service Records that didn't happen. */
 export function vehicleFailureResponse(c: Context, failure: VehicleFailure) {
   const { status, message } = refusalFor(failure);
   return c.json(message === undefined ? { error: failure.error } : { error: failure.error, message }, status);

@@ -33,6 +33,7 @@ export {
 export {
   DEFAULT_DUE_SOON_WINDOW,
   MAINTENANCE_REPEATS,
+  completeMaintenance,
   dueStatus,
   nextDue,
   type DueSoonWindow,

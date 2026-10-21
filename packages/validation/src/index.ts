@@ -82,3 +82,13 @@ export {
   type MaintenanceItemFilter,
   type MaintenanceItemUpdate,
 } from "./maintenance";
+export {
+  SERVICE_RECORD_NOTES_MAX_LENGTH,
+  SERVICE_RECORD_SHOP_MAX_LENGTH,
+  serviceRecordCreateSchema,
+  serviceRecordFilterSchema,
+  serviceRecordUpdateSchema,
+  type ServiceRecordCreate,
+  type ServiceRecordFilter,
+  type ServiceRecordUpdate,
+} from "./service-records";

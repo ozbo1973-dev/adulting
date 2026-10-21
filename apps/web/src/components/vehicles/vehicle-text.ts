@@ -110,3 +110,19 @@ export function maintenanceItemFields(form: HTMLFormElement) {
       };
   }
 }
+
+/** A Service Record form's fields, as the API takes them: blank details are none, and each ticked item is completed. */
+export function serviceRecordFields(form: HTMLFormElement) {
+  const data = new FormData(form);
+  const text = (name: string) => String(data.get(name) ?? "").trim();
+  const cost = text("cost");
+  return {
+    date: data.get("date"),
+    mileage: mileageFromText(text("mileage")),
+    // NaN for an amount that isn't one, which the contract refuses.
+    costCents: cost === "" ? null : (centsFromText(cost) ?? Number.NaN),
+    shop: text("shop"),
+    notes: text("notes"),
+    maintenanceItemIds: data.getAll("maintenanceItemIds").map(String),
+  };
+}

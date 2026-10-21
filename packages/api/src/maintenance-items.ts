@@ -31,7 +31,8 @@ export type MaintenanceItem = MaintenanceSchedule & {
   status: DueStatus | null;
 };
 
-const itemColumns = {
+/** A Maintenance Item's own columns, its schedule among them. */
+export const itemColumns = {
   id: schema.maintenanceItem.id,
   vehicleId: schema.maintenanceItem.vehicleId,
   name: schema.maintenanceItem.name,
