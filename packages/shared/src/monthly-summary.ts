@@ -19,8 +19,9 @@ export type MonthlySummary = {
   /**
    * Each Account in view, in the order given; one with no snapshot by the 1st has no starting balance, and
    * so isn't in the starting or ending balance, though its Transactions are in the month's income and expenses.
+   * `startingBaseline` says its starting balance comes from the user's Baseline balance.
    */
-  accounts: { id: string; name: string; startingCents: number | null }[];
+  accounts: { id: string; name: string; startingCents: number | null; startingBaseline: boolean }[];
   incomeCents: number;
   expenseCents: number;
   /** Income minus expenses. */
@@ -83,14 +84,15 @@ export function monthlySummary({
     );
   }
 
-  function startingBalance({ id, snapshots }: SummaryAccount) {
+  function startingBalance({ id, name, snapshots }: SummaryAccount) {
     const latest = balanceAsOf(snapshots, first);
-    if (!latest) return null;
+    if (!latest) return { id, name, startingCents: null, startingBaseline: false };
     const chainStart = latest.date.endsWith("-01") ? latest.date : `${addMonths(monthOf(latest.date), 1)}-01`;
-    return latest.amountCents + balanceChange(id, chainStart, first);
+    const startingCents = latest.amountCents + balanceChange(id, chainStart, first);
+    return { id, name, startingCents, startingBaseline: latest.baseline === true };
   }
 
-  const starts = accounts.map((account) => ({ id: account.id, name: account.name, startingCents: startingBalance(account) }));
+  const starts = accounts.map(startingBalance);
   const known = starts.flatMap(({ id, startingCents }) => (startingCents === null ? [] : [{ id, startingCents }]));
   const sum = (cents: number[]) => cents.reduce((subtotal, each) => subtotal + each, 0);
   const startingCents = known.length === 0 ? null : sum(known.map((account) => account.startingCents));

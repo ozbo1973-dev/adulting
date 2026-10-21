@@ -1,7 +1,8 @@
 import { schema, type Database } from "@adulting/database";
 import { balanceAsOf, isCashAccount, monthlySummary, type MonthlySummary, type SummaryAccount } from "@adulting/shared";
 import type { BudgetMonthView } from "@adulting/validation";
-import { and, eq, gte, inArray, lt, lte, or } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, or } from "drizzle-orm";
+import { withSnapshotsUpTo } from "./balance-snapshots";
 import { accountsWhere, type BudgetFailure } from "./budget";
 import { findMonth } from "./budget-months";
 import { monthRange } from "./list-filters";
@@ -24,19 +25,11 @@ export async function getMonthlySummary(
   const ids = cash.map((account) => account.id);
   if (ids.length === 0) return monthlySummary({ month, accounts: [], transactions: [], transfers: [] });
 
-  const snapshots = await db
-    .select({
-      accountId: schema.balanceSnapshot.accountId,
-      date: schema.balanceSnapshot.date,
-      amountCents: schema.balanceSnapshot.amountCents,
-    })
-    .from(schema.balanceSnapshot)
-    .where(and(inArray(schema.balanceSnapshot.accountId, ids), lte(schema.balanceSnapshot.date, first)));
-  const accounts: SummaryAccount[] = cash.map(({ id, name }) => ({
-    id,
-    name,
-    snapshots: snapshots.filter((snapshot) => snapshot.accountId === id),
-  }));
+  const accounts: SummaryAccount[] = await withSnapshotsUpTo(
+    db,
+    cash.map(({ id, name }) => ({ id, name })),
+    first,
+  );
 
   // A starting balance carried forward from an older snapshot needs everything that moved since it.
   const since = accounts

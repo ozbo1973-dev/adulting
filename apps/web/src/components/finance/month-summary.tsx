@@ -3,6 +3,7 @@
 import { formatCalendarDate, formatCents, type MonthlySummary } from "@adulting/shared";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { withCollection } from "./collection-href";
 
 /** A Budget Month's page, for the whole Budget or, given `collectionId`, one Collection. */
@@ -31,6 +32,7 @@ function Figure({ label, value, strong, tone }: { label: string; value: string; 
 export function MonthSummary({ month, summary }: { month: string; summary: MonthlySummary }) {
   const first = formatCalendarDate(`${month}-01`);
   const missing = summary.accounts.filter((account) => account.startingCents === null);
+  const fromBaseline = summary.accounts.filter((account) => account.startingBaseline);
   const saved = summary.savingsCents >= 0;
 
   return (
@@ -56,6 +58,16 @@ export function MonthSummary({ month, summary }: { month: string; summary: Month
         The starting balance comes from each cash account&rsquo;s balance snapshot on or before {first}, or from last
         month&rsquo;s ending balance when that snapshot is older.
       </p>
+      {fromBaseline.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <BaselineMark />
+            The starting balance carries forward the Dec 31 Baseline balance of{" "}
+            {fromBaseline.map((account) => account.name).join(", ")}.
+          </p>
+          <BaselineNote />
+        </div>
+      )}
       {summary.accounts.length === 0 ? (
         <p className="text-sm">
           There are no checking, savings or cash accounts here yet.{" "}
