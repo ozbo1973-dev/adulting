@@ -14,6 +14,8 @@ export type NetWorthLine = {
   /** Its latest snapshot on or before `asOf`, and that snapshot's date; null when it has none yet. */
   balanceCents: number | null;
   date: string | null;
+  /** Whether that snapshot is a Baseline balance, entered by the user. */
+  baseline: boolean;
   /** How much the balance moved since the end of the period before; null with no balance. */
   changeCents: number | null;
   /**
@@ -21,6 +23,8 @@ export type NetWorthLine = {
    * recorded during the period, its first; null with no balance.
    */
   sinceDate: string | null;
+  /** Whether the snapshot it moved from is a Baseline balance. */
+  sinceBaseline: boolean;
 };
 
 /** How much assets, debt and net worth moved; debt going down is debt paid down, and adds to net worth. */
@@ -71,7 +75,9 @@ export function netWorth({
 }): NetWorth {
   const lines = accounts.map(({ id, name, type, snapshots }): NetWorthLine => {
     const latest = balanceAsOf(snapshots, asOf);
-    if (!latest) return { id, name, type, balanceCents: null, date: null, changeCents: null, sinceDate: null };
+    if (!latest) {
+      return { id, name, type, balanceCents: null, date: null, baseline: false, changeCents: null, sinceDate: null, sinceBaseline: false };
+    }
     // First recorded during the period, it moved from its first snapshot: being added isn't a change.
     const before = balanceAsOf(snapshots, since) ?? firstAfter(snapshots, since)!;
     return {
@@ -80,8 +86,10 @@ export function netWorth({
       type,
       balanceCents: latest.amountCents,
       date: latest.date,
+      baseline: latest.baseline === true,
       changeCents: latest.amountCents - before.amountCents,
       sinceDate: before.date,
+      sinceBaseline: before.baseline === true,
     };
   });
   /** `figure` summed over the liabilities, or over everything else. */

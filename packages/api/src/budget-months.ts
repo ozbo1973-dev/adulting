@@ -1,5 +1,5 @@
 import { schema, type Database } from "@adulting/database";
-import type { ActualLine } from "@adulting/shared";
+import { baselineBlocksMonth, baselineYear, type ActualLine } from "@adulting/shared";
 import type { BudgetMonthCreate, BudgetMonthView, PlannedAmount } from "@adulting/validation";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { budgetIdFor, isFailure, unlessTaken, type BudgetFailure } from "./budget";
@@ -90,13 +90,21 @@ export async function getBudgetMonth(
 
 /**
  * Starts a Budget Month as a copy of the latest one's Categories and planned amounts. The first month
- * plans for every Category, at zero. From then on each month's plan is its own.
+ * plans for every Category, at zero. From then on each month's plan is its own. While the user has a
+ * Baseline, no month in or before its year can be started.
  */
 export async function createBudgetMonth(
   db: Database,
   userId: string,
   input: BudgetMonthCreate,
 ): Promise<BudgetMonth | BudgetFailure> {
+  const [baseline] = await db
+    .select({ startMonth: schema.baseline.startMonth })
+    .from(schema.baseline)
+    .where(eq(schema.baseline.userId, userId));
+  if (baseline && baselineBlocksMonth(baseline.startMonth, input.month)) {
+    return { error: "month_in_baseline", baselineYear: baselineYear(baseline.startMonth) };
+  }
   const budgetId = await budgetIdFor(db, userId);
   const created = await unlessTaken(ONE_PER_MONTH, { error: "month_taken" }, () =>
     db.transaction(async (tx) => {

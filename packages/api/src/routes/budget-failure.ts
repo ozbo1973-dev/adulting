@@ -39,6 +39,20 @@ function refusalFor(failure: BudgetFailure): Refusal {
       return { status: 400, message: "Transfer to a different account than the one it came from." };
     case "account_has_transfers":
       return { status: 409, message: `Delete or move this account's ${counted(failure.transfers, "transfer")} before deleting it.` };
+    case "baseline_overlaps_budget":
+      return { status: 409, message: "Your Baseline's year must end before your first budget month. Choose an earlier year." };
+    case "baseline_date_taken":
+      return {
+        status: 409,
+        message: "An account already has a balance of its own on Dec 31 of that year. Delete that balance, or leave the account's Baseline balance blank.",
+      };
+    case "baseline_balance":
+      return { status: 409, message: "This is a Baseline balance. Change it with your Baseline instead." };
+    case "month_in_baseline":
+      return {
+        status: 409,
+        message: `Your Baseline covers ${failure.baselineYear}, so your budget starts after it. To add this month, first remove your Baseline or move it to an earlier year.`,
+      };
     case "not_found":
     case "collection_not_found":
     case "account_not_found":

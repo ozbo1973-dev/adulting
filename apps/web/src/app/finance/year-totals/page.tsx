@@ -1,4 +1,4 @@
-import { getPreferences, getYearTotals, isFailure, listBudgetMonths } from "@adulting/api";
+import { getBaseline, getPreferences, getYearTotals, isFailure, listBudgetMonths } from "@adulting/api";
 import { calendarDateIn, yearLabel } from "@adulting/shared";
 import { yearTotalsViewSchema } from "@adulting/validation";
 import Link from "next/link";
@@ -18,6 +18,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
   const { year } = await searchParams;
   const { timeZone, baselinePromptDismissed } = await getPreferences(db, user.id);
   const months = (await listBudgetMonths(db, user.id)).map(({ month }) => month);
+  const baseline = await getBaseline(db, user.id);
   // Months come oldest first, so their years do too.
   const years = [...new Set(months.map((month) => month.slice(0, 4)))].map((each): YearOption => ({
     year: each,
@@ -50,6 +51,9 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
         <h1 className="text-2xl font-semibold tracking-tight">Year totals</h1>
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <Link href="/finance/baseline" className="text-sm underline-offset-4 hover:underline">
+            {baseline ? "Edit your Baseline" : "Baseline"}
+          </Link>
           <Link href="/finance/budget" className="text-sm underline-offset-4 hover:underline">
             Budget
           </Link>
@@ -58,7 +62,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
           </Link>
         </div>
       </header>
-      {fallback !== undefined && baselinePromptDismissed !== true && <BaselinePrompt />}
+      {fallback !== undefined && !baseline && baselinePromptDismissed !== true && <BaselinePrompt />}
       {content}
     </main>
   );

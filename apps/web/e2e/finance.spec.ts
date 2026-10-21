@@ -21,6 +21,25 @@ test.afterEach(() => {
   expect(broken, "API requests that failed").toEqual([]);
 });
 
+/** Opens Year Totals for the Budget's first year, the one compared with the Baseline. */
+async function openFirstYear(page: Page) {
+  await page.goto("/finance/year-totals");
+  const first = page.getByRole("navigation", { name: "Year" }).locator("a, [aria-current=page]").first();
+  await page.goto(`/finance/year-totals?year=${(await first.textContent())!.slice(0, 4)}`);
+}
+
+/** Clicks Save on the Baseline page until the save goes through: a click before hydration sends nothing. */
+async function saveBaseline(page: Page) {
+  await expect(async () => {
+    const saved = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/v1/baseline" && response.request().method() === "PUT",
+      { timeout: 1_000 },
+    );
+    await page.getByRole("button", { name: "Save Baseline" }).click();
+    expect((await saved).ok()).toBe(true);
+  }).toPass();
+}
+
 /** The form whose field is labelled `label`. */
 function formWith(page: Page, label: string) {
   return page.locator("form").filter({ has: page.getByLabel(label) });
@@ -235,7 +254,7 @@ test("shows investment, retirement and insurance balances as entered, totalled b
   await expect(page.getByRole("heading", { name: "Fidelity 401(k)" })).toBeVisible();
 });
 
-test("shows a year's cash flow and balance movements apart, and remembers dismissing the Baseline prompt", async ({ page }) => {
+test("shows a year's cash flow and balance movements apart, compared with the Baseline", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Year totals" }).click();
   await expect(page).toHaveURL(/\/finance\/year-totals$/);
@@ -261,8 +280,35 @@ test("shows a year's cash flow and balance movements apart, and remembers dismis
     balances.getByRole("region", { name: "By account" }).getByRole("listitem").filter({ hasText: "Joint Citi Card" }),
   ).toContainText("Paid down");
 
+  // The seed's Baseline is the year before its first month: compared with, and changed from.
+  await openFirstYear(page);
+  await expect(cashFlow.getByRole("columnheader").filter({ hasText: "Baseline (entered by you)" })).toBeVisible();
+  await expect(
+    balances.getByRole("region", { name: "By account" }).getByRole("listitem").filter({ hasText: "Wells Fargo Joint" }),
+  ).toContainText("Baseline (entered by you)");
+  await expect(page.getByRole("region", { name: "Add a Baseline" })).toHaveCount(0);
+});
+
+test("edits, removes and adds the Baseline, and remembers dismissing the prompt to add one", async ({ page }) => {
+  await page.goto("/finance/year-totals");
+  await page.getByRole("link", { name: "Edit your Baseline" }).click();
+  await expect(page).toHaveURL(/\/finance\/baseline$/);
+  await expect(page.getByText(/Your Baseline covers \d{4}/)).toBeVisible();
+
+  await page.getByLabel("Income for the period").fill("123,456.78");
+  await saveBaseline(page);
+  await openFirstYear(page);
+  await expect(page.getByRole("region", { name: "Cash flow" })).toContainText("$123,456.78");
+
+  await page.goto("/finance/baseline");
+  await expect(async () => {
+    await page.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("link", { name: "Skip for now" })).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+
+  await openFirstYear(page);
+  await expect(page.getByRole("region", { name: "Cash flow" })).not.toContainText("Baseline (entered by you)");
   const prompt = page.getByRole("region", { name: "Add a Baseline" });
-  // Clicking before the page hydrates does nothing, so click until the prompt goes.
   await expect(async () => {
     await prompt.getByRole("button", { name: "Dismiss" }).click();
     await expect(prompt).toHaveCount(0, { timeout: 1_000 });
@@ -270,4 +316,11 @@ test("shows a year's cash flow and balance movements apart, and remembers dismis
   await page.reload();
   await expect(page.getByRole("region", { name: "Cash flow" })).toBeVisible();
   await expect(prompt).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Baseline", exact: true }).click();
+  await page.getByLabel("Income for the period").fill("90,000");
+  await page.getByLabel("Expenses for the period").fill("80,000");
+  await page.getByLabel("Wells Fargo Joint").fill("4,000");
+  await saveBaseline(page);
+  await expect(page.getByText(/Your Baseline covers \d{4}/)).toBeVisible();
 });

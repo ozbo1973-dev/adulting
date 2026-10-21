@@ -12,12 +12,14 @@ import {
   type AccountKind,
 } from "@adulting/shared";
 import { balanceSnapshotCreateSchema, balanceSnapshotUpdateSchema } from "@adulting/validation";
+import Link from "next/link";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
+import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { DeleteButton } from "./delete-button";
 import { useApiAction } from "./use-api-action";
 
@@ -46,7 +48,10 @@ export function AccountBalances({ account, today }: { account: AccountWithSnapsh
         {latest ? (
           <>
             <p className="text-3xl font-semibold tabular-nums">{formatCents(latest.amountCents)}</p>
-            <p className="text-sm text-muted-foreground">As of {formatCalendarDate(latest.date)}</p>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              As of {formatCalendarDate(latest.date)}
+              {latest.baseline && <BaselineMark />}
+            </p>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">No balance yet. Add one below.</p>
@@ -70,6 +75,7 @@ export function AccountBalances({ account, today }: { account: AccountWithSnapsh
             ))}
           </ul>
         )}
+        {account.snapshots.some((snapshot) => snapshot.baseline) && <BaselineNote />}
       </section>
     </div>
   );
@@ -159,7 +165,10 @@ function SnapshotRow({
         </form>
       ) : (
         <div className="flex items-center justify-between gap-4">
-          <span className="text-sm text-muted-foreground">{formatCalendarDate(snapshot.date)}</span>
+          <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {formatCalendarDate(snapshot.date)}
+            {snapshot.baseline && <BaselineMark />}
+          </span>
           <div className="flex items-center gap-3">
             <div className="flex flex-col items-end">
               <span className="font-medium tabular-nums">{formatCents(snapshot.amountCents)}</span>
@@ -169,16 +178,23 @@ function SnapshotRow({
                 </span>
               )}
             </div>
-            <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                Edit
-              </Button>
-              <DeleteButton
-                confirmation={`Delete the balance for ${formatCalendarDate(snapshot.date)}?`}
-                disabled={pending}
-                onConfirm={() => run(() => getApiClient().api.v1["balance-snapshots"][":id"].$delete({ param }))}
-              />
-            </div>
+            {snapshot.baseline ? (
+              // A Baseline balance changes only with the Baseline.
+              <Link href="/finance/baseline" className="text-sm underline underline-offset-4">
+                Edit Baseline
+              </Link>
+            ) : (
+              <div className="flex gap-1">
+                <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                  Edit
+                </Button>
+                <DeleteButton
+                  confirmation={`Delete the balance for ${formatCalendarDate(snapshot.date)}?`}
+                  disabled={pending}
+                  onConfirm={() => run(() => getApiClient().api.v1["balance-snapshots"][":id"].$delete({ param }))}
+                />
+              </div>
+            )}
           </div>
         </div>
       )}

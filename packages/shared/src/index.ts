@@ -9,7 +9,15 @@ export {
   type AccountType,
 } from "./account-types";
 export { balanceAsOf, type DatedBalance } from "./balance-as-of";
-export { addMonths, formatMonth, lastDayOf, monthOf } from "./budget-month";
+export {
+  BASELINE_LABEL,
+  BASELINE_NOTE,
+  baselineBlocksMonth,
+  baselineDate,
+  baselineLabel,
+  baselineYear,
+} from "./baseline";
+export { addMonths, formatMonth, lastDayOf, monthOf, yearLabel } from "./budget-month";
 export { calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { CATEGORY_TYPES, type CategoryType } from "./category-types";
 export {
@@ -46,10 +54,11 @@ export {
   type PlanLine,
 } from "./plan-vs-actual";
 export {
-  yearLabel,
   yearTotals,
+  type BaselineCashFlow,
   type YearBalances,
   type YearCashFlow,
+  type YearComparison,
   type YearTotals,
   type YearTypeTotal,
 } from "./year-totals";

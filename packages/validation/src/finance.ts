@@ -103,6 +103,39 @@ export const yearTotalsViewSchema = z.object({ year: z.string("Choose a year").r
 
 export type YearTotalsView = z.infer<typeof yearTotalsViewSchema>;
 
+// The contract for /api/v1/baseline.
+
+function totalCentsSchema(required: string) {
+  return z
+    .int(required)
+    .min(0, "Enter an amount of zero or more")
+    .max(BALANCE_MAX_CENTS, "Enter a smaller amount");
+}
+
+/**
+ * The whole Baseline, saved in one go: the month it starts (its year is the calendar year before the first
+ * Budget Month, or earlier), its budget-wide income and expense totals, and each Account's Dec 31 balance.
+ * An Account left out has no Baseline balance, which isn't the same as a balance of 0.
+ */
+export const baselineInputSchema = z.strictObject({
+  startMonth: monthSchema,
+  incomeCents: totalCentsSchema("Enter the year's income"),
+  expenseCents: totalCentsSchema("Enter the year's expenses"),
+  balances: z
+    .array(
+      z.strictObject({
+        accountId: z.uuid("Choose an account"),
+        amountCents: balanceSnapshotCreateSchema.shape.amountCents,
+      }),
+    )
+    .refine(
+      (balances) => new Set(balances.map((balance) => balance.accountId)).size === balances.length,
+      "Enter one balance per account",
+    ),
+});
+
+export type BaselineInput = z.infer<typeof baselineInputSchema>;
+
 /** A Category's planned amount in one Budget Month, in whole cents. */
 export const plannedAmountSchema = z.strictObject({
   plannedCents: z

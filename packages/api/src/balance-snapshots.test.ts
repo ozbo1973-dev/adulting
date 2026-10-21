@@ -75,7 +75,7 @@ describe("/api/v1/balance-snapshots", () => {
 
     expect(res.status).toBe(201);
     const august = (await res.json()) as Created;
-    expect(august).toEqual({ id: expect.any(String), accountId: card.id, date: "2026-08-01", amountCents: 250_000 });
+    expect(august).toEqual({ id: expect.any(String), accountId: card.id, date: "2026-08-01", amountCents: 250_000, baseline: false });
     // A liability's balance stays the positive amount owed.
     expect(await accountOf(app, cookie, card.id)).toEqual({
       id: card.id,
@@ -83,7 +83,7 @@ describe("/api/v1/balance-snapshots", () => {
       type: "credit_card",
       collectionId: expect.any(String),
       snapshots: [
-        { id: expect.any(String), accountId: card.id, date: "2026-09-01", amountCents: 180_050 },
+        { id: expect.any(String), accountId: card.id, date: "2026-09-01", amountCents: 180_050, baseline: false },
         august,
       ],
     });
@@ -104,7 +104,7 @@ describe("changing Balance Snapshots", () => {
     const moved = await send(app, "PATCH", `/api/v1/balance-snapshots/${snapshot.id}`, cookie, { accountId: card.id });
 
     expect(edited.status).toBe(200);
-    expect(await edited.json()).toEqual({ id: snapshot.id, accountId: checking.id, date: "2026-08-02", amountCents: 6_000 });
+    expect(await edited.json()).toEqual({ id: snapshot.id, accountId: checking.id, date: "2026-08-02", amountCents: 6_000, baseline: false });
     expect(moved.status).toBe(200);
     expect(await accountOf(app, cookie, checking.id)).toMatchObject({ snapshots: [] });
     expect(await accountOf(app, cookie, card.id)).toMatchObject({ snapshots: [{ id: snapshot.id, amountCents: 6_000 }] });

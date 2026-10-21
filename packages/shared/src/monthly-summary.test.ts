@@ -20,7 +20,7 @@ describe("a Budget Month's summary", () => {
 
     expect(summary).toEqual({
       startingCents: 250_000,
-      accounts: [{ ...checking, startingCents: 250_000 }],
+      accounts: [{ ...checking, startingCents: 250_000, startingBaseline: false }],
       incomeCents: 600_000,
       expenseCents: 230_304,
       savingsCents: 369_696,
@@ -116,8 +116,8 @@ describe("a Budget Month's summary", () => {
       });
 
       expect(summary.accounts).toEqual([
-        { ...checking, startingCents: 120_000 },
-        { ...savings, startingCents: 300_000 },
+        { ...checking, startingCents: 120_000, startingBaseline: false },
+        { ...savings, startingCents: 300_000, startingBaseline: false },
       ]);
       expect(summary.startingCents).toBe(420_000);
     });
@@ -159,6 +159,29 @@ describe("a Budget Month's summary", () => {
       expect(summary.startingCents).toBe(80_000);
     });
 
+    it("marks a starting balance carried forward from a Baseline balance", () => {
+      const summary = monthlySummary({
+        month: "2026-01",
+        accounts: [
+          { ...checking, snapshots: [{ date: "2025-12-31", amountCents: 450_000, baseline: true }] },
+          {
+            ...savings,
+            snapshots: [
+              { date: "2025-12-31", amountCents: 100_000, baseline: true },
+              { date: "2026-01-01", amountCents: 120_000, baseline: false },
+            ],
+          },
+        ],
+        transactions: [],
+        transfers: [],
+      });
+
+      expect(summary.accounts).toEqual([
+        { ...checking, startingCents: 450_000, startingBaseline: true },
+        { ...savings, startingCents: 120_000, startingBaseline: false },
+      ]);
+    });
+
     it("leaves out an Account with no snapshot by the 1st", () => {
       const summary = monthlySummary({
         month: "2026-10",
@@ -171,8 +194,8 @@ describe("a Budget Month's summary", () => {
       });
 
       expect(summary.accounts).toEqual([
-        { ...checking, startingCents: 100_000 },
-        { ...savings, startingCents: null },
+        { ...checking, startingCents: 100_000, startingBaseline: false },
+        { ...savings, startingCents: null, startingBaseline: false },
       ]);
       // Savings' income is the month's, but its balance isn't known, so it isn't in the ending balance.
       expect(summary).toMatchObject({ startingCents: 100_000, incomeCents: 1_000, endingCents: 100_000 });

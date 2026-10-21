@@ -14,6 +14,10 @@ Read at review. Each rule is a judgement call that no lint, typecheck or test ca
 
 **Adding a member to a set means updating every list of that set.** When the diff adds a new HTTP method, route, enum value or `CategoryType`, find each place that lists the members by hand and check that it includes the new one. Prefer deriving the list from its source; failing that, a test that compares the two lists (as `apps/web/src/app/api/[...route]/route.test.ts` does for the methods Next routes).
 
+## New fields
+
+**A field every consumer must handle is required, not optional.** Typecheck then names each consumer that ignores it; an optional field lets them compile unchanged and silently drop it (the Baseline flag on snapshots reached Net worth, Investments and Year Totals but not Monthly Summary). Optional means "most consumers can ignore this". When the diff adds an optional field to a type that several views or loaders read, check each reader handles it, and prefer making it required on the type those readers take.
+
 ## Ordering
 
 **Every list the user sees sorts on a unique key.** Lint rejects sorting by `createdAt` (order by `seq` for creation order; see `eslint.config.mjs`), but not other keys that can tie, such as a name or a date. End the `ORDER BY` on a key that is unique and means something; ids are random, so they break ties but don't order rows by when they were added. A test of the order adds rows in the same instant (`vi.useFakeTimers({ toFake: ["Date"] })`).

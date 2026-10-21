@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { yearLabel, yearTotals } from "./year-totals";
+import { yearLabel } from "./budget-month";
+import { yearTotals } from "./year-totals";
 
 const noCashFlow = { categories: [], plans: [], actuals: [] };
 
@@ -62,8 +63,10 @@ describe("year totals: balance movements", () => {
         type: "savings",
         balanceCents: 650_000,
         date: "2026-12-01",
+        baseline: false,
         changeCents: 150_000,
         sinceDate: "2025-12-01",
+        sinceBaseline: false,
       },
       {
         id: "card",
@@ -71,8 +74,10 @@ describe("year totals: balance movements", () => {
         type: "credit_card",
         balanceCents: 300_000,
         date: "2026-11-01",
+        baseline: false,
         changeCents: -100_000,
         sinceDate: "2026-04-01",
+        sinceBaseline: false,
       },
       {
         id: "home",
@@ -80,8 +85,10 @@ describe("year totals: balance movements", () => {
         type: "property",
         balanceCents: 40_000_000,
         date: "2024-12-31",
+        baseline: false,
         changeCents: 0,
         sinceDate: "2024-12-31",
+        sinceBaseline: false,
       },
       {
         id: "brokerage",
@@ -89,8 +96,10 @@ describe("year totals: balance movements", () => {
         type: "investment",
         balanceCents: null,
         date: null,
+        baseline: false,
         changeCents: null,
         sinceDate: null,
+        sinceBaseline: false,
       },
     ]);
   });
@@ -185,5 +194,113 @@ describe("year totals: cash flow", () => {
     });
 
     expect(cashFlow).toEqual({ incomeCents: 600_000, expenseCents: 650_000, savingsCents: -50_000 });
+  });
+});
+
+describe("year totals: Baseline", () => {
+  const baselineEnd = { date: "2025-12-31", baseline: true };
+
+  it("changes an Account from its Baseline balance when it has no snapshot of its own before the year", () => {
+    const { balances } = yearTotals({
+      year: "2026",
+      months: ["2026-01"],
+      ...noCashFlow,
+      accounts: [
+        {
+          id: "savings",
+          name: "Savings",
+          type: "savings",
+          snapshots: [
+            { ...baselineEnd, amountCents: 500_000 },
+            { date: "2026-03-01", amountCents: 550_000 },
+            { date: "2026-12-01", amountCents: 650_000 },
+          ],
+        },
+      ],
+    });
+
+    expect(balances.accounts).toEqual([
+      {
+        id: "savings",
+        name: "Savings",
+        type: "savings",
+        balanceCents: 650_000,
+        date: "2026-12-01",
+        baseline: false,
+        changeCents: 150_000,
+        sinceDate: "2025-12-31",
+        sinceBaseline: true,
+      },
+    ]);
+  });
+
+  it("changes an Account with a Baseline balance of 0 from zero, and one with none from the year's first snapshot", () => {
+    const { balances } = yearTotals({
+      year: "2026",
+      months: ["2026-01"],
+      ...noCashFlow,
+      accounts: [
+        // Opened during 2026, entered in the Baseline as 0.
+        {
+          id: "brokerage",
+          name: "Brokerage",
+          type: "investment",
+          snapshots: [{ ...baselineEnd, amountCents: 0 }, { date: "2026-06-01", amountCents: 20_000 }, { date: "2026-12-01", amountCents: 30_000 }],
+        },
+        // Opened during 2026, left out of the Baseline.
+        {
+          id: "joint",
+          name: "Joint",
+          type: "checking",
+          snapshots: [{ date: "2026-06-01", amountCents: 20_000 }, { date: "2026-12-01", amountCents: 30_000 }],
+        },
+      ],
+    });
+
+    expect(balances.accounts.map(({ id, changeCents, sinceDate, sinceBaseline }) => [id, changeCents, sinceDate, sinceBaseline])).toEqual([
+      ["brokerage", 30_000, "2025-12-31", true],
+      ["joint", 10_000, "2026-06-01", false],
+    ]);
+  });
+
+  it("measures a later year from the Baseline balance when the Account has no snapshot since it, and marks a balance that is the Baseline's", () => {
+    const { balances } = yearTotals({
+      year: "2027",
+      months: ["2027-01"],
+      ...noCashFlow,
+      accounts: [
+        { id: "home", name: "Home", type: "property", snapshots: [{ date: "2024-12-31", baseline: true, amountCents: 40_000_000 }] },
+      ],
+    });
+
+    expect(balances.accounts[0]).toMatchObject({
+      balanceCents: 40_000_000,
+      date: "2024-12-31",
+      baseline: true,
+      changeCents: 0,
+      sinceBaseline: true,
+    });
+  });
+
+  it("compares the year's cash flow with the Baseline's income and expenses when given one, however partial either is", () => {
+    const { comparison, label } = yearTotals({
+      year: "2026",
+      months: ["2026-10", "2026-11", "2026-12"],
+      categories: [{ id: "salary", name: "Salary", type: "income" }],
+      plans: [],
+      actuals: [{ categoryId: "salary", actualCents: 600_000 }],
+      accounts: [],
+      baseline: { startMonth: "2025-08", incomeCents: 2_000_000, expenseCents: 2_300_000 },
+    });
+
+    expect(label).toBe("2026 (Oct–Dec)");
+    expect(comparison).toEqual({
+      label: "2025 (Aug–Dec)",
+      cashFlow: { incomeCents: 2_000_000, expenseCents: 2_300_000, savingsCents: -300_000 },
+    });
+  });
+
+  it("has no comparison without a Baseline", () => {
+    expect(yearTotals({ year: "2026", months: ["2026-01"], ...noCashFlow, accounts: [] }).comparison).toBeNull();
   });
 });

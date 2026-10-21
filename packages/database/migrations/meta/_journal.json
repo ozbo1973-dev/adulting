@@ -71,6 +71,13 @@
       "when": 1792375633805,
       "tag": "0009_baseline_prompt_dismissed",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792494786714,
+      "tag": "0010_baseline",
+      "breakpoints": true
     }
   ]
 }

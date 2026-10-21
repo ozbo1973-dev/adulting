@@ -112,9 +112,9 @@ describe("a Budget Month's summary", () => {
     expect(body).toEqual({
       startingCents: 150_000,
       accounts: [
-        { id: checking.id, name: "Checking", startingCents: 100_000 },
-        { id: savings.id, name: "Savings", startingCents: null },
-        { id: rentalChecking.id, name: "Rental Checking", startingCents: 50_000 },
+        { id: checking.id, name: "Checking", startingCents: 100_000, startingBaseline: false },
+        { id: savings.id, name: "Savings", startingCents: null, startingBaseline: false },
+        { id: rentalChecking.id, name: "Rental Checking", startingCents: 50_000, startingBaseline: false },
       ],
       incomeCents: 600_000,
       expenseCents: 180_000,
@@ -123,6 +123,33 @@ describe("a Budget Month's summary", () => {
       transfersOutCents: 20_000,
       netTransfersCents: -20_000,
       endingCents: 550_000,
+    });
+  });
+
+  it("marks a starting balance carried forward from the Baseline's Dec 31 balance", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, checking, rentalChecking } = await withBudget("Avery", "avery@example.com", context);
+    await send(app, "PUT", "/api/v1/baseline", cookie, {
+      startMonth: "2025-01",
+      incomeCents: 0,
+      expenseCents: 0,
+      balances: [
+        { accountId: checking.id, amountCents: 450_000 },
+        { accountId: rentalChecking.id, amountCents: 10_000 },
+      ],
+    });
+    await snapshot(app, cookie, rentalChecking.id, "2026-10-01", 50_000);
+
+    const { body } = await summaryOf(app, cookie, "2026-10");
+
+    expect(body).toMatchObject({
+      startingCents: 500_000,
+      accounts: [
+        { id: checking.id, startingCents: 450_000, startingBaseline: true },
+        { startingCents: null, startingBaseline: false },
+        { id: rentalChecking.id, startingCents: 50_000, startingBaseline: false },
+      ],
     });
   });
 

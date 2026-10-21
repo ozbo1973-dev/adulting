@@ -8,6 +8,7 @@ export {
   type SocialProvider,
 } from "./auth";
 export { getAccount, type AccountWithSnapshots, type BalanceSnapshot } from "./balance-snapshots";
+export { getBaseline, type Baseline } from "./baseline";
 export { getBudget, isFailure, type Account, type Budget, type Collection } from "./budget";
 export {
   getBudgetMonth,

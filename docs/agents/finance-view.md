@@ -17,7 +17,7 @@ The page calls the loader directly (`getNetWorth(getDb(), user.id, view)`); only
 ## Gotchas
 
 - **Server components can't call helpers exported from a `"use client"` module.** Typecheck and lint pass; the page fails at render. Shared formatting helpers live in plain modules such as `apps/web/src/components/finance/category-figures.ts`.
-- **Some tests pin exact shapes with `toEqual`** (`net-worth.test.ts` in shared and API, `profile.test.ts`, `seed/seed.test.ts`). A field added to `NetWorthLine` or to preferences fails them by design: add the field to their expectations.
+- **Tests pin exact shapes with `toEqual`.** A field added to a result type (a view's line, a snapshot, preferences) fails every `toEqual` on that type by design, in shared and API tests alike: run them and add the field to their expectations.
 - **A preference** is a key in `preferenceSchemas` (`packages/validation/src/profile.ts`) plus a nullable column on `user_preferences` and a migration (`pnpm db:generate`); `getPreferences` reads every key, and typecheck fails until the column exists.
 - **e2e clicks on client controls can land before hydration.** Wrap the click and its first assertion in `expect(async () => { ... }).toPass()`, as the existing flows do. The global setup reseeds the demo user each run, so state a flow saves (a dismissed prompt) starts fresh.
 - **The seed is relative to today**, so flows assert patterns (`/\d{4}/`), not year-specific figures.
