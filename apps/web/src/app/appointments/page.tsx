@@ -1,14 +1,15 @@
 import { getPreferences, listAppointments, listMaintenanceItems, listVehicles } from "@adulting/api";
 import { calendarDateIn } from "@adulting/shared";
 import Link from "next/link";
-import { linkGroups } from "@/components/appointments/appointment-text";
+import { linkGroups, scheduledAppointment } from "@/components/appointments/appointment-text";
 import { AppointmentList, NewAppointmentForm } from "@/components/appointments/appointments";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
-export default async function AppointmentsPage() {
+export default async function AppointmentsPage({ searchParams }: PageProps<"/appointments">) {
   const { user } = await requireSession();
+  const { schedule } = await searchParams;
   const db = getDb();
   const [{ timeZone }, upcoming, past, vehicles, items] = await Promise.all([
     getPreferences(db, user.id),
@@ -19,6 +20,10 @@ export default async function AppointmentsPage() {
   ]);
   // Active Vehicles only: an archived one has nothing due to book.
   const links = linkGroups(vehicles, items);
+  const today = calendarDateIn(timeZone ?? "UTC");
+  // "Schedule" on a Maintenance Item of an active Vehicle starts the form for it.
+  const toSchedule = items.find((item) => item.id === schedule && vehicles.some(({ id }) => id === item.vehicleId));
+  const draft = toSchedule && scheduledAppointment(toSchedule, today);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
@@ -45,7 +50,7 @@ export default async function AppointmentsPage() {
           <AppointmentList label="Upcoming appointments" appointments={upcoming} links={links} userTimeZone={timeZone} />
         )}
       </section>
-      <NewAppointmentForm links={links} today={calendarDateIn(timeZone ?? "UTC")} />
+      <NewAppointmentForm links={links} today={today} draft={draft} />
       {past.length > 0 && (
         <section aria-labelledby="past" className="flex flex-col gap-3">
           <h2 id="past" className="text-lg font-semibold">

@@ -24,6 +24,8 @@ export type Appointment = {
   location: string | null;
   notes: string | null;
   cancelled: boolean;
+  /** Whether the user has marked it done, having attended it. */
+  done: boolean;
   /** Set whenever `maintenanceItem` is: an Appointment for an item is for its Vehicle too. */
   vehicle: NamedLink | null;
   maintenanceItem: NamedLink | null;
@@ -45,6 +47,7 @@ const appointmentColumns = {
   location: schema.appointment.location,
   notes: schema.appointment.notes,
   cancelledAt: schema.appointment.cancelledAt,
+  doneAt: schema.appointment.doneAt,
   vehicleId: schema.vehicle.id,
   vehicleName: schema.vehicle.name,
   maintenanceItemId: schema.maintenanceItem.id,
@@ -74,11 +77,12 @@ async function appointmentsWhere(
     .leftJoin(schema.maintenanceItem, eq(schema.maintenanceItem.id, schema.appointment.maintenanceItemId))
     .where(and(eq(schema.appointment.userId, userId), where))
     .orderBy(...order);
-  return rows.map(({ time, startsAt, cancelledAt, vehicleId, vehicleName, maintenanceItemId, maintenanceItemName, ...row }) => ({
+  return rows.map(({ time, startsAt, cancelledAt, doneAt, vehicleId, vehicleName, maintenanceItemId, maintenanceItemName, ...row }) => ({
     ...row,
     time: toMinute(time),
     startsAt: startsAt.toISOString(),
     cancelled: cancelledAt !== null,
+    done: doneAt !== null,
     vehicle: vehicleId === null || vehicleName === null ? null : { id: vehicleId, name: vehicleName },
     maintenanceItem:
       maintenanceItemId === null || maintenanceItemName === null ? null : { id: maintenanceItemId, name: maintenanceItemName },
@@ -158,13 +162,14 @@ export async function createAppointment(
 
 /**
  * Saves the changes in `update` to one of the user's Appointments; it keeps its time zone. `cancelled` cancels
- * or restores it. Linking an item links its Vehicle too, and an item can't stay linked to another Vehicle.
+ * or restores it, and `done` marks it done or not. Linking an item links its Vehicle too, and an item can't stay
+ * linked to another Vehicle.
  */
 export async function updateAppointment(
   db: Database,
   userId: string,
   id: string,
-  { cancelled, vehicleId, maintenanceItemId, ...changes }: AppointmentUpdate,
+  { cancelled, done, vehicleId, maintenanceItemId, ...changes }: AppointmentUpdate,
 ): Promise<Appointment | AppointmentFailure> {
   const [current] = await db
     .select({
@@ -172,6 +177,7 @@ export async function updateAppointment(
       time: schema.appointment.time,
       timeZone: schema.appointment.timeZone,
       cancelledAt: schema.appointment.cancelledAt,
+      doneAt: schema.appointment.doneAt,
       vehicleId: schema.appointment.vehicleId,
       maintenanceItemId: schema.appointment.maintenanceItemId,
     })
@@ -193,16 +199,20 @@ export async function updateAppointment(
   const time = changes.time ?? toMinute(current.time);
   const startsAt =
     changes.date === undefined && changes.time === undefined ? undefined : instantIn(current.timeZone, date, time);
-  // Cancelling a cancelled Appointment keeps when it was first cancelled.
-  const cancelledAt = cancelled === undefined ? undefined : cancelled ? (current.cancelledAt ?? new Date()) : null;
   const set = {
     ...changes,
     ...links,
     ...(startsAt === undefined ? {} : { startsAt }),
-    ...(cancelledAt === undefined ? {} : { cancelledAt }),
+    ...(cancelled === undefined ? {} : { cancelledAt: stampedAt(cancelled, current.cancelledAt) }),
+    ...(done === undefined ? {} : { doneAt: stampedAt(done, current.doneAt) }),
   };
   if (Object.keys(set).length > 0) await db.update(schema.appointment).set(set).where(ownAppointment(userId, id));
   return (await getAppointment(db, userId, id)) ?? { error: "not_found" };
+}
+
+/** When a state such as cancelled or done is set `on`: kept from `since` if it already was, so it's when it was first set. */
+function stampedAt(on: boolean, since: Date | null) {
+  return on ? (since ?? new Date()) : null;
 }
 
 export async function deleteAppointment(

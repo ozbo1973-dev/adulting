@@ -1,6 +1,6 @@
 import type { MaintenanceSuggestion } from "@adulting/shared";
 import { describe, expect, it } from "vitest";
-import { startingItems, suggestionField } from "./vehicle-text";
+import { serviceRecordFromAppointment, startingItems, suggestionField } from "./vehicle-text";
 
 const suggestions: MaintenanceSuggestion[] = [
   { name: "Oil change", repeat: "from_completion", intervalMonths: 6, intervalMiles: 5_000, tickedByDefault: false },
@@ -45,5 +45,37 @@ describe("startingItems", () => {
 
   it("is empty when nothing is ticked", () => {
     expect(startingItems(formData({ 2: { intervalMonths: "12", dueDate: "2027-03-31" } }), suggestions)).toEqual([]);
+  });
+});
+
+describe("serviceRecordFromAppointment", () => {
+  const today = "2026-10-20";
+  const appointment = {
+    title: "Oil change",
+    date: "2026-10-14",
+    location: "Main St Auto",
+    maintenanceItem: { id: "item-1", name: "Oil change" },
+  };
+
+  it("is on the Appointment's day, at its location, completing its Maintenance Item", () => {
+    expect(serviceRecordFromAppointment(appointment, today)).toEqual({
+      from: "Oil change",
+      date: "2026-10-14",
+      shop: "Main St Auto",
+      maintenanceItemIds: ["item-1"],
+    });
+  });
+
+  it("is today for an Appointment marked done ahead of its day, as a service can't be in the future", () => {
+    expect(serviceRecordFromAppointment({ ...appointment, date: "2026-10-28" }, today)).toMatchObject({ date: today });
+  });
+
+  it("completes nothing for an Appointment for the Vehicle alone", () => {
+    expect(serviceRecordFromAppointment({ ...appointment, location: null, maintenanceItem: null }, today)).toEqual({
+      from: "Oil change",
+      date: "2026-10-14",
+      shop: null,
+      maintenanceItemIds: [],
+    });
   });
 });

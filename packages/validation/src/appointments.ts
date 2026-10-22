@@ -31,10 +31,14 @@ export type AppointmentCreate = z.infer<typeof appointmentCreateSchema>;
 
 /**
  * A partial update: only the fields sent change, and null clears a detail or link. `cancelled` cancels the
- * Appointment or restores it.
+ * Appointment or restores it; `done` marks it done, having attended it, or not.
  */
 export const appointmentUpdateSchema = z
-  .strictObject({ ...appointmentFieldSchemas, cancelled: z.boolean("Say whether it's cancelled") })
+  .strictObject({
+    ...appointmentFieldSchemas,
+    cancelled: z.boolean("Say whether it's cancelled"),
+    done: z.boolean("Say whether it's done"),
+  })
   .partial();
 
 export type AppointmentUpdate = z.infer<typeof appointmentUpdateSchema>;

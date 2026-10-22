@@ -229,6 +229,73 @@ test("logs a service record that completes maintenance items, edits it, deletes 
   await expect(recall).toContainText("Not due yet");
 });
 
+test("schedules a maintenance item, marks the appointment done and logs the prefilled service record", async ({ page }) => {
+  await addVehicle(page, "E2E Forester");
+  const itemForm = page.getByRole("form", { name: "Add a maintenance item" });
+  const oilChange = page.getByRole("listitem", { name: "Oil change" });
+  await expect(async () => {
+    await itemForm.getByLabel("Item").fill("Oil change");
+    await itemForm.getByLabel("Every (months)").fill("6");
+    await itemForm.getByLabel("Last done", { exact: true }).fill("2020-01-15");
+    await itemForm.getByRole("button", { name: "Add item" }).click();
+    await expect(oilChange).toBeVisible({ timeout: TRY_TIMEOUT });
+  }).toPass();
+
+  // "Schedule" starts an Appointment for the item and its Vehicle, today as it's overdue.
+  await oilChange.getByRole("link", { name: "Schedule Oil change" }).click();
+  const form = page.getByRole("form", { name: "Add an appointment" });
+  await expect(form.getByLabel("Title")).toHaveValue("Oil change", { timeout: 20_000 });
+  await expect(form.getByLabel("Date")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(form.getByLabel("For (optional)").locator("option:checked")).toHaveText("E2E Forester: Oil change");
+  // Moved to a day gone by, so it's listed as past and can be logged.
+  const title = "E2E Forester oil change";
+  const row = page.getByRole("list", { name: "Past appointments" }).getByRole("listitem", { name: title });
+  await expect(async () => {
+    await form.getByLabel("Title").fill(title);
+    await form.getByLabel("Date").fill("2024-05-02");
+    await form.getByLabel("Time").fill("09:00");
+    await form.getByLabel("Location (optional)").fill("Main St Auto");
+    await form.getByRole("button", { name: "Add appointment" }).click();
+    await expect(row).toBeVisible({ timeout: TRY_TIMEOUT });
+  }).toPass();
+  await expect(row).toContainText("For E2E Forester: Oil change");
+  await expect(page).not.toHaveURL(/schedule=/);
+
+  // Marking it done asks to log a Service Record; dismissing it logs nothing.
+  const prompt = row.getByRole("group", { name: "Log a service record?" });
+  await clickUntil(row.getByRole("button", { name: "Mark done" }), () => expect(prompt).toBeVisible({ timeout: TRY_TIMEOUT }));
+  await expect(row).toContainText("Done");
+  await prompt.getByRole("button", { name: "Not now" }).click();
+  await expect(prompt).toHaveCount(0);
+  // The way back stays on the row once the prompt is dismissed.
+  await expect(row.getByRole("link", { name: "Log service record" })).toBeVisible();
+  await clickUntil(row.getByRole("button", { name: "Mark not done" }), () =>
+    expect(row.getByRole("button", { name: "Mark done" })).toBeVisible({ timeout: TRY_TIMEOUT }),
+  );
+  await clickUntil(row.getByRole("button", { name: "Mark done" }), () => expect(prompt).toBeVisible({ timeout: TRY_TIMEOUT }));
+
+  await prompt.getByRole("link", { name: "Log service record" }).click();
+  await expect(page.getByRole("heading", { name: "E2E Forester", level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("No service records yet.")).toBeVisible();
+  const recordForm = page.getByRole("form", { name: "Log a service record" });
+  await expect(recordForm.getByLabel("Date")).toHaveValue("2024-05-02");
+  await expect(recordForm.getByLabel("Shop (optional)")).toHaveValue("Main St Auto");
+  await expect(recordForm.getByLabel("Oil change")).toBeChecked();
+
+  const record = page.getByRole("list", { name: "Service records" }).getByRole("listitem");
+  await expect(async () => {
+    await recordForm.getByLabel("Mileage at service").fill("61,000");
+    await recordForm.getByRole("button", { name: "Log service record" }).click();
+    await expect(record).toBeVisible({ timeout: TRY_TIMEOUT });
+  }).toPass();
+  await expect(record).toContainText("May 2, 2024");
+  await expect(record).toContainText("Oil change");
+  await expect(record).toContainText("Main St Auto");
+  await expect(page).not.toHaveURL(/fromAppointment=/);
+  // The record completes the item: it's next due six months on from the service.
+  await expect(oilChange).toContainText("Next due Nov 2, 2024");
+});
+
 test("shows the demo user's service history", async ({ page }) => {
   await page.goto("/vehicles");
   await page.getByRole("link", { name: "Blue Civic" }).click();

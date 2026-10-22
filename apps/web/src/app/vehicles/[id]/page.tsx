@@ -1,4 +1,11 @@
-import { getPreferences, getVehicle, listMaintenanceItems, listServiceRecords, type Vehicle } from "@adulting/api";
+import {
+  getAppointment,
+  getPreferences,
+  getVehicle,
+  listMaintenanceItems,
+  listServiceRecords,
+  type Vehicle,
+} from "@adulting/api";
 import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/shared";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,21 +14,28 @@ import { ArchiveButton, VehicleDetails } from "@/components/vehicles/vehicle-for
 import { VehicleMaintenance } from "@/components/vehicles/vehicle-maintenance";
 import { VehicleMileage } from "@/components/vehicles/vehicle-mileage";
 import { VehicleService } from "@/components/vehicles/vehicle-service";
-import { vehicleDescription } from "@/components/vehicles/vehicle-text";
+import { serviceRecordFromAppointment, vehicleDescription } from "@/components/vehicles/vehicle-text";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
-export default async function VehiclePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function VehiclePage({ params, searchParams }: PageProps<"/vehicles/[id]">) {
   const { user } = await requireSession();
   const db = getDb();
   const vehicle = await getVehicle(db, user.id, (await params).id);
   if (!vehicle) notFound();
-  const [{ timeZone }, items, records] = await Promise.all([
+  const { fromAppointment } = await searchParams;
+  const [{ timeZone }, items, records, appointment] = await Promise.all([
     getPreferences(db, user.id),
     listMaintenanceItems(db, user.id, { vehicleId: vehicle.id }),
     listServiceRecords(db, user.id, { vehicleId: vehicle.id }),
+    typeof fromAppointment === "string" ? getAppointment(db, user.id, fromAppointment) : undefined,
   ]);
   const today = calendarDateIn(timeZone ?? "UTC");
+  // An Appointment for this Vehicle, marked done, starts the Service Record form; it's logged only when submitted.
+  const draft =
+    appointment?.vehicle?.id === vehicle.id && appointment.done
+      ? serviceRecordFromAppointment(appointment, today)
+      : undefined;
   const description = vehicleDescription(vehicle);
 
   return (
@@ -47,7 +61,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
         <DetailList vehicle={vehicle} />
       </VehicleDetails>
       <VehicleMaintenance vehicleId={vehicle.id} items={items} />
-      <VehicleService vehicleId={vehicle.id} records={records} items={items} today={today} />
+      <VehicleService vehicleId={vehicle.id} records={records} items={items} today={today} draft={draft} />
       <VehicleMileage vehicle={vehicle} today={today} />
       <div className="flex justify-end">
         <ArchiveButton vehicle={vehicle} />
