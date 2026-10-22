@@ -18,7 +18,8 @@
     "db:generate": "pnpm --filter @adulting/database exec drizzle-kit generate",
     "db:migrate": "pnpm --filter @adulting/database exec drizzle-kit migrate",
     "db:setup": "pnpm db:up && pnpm db:migrate",
-    "db:seed": "pnpm --filter @adulting/api db:seed"
+    "db:seed": "pnpm --filter @adulting/api db:seed",
+    "reminders:sweep": "pnpm --filter @adulting/api reminders:sweep"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -98,6 +98,8 @@ describe("/api/v1/appointments", () => {
       notes: null,
       cancelled: false,
       done: false,
+      // The user's default Reminders, as they haven't chosen their own.
+      reminderMinutes: [1440, 120],
       // An Appointment for an item is for its Vehicle too.
       vehicle: { id: vehicleId, name: "Civic" },
       maintenanceItem: { id: itemId, name: "Oil change" },

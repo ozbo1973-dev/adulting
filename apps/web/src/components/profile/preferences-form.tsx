@@ -1,10 +1,12 @@
 "use client";
 
-import { DEFAULT_DUE_SOON_WINDOW } from "@adulting/shared";
+import { DEFAULT_APPOINTMENT_REMINDER_MINUTES, DEFAULT_DUE_SOON_WINDOW } from "@adulting/shared";
 import { preferencesUpdateSchema, type Preferences } from "@adulting/validation";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
+import { ReminderChoices } from "@/components/reminders/reminder-choices";
+import { reminderMinutesFrom } from "@/components/reminders/reminder-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +36,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
       timeZone: form.get("timeZone"),
       dueSoonDays: whole("dueSoonDays"),
       dueSoonMiles: whole("dueSoonMiles"),
+      appointmentReminderMinutes: reminderMinutesFrom(form),
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message);
@@ -56,6 +59,16 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <TimeZoneField value={preferences.timeZone} />
       <DueSoonFields days={preferences.dueSoonDays} miles={preferences.dueSoonMiles} />
+      <div className="flex flex-col gap-2">
+        <ReminderChoices
+          legend="Appointment reminders"
+          selected={preferences.appointmentReminderMinutes ?? DEFAULT_APPOINTMENT_REMINDER_MINUTES}
+        />
+        <p className="text-sm text-muted-foreground">
+          New appointments start with these, and each can be changed on its own. Reminders show in the app, up to
+          about 15 minutes late.
+        </p>
+      </div>
       {error && <FormMessage tone="error">{error}</FormMessage>}
       {saved && <FormMessage tone="info">Preferences saved.</FormMessage>}
       <Button type="submit" className="self-start" disabled={pending}>

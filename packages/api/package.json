@@ -9,12 +9,14 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "db:seed": "tsx src/seed/run.ts"
+    "db:seed": "tsx src/seed/run.ts",
+    "reminders:sweep": "tsx src/reminder-sweep-run.ts"
   },
   "dependencies": {
     "@adulting/database": "workspace:*",
     "@adulting/shared": "workspace:*",
     "@adulting/validation": "workspace:*",
+    "@upstash/qstash": "^2.12.1",
     "better-auth": "1.7.7",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.13",

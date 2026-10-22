@@ -1,5 +1,5 @@
 import { getPreferences, listAppointments, listMaintenanceItems, listVehicles } from "@adulting/api";
-import { calendarDateIn } from "@adulting/shared";
+import { DEFAULT_APPOINTMENT_REMINDER_MINUTES, calendarDateIn } from "@adulting/shared";
 import Link from "next/link";
 import { linkGroups, scheduledAppointment } from "@/components/appointments/appointment-text";
 import { AppointmentList, NewAppointmentForm } from "@/components/appointments/appointments";
@@ -11,7 +11,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
   const { user } = await requireSession();
   const { schedule } = await searchParams;
   const db = getDb();
-  const [{ timeZone }, upcoming, past, vehicles, items] = await Promise.all([
+  const [{ timeZone, appointmentReminderMinutes }, upcoming, past, vehicles, items] = await Promise.all([
     getPreferences(db, user.id),
     listAppointments(db, user.id, { when: "upcoming" }),
     listAppointments(db, user.id, { when: "past" }),
@@ -50,7 +50,12 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           <AppointmentList label="Upcoming appointments" appointments={upcoming} links={links} userTimeZone={timeZone} />
         )}
       </section>
-      <NewAppointmentForm links={links} today={today} draft={draft} />
+      <NewAppointmentForm
+        links={links}
+        today={today}
+        defaultReminderMinutes={appointmentReminderMinutes ?? DEFAULT_APPOINTMENT_REMINDER_MINUTES}
+        draft={draft}
+      />
       {past.length > 0 && (
         <section aria-labelledby="past" className="flex flex-col gap-3">
           <h2 id="past" className="text-lg font-semibold">

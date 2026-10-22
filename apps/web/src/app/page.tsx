@@ -1,4 +1,4 @@
-import { getPreferences } from "@adulting/api";
+import { getPreferences, unreadReminderCount } from "@adulting/api";
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { HealthStatus } from "@/components/health-status";
@@ -9,7 +9,10 @@ import { requireSession } from "@/server/session";
 
 export default async function Dashboard() {
   const { user } = await requireSession();
-  const { timeZone } = await getPreferences(getDb(), user.id);
+  const [{ timeZone }, unreadReminders] = await Promise.all([
+    getPreferences(getDb(), user.id),
+    unreadReminderCount(getDb(), user.id),
+  ]);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
@@ -42,6 +45,9 @@ export default async function Dashboard() {
           </Link>
           <Link href="/appointments" className="text-sm underline-offset-4 hover:underline">
             Appointments
+          </Link>
+          <Link href="/reminders" className="text-sm underline-offset-4 hover:underline">
+            {unreadReminders === 0 ? "Reminders" : `Reminders (${unreadReminders} unread)`}
           </Link>
           <Link href="/settings" className="text-sm underline-offset-4 hover:underline">
             Settings

@@ -32,6 +32,8 @@ export { getMonthlySummary } from "./monthly-summary";
 export { getNetWorth } from "./net-worth";
 export { getPreferences, updatePreferences } from "./preferences";
 export { updateProfile, type Profile } from "./profile";
+export { listReminders, sweepReminders, unreadReminderCount, type Reminder } from "./reminders";
+export type { QStashSigningKeys } from "./routes/reminder-sweep";
 export { listServiceRecords, type ServiceRecord } from "./service-records";
 export { listTransactions, type Transaction } from "./transactions";
 export { listTransfers, type Transfer } from "./transfers";

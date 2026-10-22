@@ -34,6 +34,9 @@ test("shows the demo user's upcoming and past appointments", async ({ page }) =>
 
   const upcoming = page.getByRole("list", { name: "Upcoming appointments" });
   await expect(upcoming.getByRole("listitem", { name: "Oil change" })).toContainText("For Blue Civic: Oil change");
+  await expect(upcoming.getByRole("listitem", { name: "Oil change" })).toContainText(
+    "Reminders: 1 day before, 2 hours before",
+  );
   await expect(upcoming.getByRole("listitem", { name: "Tire quote" })).toContainText("Cancelled");
   await expect(page.getByRole("list", { name: "Past appointments" }).getByRole("listitem", { name: "Brake inspection" }))
     .toContainText("For Work truck");
@@ -51,18 +54,25 @@ test("adds an appointment for a maintenance item, edits it, cancels and restores
     await form.getByLabel("Time").fill("14:45");
     await form.getByLabel("Location (optional)").fill("Discount Tire");
     await form.getByLabel("For (optional)").selectOption({ label: "Blue Civic: Tire rotation" });
+    // Starts with the defaults, 1 day and 2 hours before; this one swaps 2 hours for 1 week.
+    await form.getByLabel("2 hours before").uncheck();
+    await form.getByLabel("1 week before").check();
     await form.getByRole("button", { name: "Add appointment" }).click();
     await expect(row).toBeVisible({ timeout: TRY_TIMEOUT });
   }).toPass();
   await expect(row).toContainText("Sat, Mar 14, 2099, 2:45 PM");
   await expect(row).toContainText("For Blue Civic: Tire rotation");
+  await expect(row).toContainText("Reminders: 1 week before, 1 day before");
 
   await row.getByRole("button", { name: "Edit" }).click();
   await row.getByLabel("Time").fill("08:15");
+  await row.getByLabel("1 week before").uncheck();
+  await row.getByLabel("1 day before").uncheck();
   await row.getByLabel("For (optional)").selectOption({ label: "Work truck" });
   await row.getByRole("button", { name: "Save" }).click();
   await expect(row).toContainText("Sat, Mar 14, 2099, 8:15 AM");
   await expect(row).toContainText("For Work truck");
+  await expect(row).toContainText("No reminders");
 
   await clickUntil(row.getByRole("button", { name: "Cancel appointment" }), () =>
     expect(row).toContainText("Cancelled", { timeout: TRY_TIMEOUT }),

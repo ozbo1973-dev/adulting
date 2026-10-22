@@ -7,4 +7,5 @@ export * from "./auth";
 export * from "./appointments";
 export * from "./finance";
 export * from "./preferences";
+export * from "./reminders";
 export * from "./vehicles";

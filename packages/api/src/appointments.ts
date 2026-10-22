@@ -1,10 +1,11 @@
 import { schema, type Database } from "@adulting/database";
-import { appointmentIcs, appointmentLinkLabel, instantIn } from "@adulting/shared";
+import { DEFAULT_APPOINTMENT_REMINDER_MINUTES, appointmentIcs, appointmentLinkLabel, instantIn } from "@adulting/shared";
 import type { AppointmentCreate, AppointmentFilter, AppointmentUpdate } from "@adulting/validation";
 import { and, asc, desc, eq, gte, lt, type SQL } from "drizzle-orm";
 import { isFailure } from "./failure";
 import { isId } from "./id-param";
 import { getPreferences } from "./preferences";
+import { scheduleAppointmentReminders } from "./reminders";
 
 /** A Vehicle or Maintenance Item an Appointment is for, by name. */
 type NamedLink = { id: string; name: string };
@@ -26,6 +27,8 @@ export type Appointment = {
   cancelled: boolean;
   /** Whether the user has marked it done, having attended it. */
   done: boolean;
+  /** When its Reminders are sent, in minutes before it starts, longest first; empty for none. */
+  reminderMinutes: number[];
   /** Set whenever `maintenanceItem` is: an Appointment for an item is for its Vehicle too. */
   vehicle: NamedLink | null;
   maintenanceItem: NamedLink | null;
@@ -48,6 +51,7 @@ const appointmentColumns = {
   notes: schema.appointment.notes,
   cancelledAt: schema.appointment.cancelledAt,
   doneAt: schema.appointment.doneAt,
+  reminderMinutes: schema.appointment.reminderMinutes,
   vehicleId: schema.vehicle.id,
   vehicleName: schema.vehicle.name,
   maintenanceItemId: schema.maintenanceItem.id,
@@ -144,26 +148,41 @@ async function checkedLinks(
   return { vehicleId, maintenanceItemId: null };
 }
 
-/** Adds an Appointment at a time in the user's time zone (UTC until they save one), linked as `input` says. */
+/**
+ * Adds an Appointment at a time in the user's time zone (UTC until they save one), linked as `input` says, and
+ * schedules its Reminders: the user's default ones unless `input` names others.
+ */
 export async function createAppointment(
   db: Database,
   userId: string,
-  { vehicleId, maintenanceItemId = null, ...input }: AppointmentCreate,
+  { vehicleId, maintenanceItemId = null, reminderMinutes, ...input }: AppointmentCreate,
 ): Promise<Appointment | AppointmentFailure> {
   const links = await checkedLinks(db, userId, { vehicleId, maintenanceItemId });
   if (isFailure(links)) return links;
-  const timeZone = (await getPreferences(db, userId)).timeZone ?? "UTC";
-  const [row] = await db
-    .insert(schema.appointment)
-    .values({ userId, ...input, ...links, timeZone, startsAt: instantIn(timeZone, input.date, input.time) })
-    .returning({ id: schema.appointment.id });
-  return (await getAppointment(db, userId, row!.id))!;
+  const preferences = await getPreferences(db, userId);
+  const timeZone = preferences.timeZone ?? "UTC";
+  const id = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(schema.appointment)
+      .values({
+        userId,
+        ...input,
+        ...links,
+        timeZone,
+        startsAt: instantIn(timeZone, input.date, input.time),
+        reminderMinutes: reminderMinutes ?? preferences.appointmentReminderMinutes ?? [...DEFAULT_APPOINTMENT_REMINDER_MINUTES],
+      })
+      .returning({ id: schema.appointment.id });
+    await scheduleAppointmentReminders(tx, userId, row!.id);
+    return row!.id;
+  });
+  return (await getAppointment(db, userId, id))!;
 }
 
 /**
  * Saves the changes in `update` to one of the user's Appointments; it keeps its time zone. `cancelled` cancels
  * or restores it, and `done` marks it done or not. Linking an item links its Vehicle too, and an item can't stay
- * linked to another Vehicle.
+ * linked to another Vehicle. Its Reminders are scheduled again for what it is now.
  */
 export async function updateAppointment(
   db: Database,
@@ -206,7 +225,12 @@ export async function updateAppointment(
     ...(cancelled === undefined ? {} : { cancelledAt: stampedAt(cancelled, current.cancelledAt) }),
     ...(done === undefined ? {} : { doneAt: stampedAt(done, current.doneAt) }),
   };
-  if (Object.keys(set).length > 0) await db.update(schema.appointment).set(set).where(ownAppointment(userId, id));
+  if (Object.keys(set).length > 0) {
+    await db.transaction(async (tx) => {
+      await tx.update(schema.appointment).set(set).where(ownAppointment(userId, id));
+      await scheduleAppointmentReminders(tx, userId, id);
+    });
+  }
   return (await getAppointment(db, userId, id)) ?? { error: "not_found" };
 }
 
@@ -215,6 +239,7 @@ function stampedAt(on: boolean, since: Date | null) {
   return on ? (since ?? new Date()) : null;
 }
 
+/** Deletes one of the user's Appointments, and with it the Reminders it has yet to send. */
 export async function deleteAppointment(
   db: Database,
   userId: string,

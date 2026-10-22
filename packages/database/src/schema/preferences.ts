@@ -17,6 +17,8 @@ export const userPreferences = pgTable("user_preferences", {
   dueSoonDays: integer("due_soon_days"),
   /** How many miles before its due mileage a Maintenance Item is Due Soon. */
   dueSoonMiles: integer("due_soon_miles"),
+  /** How many minutes before it starts each of a new Appointment's Reminders is sent; empty for none. */
+  appointmentReminderMinutes: integer("appointment_reminder_minutes").array(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

@@ -58,6 +58,7 @@ describe("db:seed", () => {
       baselinePromptDismissed: null,
       dueSoonDays: null,
       dueSoonMiles: null,
+      appointmentReminderMinutes: null,
     });
   });
 
@@ -303,6 +304,20 @@ describe("db:seed", () => {
     // One for no Vehicle at all, and one cancelled.
     expect(upcoming.some((appointment) => appointment.vehicle === null)).toBe(true);
     expect(upcoming.some((appointment) => appointment.cancelled)).toBe(true);
+  });
+
+  it("gives the demo user Reminders of their past Appointments, the latest unread", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
+
+    expect(await get("/api/v1/reminders")).toMatchObject([
+      { title: "Eye exam", read: false },
+      { title: "Brake inspection", read: true },
+    ]);
+    expect(await get("/api/v1/reminders/unread-count")).toEqual({ count: 1 });
   });
 
   it("recreates the demo user on each run and leaves other users untouched", async () => {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reminderMinutesSchema } from "./reminders";
 
 // The contract for /api/v1/me and /api/v1/preferences, shared by the API and the web app.
 
@@ -45,6 +46,8 @@ const preferenceSchemas = {
     .int("Enter the due-soon miles in whole miles")
     .min(1, "Enter at least 1 mile")
     .max(10_000, "Enter at most 10,000 miles"),
+  /** When a new Appointment's Reminders are sent, in minutes before it starts; DEFAULT_APPOINTMENT_REMINDER_MINUTES until set. */
+  appointmentReminderMinutes: reminderMinutesSchema,
 };
 
 /**

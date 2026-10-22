@@ -21,6 +21,9 @@ export const migrationEnvSchema = databaseEnvSchema
   })
   .transform((env) => ({ migrationUrl: env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL }));
 
+/** What `pnpm reminders:sweep` needs: only the database. */
+export const sweepEnvSchema = databaseEnvSchema;
+
 const betterAuthSecret = z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters");
 
 /** What the dev seed (`pnpm db:seed`) needs: the database, and the secret the app signs in with. */
@@ -39,6 +42,9 @@ export const serverEnvSchema = databaseEnvSchema
     GOOGLE_CLIENT_SECRET: optional(z.string()),
     MICROSOFT_CLIENT_ID: optional(z.string()),
     MICROSOFT_CLIENT_SECRET: optional(z.string()),
+    // Upstash QStash's signing keys, which the reminder sweep's requests are checked against.
+    QSTASH_CURRENT_SIGNING_KEY: optional(z.string()),
+    QSTASH_NEXT_SIGNING_KEY: optional(z.string()),
     // Set by Vercel: hostnames without a protocol.
     VERCEL_ENV: optional(z.enum(["production", "preview", "development"])),
     VERCEL_URL: optional(z.string()),
@@ -55,6 +61,10 @@ export const serverEnvSchema = databaseEnvSchema
   .refine((env) => !env.MICROSOFT_CLIENT_ID === !env.MICROSOFT_CLIENT_SECRET, {
     path: ["MICROSOFT_CLIENT_SECRET"],
     error: "Set MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET together, or neither",
+  })
+  .refine((env) => !env.QSTASH_CURRENT_SIGNING_KEY === !env.QSTASH_NEXT_SIGNING_KEY, {
+    path: ["QSTASH_NEXT_SIGNING_KEY"],
+    error: "Set QSTASH_CURRENT_SIGNING_KEY and QSTASH_NEXT_SIGNING_KEY together, or neither",
   })
   .transform((env, ctx) => {
     // Previews get a new URL per deployment, so they fall back to Vercel's; production must be explicit.
@@ -73,10 +83,16 @@ export const serverEnvSchema = databaseEnvSchema
       clientId && clientSecret ? { clientId, clientSecret } : undefined;
     const google = oauthClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
     const microsoft = oauthClient(env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET);
+    // The reminder sweep can be triggered only once both keys are set.
+    const qstashSigningKeys =
+      env.QSTASH_CURRENT_SIGNING_KEY && env.QSTASH_NEXT_SIGNING_KEY
+        ? { currentSigningKey: env.QSTASH_CURRENT_SIGNING_KEY, nextSigningKey: env.QSTASH_NEXT_SIGNING_KEY }
+        : undefined;
     return {
       ...env,
       BETTER_AUTH_URL: authUrl,
       socialProviders: { ...(google && { google }), ...(microsoft && { microsoft }) },
+      qstashSigningKeys,
     };
   });
 

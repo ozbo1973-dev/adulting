@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reminderMinutesSchema } from "./reminders";
 import { detailSchema } from "./vehicles";
 
 // The contract for /api/v1/appointments, shared by the API and the web app.
@@ -23,6 +24,8 @@ const appointmentFieldSchemas = {
   /** What it's for, if anything: a Vehicle, or one of a Vehicle's Maintenance Items (and so that Vehicle too). */
   vehicleId: z.uuid("Choose one of your vehicles").nullable().optional(),
   maintenanceItemId: z.uuid("Choose one of your maintenance items").nullable().optional(),
+  /** When its Reminders are sent, in minutes before it starts. A new one takes the user's defaults unless it's sent. */
+  reminderMinutes: reminderMinutesSchema.optional(),
 };
 
 export const appointmentCreateSchema = z.strictObject(appointmentFieldSchemas);

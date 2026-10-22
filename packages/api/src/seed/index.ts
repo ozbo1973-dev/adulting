@@ -6,6 +6,7 @@ import { seedBudget } from "./budget";
 import { seedBudgetMonths } from "./budget-months";
 import { resetDemoUser } from "./demo-user";
 import { seedProfile } from "./profile";
+import { seedReminders } from "./reminders";
 import { seedTransactions } from "./transactions";
 import { seedTransfers } from "./transfers";
 import { seedVehicles } from "./vehicles";
@@ -38,6 +39,7 @@ const parts: SeedPart[] = [
   seedTransfers,
   seedVehicles,
   seedAppointments,
+  seedReminders,
 ];
 
 /** `secret` is the BETTER_AUTH_SECRET the app runs with. */

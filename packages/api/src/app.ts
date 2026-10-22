@@ -18,6 +18,8 @@ import { meRoutes } from "./routes/me";
 import { mileageReadingsRoutes } from "./routes/mileage-readings";
 import { netWorthRoutes } from "./routes/net-worth";
 import { preferencesRoutes } from "./routes/preferences";
+import { reminderSweepRoutes, type QStashSigningKeys } from "./routes/reminder-sweep";
+import { remindersRoutes } from "./routes/reminders";
 import { serviceRecordsRoutes } from "./routes/service-records";
 import { transactionsRoutes } from "./routes/transactions";
 import { transfersRoutes } from "./routes/transfers";
@@ -28,6 +30,8 @@ export type AppDeps = {
   /** Resolved per request so the database is only connected once it is needed. */
   getDb: () => Database;
   getAuth: () => Auth;
+  /** QStash's signing keys, which the reminder sweep checks its requests against; without them it can't be triggered. */
+  getQStashSigningKeys?: () => QStashSigningKeys | undefined;
 };
 
 export function createApp(deps: AppDeps) {
@@ -35,6 +39,8 @@ export function createApp(deps: AppDeps) {
     // Public so uptime checks can reach it; it reveals only whether the database answers.
     // Registered before the session middleware, so it answers without reaching it.
     .route("/health", healthRoutes(deps))
+    // Public too, for QStash, which signs each request instead.
+    .route("/reminder-sweep", reminderSweepRoutes(deps))
     .use(requireSession(deps.getAuth))
     .route("/me", meRoutes(deps))
     .route("/connected-accounts", connectedAccountsRoutes(deps))
@@ -55,7 +61,8 @@ export function createApp(deps: AppDeps) {
     .route("/mileage-readings", mileageReadingsRoutes(deps))
     .route("/maintenance-items", maintenanceItemsRoutes(deps))
     .route("/service-records", serviceRecordsRoutes(deps))
-    .route("/appointments", appointmentsRoutes(deps));
+    .route("/appointments", appointmentsRoutes(deps))
+    .route("/reminders", remindersRoutes(deps));
 
   return new Hono()
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))

@@ -1,0 +1,60 @@
+import { sql } from "drizzle-orm";
+import { bigint, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { appointment } from "./appointments";
+import { user } from "./auth";
+
+/**
+ * One intended send of a Reminder, worked out when its source is saved and sent by the reminder sweep once
+ * `send_at` passes. `delivery_key` names the send (e.g. an Appointment, its start and the offset), so saving the
+ * source again never adds a second row for it, and a sent row is kept so it isn't sent again.
+ *
+ * Each source adds its own nullable column here, so a row always has a foreign key to what it reminds of.
+ */
+export const reminderDelivery = pgTable(
+  "reminder_delivery",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    deliveryKey: text("delivery_key").notNull().unique(),
+    // Deleting the Appointment deletes its sends, sent or not.
+    appointmentId: uuid("appointment_id").references(() => appointment.id, { onDelete: "cascade" }),
+    sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
+    /** When a sweep claimed it and created its Reminder; null while it's pending. */
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // What each sweep looks for: pending sends, soonest first.
+    index("reminder_delivery_pending_index").on(table.sendAt).where(sql`${table.sentAt} is null`),
+    index("reminder_delivery_appointment_id_index").on(table.appointmentId),
+  ],
+);
+
+/**
+ * A Reminder sent to the user in the app, by a sweep, for one delivery. It keeps its own text, so it reads the same
+ * after its source changes or is deleted; `delivery_key` is unique, so a delivery creates at most one.
+ */
+export const reminder = pgTable(
+  "reminder",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    deliveryKey: text("delivery_key").notNull().unique(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    /** When the user marked it read; null while it's unread. */
+    readAt: timestamp("read_at", { withTimezone: true }),
+    /** When it was sent. */
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Send order, for the inbox: one sweep sends many at once, so created_at ties, and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+  },
+  (table) => [
+    index("reminder_user_id_seq_index").on(table.userId, table.seq),
+    index("reminder_unread_index").on(table.userId).where(sql`${table.readAt} is null`),
+  ],
+);

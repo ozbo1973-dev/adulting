@@ -8,7 +8,18 @@ export {
   type AccountKind,
   type AccountType,
 } from "./account-types";
-export { appointmentIcs, appointmentLinkLabel, instantIn, type IcsAppointment } from "./appointment-ics";
+export { appointmentIcs, appointmentLinkLabel, appointmentWhen, instantIn, type IcsAppointment } from "./appointment-ics";
+export {
+  APPOINTMENT_REMINDER_CHOICES,
+  APPOINTMENT_REMINDER_MAX_MINUTES,
+  DEFAULT_APPOINTMENT_REMINDER_MINUTES,
+  appointmentReminder,
+  appointmentReminderSends,
+  reminderOffsetLabel,
+  type ReminderSend,
+  type ReminderText,
+  type RemindedAppointment,
+} from "./appointment-reminders";
 export { balanceAsOf, type DatedBalance } from "./balance-as-of";
 export {
   BASELINE_LABEL,
