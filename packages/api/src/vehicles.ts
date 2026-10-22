@@ -1,11 +1,12 @@
 import { schema, type Database } from "@adulting/database";
 import { calendarDateIn, latestMileage, type DatedMileage } from "@adulting/shared";
-import type {
-  MileageReadingCreate,
-  MileageReadingUpdate,
-  VehicleCreate,
-  VehicleFilter,
-  VehicleUpdate,
+import {
+  scheduleOf,
+  type MileageReadingCreate,
+  type MileageReadingUpdate,
+  type VehicleCreate,
+  type VehicleFilter,
+  type VehicleUpdate,
 } from "@adulting/validation";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { unlessTaken } from "./failure";
@@ -157,12 +158,26 @@ export async function getVehicle(db: Database, userId: string, id: string): Prom
   return { ...vehicle, readings };
 }
 
-export async function createVehicle(db: Database, userId: string, input: VehicleCreate): Promise<Vehicle> {
-  const [row] = await db
-    .insert(schema.vehicle)
-    .values({ userId, ...input })
-    .returning({ id: schema.vehicle.id });
-  return (await findVehicle(db, userId, row!.id))!;
+/** Adds a Vehicle with its starting Maintenance Items, in the order given; all of it or none. */
+export async function createVehicle(
+  db: Database,
+  userId: string,
+  { maintenanceItems = [], ...details }: VehicleCreate,
+): Promise<Vehicle> {
+  const id = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(schema.vehicle)
+      .values({ userId, ...details })
+      .returning({ id: schema.vehicle.id });
+    if (maintenanceItems.length > 0) {
+      // Postgres numbers each row's `seq` in the order of the values, which keeps them in the order given.
+      await tx
+        .insert(schema.maintenanceItem)
+        .values(maintenanceItems.map(({ name, ...schedule }) => ({ userId, vehicleId: row!.id, name, ...scheduleOf(schedule) })));
+    }
+    return row!.id;
+  });
+  return (await findVehicle(db, userId, id))!;
 }
 
 /** Saves the changes in `update` to one of the user's Vehicles; `archived` archives or unarchives it. */

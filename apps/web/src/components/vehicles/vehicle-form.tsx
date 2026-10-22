@@ -1,7 +1,7 @@
 "use client";
 
 import type { Vehicle } from "@adulting/api";
-import { textFromCents } from "@adulting/shared";
+import { SUGGESTED_MAINTENANCE_ITEMS, textFromCents, type MaintenanceSuggestion } from "@adulting/shared";
 import { VEHICLE_NAME_MAX_LENGTH, vehicleCreateSchema, vehicleUpdateSchema } from "@adulting/validation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
-import { vehicleFields } from "./vehicle-text";
+import { startingItems, suggestionField, vehicleFields } from "./vehicle-text";
 
 /** The name, identifying details and purchase information of a Vehicle form; `idPrefix` keeps ids unique. */
 function VehicleInputs({ idPrefix, vehicle }: { idPrefix: string; vehicle?: Vehicle }) {
@@ -45,16 +45,78 @@ function VehicleInputs({ idPrefix, vehicle }: { idPrefix: string; vehicle?: Vehi
   );
 }
 
-/** Adds a Vehicle; only its name is needed. */
+/**
+ * The suggested starting list of Maintenance Items, each at a typical interval the user can change; only the
+ * ticked ones are added. One on a fixed date asks for the date it next falls due.
+ */
+function StartingList() {
+  const id = (index: number, field: string) => `new-vehicle-${suggestionField(index, field)}`;
+  const intervalInput = (index: number, field: string, label: string, defaultValue: number | null) => (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id(index, field)} className="text-xs text-muted-foreground">
+        {label}
+      </Label>
+      <Input
+        id={id(index, field)}
+        name={suggestionField(index, field)}
+        defaultValue={defaultValue === null ? "" : defaultValue.toLocaleString("en-US")}
+        inputMode="numeric"
+        className="w-28"
+      />
+    </div>
+  );
+  const suggestionRow = (suggestion: MaintenanceSuggestion, index: number) => (
+    <li key={suggestion.name} className="flex flex-wrap items-end gap-3">
+      <label className="flex min-w-44 items-center gap-2 self-center text-sm">
+        <input
+          type="checkbox"
+          name={suggestionField(index, "ticked")}
+          defaultChecked={suggestion.tickedByDefault}
+          className="size-4 accent-primary"
+        />
+        {suggestion.name}
+      </label>
+      {intervalInput(index, "intervalMonths", `${suggestion.name} every (months)`, suggestion.intervalMonths)}
+      {suggestion.repeat === "from_completion" ? (
+        intervalInput(index, "intervalMiles", `${suggestion.name} every (miles)`, suggestion.intervalMiles)
+      ) : (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={id(index, "dueDate")} className="text-xs text-muted-foreground">
+            {suggestion.dueDateLabel}
+          </Label>
+          <Input id={id(index, "dueDate")} name={suggestionField(index, "dueDate")} type="date" className="w-40" />
+        </div>
+      )}
+    </li>
+  );
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">Starting maintenance list</legend>
+      <p className="text-sm text-muted-foreground">
+        Tick what you&rsquo;d like to keep up with; the intervals are typical ones you can change. You can add more
+        later.
+      </p>
+      <ul className="flex flex-col gap-3">{SUGGESTED_MAINTENANCE_ITEMS.map(suggestionRow)}</ul>
+    </fieldset>
+  );
+}
+
+/** Adds a Vehicle, with the Maintenance Items ticked from the starting list; only its name is needed. */
 export function NewVehicleForm() {
   const { run, error, setError, pending } = useApiAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = vehicleCreateSchema.safeParse(vehicleFields(form));
+    const maintenanceItems = startingItems(new FormData(form), SUGGESTED_MAINTENANCE_ITEMS);
+    const parsed = vehicleCreateSchema.safeParse({ ...vehicleFields(form), maintenanceItems });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
+      const [issue] = parsed.error.issues;
+      // An item's issue is named after the item, e.g. "Registration renewal: Enter the date it next falls due".
+      const [field, index] = issue?.path ?? [];
+      const item = field === "maintenanceItems" && typeof index === "number" ? maintenanceItems[index] : undefined;
+      setError(item ? `${item.name}: ${issue?.message}` : issue?.message);
       return;
     }
     if (await run(() => getApiClient().api.v1.vehicles.$post({ json: parsed.data }))) form.reset();
@@ -64,6 +126,7 @@ export function NewVehicleForm() {
     <form onSubmit={onSubmit} className="flex flex-col gap-3 rounded-lg border border-dashed p-4">
       <span className="text-sm font-medium">Add a vehicle</span>
       <VehicleInputs idPrefix="new-vehicle" />
+      <StartingList />
       <div>
         <Button type="submit" disabled={pending}>
           Add vehicle

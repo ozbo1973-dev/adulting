@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { STARTING_ITEMS_MAX, startingItemSchema } from "./maintenance";
+import { MILEAGE_MAX } from "./mileage";
 
 // The contract for /api/v1/vehicles and /mileage-readings, shared by the API and the web app.
 
@@ -6,9 +8,6 @@ export const VEHICLE_NAME_MAX_LENGTH = 100;
 
 /** The oldest model year a Vehicle takes; the newest is next year's, as models go on sale early. */
 const VEHICLE_YEAR_MIN = 1886;
-
-/** The largest odometer reading taken: well beyond any real odometer. */
-export const MILEAGE_MAX = 10_000_000;
 
 /** The largest purchase price taken, in cents: a hundred million dollars. */
 const PURCHASE_PRICE_MAX_CENTS = 10_000_000_000;
@@ -24,7 +23,8 @@ export function detailSchema(max: number, tooLong: string) {
     .optional();
 }
 
-export const vehicleCreateSchema = z.strictObject({
+/** A Vehicle's own details. */
+const vehicleDetailsSchema = z.strictObject({
   name: z
     .string("Enter a vehicle name")
     .trim()
@@ -49,10 +49,18 @@ export const vehicleCreateSchema = z.strictObject({
     .optional(),
 });
 
+/** A new Vehicle, with the Maintenance Items ticked from the suggested starting list, if any. */
+export const vehicleCreateSchema = vehicleDetailsSchema.extend({
+  maintenanceItems: z
+    .array(startingItemSchema)
+    .max(STARTING_ITEMS_MAX, `Add at most ${STARTING_ITEMS_MAX} maintenance items at once`)
+    .optional(),
+});
+
 export type VehicleCreate = z.infer<typeof vehicleCreateSchema>;
 
 /** A partial update: only the fields sent change; null clears a detail. `archived` archives or unarchives. */
-export const vehicleUpdateSchema = vehicleCreateSchema.partial().extend({ archived: z.boolean().optional() });
+export const vehicleUpdateSchema = vehicleDetailsSchema.partial().extend({ archived: z.boolean().optional() });
 
 export type VehicleUpdate = z.infer<typeof vehicleUpdateSchema>;
 

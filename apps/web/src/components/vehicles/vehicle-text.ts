@@ -1,5 +1,12 @@
 import type { MaintenanceItem, Vehicle } from "@adulting/api";
-import { centsFromText, formatCalendarDate, type DueStatus, type MaintenanceRepeat } from "@adulting/shared";
+import {
+  centsFromText,
+  formatCalendarDate,
+  type DueStatus,
+  type MaintenanceRepeat,
+  type MaintenanceSuggestion,
+} from "@adulting/shared";
+import type { StartingItem } from "@adulting/validation";
 
 // Formatting and form parsing for Vehicles, in a plain module so server components can call it too.
 
@@ -39,6 +46,30 @@ export function vehicleFields(form: HTMLFormElement) {
     // NaN for an amount that isn't one, which the contract refuses.
     purchasePriceCents: price === "" ? null : (centsFromText(price) ?? Number.NaN),
   };
+}
+
+/** The name of a field of the suggested starting list's `index`th row, e.g. "suggestion-0-intervalMonths". */
+export function suggestionField(index: number, field: string) {
+  return `suggestion-${index}-${field}`;
+}
+
+/**
+ * The Maintenance Items to add with a new Vehicle, as the API takes them: each of `suggestions` ticked in the
+ * add-Vehicle form, at the intervals (and, on a fixed date, the date it next falls due) entered for it.
+ */
+export function startingItems(data: FormData, suggestions: readonly MaintenanceSuggestion[]): StartingItem[] {
+  return suggestions.flatMap((suggestion, index): StartingItem[] => {
+    const text = (field: string) => String(data.get(suggestionField(index, field)) ?? "").trim();
+    const whole = (field: string) => (text(field) === "" ? null : mileageFromText(text(field)));
+    if (text("ticked") === "") return [];
+    const { name, repeat } = suggestion;
+    switch (repeat) {
+      case "from_completion":
+        return [{ name, repeat, intervalMonths: whole("intervalMonths"), intervalMiles: whole("intervalMiles") }];
+      case "fixed_date":
+        return [{ name, repeat, intervalMonths: whole("intervalMonths"), dueDate: text("dueDate") || null }];
+    }
+  });
 }
 
 /** How each repeat mode reads in a Maintenance Item form. */

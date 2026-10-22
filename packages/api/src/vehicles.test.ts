@@ -138,6 +138,40 @@ describe("/api/v1/vehicles", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ...bare, id: civic.id, name: "Blue Civic", year: 2019, make: "Honda" });
   });
+
+  it("adds a Vehicle with exactly the starting Maintenance Items given, at their chosen intervals", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+
+    const res = await send(app, "POST", "/api/v1/vehicles", cookie, {
+      name: "Civic",
+      maintenanceItems: [
+        { name: "Oil change", intervalMonths: 4, intervalMiles: 3_000 },
+        { name: "Registration renewal", repeat: "fixed_date", intervalMonths: 12, dueDate: "2027-03-31" },
+      ],
+    });
+
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as Created;
+    const items = (await get(app, cookie, `/api/v1/maintenance-items?vehicleId=${id}`)) as Record<string, unknown>[];
+    expect(items.map(({ name, repeat, intervalMonths, intervalMiles, dueDate }) => ({ name, repeat, intervalMonths, intervalMiles, dueDate }))).toEqual([
+      { name: "Oil change", repeat: "from_completion", intervalMonths: 4, intervalMiles: 3_000, dueDate: null },
+      { name: "Registration renewal", repeat: "fixed_date", intervalMonths: 12, intervalMiles: null, dueDate: "2027-03-31" },
+    ]);
+  });
+
+  it("adds no Vehicle when a starting Maintenance Item doesn't fit its repeat mode", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+
+    const res = await send(app, "POST", "/api/v1/vehicles", cookie, {
+      name: "Civic",
+      maintenanceItems: [{ name: "Registration renewal", repeat: "fixed_date", intervalMonths: 12 }],
+    });
+
+    expect(res.status).toBe(400);
+    expect(await get(app, cookie, "/api/v1/vehicles")).toEqual([]);
+  });
 });
 
 describe("archiving a Vehicle", () => {
