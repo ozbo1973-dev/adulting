@@ -1,0 +1,233 @@
+"use client";
+
+import type { Appointment } from "@adulting/api";
+import {
+  APPOINTMENT_LOCATION_MAX_LENGTH,
+  APPOINTMENT_NOTES_MAX_LENGTH,
+  APPOINTMENT_TITLE_MAX_LENGTH,
+  appointmentCreateSchema,
+  appointmentUpdateSchema,
+} from "@adulting/validation";
+import { appointmentLinkLabel } from "@adulting/shared";
+import { useState } from "react";
+import { FormMessage } from "@/components/auth/form-parts";
+import { DeleteButton } from "@/components/finance/delete-button";
+import { useApiAction } from "@/components/finance/use-api-action";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { getApiClient } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
+import { appointmentFields, appointmentWhen, linkOptions, linkValue, type LinkGroup } from "./appointment-text";
+
+/** A list of Appointments, each changed in place; `userTimeZone` is the user's now. */
+export function AppointmentList({
+  label,
+  appointments,
+  links,
+  userTimeZone,
+}: {
+  label: string;
+  appointments: Appointment[];
+  links: LinkGroup[];
+  userTimeZone: string | null;
+}) {
+  return (
+    <ul aria-label={label} className="flex flex-col divide-y rounded-lg border bg-card text-card-foreground">
+      {appointments.map((appointment) => (
+        <AppointmentRow key={appointment.id} appointment={appointment} links={links} userTimeZone={userTimeZone} />
+      ))}
+    </ul>
+  );
+}
+
+function AppointmentRow({
+  appointment,
+  links,
+  userTimeZone,
+}: {
+  appointment: Appointment;
+  links: LinkGroup[];
+  userTimeZone: string | null;
+}) {
+  const { run, error, setError, pending } = useApiAction();
+  const [editing, setEditing] = useState(false);
+  const param = { id: appointment.id };
+  const forWhat = appointmentLinkLabel(appointment);
+
+  async function onSave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = appointmentUpdateSchema.safeParse(appointmentFields(event.currentTarget));
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (await run(() => getApiClient().api.v1.appointments[":id"].$patch({ param, json: parsed.data }))) {
+      setEditing(false);
+    }
+  }
+
+  const setCancelled = (cancelled: boolean) =>
+    run(() => getApiClient().api.v1.appointments[":id"].$patch({ param, json: { cancelled } }));
+
+  return (
+    <li aria-label={appointment.title} className="flex flex-col gap-2 p-4">
+      {editing ? (
+        <form onSubmit={onSave} className="flex flex-col gap-3">
+          <AppointmentInputs idPrefix={`edit-${appointment.id}`} appointment={appointment} links={links} />
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={pending}>
+              Save
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <span className={cn("font-medium", appointment.cancelled && "line-through")}>{appointment.title}</span>
+              {appointment.cancelled && <span className="text-sm font-medium text-destructive">Cancelled</span>}
+            </div>
+            <span className="text-sm">{appointmentWhen(appointment, userTimeZone)}</span>
+            {appointment.location && <span className="text-sm text-muted-foreground">{appointment.location}</span>}
+            {forWhat && <span className="text-sm text-muted-foreground">For {forWhat}</span>}
+            {appointment.notes && <span className="text-sm text-muted-foreground">{appointment.notes}</span>}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button asChild variant="ghost" size="sm">
+              {/* A one-off copy: later edits don't reach a calendar it was added to. */}
+              <a href={`/api/v1/appointments/${appointment.id}/ics`} download>
+                Download .ics
+              </a>
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+            {appointment.cancelled ? (
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setCancelled(false)}>
+                Restore
+              </Button>
+            ) : (
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setCancelled(true)}>
+                Cancel appointment
+              </Button>
+            )}
+            <DeleteButton
+              confirmation={`Delete ${appointment.title}? A calendar you added it to keeps its copy.`}
+              disabled={pending}
+              onConfirm={() => run(() => getApiClient().api.v1.appointments[":id"].$delete({ param }))}
+            />
+          </div>
+        </div>
+      )}
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </li>
+  );
+}
+
+/** The form to add an Appointment, starting on `today` in the user's time zone. */
+export function NewAppointmentForm({ links, today }: { links: LinkGroup[]; today: string }) {
+  const { run, error, setError, pending } = useApiAction();
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const parsed = appointmentCreateSchema.safeParse(appointmentFields(form));
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (await run(() => getApiClient().api.v1.appointments.$post({ json: parsed.data }))) form.reset();
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      aria-label="Add an appointment"
+      className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
+    >
+      <span className="text-sm font-medium">Add an appointment</span>
+      <AppointmentInputs idPrefix="new-appointment" links={links} today={today} />
+      <div>
+        <Button type="submit" disabled={pending}>
+          Add appointment
+        </Button>
+      </div>
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </form>
+  );
+}
+
+/** The fields of an Appointment form; `idPrefix` keeps ids unique. */
+function AppointmentInputs({
+  idPrefix,
+  appointment,
+  links,
+  today,
+}: {
+  idPrefix: string;
+  appointment?: Appointment;
+  links: LinkGroup[];
+  today?: string;
+}) {
+  const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={`${idPrefix}-${name}`}>{label}</Label>
+      <Input id={`${idPrefix}-${name}`} name={name} {...props} />
+    </div>
+  );
+  const current = linkValue({
+    vehicleId: appointment?.vehicle?.id ?? null,
+    maintenanceItemId: appointment?.maintenanceItem?.id ?? null,
+  });
+  const groups = linkOptions(links);
+  const offered = groups.flatMap((group) => group.options.map((option) => option.value));
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="sm:col-span-2">
+        {field("title", "Title", {
+          defaultValue: appointment?.title ?? "",
+          maxLength: APPOINTMENT_TITLE_MAX_LENGTH,
+          placeholder: "e.g. Oil change",
+        })}
+      </div>
+      {field("date", "Date", { type: "date", defaultValue: appointment?.date ?? today })}
+      {field("time", "Time", { type: "time", defaultValue: appointment?.time ?? "" })}
+      {field("location", "Location (optional)", {
+        defaultValue: appointment?.location ?? "",
+        maxLength: APPOINTMENT_LOCATION_MAX_LENGTH,
+        placeholder: "e.g. Main St Auto",
+      })}
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${idPrefix}-for`}>For (optional)</Label>
+        <NativeSelect id={`${idPrefix}-for`} name="for" defaultValue={current}>
+          <option value="">Nothing in particular</option>
+          {/* Its link, kept on an archived Vehicle that isn't otherwise offered. */}
+          {current !== "" && !offered.includes(current) && appointment && (
+            <option value={current}>{appointmentLinkLabel(appointment)}</option>
+          )}
+          {groups.map((group) => (
+            <optgroup key={group.vehicle.id} label={group.vehicle.name}>
+              {group.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </NativeSelect>
+      </div>
+      <div className="sm:col-span-2">
+        {field("notes", "Notes (optional)", {
+          defaultValue: appointment?.notes ?? "",
+          maxLength: APPOINTMENT_NOTES_MAX_LENGTH,
+        })}
+      </div>
+    </div>
+  );
+}

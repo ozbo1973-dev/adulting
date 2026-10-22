@@ -93,3 +93,14 @@ export {
   type ServiceRecordFilter,
   type ServiceRecordUpdate,
 } from "./service-records";
+export {
+  APPOINTMENT_LOCATION_MAX_LENGTH,
+  APPOINTMENT_NOTES_MAX_LENGTH,
+  APPOINTMENT_TITLE_MAX_LENGTH,
+  appointmentCreateSchema,
+  appointmentFilterSchema,
+  appointmentUpdateSchema,
+  type AppointmentCreate,
+  type AppointmentFilter,
+  type AppointmentUpdate,
+} from "./appointments";

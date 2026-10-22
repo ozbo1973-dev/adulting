@@ -40,6 +40,9 @@ export default async function Dashboard() {
           <Link href="/vehicles" className="text-sm underline-offset-4 hover:underline">
             Vehicles
           </Link>
+          <Link href="/appointments" className="text-sm underline-offset-4 hover:underline">
+            Appointments
+          </Link>
           <Link href="/settings" className="text-sm underline-offset-4 hover:underline">
             Settings
           </Link>

@@ -4,6 +4,7 @@ import { createMaintenanceItem } from "../maintenance-items";
 import { createServiceRecord } from "../service-records";
 import { createMileageReading, createVehicle, updateVehicle } from "../vehicles";
 import type { SeedPart } from ".";
+import { daysBefore } from "./dates";
 
 type SeededVehicle = {
   details: VehicleCreate;
@@ -107,12 +108,6 @@ const vehicles: SeededVehicle[] = [
     records: [],
   },
 ];
-
-/** "YYYY-MM-DD" for the day `daysAgo` days before `today` (after it, if negative). */
-function daysBefore(today: Date, daysAgo: number) {
-  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
 
 /**
  * The demo user's Vehicles: two active, one read recently and one with stale mileage, and one archived. Their

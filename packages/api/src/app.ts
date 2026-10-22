@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { Auth } from "./auth";
 import { requireSession } from "./middleware/require-session";
 import { accountsRoutes } from "./routes/accounts";
+import { appointmentsRoutes } from "./routes/appointments";
 import { balanceSnapshotsRoutes } from "./routes/balance-snapshots";
 import { baselineRoutes } from "./routes/baseline";
 import { budgetRoutes } from "./routes/budget";
@@ -53,7 +54,8 @@ export function createApp(deps: AppDeps) {
     .route("/vehicles", vehiclesRoutes(deps))
     .route("/mileage-readings", mileageReadingsRoutes(deps))
     .route("/maintenance-items", maintenanceItemsRoutes(deps))
-    .route("/service-records", serviceRecordsRoutes(deps));
+    .route("/service-records", serviceRecordsRoutes(deps))
+    .route("/appointments", appointmentsRoutes(deps));
 
   return new Hono()
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))
