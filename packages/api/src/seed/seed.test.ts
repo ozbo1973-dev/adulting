@@ -282,6 +282,29 @@ describe("db:seed", () => {
     expect(completed).toContain(0);
   });
 
+  it("gives the demo user upcoming and past Appointments, one for a Maintenance Item", async () => {
+    // Upcoming and past as of noon on 2026-10-16 in the demo user's Denver.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-16T18:00:00Z"));
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
+    type Listed = { timeZone: string; vehicle: unknown; maintenanceItem: unknown; cancelled: boolean };
+    const upcoming = (await get("/api/v1/appointments?when=upcoming")) as Listed[];
+    const past = (await get("/api/v1/appointments?when=past")) as Listed[];
+    vi.useRealTimers();
+
+    expect(upcoming.length).toBeGreaterThan(1);
+    expect(past.length).toBeGreaterThan(0);
+    expect([...upcoming, ...past].every((appointment) => appointment.timeZone === "America/Denver")).toBe(true);
+    expect(upcoming.some((appointment) => appointment.maintenanceItem !== null)).toBe(true);
+    // One for no Vehicle at all, and one cancelled.
+    expect(upcoming.some((appointment) => appointment.vehicle === null)).toBe(true);
+    expect(upcoming.some((appointment) => appointment.cancelled)).toBe(true);
+  });
+
   it("recreates the demo user on each run and leaves other users untouched", async () => {
     const { app, db, outbox } = await setup();
     const other = { name: "Avery", email: "avery@example.com", password: "correct horse battery" };

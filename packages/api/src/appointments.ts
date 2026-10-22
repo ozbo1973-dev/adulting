@@ -1,0 +1,241 @@
+import { schema, type Database } from "@adulting/database";
+import { appointmentIcs, appointmentLinkLabel, instantIn } from "@adulting/shared";
+import type { AppointmentCreate, AppointmentFilter, AppointmentUpdate } from "@adulting/validation";
+import { and, asc, desc, eq, gte, lt, type SQL } from "drizzle-orm";
+import { isFailure } from "./failure";
+import { isId } from "./id-param";
+import { getPreferences } from "./preferences";
+
+/** A Vehicle or Maintenance Item an Appointment is for, by name. */
+type NamedLink = { id: string; name: string };
+
+/**
+ * A scheduled time the user has to attend. `date` ("YYYY-MM-DD") and `time` ("HH:MM") are on the wall clock in
+ * `timeZone`, the user's when it was added; `startsAt` is the instant they name.
+ */
+export type Appointment = {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  timeZone: string;
+  /** ISO 8601, in UTC. */
+  startsAt: string;
+  location: string | null;
+  notes: string | null;
+  cancelled: boolean;
+  /** Set whenever `maintenanceItem` is: an Appointment for an item is for its Vehicle too. */
+  vehicle: NamedLink | null;
+  maintenanceItem: NamedLink | null;
+};
+
+/** Why a change to an Appointment didn't happen. Another user's are "not found", as if they didn't exist. */
+export type AppointmentFailure =
+  | { error: "not_found" }
+  | { error: "link_not_found" }
+  | { error: "item_not_on_vehicle" };
+
+const appointmentColumns = {
+  id: schema.appointment.id,
+  title: schema.appointment.title,
+  date: schema.appointment.date,
+  time: schema.appointment.time,
+  timeZone: schema.appointment.timeZone,
+  startsAt: schema.appointment.startsAt,
+  location: schema.appointment.location,
+  notes: schema.appointment.notes,
+  cancelledAt: schema.appointment.cancelledAt,
+  vehicleId: schema.vehicle.id,
+  vehicleName: schema.vehicle.name,
+  maintenanceItemId: schema.maintenanceItem.id,
+  maintenanceItemName: schema.maintenanceItem.name,
+};
+
+/** A time as Postgres gives it ("HH:MM:SS"), to the minute, as Appointments are. */
+function toMinute(time: string) {
+  return time.slice(0, 5);
+}
+
+function ownAppointment(userId: string, id: string) {
+  return and(eq(schema.appointment.id, id), eq(schema.appointment.userId, userId));
+}
+
+/** The user's Appointments matching `where`, in `order`, with what each is linked to. */
+async function appointmentsWhere(
+  db: Database,
+  userId: string,
+  where: SQL | undefined,
+  order: SQL[] = [asc(schema.appointment.startsAt), asc(schema.appointment.seq)],
+): Promise<Appointment[]> {
+  const rows = await db
+    .select(appointmentColumns)
+    .from(schema.appointment)
+    .leftJoin(schema.vehicle, eq(schema.vehicle.id, schema.appointment.vehicleId))
+    .leftJoin(schema.maintenanceItem, eq(schema.maintenanceItem.id, schema.appointment.maintenanceItemId))
+    .where(and(eq(schema.appointment.userId, userId), where))
+    .orderBy(...order);
+  return rows.map(({ time, startsAt, cancelledAt, vehicleId, vehicleName, maintenanceItemId, maintenanceItemName, ...row }) => ({
+    ...row,
+    time: toMinute(time),
+    startsAt: startsAt.toISOString(),
+    cancelled: cancelledAt !== null,
+    vehicle: vehicleId === null || vehicleName === null ? null : { id: vehicleId, name: vehicleName },
+    maintenanceItem:
+      maintenanceItemId === null || maintenanceItemName === null ? null : { id: maintenanceItemId, name: maintenanceItemName },
+  }));
+}
+
+/** The user's Appointments: upcoming ones (yet to start) soonest first, past ones latest first; all, earliest first. */
+export function listAppointments(db: Database, userId: string, { when }: AppointmentFilter): Promise<Appointment[]> {
+  const now = new Date();
+  switch (when) {
+    case "upcoming":
+      return appointmentsWhere(db, userId, gte(schema.appointment.startsAt, now));
+    case "past":
+      return appointmentsWhere(db, userId, lt(schema.appointment.startsAt, now), [
+        desc(schema.appointment.startsAt),
+        desc(schema.appointment.seq),
+      ]);
+    case undefined:
+      return appointmentsWhere(db, userId, undefined);
+  }
+}
+
+/** One of the user's Appointments, or undefined if they have no such Appointment. */
+export async function getAppointment(db: Database, userId: string, id: string): Promise<Appointment | undefined> {
+  if (!isId(id)) return undefined;
+  const [appointment] = await appointmentsWhere(db, userId, eq(schema.appointment.id, id));
+  return appointment;
+}
+
+/** What an Appointment is for, as stored: a Vehicle, an item with its Vehicle, or neither. */
+type AppointmentLinks = { vehicleId: string | null; maintenanceItemId: string | null };
+
+/**
+ * The links `requested` names, checked to be the user's own: an item's Vehicle is taken as the Appointment's
+ * unless another one is named, which is refused.
+ */
+async function checkedLinks(
+  db: Database,
+  userId: string,
+  requested: { vehicleId?: string | null; maintenanceItemId: string | null },
+): Promise<AppointmentLinks | AppointmentFailure> {
+  const { vehicleId = null, maintenanceItemId } = requested;
+  if (maintenanceItemId !== null) {
+    const [item] = await db
+      .select({ vehicleId: schema.maintenanceItem.vehicleId })
+      .from(schema.maintenanceItem)
+      .where(and(eq(schema.maintenanceItem.id, maintenanceItemId), eq(schema.maintenanceItem.userId, userId)));
+    if (!item) return { error: "link_not_found" };
+    if (requested.vehicleId !== undefined && vehicleId !== item.vehicleId) return { error: "item_not_on_vehicle" };
+    return { vehicleId: item.vehicleId, maintenanceItemId };
+  }
+  if (vehicleId !== null) {
+    const [vehicle] = await db
+      .select({ id: schema.vehicle.id })
+      .from(schema.vehicle)
+      .where(and(eq(schema.vehicle.id, vehicleId), eq(schema.vehicle.userId, userId)));
+    if (!vehicle) return { error: "link_not_found" };
+  }
+  return { vehicleId, maintenanceItemId: null };
+}
+
+/** Adds an Appointment at a time in the user's time zone (UTC until they save one), linked as `input` says. */
+export async function createAppointment(
+  db: Database,
+  userId: string,
+  { vehicleId, maintenanceItemId = null, ...input }: AppointmentCreate,
+): Promise<Appointment | AppointmentFailure> {
+  const links = await checkedLinks(db, userId, { vehicleId, maintenanceItemId });
+  if (isFailure(links)) return links;
+  const timeZone = (await getPreferences(db, userId)).timeZone ?? "UTC";
+  const [row] = await db
+    .insert(schema.appointment)
+    .values({ userId, ...input, ...links, timeZone, startsAt: instantIn(timeZone, input.date, input.time) })
+    .returning({ id: schema.appointment.id });
+  return (await getAppointment(db, userId, row!.id))!;
+}
+
+/**
+ * Saves the changes in `update` to one of the user's Appointments; it keeps its time zone. `cancelled` cancels
+ * or restores it. Linking an item links its Vehicle too, and an item can't stay linked to another Vehicle.
+ */
+export async function updateAppointment(
+  db: Database,
+  userId: string,
+  id: string,
+  { cancelled, vehicleId, maintenanceItemId, ...changes }: AppointmentUpdate,
+): Promise<Appointment | AppointmentFailure> {
+  const [current] = await db
+    .select({
+      date: schema.appointment.date,
+      time: schema.appointment.time,
+      timeZone: schema.appointment.timeZone,
+      cancelledAt: schema.appointment.cancelledAt,
+      vehicleId: schema.appointment.vehicleId,
+      maintenanceItemId: schema.appointment.maintenanceItemId,
+    })
+    .from(schema.appointment)
+    .where(ownAppointment(userId, id));
+  if (!current) return { error: "not_found" };
+
+  let links: AppointmentLinks | undefined;
+  if (vehicleId !== undefined || maintenanceItemId !== undefined) {
+    const checked = await checkedLinks(db, userId, {
+      // A new item alone brings its own Vehicle; a new Vehicle alone must suit the item kept.
+      vehicleId: maintenanceItemId === undefined ? (vehicleId ?? null) : vehicleId,
+      maintenanceItemId: maintenanceItemId === undefined ? current.maintenanceItemId : maintenanceItemId,
+    });
+    if (isFailure(checked)) return checked;
+    links = checked;
+  }
+  const date = changes.date ?? current.date;
+  const time = changes.time ?? toMinute(current.time);
+  const startsAt =
+    changes.date === undefined && changes.time === undefined ? undefined : instantIn(current.timeZone, date, time);
+  // Cancelling a cancelled Appointment keeps when it was first cancelled.
+  const cancelledAt = cancelled === undefined ? undefined : cancelled ? (current.cancelledAt ?? new Date()) : null;
+  const set = {
+    ...changes,
+    ...links,
+    ...(startsAt === undefined ? {} : { startsAt }),
+    ...(cancelledAt === undefined ? {} : { cancelledAt }),
+  };
+  if (Object.keys(set).length > 0) await db.update(schema.appointment).set(set).where(ownAppointment(userId, id));
+  return (await getAppointment(db, userId, id)) ?? { error: "not_found" };
+}
+
+export async function deleteAppointment(
+  db: Database,
+  userId: string,
+  id: string,
+): Promise<{ deleted: true } | AppointmentFailure> {
+  const deleted = await db
+    .delete(schema.appointment)
+    .where(ownAppointment(userId, id))
+    .returning({ id: schema.appointment.id });
+  return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
+}
+
+/** One of the user's Appointments as an `.ics` file made now, or undefined if they have no such Appointment. */
+export async function appointmentCalendarFile(
+  db: Database,
+  userId: string,
+  id: string,
+): Promise<{ filename: string; ics: string } | undefined> {
+  const appointment = await getAppointment(db, userId, id);
+  if (!appointment) return undefined;
+  return {
+    filename: `${fileNameOf(appointment.title)}.ics`,
+    ics: appointmentIcs({ ...appointment, linkedTo: appointmentLinkLabel(appointment) }, new Date()),
+  };
+}
+
+/** A title as a plain file name, e.g. "Oil change @ Main St!" → "oil-change-main-st"; "appointment" if nothing's left. */
+function fileNameOf(title: string) {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return slug === "" ? "appointment" : slug;
+}

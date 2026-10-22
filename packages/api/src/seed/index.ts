@@ -1,4 +1,5 @@
 import type { Database } from "@adulting/database";
+import { seedAppointments } from "./appointments";
 import { seedBalanceSnapshots } from "./balance-snapshots";
 import { seedBaseline } from "./baseline";
 import { seedBudget } from "./budget";
@@ -36,6 +37,7 @@ const parts: SeedPart[] = [
   seedTransactions,
   seedTransfers,
   seedVehicles,
+  seedAppointments,
 ];
 
 /** `secret` is the BETTER_AUTH_SECRET the app runs with. */

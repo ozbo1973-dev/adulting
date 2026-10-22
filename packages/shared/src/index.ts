@@ -8,6 +8,7 @@ export {
   type AccountKind,
   type AccountType,
 } from "./account-types";
+export { appointmentIcs, appointmentLinkLabel, instantIn, type IcsAppointment } from "./appointment-ics";
 export { balanceAsOf, type DatedBalance } from "./balance-as-of";
 export {
   BASELINE_LABEL,
