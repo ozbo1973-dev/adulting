@@ -29,6 +29,8 @@ export const appointment = pgTable(
     vehicleId: uuid("vehicle_id"),
     maintenanceItemId: uuid("maintenance_item_id"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** When the user marked it done, having attended it. */
+    doneAt: timestamp("done_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Creation order, to list Appointments at the same time: created_at can tie, and ids are random.
     seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),

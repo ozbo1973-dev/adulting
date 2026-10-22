@@ -9,6 +9,8 @@ import {
   appointmentUpdateSchema,
 } from "@adulting/validation";
 import { appointmentLinkLabel } from "@adulting/shared";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
@@ -19,7 +21,14 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { appointmentFields, appointmentWhen, linkOptions, linkValue, type LinkGroup } from "./appointment-text";
+import {
+  appointmentFields,
+  appointmentWhen,
+  linkOptions,
+  linkValue,
+  type AppointmentDraft,
+  type LinkGroup,
+} from "./appointment-text";
 
 /** A list of Appointments, each changed in place; `userTimeZone` is the user's now. */
 export function AppointmentList({
@@ -53,8 +62,15 @@ function AppointmentRow({
 }) {
   const { run, error, setError, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
+  // Asks, once it's marked done, whether to log a Service Record; dismissing it logs nothing.
+  const [prompting, setPrompting] = useState(false);
   const param = { id: appointment.id };
   const forWhat = appointmentLinkLabel(appointment);
+  // Where a done Appointment for a Vehicle is logged as a Service Record, prefilled from it.
+  const logService =
+    appointment.done && appointment.vehicle
+      ? `/vehicles/${appointment.vehicle.id}?fromAppointment=${appointment.id}#log-service`
+      : undefined;
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,6 +86,11 @@ function AppointmentRow({
 
   const setCancelled = (cancelled: boolean) =>
     run(() => getApiClient().api.v1.appointments[":id"].$patch({ param, json: { cancelled } }));
+
+  async function setDone(done: boolean) {
+    const marked = await run(() => getApiClient().api.v1.appointments[":id"].$patch({ param, json: { done } }));
+    if (marked) setPrompting(done && appointment.vehicle !== null);
+  }
 
   return (
     <li aria-label={appointment.title} className="flex flex-col gap-2 p-4">
@@ -91,6 +112,7 @@ function AppointmentRow({
             <div className="flex flex-wrap items-baseline gap-x-3">
               <span className={cn("font-medium", appointment.cancelled && "line-through")}>{appointment.title}</span>
               {appointment.cancelled && <span className="text-sm font-medium text-destructive">Cancelled</span>}
+              {appointment.done && <span className="text-sm font-medium text-muted-foreground">Done</span>}
             </div>
             <span className="text-sm">{appointmentWhen(appointment, userTimeZone)}</span>
             {appointment.location && <span className="text-sm text-muted-foreground">{appointment.location}</span>}
@@ -107,14 +129,29 @@ function AppointmentRow({
             <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
               Edit
             </Button>
-            {appointment.cancelled ? (
+            {/* Still there once the prompt is dismissed, or after a reload. */}
+            {logService && !prompting && (
+              <Button asChild variant="ghost" size="sm">
+                <Link href={logService}>Log service record</Link>
+              </Button>
+            )}
+            {appointment.done ? (
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setDone(false)}>
+                Mark not done
+              </Button>
+            ) : appointment.cancelled ? (
               <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setCancelled(false)}>
                 Restore
               </Button>
             ) : (
-              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setCancelled(true)}>
-                Cancel appointment
-              </Button>
+              <>
+                <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setDone(true)}>
+                  Mark done
+                </Button>
+                <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setCancelled(true)}>
+                  Cancel appointment
+                </Button>
+              </>
             )}
             <DeleteButton
               confirmation={`Delete ${appointment.title}? A calendar you added it to keeps its copy.`}
@@ -124,14 +161,43 @@ function AppointmentRow({
           </div>
         </div>
       )}
+      {prompting && logService && (
+        <div
+          role="group"
+          aria-label="Log a service record?"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed p-3 text-sm"
+        >
+          <span>Log a service record for {forWhat}?</span>
+          <div className="flex gap-1">
+            <Button asChild size="sm">
+              <Link href={logService}>Log service record</Link>
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setPrompting(false)}>
+              Not now
+            </Button>
+          </div>
+        </div>
+      )}
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </li>
   );
 }
 
-/** The form to add an Appointment, starting on `today` in the user's time zone. */
-export function NewAppointmentForm({ links, today }: { links: LinkGroup[]; today: string }) {
+/**
+ * The form to add an Appointment, starting on `today` in the user's time zone, or as `draft` says when one is
+ * being scheduled from a Maintenance Item.
+ */
+export function NewAppointmentForm({
+  links,
+  today,
+  draft,
+}: {
+  links: LinkGroup[];
+  today: string;
+  draft?: AppointmentDraft;
+}) {
   const { run, error, setError, pending } = useApiAction();
+  const router = useRouter();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -141,17 +207,22 @@ export function NewAppointmentForm({ links, today }: { links: LinkGroup[]; today
       setError(parsed.error.issues[0]?.message);
       return;
     }
-    if (await run(() => getApiClient().api.v1.appointments.$post({ json: parsed.data }))) form.reset();
+    if (!(await run(() => getApiClient().api.v1.appointments.$post({ json: parsed.data })))) return;
+    // A scheduled one is added: the page drops the draft, and the form, keyed by it, starts afresh.
+    if (draft) router.replace("/appointments", { scroll: false });
+    else form.reset();
   }
 
   return (
     <form
+      key={draft?.link}
+      id="new-appointment"
       onSubmit={onSubmit}
       aria-label="Add an appointment"
       className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
     >
       <span className="text-sm font-medium">Add an appointment</span>
-      <AppointmentInputs idPrefix="new-appointment" links={links} today={today} />
+      <AppointmentInputs idPrefix="new-appointment" links={links} today={today} draft={draft} />
       <div>
         <Button type="submit" disabled={pending}>
           Add appointment
@@ -168,11 +239,13 @@ function AppointmentInputs({
   appointment,
   links,
   today,
+  draft,
 }: {
   idPrefix: string;
   appointment?: Appointment;
   links: LinkGroup[];
   today?: string;
+  draft?: AppointmentDraft;
 }) {
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
     <div className="flex flex-col gap-1">
@@ -180,10 +253,12 @@ function AppointmentInputs({
       <Input id={`${idPrefix}-${name}`} name={name} {...props} />
     </div>
   );
-  const current = linkValue({
-    vehicleId: appointment?.vehicle?.id ?? null,
-    maintenanceItemId: appointment?.maintenanceItem?.id ?? null,
-  });
+  const current =
+    draft?.link ??
+    linkValue({
+      vehicleId: appointment?.vehicle?.id ?? null,
+      maintenanceItemId: appointment?.maintenanceItem?.id ?? null,
+    });
   const groups = linkOptions(links);
   const offered = groups.flatMap((group) => group.options.map((option) => option.value));
 
@@ -191,12 +266,12 @@ function AppointmentInputs({
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="sm:col-span-2">
         {field("title", "Title", {
-          defaultValue: appointment?.title ?? "",
+          defaultValue: appointment?.title ?? draft?.title ?? "",
           maxLength: APPOINTMENT_TITLE_MAX_LENGTH,
           placeholder: "e.g. Oil change",
         })}
       </div>
-      {field("date", "Date", { type: "date", defaultValue: appointment?.date ?? today })}
+      {field("date", "Date", { type: "date", defaultValue: appointment?.date ?? draft?.date ?? today })}
       {field("time", "Time", { type: "time", defaultValue: appointment?.time ?? "" })}
       {field("location", "Location (optional)", {
         defaultValue: appointment?.location ?? "",

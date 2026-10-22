@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appointmentWhen, linkFromValue, linkValue } from "./appointment-text";
+import { appointmentWhen, linkFromValue, linkValue, scheduledAppointment } from "./appointment-text";
 
 describe("appointmentWhen", () => {
   const dentist = { date: "2026-10-28", time: "09:30", timeZone: "America/Denver" };
@@ -26,5 +26,26 @@ describe("the For choice", () => {
       expect(linkFromValue(linkValue(link))).toEqual(link);
     }
     expect(linkValue({ vehicleId, maintenanceItemId })).toBe(`item:${vehicleId}:${maintenanceItemId}`);
+  });
+});
+
+describe("scheduledAppointment", () => {
+  const today = "2026-10-20";
+  const oilChange = { id: "item-1", vehicleId: "civic", name: "Oil change", nextDue: { date: "2026-12-01", mileage: null, overridden: false } };
+
+  it("is for the Maintenance Item and its Vehicle, titled for it, on the day it's next due", () => {
+    expect(scheduledAppointment(oilChange, today)).toEqual({
+      title: "Oil change",
+      date: "2026-12-01",
+      link: "item:civic:item-1",
+    });
+  });
+
+  it("is today when the item is overdue or has no due date", () => {
+    expect(scheduledAppointment({ ...oilChange, nextDue: { date: "2026-09-01", mileage: null, overridden: false } }, today))
+      .toMatchObject({ date: today });
+    expect(scheduledAppointment({ ...oilChange, nextDue: { date: null, mileage: 46_200, overridden: false } }, today))
+      .toMatchObject({ date: today });
+    expect(scheduledAppointment({ ...oilChange, nextDue: null }, today)).toMatchObject({ date: today });
   });
 });

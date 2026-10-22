@@ -7,6 +7,7 @@ import {
   maintenanceItemCreateSchema,
   maintenanceItemUpdateSchema,
 } from "@adulting/validation";
+import Link from "next/link";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
@@ -133,6 +134,14 @@ function ItemRow({ item }: { item: MaintenanceItem }) {
             )}
           </div>
           <div className="flex gap-1">
+            {/* Nothing's due on an archived Vehicle (no status) or a done one-time item. */}
+            {item.status !== null && item.status !== "done" && (
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`/appointments?schedule=${item.id}#new-appointment`} aria-label={`Schedule ${item.name}`}>
+                  Schedule
+                </Link>
+              </Button>
+            )}
             <Button variant="ghost" size="sm" aria-label={`Edit ${item.name}`} onClick={() => setEditing(true)}>
               Edit
             </Button>

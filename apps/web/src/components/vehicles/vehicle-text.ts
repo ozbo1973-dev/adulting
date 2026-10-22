@@ -1,4 +1,4 @@
-import type { MaintenanceItem, Vehicle } from "@adulting/api";
+import type { Appointment, MaintenanceItem, Vehicle } from "@adulting/api";
 import {
   centsFromText,
   formatCalendarDate,
@@ -155,5 +155,24 @@ export function serviceRecordFields(form: HTMLFormElement) {
     shop: text("shop"),
     notes: text("notes"),
     maintenanceItemIds: data.getAll("maintenanceItemIds").map(String),
+  };
+}
+
+/** What a new Service Record form starts with, for the Appointment titled `from`. */
+export type ServiceRecordDraft = { from: string; date: string; shop: string | null; maintenanceItemIds: string[] };
+
+/**
+ * The Service Record logged for an Appointment marked done: on its day, at its location, completing its
+ * Maintenance Item if it's for one. Marked done ahead of its day, it's `today`, as a service can't be in the future.
+ */
+export function serviceRecordFromAppointment(
+  appointment: Pick<Appointment, "title" | "date" | "location" | "maintenanceItem">,
+  today: string,
+): ServiceRecordDraft {
+  return {
+    from: appointment.title,
+    date: appointment.date < today ? appointment.date : today,
+    shop: appointment.location,
+    maintenanceItemIds: appointment.maintenanceItem === null ? [] : [appointment.maintenanceItem.id],
   };
 }

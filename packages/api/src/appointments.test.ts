@@ -97,6 +97,7 @@ describe("/api/v1/appointments", () => {
       location: "Main St Auto",
       notes: null,
       cancelled: false,
+      done: false,
       // An Appointment for an item is for its Vehicle too.
       vehicle: { id: vehicleId, name: "Civic" },
       maintenanceItem: { id: itemId, name: "Oil change" },
@@ -154,6 +155,17 @@ describe("/api/v1/appointments", () => {
     expect(await (await send(app, "PATCH", path, cookie, { cancelled: true })).json()).toMatchObject({ cancelled: true });
     expect(await get(app, cookie, "/api/v1/appointments?when=upcoming")).toMatchObject([{ id: dentist.id, cancelled: true }]);
     expect(await (await send(app, "PATCH", path, cookie, { cancelled: false })).json()).toMatchObject({ cancelled: false });
+  });
+
+  it("marks an Appointment done, and not done again", async () => {
+    const { app, cookie } = await withVehicle();
+    const dentist = await create(app, cookie, "/api/v1/appointments", { title: "Dentist", date: "2026-10-28", time: "09:30" });
+    const path = `/api/v1/appointments/${dentist.id}`;
+
+    expect(await get(app, cookie, path)).toMatchObject({ done: false });
+    expect(await (await send(app, "PATCH", path, cookie, { done: true })).json()).toMatchObject({ done: true });
+    expect(await get(app, cookie, "/api/v1/appointments?when=upcoming")).toMatchObject([{ id: dentist.id, done: true }]);
+    expect(await (await send(app, "PATCH", path, cookie, { done: false })).json()).toMatchObject({ done: false });
   });
 
   it("deletes an Appointment", async () => {

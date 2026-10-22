@@ -73,6 +73,25 @@ export function linkOptions(groups: LinkGroup[]) {
   }));
 }
 
+/** What a new Appointment form starts with: its title, date and "For" choice. */
+export type AppointmentDraft = { title: string; date: string; link: string };
+
+/**
+ * The Appointment that "Schedule" on a Maintenance Item starts: for the item and its Vehicle, titled for it, on
+ * the day it's next due, or `today` when that's passed or it has no due date.
+ */
+export function scheduledAppointment(
+  item: Pick<MaintenanceItem, "id" | "vehicleId" | "name" | "nextDue">,
+  today: string,
+): AppointmentDraft {
+  const due = item.nextDue?.date;
+  return {
+    title: item.name,
+    date: due != null && due > today ? due : today,
+    link: linkValue({ vehicleId: item.vehicleId, maintenanceItemId: item.id }),
+  };
+}
+
 /** An Appointment form's fields, as the API takes them: blank details are none. */
 export function appointmentFields(form: HTMLFormElement) {
   const data = new FormData(form);

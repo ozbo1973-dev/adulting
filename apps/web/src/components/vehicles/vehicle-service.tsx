@@ -8,6 +8,7 @@ import {
   serviceRecordCreateSchema,
   serviceRecordUpdateSchema,
 } from "@adulting/validation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
@@ -16,24 +17,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
-import { formatMileage, serviceRecordFields } from "./vehicle-text";
+import { formatMileage, serviceRecordFields, type ServiceRecordDraft } from "./vehicle-text";
 
 type Items = Pick<MaintenanceItem, "id" | "name">[];
 
 /**
  * A Vehicle's service history, newest first, changed in place, with a form to log a service that completes any
- * of its Maintenance Items `items`.
+ * of its Maintenance Items `items`, started from `draft` when there is one.
  */
 export function VehicleService({
   vehicleId,
   records,
   items,
   today,
+  draft,
 }: {
   vehicleId: string;
   records: ServiceRecord[];
   items: Items;
   today: string;
+  draft?: ServiceRecordDraft;
 }) {
   return (
     <section aria-labelledby="service-history" className="flex flex-col gap-3">
@@ -49,7 +52,7 @@ export function VehicleService({
           ))}
         </ul>
       )}
-      <NewRecordForm vehicleId={vehicleId} items={items} today={today} />
+      <NewRecordForm vehicleId={vehicleId} items={items} today={today} draft={draft} />
     </section>
   );
 }
@@ -122,8 +125,19 @@ function RecordRow({ record, items, today }: { record: ServiceRecord; items: Ite
   );
 }
 
-function NewRecordForm({ vehicleId, items, today }: { vehicleId: string; items: Items; today: string }) {
+function NewRecordForm({
+  vehicleId,
+  items,
+  today,
+  draft,
+}: {
+  vehicleId: string;
+  items: Items;
+  today: string;
+  draft?: ServiceRecordDraft;
+}) {
   const { run, error, setError, pending } = useApiAction();
+  const router = useRouter();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -133,17 +147,23 @@ function NewRecordForm({ vehicleId, items, today }: { vehicleId: string; items: 
       setError(parsed.error.issues[0]?.message);
       return;
     }
-    if (await run(() => getApiClient().api.v1["service-records"].$post({ json: parsed.data }))) form.reset();
+    if (!(await run(() => getApiClient().api.v1["service-records"].$post({ json: parsed.data })))) return;
+    // One from an Appointment is logged: the page drops the draft, and the form, keyed by it, starts afresh.
+    if (draft) router.replace(`/vehicles/${vehicleId}`, { scroll: false });
+    else form.reset();
   }
 
   return (
     <form
+      key={draft ? "draft" : "blank"}
+      id="log-service"
       onSubmit={onSubmit}
       aria-label="Log a service record"
       className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
     >
       <span className="text-sm font-medium">Log a service record</span>
-      <RecordInputs idPrefix="new-record" items={items} today={today} />
+      {draft && <p className="text-sm text-muted-foreground">For your appointment, {draft.from}. Check it and add the mileage.</p>}
+      <RecordInputs idPrefix="new-record" items={items} today={today} draft={draft} />
       <p className="text-sm text-muted-foreground">
         Each item ticked is next due from this service. Log a renewal here too, with the fee as the cost.
       </p>
@@ -163,11 +183,13 @@ function RecordInputs({
   record,
   items,
   today,
+  draft,
 }: {
   idPrefix: string;
   record?: ServiceRecord;
   items: Items;
   today: string;
+  draft?: ServiceRecordDraft;
 }) {
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
     <div className="flex flex-col gap-1">
@@ -175,11 +197,11 @@ function RecordInputs({
       <Input id={`${idPrefix}-${name}`} name={name} {...props} />
     </div>
   );
-  const completed = new Set(record?.maintenanceItems.map((item) => item.id));
+  const completed = new Set(record?.maintenanceItems.map((item) => item.id) ?? draft?.maintenanceItemIds);
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {field("date", "Date", { type: "date", defaultValue: record?.date ?? today, max: today })}
+      {field("date", "Date", { type: "date", defaultValue: record?.date ?? draft?.date ?? today, max: today })}
       {field("mileage", "Mileage at service", { defaultValue: record?.mileage ?? "", inputMode: "numeric", placeholder: "e.g. 43,760" })}
       {field("cost", "Cost (optional)", {
         defaultValue: record?.costCents == null ? "" : textFromCents(record.costCents),
@@ -187,7 +209,7 @@ function RecordInputs({
         placeholder: "e.g. 89.95",
       })}
       {field("shop", "Shop (optional)", {
-        defaultValue: record?.shop ?? "",
+        defaultValue: record?.shop ?? draft?.shop ?? "",
         maxLength: SERVICE_RECORD_SHOP_MAX_LENGTH,
         placeholder: "e.g. Main St Auto",
       })}
