@@ -36,6 +36,26 @@ export function instantIn(timeZone: string, date: string, time: string): Date {
   return new Date(candidates.length === 0 ? before : Math.min(...candidates));
 }
 
+const whenFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/**
+ * When an Appointment is, on the wall clock it was made in, e.g. "Wed, Oct 28, 2026, 9:30 AM". Its time zone
+ * is named when it isn't `userTimeZone`, the user's now.
+ */
+export function appointmentWhen(appointment: { date: string; time: string; timeZone: string }, userTimeZone: string | null) {
+  // The wall-clock time as if in UTC, formatted in UTC, so no time zone moves it.
+  const when = whenFormat.format(new Date(`${appointment.date}T${appointment.time}:00Z`));
+  return appointment.timeZone === (userTimeZone ?? "UTC") ? when : `${when} (${appointment.timeZone})`;
+}
+
 /** What an Appointment is for, e.g. "Blue Civic: Oil change"; null when it isn't linked to anything. */
 export function appointmentLinkLabel(links: { vehicle: { name: string } | null; maintenanceItem: { name: string } | null }) {
   const { vehicle, maintenanceItem } = links;

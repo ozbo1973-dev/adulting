@@ -8,12 +8,13 @@ import {
   appointmentCreateSchema,
   appointmentUpdateSchema,
 } from "@adulting/validation";
-import { appointmentLinkLabel } from "@adulting/shared";
+import { appointmentLinkLabel, appointmentWhen, reminderOffsetLabel } from "@adulting/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
+import { ReminderChoices } from "@/components/reminders/reminder-choices";
 import { useApiAction } from "@/components/finance/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,6 @@ import { getApiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import {
   appointmentFields,
-  appointmentWhen,
   linkOptions,
   linkValue,
   type AppointmentDraft,
@@ -96,7 +96,12 @@ function AppointmentRow({
     <li aria-label={appointment.title} className="flex flex-col gap-2 p-4">
       {editing ? (
         <form onSubmit={onSave} className="flex flex-col gap-3">
-          <AppointmentInputs idPrefix={`edit-${appointment.id}`} appointment={appointment} links={links} />
+          <AppointmentInputs
+            idPrefix={`edit-${appointment.id}`}
+            appointment={appointment}
+            links={links}
+            reminderMinutes={appointment.reminderMinutes}
+          />
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending}>
               Save
@@ -118,6 +123,7 @@ function AppointmentRow({
             {appointment.location && <span className="text-sm text-muted-foreground">{appointment.location}</span>}
             {forWhat && <span className="text-sm text-muted-foreground">For {forWhat}</span>}
             {appointment.notes && <span className="text-sm text-muted-foreground">{appointment.notes}</span>}
+            <span className="text-sm text-muted-foreground">{remindersText(appointment.reminderMinutes)}</span>
           </div>
           <div className="flex flex-wrap items-center gap-1">
             <Button asChild variant="ghost" size="sm">
@@ -183,17 +189,25 @@ function AppointmentRow({
   );
 }
 
+/** When an Appointment's Reminders are sent, e.g. "Reminders: 1 day before, 2 hours before". */
+function remindersText(reminderMinutes: number[]) {
+  if (reminderMinutes.length === 0) return "No reminders";
+  return `Reminders: ${reminderMinutes.map((minutes) => reminderOffsetLabel(minutes).toLowerCase()).join(", ")}`;
+}
+
 /**
- * The form to add an Appointment, starting on `today` in the user's time zone, or as `draft` says when one is
- * being scheduled from a Maintenance Item.
+ * The form to add an Appointment, starting on `today` in the user's time zone with the user's default Reminders, or
+ * as `draft` says when one is being scheduled from a Maintenance Item.
  */
 export function NewAppointmentForm({
   links,
   today,
+  defaultReminderMinutes,
   draft,
 }: {
   links: LinkGroup[];
   today: string;
+  defaultReminderMinutes: readonly number[];
   draft?: AppointmentDraft;
 }) {
   const { run, error, setError, pending } = useApiAction();
@@ -222,7 +236,13 @@ export function NewAppointmentForm({
       className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
     >
       <span className="text-sm font-medium">Add an appointment</span>
-      <AppointmentInputs idPrefix="new-appointment" links={links} today={today} draft={draft} />
+      <AppointmentInputs
+        idPrefix="new-appointment"
+        links={links}
+        today={today}
+        reminderMinutes={defaultReminderMinutes}
+        draft={draft}
+      />
       <div>
         <Button type="submit" disabled={pending}>
           Add appointment
@@ -233,18 +253,20 @@ export function NewAppointmentForm({
   );
 }
 
-/** The fields of an Appointment form; `idPrefix` keeps ids unique. */
+/** The fields of an Appointment form, `reminderMinutes` ticked; `idPrefix` keeps ids unique. */
 function AppointmentInputs({
   idPrefix,
   appointment,
   links,
   today,
+  reminderMinutes,
   draft,
 }: {
   idPrefix: string;
   appointment?: Appointment;
   links: LinkGroup[];
   today?: string;
+  reminderMinutes: readonly number[];
   draft?: AppointmentDraft;
 }) {
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
@@ -302,6 +324,9 @@ function AppointmentInputs({
           defaultValue: appointment?.notes ?? "",
           maxLength: APPOINTMENT_NOTES_MAX_LENGTH,
         })}
+      </div>
+      <div className="sm:col-span-2">
+        <ReminderChoices legend="Remind me" selected={reminderMinutes} />
       </div>
     </div>
   );

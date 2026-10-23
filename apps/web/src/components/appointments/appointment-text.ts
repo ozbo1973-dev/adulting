@@ -1,27 +1,8 @@
-import type { Appointment, MaintenanceItem, Vehicle } from "@adulting/api";
+import type { MaintenanceItem, Vehicle } from "@adulting/api";
 import { appointmentLinkLabel } from "@adulting/shared";
+import { reminderMinutesFrom } from "../reminders/reminder-text";
 
 // Formatting and form parsing for Appointments, in a plain module so server components can call it too.
-
-const whenFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-/**
- * When an Appointment is, on the wall clock it was made in, e.g. "Wed, Oct 28, 2026, 9:30 AM". Its time zone
- * is named when it isn't `userTimeZone`, the user's now.
- */
-export function appointmentWhen(appointment: Pick<Appointment, "date" | "time" | "timeZone">, userTimeZone: string | null) {
-  // The wall-clock time as if in UTC, formatted in UTC, so no time zone moves it.
-  const when = whenFormat.format(new Date(`${appointment.date}T${appointment.time}:00Z`));
-  return appointment.timeZone === (userTimeZone ?? "UTC") ? when : `${when} (${appointment.timeZone})`;
-}
 
 /** A Vehicle an Appointment can be for, with the Maintenance Items it can be for. */
 export type LinkGroup = { vehicle: { id: string; name: string }; items: { id: string; name: string }[] };
@@ -92,7 +73,7 @@ export function scheduledAppointment(
   };
 }
 
-/** An Appointment form's fields, as the API takes them: blank details are none. */
+/** An Appointment form's fields, as the API takes them: blank details are none, and unticked Reminders aren't sent. */
 export function appointmentFields(form: HTMLFormElement) {
   const data = new FormData(form);
   const text = (name: string) => String(data.get(name) ?? "").trim();
@@ -103,5 +84,6 @@ export function appointmentFields(form: HTMLFormElement) {
     location: text("location"),
     notes: text("notes"),
     ...linkFromValue(text("for")),
+    reminderMinutes: reminderMinutesFrom(data),
   };
 }

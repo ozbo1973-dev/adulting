@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, date, foreignKey, index, pgTable, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, check, date, foreignKey, index, integer, pgTable, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { maintenanceItem, vehicle } from "./vehicles";
 
@@ -31,6 +31,11 @@ export const appointment = pgTable(
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     /** When the user marked it done, having attended it. */
     doneAt: timestamp("done_at", { withTimezone: true }),
+    /**
+     * How many minutes before it starts each of its Reminders is sent; empty for none. Copied from the user's
+     * defaults when it's added, so changing them later leaves existing Appointments as they were.
+     */
+    reminderMinutes: integer("reminder_minutes").array().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Creation order, to list Appointments at the same time: created_at can tie, and ids are random.
     seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),

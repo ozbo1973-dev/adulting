@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appointmentIcs, instantIn, type IcsAppointment } from "./appointment-ics";
+import { appointmentIcs, appointmentWhen, instantIn, type IcsAppointment } from "./appointment-ics";
 
 const oilChange: IcsAppointment = {
   id: "5b0c6a3e-8f7e-4c1a-9a51-0d6c1f2e3a4b",
@@ -91,5 +91,17 @@ describe("instantIn", () => {
     // Denver's clocks went from 02:00 back to 01:00 on 2026-11-01; the first 01:30 is MDT.
     expect(instantIn("America/Denver", "2026-11-01", "01:30").toISOString()).toBe("2026-11-01T07:30:00.000Z");
     expect(instantIn("America/Denver", "2026-11-01", "02:30").toISOString()).toBe("2026-11-01T09:30:00.000Z");
+  });
+});
+
+describe("appointmentWhen", () => {
+  const dentist = { date: "2026-10-28", time: "09:30", timeZone: "America/Denver" };
+
+  it("is the time as entered, whatever zone the browser is in", () => {
+    expect(appointmentWhen(dentist, "America/Denver")).toBe("Wed, Oct 28, 2026, 9:30 AM");
+  });
+
+  it("names the Appointment's time zone when the user's is now another", () => {
+    expect(appointmentWhen(dentist, "America/New_York")).toBe("Wed, Oct 28, 2026, 9:30 AM (America/Denver)");
   });
 });

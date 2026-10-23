@@ -45,14 +45,18 @@ One `.env` at the repo root is read by both the web app and Drizzle Kit. In prod
 | `EMAIL_FROM`                 | With key | Sender for Resend email, e.g. `Adulting <hello@your-domain>`; must be on a verified Resend domain. Required when `RESEND_API_KEY` is set.                                                       |
 | `QSTASH_URL`                 | Later    | QStash regional API endpoint. Locally, use the values printed by the QStash dev server (`npx @upstash/qstash-cli dev`), not production's.                                                      |
 | `QSTASH_TOKEN`               | Later    | QStash token for publishing messages and creating schedules.                                                                                                                                      |
-| `QSTASH_CURRENT_SIGNING_KEY` | Later    | Verifies that incoming requests came from QStash.                                                                                                                                                 |
-| `QSTASH_NEXT_SIGNING_KEY`    | Later    | Next QStash signing key, used during key rotation.                                                                                                                                                |
+| `QSTASH_CURRENT_SIGNING_KEY` | Prod     | Verifies that the reminder sweep's requests came from QStash. Set with the next key; until both are set, `POST /api/v1/reminder-sweep` answers 503. Leave blank locally and use `pnpm reminders:sweep`: the dev server's keys are refused. |
+| `QSTASH_NEXT_SIGNING_KEY`    | With key | Next QStash signing key, used during key rotation.                                                                                                                                                |
 | `GOOGLE_CLIENT_ID`           | No       | Google OAuth client ID. Set with its secret to offer Sign in with Google; leave both blank to hide it. Redirect URI: `<origin>/api/auth/callback/google`.                                                                                                             |
 | `GOOGLE_CLIENT_SECRET`       | With ID  | Google OAuth client secret.                                                                                                                                                                       |
 | `MICROSOFT_CLIENT_ID`        | No       | Microsoft Entra Application (client) ID (multitenant + personal accounts). Set with its secret to offer Sign in with Microsoft. Redirect URI: `<origin>/api/auth/callback/microsoft`.                                                       |
 | `MICROSOFT_CLIENT_SECRET`    | With ID  | Microsoft Entra client secret **Value** (not the Secret ID). Expires; renew before the expiry date.                                                                                              |
 
 "Later" variables are provisioned but not yet read by the app; they become required when the feature that uses them ships.
+
+### Reminder sweep
+
+Reminders are sent by a sweep that QStash calls every 15 minutes, so they can arrive up to about 15 minutes late. In production, create a QStash schedule (cron `*/15 * * * *`) that POSTs to `<origin>/api/v1/reminder-sweep`, and set both signing keys. A sweep sends everything due, however long ago, so a missed run is caught up by the next. Locally, run `pnpm reminders:sweep` to sweep once.
 
 ## Scripts
 
@@ -68,6 +72,7 @@ One `.env` at the repo root is read by both the web app and Drizzle Kit. In prod
 | `pnpm db:generate` | Generate a migration from schema changes (`--name <slug>` names it) |
 | `pnpm db:migrate`  | Apply migrations to `DATABASE_URL_UNPOOLED`, else `DATABASE_URL` |
 | `pnpm db:seed`     | Reset the dev demo user and its demo data (see below)     |
+| `pnpm reminders:sweep` | Run the reminder sweep once against `DATABASE_URL`, sending the Reminders that are due |
 
 ## Demo data
 

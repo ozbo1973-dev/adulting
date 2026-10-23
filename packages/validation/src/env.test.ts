@@ -52,6 +52,23 @@ describe("serverEnvSchema", () => {
     expect(serverEnvSchema.safeParse({ ...withKey, EMAIL_FROM: "Adulting <hello@example.com>" }).success).toBe(true);
   });
 
+  describe("the reminder sweep's QStash signing keys", () => {
+    it("are unset until both are given, so the sweep can't be triggered", () => {
+      expect(serverEnvSchema.parse({ ...valid, QSTASH_CURRENT_SIGNING_KEY: "", QSTASH_NEXT_SIGNING_KEY: "" }).qstashSigningKeys)
+        .toBeUndefined();
+    });
+
+    it("are both keys once both are set", () => {
+      const env = serverEnvSchema.parse({ ...valid, QSTASH_CURRENT_SIGNING_KEY: "sig_current", QSTASH_NEXT_SIGNING_KEY: "sig_next" });
+
+      expect(env.qstashSigningKeys).toEqual({ currentSigningKey: "sig_current", nextSigningKey: "sig_next" });
+    });
+
+    it("rejects one without the other", () => {
+      expect(serverEnvSchema.safeParse({ ...valid, QSTASH_CURRENT_SIGNING_KEY: "sig_current" }).success).toBe(false);
+    });
+  });
+
   describe("Google and Microsoft sign-in", () => {
     it("is off when no OAuth client is set", () => {
       const env = serverEnvSchema.parse({ ...valid, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" });
