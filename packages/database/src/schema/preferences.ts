@@ -19,6 +19,8 @@ export const userPreferences = pgTable("user_preferences", {
   dueSoonMiles: integer("due_soon_miles"),
   /** How many minutes before it starts each of a new Appointment's Reminders is sent; empty for none. */
   appointmentReminderMinutes: integer("appointment_reminder_minutes").array(),
+  /** Whether Appointment Reminders are emailed as well as shown in the app. */
+  appointmentReminderEmails: boolean("appointment_reminder_emails"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

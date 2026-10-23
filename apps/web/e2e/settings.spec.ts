@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // The Settings page's preferences form, sending its PATCH through Next to the API. Starts signed in as the
 // demo user (see sign-in.setup.ts); the global setup reseeds them each run.
-test("saves the due-soon window and the default appointment reminders", async ({ page }) => {
+test("saves the due-soon window, the default appointment reminders and whether they're emailed", async ({ page }) => {
   await page.goto("/settings");
   const days = page.getByLabel("Days before the due date");
   // `pnpm dev` compiles the settings page on its first visit, which can outlast the default wait.
@@ -15,6 +15,7 @@ test("saves the due-soon window and the default appointment reminders", async ({
     await page.getByLabel("Miles before the due mileage").fill("750");
     await page.getByLabel("2 hours before").uncheck();
     await page.getByLabel("30 minutes before").check();
+    await page.getByLabel("Email appointment reminders too").uncheck();
     await page.getByRole("button", { name: "Save preferences" }).click();
     await expect(page.getByText("Preferences saved.")).toBeVisible({ timeout: 2_000 });
   }).toPass();
@@ -25,4 +26,5 @@ test("saves the due-soon window and the default appointment reminders", async ({
   await expect(page.getByLabel("1 day before")).toBeChecked();
   await expect(page.getByLabel("2 hours before")).not.toBeChecked();
   await expect(page.getByLabel("30 minutes before")).toBeChecked();
+  await expect(page.getByLabel("Email appointment reminders too")).not.toBeChecked();
 });

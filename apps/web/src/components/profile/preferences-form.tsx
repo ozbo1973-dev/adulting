@@ -1,6 +1,10 @@
 "use client";
 
-import { DEFAULT_APPOINTMENT_REMINDER_MINUTES, DEFAULT_DUE_SOON_WINDOW } from "@adulting/shared";
+import {
+  DEFAULT_APPOINTMENT_REMINDER_EMAILS,
+  DEFAULT_APPOINTMENT_REMINDER_MINUTES,
+  DEFAULT_DUE_SOON_WINDOW,
+} from "@adulting/shared";
 import { preferencesUpdateSchema, type Preferences } from "@adulting/validation";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
@@ -37,6 +41,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
       dueSoonDays: whole("dueSoonDays"),
       dueSoonMiles: whole("dueSoonMiles"),
       appointmentReminderMinutes: reminderMinutesFrom(form),
+      appointmentReminderEmails: form.get("appointmentReminderEmails") === "on",
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message);
@@ -67,6 +72,18 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
         <p className="text-sm text-muted-foreground">
           New appointments start with these, and each can be changed on its own. Reminders show in the app, up to
           about 15 minutes late.
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="appointmentReminderEmails"
+            defaultChecked={preferences.appointmentReminderEmails ?? DEFAULT_APPOINTMENT_REMINDER_EMAILS}
+            className="size-4 accent-primary"
+          />
+          Email appointment reminders too
+        </label>
+        <p className="text-sm text-muted-foreground">
+          Emailed to your sign-in address. One more than a day late, after an outage, shows only in the app.
         </p>
       </div>
       {error && <FormMessage tone="error">{error}</FormMessage>}

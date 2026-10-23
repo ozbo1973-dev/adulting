@@ -25,13 +25,14 @@ export {
   type ConnectedAccountUse,
   type SignInMethods,
 } from "./connected-accounts";
-export { createEmailSender, type Email, type SendEmail } from "./email";
+export { createEmailSender, type Email, type SendEmail, type SendEmailOptions } from "./email";
 export { getInvestments } from "./investments";
 export { listMaintenanceItems, type MaintenanceItem } from "./maintenance-items";
 export { getMonthlySummary } from "./monthly-summary";
 export { getNetWorth } from "./net-worth";
 export { getPreferences, updatePreferences } from "./preferences";
 export { updateProfile, type Profile } from "./profile";
+export type { ReminderMailer } from "./reminder-email";
 export { listReminders, sweepReminders, unreadReminderCount, type Reminder } from "./reminders";
 export type { QStashSigningKeys } from "./routes/reminder-sweep";
 export { listServiceRecords, type ServiceRecord } from "./service-records";
