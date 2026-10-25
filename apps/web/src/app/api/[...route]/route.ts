@@ -1,12 +1,18 @@
 import { createApp } from "@adulting/api";
 import { getAuth } from "@/server/auth";
 import { getDb } from "@/server/db";
+import { getReminderMailer } from "@/server/email";
 import { getServerEnv } from "@/server/env";
 
 export const runtime = "nodejs";
 
 // One Hono app serves Better Auth at /api/auth/* and the versioned API at /api/v1/*.
-const app = createApp({ getDb, getAuth, getQStashSigningKeys: () => getServerEnv().qstashSigningKeys });
+const app = createApp({
+  getDb,
+  getAuth,
+  getQStashSigningKeys: () => getServerEnv().qstashSigningKeys,
+  getReminderMailer,
+});
 
 // Pass only the Request: Next's second argument (route context) is not Hono's env.
 const handler = (req: Request) => app.fetch(req);

@@ -12,6 +12,7 @@ export { appointmentIcs, appointmentLinkLabel, appointmentWhen, instantIn, type 
 export {
   APPOINTMENT_REMINDER_CHOICES,
   APPOINTMENT_REMINDER_MAX_MINUTES,
+  DEFAULT_APPOINTMENT_REMINDER_EMAILS,
   DEFAULT_APPOINTMENT_REMINDER_MINUTES,
   appointmentReminder,
   appointmentReminderSends,

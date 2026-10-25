@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { migrationEnvSchema, serverEnvSchema } from "./env";
+import { migrationEnvSchema, serverEnvSchema, sweepEnvSchema } from "./env";
 
 const valid = {
   DATABASE_URL: "postgres://adulting:adulting@localhost:5432/adulting",
@@ -138,5 +138,20 @@ describe("migrationEnvSchema", () => {
   it("falls back to DATABASE_URL locally", () => {
     const env = migrationEnvSchema.parse({ DATABASE_URL: valid.DATABASE_URL, DATABASE_URL_UNPOOLED: "" });
     expect(env.migrationUrl).toBe(valid.DATABASE_URL);
+  });
+});
+
+describe("sweepEnvSchema", () => {
+  it("links Reminder emails to the local dev server unless BETTER_AUTH_URL is set", () => {
+    expect(sweepEnvSchema.parse({ DATABASE_URL: valid.DATABASE_URL, BETTER_AUTH_URL: "" }).BETTER_AUTH_URL).toBe(
+      "http://localhost:3000",
+    );
+    expect(sweepEnvSchema.parse({ DATABASE_URL: valid.DATABASE_URL, BETTER_AUTH_URL: "https://a.example" }).BETTER_AUTH_URL).toBe(
+      "https://a.example",
+    );
+  });
+
+  it("requires EMAIL_FROM once RESEND_API_KEY is set", () => {
+    expect(sweepEnvSchema.safeParse({ DATABASE_URL: valid.DATABASE_URL, RESEND_API_KEY: "re_123" }).success).toBe(false);
   });
 });

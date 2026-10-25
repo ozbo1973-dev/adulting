@@ -56,7 +56,7 @@ One `.env` at the repo root is read by both the web app and Drizzle Kit. In prod
 
 ### Reminder sweep
 
-Reminders are sent by a sweep that QStash calls every 15 minutes, so they can arrive up to about 15 minutes late. In production, create a QStash schedule (cron `*/15 * * * *`) that POSTs to `<origin>/api/v1/reminder-sweep`, and set both signing keys. A sweep sends everything due, however long ago, so a missed run is caught up by the next. Locally, run `pnpm reminders:sweep` to sweep once.
+Reminders are sent by a sweep that QStash calls every 15 minutes, so they can arrive up to about 15 minutes late. In production, create a QStash schedule (cron `*/15 * * * *`) that POSTs to `<origin>/api/v1/reminder-sweep`, and set both signing keys. A sweep sends everything due, however long ago, so a missed run is caught up by the next. Each Reminder is also emailed through Resend, unless the user turned Appointment Reminder emails off in Settings; one more than 24 hours late is shown in the app only. A failed email is retried by later sweeps, and Resend idempotency keys (from the delivery key) keep a retry to one email. Locally, run `pnpm reminders:sweep` to sweep once; it emails through Resend when `RESEND_API_KEY` is set, so leave it blank to print the emails instead. A printed email isn't taken as sent: each sweep prints it again, and it's emailed once a key is set unless it's more than 24 hours late by then. The emails link to `BETTER_AUTH_URL` (`http://localhost:3000` unless set).
 
 ## Scripts
 
@@ -72,7 +72,7 @@ Reminders are sent by a sweep that QStash calls every 15 minutes, so they can ar
 | `pnpm db:generate` | Generate a migration from schema changes (`--name <slug>` names it) |
 | `pnpm db:migrate`  | Apply migrations to `DATABASE_URL_UNPOOLED`, else `DATABASE_URL` |
 | `pnpm db:seed`     | Reset the dev demo user and its demo data (see below)     |
-| `pnpm reminders:sweep` | Run the reminder sweep once against `DATABASE_URL`, sending the Reminders that are due |
+| `pnpm reminders:sweep` | Run the reminder sweep once against `DATABASE_URL`, sending the Reminders that are due and emailing them |
 
 ## Demo data
 

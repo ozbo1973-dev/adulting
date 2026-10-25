@@ -48,6 +48,8 @@ const preferenceSchemas = {
     .max(10_000, "Enter at most 10,000 miles"),
   /** When a new Appointment's Reminders are sent, in minutes before it starts; DEFAULT_APPOINTMENT_REMINDER_MINUTES until set. */
   appointmentReminderMinutes: reminderMinutesSchema,
+  /** Whether Appointment Reminders are emailed as well as shown in the app; DEFAULT_APPOINTMENT_REMINDER_EMAILS until set. */
+  appointmentReminderEmails: z.boolean(),
 };
 
 /**

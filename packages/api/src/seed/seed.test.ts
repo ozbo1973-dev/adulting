@@ -59,6 +59,7 @@ describe("db:seed", () => {
       dueSoonDays: null,
       dueSoonMiles: null,
       appointmentReminderMinutes: null,
+      appointmentReminderEmails: null,
     });
   });
 

@@ -1,7 +1,14 @@
 import { sql } from "drizzle-orm";
-import { bigint, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { appointment } from "./appointments";
 import { user } from "./auth";
+
+/**
+ * Where a delivery's email is: `pending` until a sweep sends it (a failed send stays pending and is retried), then
+ * `sent`, or skipped as `late` (more than 24 hours late), `off` (the user turned the source's emails off) or
+ * `withdrawn` (its source no longer sends it, e.g. an Appointment cancelled while its email waited on a retry).
+ */
+export const reminderEmailStatus = pgEnum("reminder_email_status", ["pending", "sent", "late", "off", "withdrawn"]);
 
 /**
  * One intended send of a Reminder, worked out when its source is saved and sent by the reminder sweep once
@@ -23,12 +30,19 @@ export const reminderDelivery = pgTable(
     sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
     /** When a sweep claimed it and created its Reminder; null while it's pending. */
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    /**
+     * Its email, once its in-app Reminder is created; null while it's pending, when its source was gone by then, or
+     * for one sent before Reminders were emailed.
+     */
+    emailStatus: reminderEmailStatus("email_status"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     // What each sweep looks for: pending sends, soonest first.
     index("reminder_delivery_pending_index").on(table.sendAt).where(sql`${table.sentAt} is null`),
     index("reminder_delivery_appointment_id_index").on(table.appointmentId),
+    // What each sweep emails: those whose email is still to send, or to retry.
+    index("reminder_delivery_email_pending_index").on(table.sendAt).where(sql`${table.emailStatus} = 'pending'`),
   ],
 );
 

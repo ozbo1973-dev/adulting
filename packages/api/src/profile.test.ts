@@ -57,6 +57,7 @@ describe("/api/v1/preferences", () => {
       dueSoonDays: null,
       dueSoonMiles: null,
       appointmentReminderMinutes: null,
+      appointmentReminderEmails: null,
     });
   });
 
@@ -169,6 +170,7 @@ describe("/api/v1/preferences", () => {
       dueSoonDays: null,
       dueSoonMiles: null,
       appointmentReminderMinutes: null,
+      appointmentReminderEmails: null,
     });
     expect((await patch(app, "/api/v1/preferences", { baselinePromptDismissed: "yes" }, avery)).status).toBe(400);
   });

@@ -1,8 +1,9 @@
 import { schema, type Database } from "@adulting/database";
-import { appointmentReminder, appointmentReminderSends } from "@adulting/shared";
+import { DEFAULT_APPOINTMENT_REMINDER_EMAILS, appointmentReminder, appointmentReminderSends } from "@adulting/shared";
 import type { ReminderUpdate } from "@adulting/validation";
-import { and, asc, count, desc, eq, inArray, isNull, lte, notInArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNull, lte, notInArray, or } from "drizzle-orm";
 import { isId } from "./id-param";
+import { isTooLateToEmail, reminderEmail, reminderEmailIdempotencyKey, type ReminderMailer } from "./reminder-email";
 
 /** A Reminder sent to the user in the app. */
 export type Reminder = {
@@ -18,6 +19,9 @@ export type Reminder = {
 type Writer = Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const delivery = schema.reminderDelivery;
+
+/** Where a delivery's email is; see `reminderEmailStatus`. */
+type ReminderEmailStatus = NonNullable<(typeof delivery.$inferSelect)["emailStatus"]>;
 
 /**
  * Works out the sends of one of the user's Appointments again, after it's added or changed: one per Reminder it
@@ -63,19 +67,21 @@ export async function scheduleAppointmentReminders(db: Writer, userId: string, a
 const SWEEP_BATCH = 100;
 
 /**
- * Sends every Reminder that's due, in the app: each send whose time has passed and that no sweep has sent yet,
- * however long ago it was due, so a sweep that didn't run is caught up by the next. Sends are claimed in batches,
- * each in a transaction with the Reminders it creates; a sweep skips sends another has locked (`SKIP LOCKED`), so
- * sweeps running at once never send one twice.
+ * Sends every Reminder that's due, in the app and then by email: each send whose time has passed and that no sweep
+ * has sent yet, however long ago it was due, so a sweep that didn't run is caught up by the next. Sends are claimed in
+ * batches, each in a transaction with the Reminders it creates; a sweep skips sends another has locked (`SKIP
+ * LOCKED`), so sweeps running at once never send one twice. Emails go out after, outside any transaction (see
+ * `emailReminders`).
  */
-export async function sweepReminders(db: Database): Promise<{ sent: number }> {
+export async function sweepReminders(db: Database, mailer: ReminderMailer): Promise<{ sent: number; emailed: number }> {
   const now = new Date();
   let sent = 0;
   for (;;) {
     const batch = await db.transaction((tx) => sendBatch(tx, now));
     sent += batch.sent;
-    if (batch.claimed < SWEEP_BATCH) return { sent };
+    if (batch.claimed < SWEEP_BATCH) break;
   }
+  return { sent, emailed: await emailReminders(db, mailer, now) };
 }
 
 /** Claims up to a batch of the sends due at `now` and creates their Reminders. */
@@ -135,8 +141,120 @@ async function sendBatch(tx: Writer, now: Date) {
     .insert(schema.reminder)
     .values(reminders)
     .onConflictDoNothing({ target: schema.reminder.deliveryKey })
-    .returning({ id: schema.reminder.id });
+    .returning({ deliveryKey: schema.reminder.deliveryKey });
+  if (created.length > 0) {
+    await tx
+      .update(delivery)
+      .set({ emailStatus: "pending" })
+      .where(
+        inArray(
+          delivery.deliveryKey,
+          created.map((each) => each.deliveryKey),
+        ),
+      );
+  }
   return { claimed: claimed.length, sent: created.length };
+}
+
+/** How many emails one sweep looks up at a time. */
+const EMAIL_BATCH = 100;
+
+/**
+ * Emails each Reminder whose email is pending, the soonest due first, and returns how many it sent (see
+ * `emailReminder` for those it skips). A send that fails stays pending, so a later sweep retries it until it's sent or
+ * late.
+ *
+ * Nothing is locked while Resend is called, so sweeps running at once may both send an email: its idempotency key,
+ * from the delivery key, makes that one email.
+ */
+async function emailReminders(db: Database, mailer: ReminderMailer, now: Date) {
+  let emailed = 0;
+  // Pages on (send_at, id), so the sends that failed and stay pending aren't looked up again in this sweep.
+  let after: { sendAt: Date; id: string } | undefined;
+  for (;;) {
+    const pending = await pendingEmails(db, after);
+    for (const send of pending) {
+      const status = await emailReminder(mailer, send, now);
+      if (status === "pending") continue;
+      if (status === "sent") emailed += 1;
+      // Still pending: another sweep may have settled it meanwhile.
+      await db
+        .update(delivery)
+        .set({ emailStatus: status })
+        .where(and(eq(delivery.id, send.id), eq(delivery.emailStatus, "pending")));
+    }
+    if (pending.length < EMAIL_BATCH) return emailed;
+    after = pending.at(-1);
+  }
+}
+
+/** Up to a batch of the deliveries whose email is pending, after `after` in (send_at, id) order, with what they say. */
+function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undefined) {
+  return (
+    db
+      .select({
+        id: delivery.id,
+        deliveryKey: delivery.deliveryKey,
+        sendAt: delivery.sendAt,
+        to: schema.user.email,
+        title: schema.reminder.title,
+        body: schema.reminder.body,
+        appointment: {
+          id: schema.appointment.id,
+          startsAt: schema.appointment.startsAt,
+          reminderMinutes: schema.appointment.reminderMinutes,
+          cancelledAt: schema.appointment.cancelledAt,
+          doneAt: schema.appointment.doneAt,
+        },
+        appointmentEmails: schema.userPreferences.appointmentReminderEmails,
+      })
+      .from(delivery)
+      .innerJoin(schema.reminder, eq(schema.reminder.deliveryKey, delivery.deliveryKey))
+      .innerJoin(schema.user, eq(schema.user.id, delivery.userId))
+      // Appointments are the only source yet; deleting one deletes its deliveries.
+      .innerJoin(schema.appointment, eq(schema.appointment.id, delivery.appointmentId))
+      .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, delivery.userId))
+      .where(
+        and(
+          eq(delivery.emailStatus, "pending"),
+          after &&
+            or(gt(delivery.sendAt, after.sendAt), and(eq(delivery.sendAt, after.sendAt), gt(delivery.id, after.id))),
+        ),
+      )
+      .orderBy(asc(delivery.sendAt), asc(delivery.id))
+      .limit(EMAIL_BATCH)
+  );
+}
+
+/**
+ * Emails one Reminder, or skips it, and returns how its email ended: `sent`; skipped as `late`, more than 24 hours
+ * late; as `off`, the user turned its source's emails off; as `withdrawn`, its Appointment was cancelled, marked
+ * done or moved, or no longer sends it, since its in-app Reminder was created (as when an email waits on a retry); or
+ * still `pending`, as sending failed, or it was only printed for want of a Resend key, and a later sweep retries it.
+ */
+async function emailReminder(
+  mailer: ReminderMailer,
+  send: Awaited<ReturnType<typeof pendingEmails>>[number],
+  now: Date,
+): Promise<ReminderEmailStatus> {
+  if (isTooLateToEmail(send.sendAt, now)) return "late";
+  const { appointment } = send;
+  const stillSent =
+    appointment.cancelledAt === null &&
+    appointment.doneAt === null &&
+    appointmentReminderSends(appointment).some((each) => each.deliveryKey === send.deliveryKey);
+  if (!stillSent) return "withdrawn";
+  if (!(send.appointmentEmails ?? DEFAULT_APPOINTMENT_REMINDER_EMAILS)) return "off";
+  try {
+    const result = await mailer.sendEmail(reminderEmail({ ...send, appointmentId: appointment.id }, mailer.appUrl), {
+      idempotencyKey: reminderEmailIdempotencyKey(send.deliveryKey),
+    });
+    // Only printed, without a Resend key: it's sent by a sweep once a key is set, if it's not late by then.
+    return result === "sent" ? "sent" : "pending";
+  } catch (error) {
+    console.error(`Reminder email for ${send.deliveryKey} failed; a later sweep retries it.`, error);
+    return "pending";
+  }
 }
 
 const reminderColumns = {

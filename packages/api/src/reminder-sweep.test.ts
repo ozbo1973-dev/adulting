@@ -10,8 +10,8 @@ const signingKeys = { currentSigningKey: "sig_current_test_key", nextSigningKey:
 
 const sweepUrl = `${origin}/api/v1/reminder-sweep`;
 
-/** `keys` null is a deployment without QStash configured. */
-async function setup(keys: typeof signingKeys | null = signingKeys) {
+/** `keys` null is a deployment without QStash configured; `mailer` false, one without the reminder mailer. */
+async function setup(keys: typeof signingKeys | null = signingKeys, { mailer = true } = {}) {
   const db = await createTestDb();
   const outbox: Email[] = [];
   const auth = createAuth({
@@ -22,7 +22,21 @@ async function setup(keys: typeof signingKeys | null = signingKeys) {
       outbox.push(email);
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getQStashSigningKeys: () => keys ?? undefined });
+  const emailed: Email[] = [];
+  const app = createApp({
+    getDb: () => db,
+    getAuth: () => auth,
+    getQStashSigningKeys: () => keys ?? undefined,
+    getReminderMailer: mailer
+      ? () => ({
+          appUrl: origin,
+          sendEmail: async (email) => {
+            emailed.push(email);
+            return "sent" as const;
+          },
+        })
+      : undefined,
+  });
 
   /** Signs up a user in Denver with a dentist cleaning whose Reminder is due 2026-10-22 13:30 UTC; their cookie. */
   async function withAppointment() {
@@ -41,7 +55,7 @@ async function setup(keys: typeof signingKeys | null = signingKeys) {
     return cookie;
   }
 
-  return { app, withAppointment };
+  return { app, withAppointment, emailed };
 }
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
@@ -81,16 +95,17 @@ afterEach(() => {
 });
 
 describe("POST /api/v1/reminder-sweep", () => {
-  it("sends the Reminders that are due when QStash signs the request", async () => {
-    const { app, withAppointment } = await setup();
+  it("sends the Reminders that are due, in the app and by email, when QStash signs the request", async () => {
+    const { app, withAppointment, emailed } = await setup();
     const cookie = await withAppointment();
     vi.setSystemTime(new Date("2026-10-22T13:31:00Z"));
 
     const res = await sweep(app, { "upstash-signature": signature(signingKeys.currentSigningKey, "") });
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ sent: 1 });
+    expect(await res.json()).toEqual({ sent: 1, emailed: 1 });
     expect(await unreadCount(app, cookie)).toEqual({ count: 1 });
+    expect(emailed).toMatchObject([{ to: "avery@example.com", subject: "Reminder: Dentist cleaning" }]);
   });
 
   it("takes a request signed with the next signing key, while QStash's keys rotate", async () => {
@@ -119,8 +134,11 @@ describe("POST /api/v1/reminder-sweep", () => {
     expect(await unreadCount(app, cookie)).toEqual({ count: 0 });
   });
 
-  it("answers 503 when QStash's signing keys aren't configured, so nothing can trigger it", async () => {
-    const { app } = await setup(null);
+  it.each([
+    ["QStash's signing keys", () => setup(null)],
+    ["the reminder mailer", () => setup(signingKeys, { mailer: false })],
+  ])("answers 503 without %s configured, so nothing can trigger it", async (_, configured) => {
+    const { app } = await configured();
 
     const res = await sweep(app, { "upstash-signature": signature(signingKeys.currentSigningKey, "") });
 

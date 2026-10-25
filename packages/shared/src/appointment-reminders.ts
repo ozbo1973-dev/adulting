@@ -7,6 +7,9 @@ const MINUTE = 60_000;
 /** When an Appointment's Reminders are sent until the user chooses their own: 1 day and 2 hours before it starts. */
 export const DEFAULT_APPOINTMENT_REMINDER_MINUTES: readonly number[] = [24 * 60, 2 * 60];
 
+/** Whether Appointment Reminders are emailed until the user chooses: they are. */
+export const DEFAULT_APPOINTMENT_REMINDER_EMAILS = true;
+
 /** The offsets the app offers to choose from, in minutes before an Appointment starts, longest first. */
 export const APPOINTMENT_REMINDER_CHOICES: readonly number[] = [7 * 24 * 60, 2 * 24 * 60, 24 * 60, 2 * 60, 60, 30, 15, 0];
 

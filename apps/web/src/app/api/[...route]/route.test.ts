@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/auth", () => ({ getAuth: vi.fn() }));
 vi.mock("@/server/db", () => ({ getDb: vi.fn() }));
+vi.mock("@/server/email", () => ({ getReminderMailer: vi.fn() }));
 vi.mock("@/server/env", () => ({ getServerEnv: vi.fn() }));
 
 describe("API route handler", () => {

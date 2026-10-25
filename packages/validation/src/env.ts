@@ -21,9 +21,6 @@ export const migrationEnvSchema = databaseEnvSchema
   })
   .transform((env) => ({ migrationUrl: env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL }));
 
-/** What `pnpm reminders:sweep` needs: only the database. */
-export const sweepEnvSchema = databaseEnvSchema;
-
 const betterAuthSecret = z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters");
 
 /** What the dev seed (`pnpm db:seed`) needs: the database, and the secret the app signs in with. */
@@ -31,13 +28,35 @@ export const seedEnvSchema = databaseEnvSchema.extend({ BETTER_AUTH_SECRET: bett
 
 const httpUrl = z.url({ protocol: /^https?$/, error: "BETTER_AUTH_URL must be the app's http(s) origin" });
 
+/** Resend: emails are sent once a key is set, from EMAIL_FROM; without one they're printed instead. */
+const emailEnv = { RESEND_API_KEY: optional(z.string()), EMAIL_FROM: optional(z.string()) };
+
+/** The check, for each schema that takes `emailEnv`, that a Resend key comes with a sender. */
+const emailFromWithKey: [
+  (env: { RESEND_API_KEY?: string; EMAIL_FROM?: string }) => unknown,
+  { path: string[]; error: string },
+] = [
+  (env) => !env.RESEND_API_KEY || env.EMAIL_FROM,
+  { path: ["EMAIL_FROM"], error: "EMAIL_FROM is required when RESEND_API_KEY is set" },
+];
+
+/**
+ * What `pnpm reminders:sweep` needs: the database, and Resend to email Reminders, linking to the app at
+ * BETTER_AUTH_URL, the local dev server unless set.
+ */
+export const sweepEnvSchema = databaseEnvSchema
+  .extend({
+    ...emailEnv,
+    BETTER_AUTH_URL: z.preprocess((value) => (value === "" ? undefined : value), httpUrl.default("http://localhost:3000")),
+  })
+  .refine(...emailFromWithKey);
+
 /** Environment variables the server needs; parsed once at startup of each server-side entry point. */
 export const serverEnvSchema = databaseEnvSchema
   .extend({
     BETTER_AUTH_SECRET: betterAuthSecret,
     BETTER_AUTH_URL: optional(httpUrl),
-    RESEND_API_KEY: optional(z.string()),
-    EMAIL_FROM: optional(z.string()),
+    ...emailEnv,
     GOOGLE_CLIENT_ID: optional(z.string()),
     GOOGLE_CLIENT_SECRET: optional(z.string()),
     MICROSOFT_CLIENT_ID: optional(z.string()),
@@ -50,10 +69,7 @@ export const serverEnvSchema = databaseEnvSchema
     VERCEL_URL: optional(z.string()),
     VERCEL_BRANCH_URL: optional(z.string()),
   })
-  .refine((env) => !env.RESEND_API_KEY || env.EMAIL_FROM, {
-    path: ["EMAIL_FROM"],
-    error: "EMAIL_FROM is required when RESEND_API_KEY is set",
-  })
+  .refine(...emailFromWithKey)
   .refine((env) => !env.GOOGLE_CLIENT_ID === !env.GOOGLE_CLIENT_SECRET, {
     path: ["GOOGLE_CLIENT_SECRET"],
     error: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET together, or neither",

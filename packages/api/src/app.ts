@@ -1,6 +1,7 @@
 import type { Database } from "@adulting/database";
 import { Hono } from "hono";
 import type { Auth } from "./auth";
+import type { ReminderMailer } from "./reminder-email";
 import { requireSession } from "./middleware/require-session";
 import { accountsRoutes } from "./routes/accounts";
 import { appointmentsRoutes } from "./routes/appointments";
@@ -32,6 +33,8 @@ export type AppDeps = {
   getAuth: () => Auth;
   /** QStash's signing keys, which the reminder sweep checks its requests against; without them it can't be triggered. */
   getQStashSigningKeys?: () => QStashSigningKeys | undefined;
+  /** What the reminder sweep emails Reminders with; without it, as without the signing keys, it can't be triggered. */
+  getReminderMailer?: () => ReminderMailer;
 };
 
 export function createApp(deps: AppDeps) {

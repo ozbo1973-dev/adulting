@@ -93,7 +93,8 @@ function AppointmentRow({
   }
 
   return (
-    <li aria-label={appointment.title} className="flex flex-col gap-2 p-4">
+    // Reminder emails link here by its id.
+    <li id={`appointment-${appointment.id}`} aria-label={appointment.title} className="flex scroll-mt-4 flex-col gap-2 p-4">
       {editing ? (
         <form onSubmit={onSave} className="flex flex-col gap-3">
           <AppointmentInputs
