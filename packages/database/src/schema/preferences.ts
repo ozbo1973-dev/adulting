@@ -21,10 +21,12 @@ export const userPreferences = pgTable("user_preferences", {
   appointmentReminderMinutes: integer("appointment_reminder_minutes").array(),
   /** Whether Appointment Reminders are emailed as well as shown in the app. */
   appointmentReminderEmails: boolean("appointment_reminder_emails"),
-  /** When date-based Reminders (Maintenance Items becoming Due Soon or Overdue by date) are sent, "HH:MM" local. */
+  /** When date-based Reminders (Maintenance Items by date, and Due Dates) are sent, "HH:MM" local. */
   reminderSendTime: text("reminder_send_time"),
   /** Whether Maintenance Item Reminders are emailed as well as shown in the app. */
   maintenanceReminderEmails: boolean("maintenance_reminder_emails"),
+  /** Whether Due Date Reminders are emailed as well as shown in the app. */
+  dueDateReminderEmails: boolean("due_date_reminder_emails"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

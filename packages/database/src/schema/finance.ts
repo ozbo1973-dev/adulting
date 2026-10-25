@@ -1,4 +1,4 @@
-import { ACCOUNT_TYPES, CATEGORY_TYPES } from "@adulting/shared";
+import { ACCOUNT_TYPES, CATEGORY_TYPES, DUE_DATE_REPEATS } from "@adulting/shared";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -6,6 +6,7 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   pgEnum,
   pgTable,
   primaryKey,
@@ -339,5 +340,52 @@ export const transfer = pgTable(
       columns: [table.toAccountId, table.userId],
       foreignColumns: [account.id, account.userId],
     }),
+  ],
+);
+
+export const dueDateRepeat = pgEnum("due_date_repeat", DUE_DATE_REPEATS);
+
+/**
+ * A finance date the user is reminded of, e.g. a bill or a tax payment: on `date`, and again each month or year when
+ * it repeats. A Reminder source only: it never creates a Transaction.
+ */
+export const dueDate = pgTable(
+  "due_date",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    /** Its first occurrence; a repeat counts each one from this date. */
+    date: date("date", { mode: "string" }).notNull(),
+    /** Null when it doesn't repeat. */
+    repeat: dueDateRepeat("repeat"),
+    // Each null when the user hasn't given it.
+    amountCents: bigint("amount_cents", { mode: "number" }),
+    accountId: uuid("account_id"),
+    /** How many days before each occurrence its Reminder is sent. */
+    reminderDays: integer("reminder_days").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Creation order, to list Due Dates on the same day: created_at can tie, and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("due_date_user_id_index").on(table.userId),
+    index("due_date_account_id_index").on(table.accountId),
+    check("due_date_amount_cents_positive", sql`${table.amountCents} > 0`),
+    check("due_date_reminder_days_range", sql`${table.reminderDays} between 0 and 90`),
+    // The Account must be the Due Date's own user's. Deleting it keeps the Due Date and drops only the link:
+    // migration 0019 sets just account_id to null (`SET NULL (account_id)`), which Drizzle can't declare, as nulling
+    // `user_id` too would fail.
+    foreignKey({
+      name: "due_date_account_fk",
+      columns: [table.accountId, table.userId],
+      foreignColumns: [account.id, account.userId],
+    }).onDelete("set null"),
   ],
 );

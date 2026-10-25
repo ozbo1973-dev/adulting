@@ -1,0 +1,232 @@
+import { createTestDb } from "@adulting/database/testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "./app";
+import { createAuth } from "./auth";
+import type { Email, SendEmailOptions } from "./email";
+import type { ReminderMailer } from "./reminder-email";
+import { sweepReminders } from "./reminders";
+import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+
+async function setup() {
+  const db = await createTestDb();
+  const outbox: Email[] = [];
+  const auth = createAuth({
+    db,
+    baseURL: origin,
+    secret: testSecret,
+    sendEmail: async (email) => {
+      outbox.push(email);
+    },
+  });
+  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  // Reminder emails as Resend would take them: one per idempotency key.
+  const sent: (Email & SendEmailOptions)[] = [];
+  const mailer: ReminderMailer = {
+    appUrl: origin,
+    sendEmail: async (email, options) => {
+      if (!sent.some((each) => each.idempotencyKey === options.idempotencyKey)) sent.push({ ...email, ...options });
+      return "sent";
+    },
+  };
+  const sweep = () => sweepReminders(db, mailer);
+
+  const password = "correct horse battery";
+
+  /** Signs in afresh, as a test that runs months on outlasts a session. */
+  async function signIn(email: string) {
+    return cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+  }
+
+  /** Signs up and verifies a user in Denver, returning their session cookie. */
+  async function signUp(name: string, email: string) {
+    await post(app, "/api/auth/sign-up/email", { name, email, password });
+    await app.request(linkIn(outbox.at(-1)));
+    const cookie = await signIn(email);
+    await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
+    return cookie;
+  }
+
+  /** The user's Reminders, latest first. */
+  async function reminders(email: string) {
+    return (await app.request("/api/v1/reminders", { headers: { cookie: await signIn(email) } })).json();
+  }
+
+  return { app, signUp, signIn, reminders, sweep, sent };
+}
+
+type App = Awaited<ReturnType<typeof setup>>["app"];
+
+async function send(app: App, method: string, path: string, cookie: string, body?: unknown) {
+  const res = await app.request(path, {
+    method,
+    headers: { "content-type": "application/json", origin, cookie },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  expect(res.status).toBeLessThan(300);
+  return res.status === 204 ? undefined : ((await res.json()) as { id: string });
+}
+
+async function addDueDate(app: App, cookie: string, body: Record<string, unknown>) {
+  return (await send(app, "POST", "/api/v1/due-dates", cookie, body))!;
+}
+
+function at(instant: string) {
+  vi.setSystemTime(new Date(instant));
+}
+
+// Now is 2026-10-20 06:00 in Denver (12:00 UTC). 08:00 in Denver is 14:00 UTC until 2026-11-01, 15:00 UTC after.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at("2026-10-20T12:00:00Z");
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const avery = "avery@example.com";
+
+/** Rent on the 1st of each month, from 2026-11-01. */
+const rent = { title: "Rent", date: "2026-11-01", repeat: "monthly", amountCents: 185_000 };
+
+describe("Due Date Reminders", () => {
+  it("are sent once per occurrence, 3 days before at 08:00 in the user's time zone, each month", async () => {
+    const { app, signUp, reminders, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    await addDueDate(app, cookie, rent);
+
+    at("2026-10-29T13:59:00Z");
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    at("2026-10-29T14:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    expect(await reminders(avery)).toEqual([
+      {
+        id: expect.any(String),
+        title: "Rent is due",
+        body: "Due Nov 1, 2026 · $1,850.00",
+        sentAt: "2026-10-29T14:05:00.000Z",
+        read: false,
+      },
+    ]);
+
+    // Sending one schedules the next.
+    at("2026-11-28T14:59:00Z");
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    at("2026-11-28T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(await reminders(avery)).toMatchObject([
+      { title: "Rent is due", body: "Due Dec 1, 2026 · $1,850.00" },
+      { title: "Rent is due", body: "Due Nov 1, 2026 · $1,850.00" },
+    ]);
+  });
+
+  it("are sent the Due Date's own days before, and move when it's changed, without sending twice", async () => {
+    const { app, signUp, reminders, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    const dueDate = await addDueDate(app, cookie, { ...rent, reminderDays: 7 });
+
+    at("2026-10-25T14:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    // Saved again after its Reminder was sent: the same occurrence isn't reminded of again.
+    await send(app, "PATCH", `/api/v1/due-dates/${dueDate.id}`, cookie, { reminderDays: 1, amountCents: 190_000 });
+    at("2026-10-31T14:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 0 });
+
+    // The next is a day before, at the new days.
+    at("2026-11-30T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(await reminders(avery)).toMatchObject([{ body: "Due Dec 1, 2026 · $1,900.00" }, { body: "Due Nov 1, 2026 · $1,850.00" }]);
+  });
+
+  it("are sent at the next sweep for an occurrence within its days, and not for one already past", async () => {
+    const { app, signUp, reminders, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    await addDueDate(app, cookie, { title: "Water", date: "2026-10-21" });
+    await addDueDate(app, cookie, { title: "Old bill", date: "2026-10-19" });
+
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(await reminders(avery)).toMatchObject([{ title: "Water is due", body: "Due Oct 21, 2026" }]);
+  });
+
+  it("are taken back when the Due Date is moved or deleted before they're sent", async () => {
+    const { app, signUp, reminders, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    const moved = await addDueDate(app, cookie, { title: "Insurance", date: "2026-11-10" });
+    const deleted = await addDueDate(app, cookie, { title: "Gym", date: "2026-11-10" });
+
+    await send(app, "PATCH", `/api/v1/due-dates/${moved.id}`, cookie, { date: "2026-11-20" });
+    await send(app, "DELETE", `/api/v1/due-dates/${deleted.id}`, cookie);
+    at("2026-11-07T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    at("2026-11-17T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+
+    expect(await reminders(avery)).toMatchObject([{ title: "Insurance is due", body: "Due Nov 20, 2026" }]);
+  });
+
+  it("are caught up after missed sweeps, even when the Due Date is saved meanwhile", async () => {
+    const { app, signUp, signIn, reminders, sweep } = await setup();
+    await signUp("Avery", avery);
+    const dueDate = await addDueDate(app, await signIn(avery), { title: "Water", date: "2026-10-25" });
+
+    // No sweep ran from its send time until after it fell due; it's renamed in between.
+    at("2026-10-26T15:00:00Z");
+    await send(app, "PATCH", `/api/v1/due-dates/${dueDate.id}`, await signIn(avery), { title: "Water bill" });
+    expect(await sweep()).toMatchObject({ sent: 1 });
+
+    expect(await reminders(avery)).toMatchObject([{ title: "Water bill is due", body: "Due Oct 25, 2026" }]);
+  });
+
+  it("follow the user's send time, changed after the Due Date was added", async () => {
+    const { app, signUp, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    await addDueDate(app, cookie, rent);
+
+    await send(app, "PATCH", "/api/v1/preferences", cookie, { reminderSendTime: "06:30" });
+
+    at("2026-10-29T12:29:00Z");
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    at("2026-10-29T12:35:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+  });
+
+  it("are emailed with a link to the Due Date, unless the user turned them off", async () => {
+    const { app, signUp, signIn, sweep, sent } = await setup();
+    const cookie = await signUp("Avery", avery);
+    const dueDate = await addDueDate(app, cookie, rent);
+
+    at("2026-10-29T14:05:00Z");
+    expect(await sweep()).toEqual({ sent: 1, emailed: 1 });
+    expect(sent).toMatchObject([
+      {
+        to: avery,
+        subject: "Reminder: Rent is due",
+        text: expect.stringContaining(`${origin}/finance/due-dates#due-date-${dueDate.id}`),
+      },
+    ]);
+    expect(sent[0]?.text).toContain("Due date reminder emails can be turned off in Settings");
+
+    await send(app, "PATCH", "/api/v1/preferences", await signIn(avery), { dueDateReminderEmails: false });
+    at("2026-11-28T15:05:00Z");
+    expect(await sweep()).toEqual({ sent: 1, emailed: 0 });
+  });
+
+  it("never create or change Transactions", async () => {
+    const { app, signUp, signIn, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    const collection = await send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" });
+    const checking = await send(app, "POST", "/api/v1/accounts", cookie, {
+      name: "Checking",
+      type: "checking",
+      collectionId: collection!.id,
+    });
+    await addDueDate(app, cookie, { ...rent, accountId: checking!.id });
+
+    at("2026-10-29T14:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+
+    const transactions = await app.request("/api/v1/transactions", { headers: { cookie: await signIn(avery) } });
+    expect(await transactions.json()).toEqual([]);
+  });
+});

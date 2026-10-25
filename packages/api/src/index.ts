@@ -25,6 +25,7 @@ export {
   type ConnectedAccountUse,
   type SignInMethods,
 } from "./connected-accounts";
+export { listDueDates, listUpcomingDueDates, type DueDate, type UpcomingDueDate } from "./due-dates";
 export { createEmailSender, type Email, type SendEmail, type SendEmailOptions } from "./email";
 export { getInvestments } from "./investments";
 export { listMaintenanceItems, type MaintenanceItem } from "./maintenance-items";

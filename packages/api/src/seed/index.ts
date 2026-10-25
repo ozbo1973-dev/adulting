@@ -5,6 +5,7 @@ import { seedBaseline } from "./baseline";
 import { seedBudget } from "./budget";
 import { seedBudgetMonths } from "./budget-months";
 import { resetDemoUser } from "./demo-user";
+import { seedDueDates } from "./due-dates";
 import { seedProfile } from "./profile";
 import { seedReminders } from "./reminders";
 import { seedTransactions } from "./transactions";
@@ -37,6 +38,7 @@ const parts: SeedPart[] = [
   seedBaseline,
   seedTransactions,
   seedTransfers,
+  seedDueDates,
   seedVehicles,
   seedAppointments,
   seedReminders,

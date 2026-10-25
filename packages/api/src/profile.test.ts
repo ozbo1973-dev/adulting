@@ -60,6 +60,7 @@ describe("/api/v1/preferences", () => {
       appointmentReminderEmails: null,
       reminderSendTime: null,
       maintenanceReminderEmails: null,
+      dueDateReminderEmails: null,
     });
   });
 
@@ -175,6 +176,7 @@ describe("/api/v1/preferences", () => {
       appointmentReminderEmails: null,
       reminderSendTime: null,
       maintenanceReminderEmails: null,
+      dueDateReminderEmails: null,
     });
     expect((await patch(app, "/api/v1/preferences", { baselinePromptDismissed: "yes" }, avery)).status).toBe(400);
   });

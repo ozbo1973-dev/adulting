@@ -3,6 +3,7 @@
 import {
   DEFAULT_APPOINTMENT_REMINDER_EMAILS,
   DEFAULT_APPOINTMENT_REMINDER_MINUTES,
+  DEFAULT_DUE_DATE_REMINDER_EMAILS,
   DEFAULT_DUE_SOON_WINDOW,
   DEFAULT_MAINTENANCE_REMINDER_EMAILS,
   DEFAULT_REMINDER_SEND_TIME,
@@ -46,6 +47,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
       appointmentReminderEmails: form.get("appointmentReminderEmails") === "on",
       reminderSendTime: form.get("reminderSendTime"),
       maintenanceReminderEmails: form.get("maintenanceReminderEmails") === "on",
+      dueDateReminderEmails: form.get("dueDateReminderEmails") === "on",
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message);
@@ -69,7 +71,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
       <TimeZoneField value={preferences.timeZone} />
       <DueSoonFields days={preferences.dueSoonDays} miles={preferences.dueSoonMiles} />
       <div className="flex flex-col gap-2">
-        <Label htmlFor="reminderSendTime">Send maintenance reminders at</Label>
+        <Label htmlFor="reminderSendTime">Send maintenance and due date reminders at</Label>
         <Input
           id="reminderSendTime"
           name="reminderSendTime"
@@ -79,7 +81,8 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
         />
         <p className="text-sm text-muted-foreground">
           A maintenance item reminds you once when it becomes due soon and once when it becomes overdue, at this time
-          of day for its due date. By mileage, it reminds you when a new reading makes it due.
+          of day for its due date. By mileage, it reminds you when a new reading makes it due. A finance due date
+          reminds you at this time of day, the days you chose before each time it falls due.
         </p>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -89,6 +92,15 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
             className="size-4 accent-primary"
           />
           Email maintenance reminders too
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="dueDateReminderEmails"
+            defaultChecked={preferences.dueDateReminderEmails ?? DEFAULT_DUE_DATE_REMINDER_EMAILS}
+            className="size-4 accent-primary"
+          />
+          Email due date reminders too
         </label>
       </div>
       <div className="flex flex-col gap-2">

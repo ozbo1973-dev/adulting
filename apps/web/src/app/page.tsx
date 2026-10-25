@@ -28,6 +28,9 @@ export default async function Dashboard() {
           <Link href="/finance/transfers" className="text-sm underline-offset-4 hover:underline">
             Transfers
           </Link>
+          <Link href="/finance/due-dates" className="text-sm underline-offset-4 hover:underline">
+            Due dates
+          </Link>
           <Link href="/finance/accounts" className="text-sm underline-offset-4 hover:underline">
             Accounts
           </Link>
