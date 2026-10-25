@@ -3,6 +3,7 @@ import { completeMaintenance, type DatedMileage, type MaintenanceSchedule } from
 import type { ServiceRecordCreate, ServiceRecordFilter, ServiceRecordUpdate } from "@adulting/validation";
 import { and, asc, desc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
 import { itemColumns } from "./maintenance-items";
+import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { isAfterToday, type VehicleFailure } from "./vehicles";
 
 /** Maintenance done on a Vehicle as of a date ("YYYY-MM-DD"), with the Maintenance Items it completed. */
@@ -123,7 +124,7 @@ async function linkAndComplete(
 
 /**
  * Logs a Service Record for one of the user's Vehicles, dated today or earlier, completing the Vehicle's items
- * in `maintenanceItemIds` as `completeMaintenance` says.
+ * in `maintenanceItemIds` as `completeMaintenance` says. Its mileage counts as a new reading for Reminders.
  */
 export async function createServiceRecord(
   db: Database,
@@ -144,6 +145,8 @@ export async function createServiceRecord(
       .values({ userId, ...input })
       .returning({ id: schema.serviceRecord.id });
     await linkAndComplete(tx, userId, row!.id, items, input);
+    // Its mileage is a new reading, so the Vehicle's items can become due by it.
+    await scheduleMaintenanceReminders(tx, userId, { vehicleId: input.vehicleId }, { reading: true });
     return row!.id;
   });
   return (await findRecord(db, userId, id))!;
@@ -209,19 +212,28 @@ export async function updateServiceRecord(
         );
     }
     await linkAndComplete(tx, userId, id, added, done);
+    // Its mileage, corrected or not, is a reading.
+    await scheduleMaintenanceReminders(tx, userId, { vehicleId: current.vehicleId }, { reading: true });
   });
   return (await findRecord(db, userId, id)) ?? { error: "not_found" };
 }
 
-/** Deletes one of the user's records; the items it completed are left as they are. */
+/**
+ * Deletes one of the user's records; the items it completed are left as they are, and its Vehicle's items go by the
+ * mileage left, as when a reading is deleted.
+ */
 export async function deleteServiceRecord(
   db: Database,
   userId: string,
   id: string,
 ): Promise<{ deleted: true } | VehicleFailure> {
-  const deleted = await db
-    .delete(schema.serviceRecord)
-    .where(ownRecord(userId, id))
-    .returning({ id: schema.serviceRecord.id });
-  return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
+  return db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(schema.serviceRecord)
+      .where(ownRecord(userId, id))
+      .returning({ vehicleId: schema.serviceRecord.vehicleId });
+    if (!deleted) return { error: "not_found" };
+    await scheduleMaintenanceReminders(tx, userId, { vehicleId: deleted.vehicleId }, { reading: true });
+    return { deleted: true };
+  });
 }

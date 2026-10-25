@@ -16,8 +16,10 @@ import {
   type MaintenanceItemUpdate,
 } from "@adulting/validation";
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
+import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { getPreferences } from "./preferences";
-import { latestMileages, type VehicleFailure } from "./vehicles";
+import { latestMileages } from "./mileages";
+import type { VehicleFailure } from "./vehicles";
 
 /**
  * A Maintenance Item as stored, with when it's next due (null once a one-time item is done) and where it
@@ -106,11 +108,15 @@ export async function createMaintenanceItem(
     .from(schema.vehicle)
     .where(and(eq(schema.vehicle.id, vehicleId), eq(schema.vehicle.userId, userId)));
   if (!vehicle) return { error: "vehicle_not_found" };
-  const [row] = await db
-    .insert(schema.maintenanceItem)
-    .values({ userId, vehicleId, name, ...scheduleOf(schedule) })
-    .returning({ id: schema.maintenanceItem.id });
-  return (await findItem(db, userId, row!.id))!;
+  const id = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(schema.maintenanceItem)
+      .values({ userId, vehicleId, name, ...scheduleOf(schedule) })
+      .returning({ id: schema.maintenanceItem.id });
+    await scheduleMaintenanceReminders(tx, userId, { itemIds: [row!.id] }, { reading: false });
+    return row!.id;
+  });
+  return (await findItem(db, userId, id))!;
 }
 
 /**
@@ -134,10 +140,16 @@ export async function updateMaintenanceItem(
       : update;
   const issue = maintenanceScheduleIssue(scheduleOf({ ...current, ...changes }));
   if (issue !== undefined) return { error: "invalid_schedule", message: issue };
-  if (Object.keys(changes).length > 0) await db.update(schema.maintenanceItem).set(changes).where(ownItem(userId, id));
+  if (Object.keys(changes).length > 0) {
+    await db.transaction(async (tx) => {
+      await tx.update(schema.maintenanceItem).set(changes).where(ownItem(userId, id));
+      await scheduleMaintenanceReminders(tx, userId, { itemIds: [id] }, { reading: false });
+    });
+  }
   return (await findItem(db, userId, id)) ?? { error: "not_found" };
 }
 
+/** Deletes one of the user's items, and its Reminders' sends with it. */
 export async function deleteMaintenanceItem(
   db: Database,
   userId: string,

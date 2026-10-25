@@ -55,6 +55,18 @@ export {
   type MaintenanceSchedule,
   type NextDue,
 } from "./maintenance";
+export {
+  DEFAULT_MAINTENANCE_REMINDER_EMAILS,
+  DEFAULT_REMINDER_SEND_TIME,
+  MAINTENANCE_REMINDER_KINDS,
+  maintenanceReminder,
+  maintenanceReminderCycle,
+  maintenanceReminderKind,
+  maintenanceReminderSends,
+  type MaintenanceReminderKind,
+  type MaintenanceReminderSend,
+  type RemindedMaintenanceItem,
+} from "./maintenance-reminders";
 export { SUGGESTED_MAINTENANCE_ITEMS, type MaintenanceSuggestion } from "./maintenance-suggestions";
 export { latestMileage, staleMileageDays, type DatedMileage } from "./mileage";
 export { centsFromText, formatCents, textFromCents } from "./money";

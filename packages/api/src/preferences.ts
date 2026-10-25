@@ -1,6 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import { preferencesUpdateSchema, type Preferences, type PreferencesUpdate } from "@adulting/validation";
 import { eq } from "drizzle-orm";
+import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 
 // Every preference the contract names, so a new one reads back without being listed here; one without a
 // `user_preferences` column fails typecheck below.
@@ -12,13 +13,24 @@ export async function getPreferences(db: Database, userId: string): Promise<Pref
   return Object.fromEntries(preferenceKeys.map((key) => [key, row?.[key] ?? null])) as Preferences;
 }
 
-/** Saves the preferences in `update`, leaving the rest as they were, and returns them all. */
+/** The preferences that say when date-based Maintenance Item Reminders are sent. */
+const REMINDER_TIMING: (keyof Preferences)[] = ["timeZone", "dueSoonDays", "reminderSendTime"];
+
+/**
+ * Saves the preferences in `update`, leaving the rest as they were, and returns them all. A change to when
+ * date-based Reminders are sent works out every Maintenance Item's again.
+ */
 export async function updatePreferences(db: Database, userId: string, update: PreferencesUpdate): Promise<Preferences> {
   if (Object.keys(update).length > 0) {
-    await db
-      .insert(schema.userPreferences)
-      .values({ userId, ...update })
-      .onConflictDoUpdate({ target: schema.userPreferences.userId, set: update });
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(schema.userPreferences)
+        .values({ userId, ...update })
+        .onConflictDoUpdate({ target: schema.userPreferences.userId, set: update });
+      if (REMINDER_TIMING.some((key) => key in update)) {
+        await scheduleMaintenanceReminders(tx, userId, "all", { reading: false });
+      }
+    });
   }
   return getPreferences(db, userId);
 }
