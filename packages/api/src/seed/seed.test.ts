@@ -308,6 +308,9 @@ describe("db:seed", () => {
 
   it("gives the demo user Reminders of their past Appointments, the latest unread", async () => {
     const { app, db } = await setup();
+    // Which Appointments are past depends on now, so now is the seed's today.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-16T18:00:00Z"));
 
     await seed({ db, secret: testSecret, today });
     const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
@@ -318,6 +321,7 @@ describe("db:seed", () => {
       { title: "Brake inspection", read: true },
     ]);
     expect(await get("/api/v1/reminders/unread-count")).toEqual({ count: 1 });
+    vi.useRealTimers();
   });
 
   it("recreates the demo user on each run and leaves other users untouched", async () => {
