@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email, SendEmailOptions } from "./email";
+import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
 import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
 
@@ -20,15 +21,17 @@ async function setup() {
   const app = createApp({ getDb: () => db, getAuth: () => auth });
 
   // Reminder emails as Resend would take them: one per idempotency key, as a retry with the same key sends nothing.
-  // While `failing`, every send throws, as when Resend is down.
-  const mail = { sent: [] as (Email & SendEmailOptions)[], attempts: 0, failing: false };
-  const mailer = {
+  // While `failing`, every send throws, as when Resend is down; while `printing`, each is only printed, as without a
+  // Resend key.
+  const mail = { sent: [] as (Email & SendEmailOptions)[], attempts: 0, failing: false, printing: false };
+  const mailer: ReminderMailer = {
     appUrl: origin,
-    sendEmail: async (email: Email, options: SendEmailOptions) => {
+    sendEmail: async (email, options) => {
       mail.attempts += 1;
       if (mail.failing) throw new Error("Resend is down");
-      if (mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey)) return;
-      mail.sent.push({ ...email, ...options });
+      if (mail.printing) return "printed";
+      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey)) mail.sent.push({ ...email, ...options });
+      return "sent";
     },
   };
   const sweep = () => sweepReminders(db, mailer);
@@ -398,6 +401,25 @@ describe("Reminder emails", () => {
 
     expect(await sweep()).toEqual({ sent: 0, emailed: 1 });
     expect(mail.sent).toMatchObject([{ subject: "Reminder: Kept" }]);
+  });
+
+  it("only printed, without a Resend key, are sent once one is set, if no more than 24 hours late", async () => {
+    const { app, signUp, sweep, mail } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    await addAppointment(app, cookie, dentist);
+    mail.printing = true;
+
+    at("2026-10-21T15:40:00Z");
+    expect(await sweep()).toEqual({ sent: 1, emailed: 0 });
+    at("2026-10-22T13:31:00Z");
+    expect(await sweep()).toEqual({ sent: 1, emailed: 0 });
+    expect(mail.attempts).toBe(3);
+
+    // The key is set: the first is now over 24 hours late, so only the second is sent.
+    mail.printing = false;
+    at("2026-10-22T15:41:00Z");
+    expect(await sweep()).toEqual({ sent: 0, emailed: 1 });
+    expect(mail.sent).toMatchObject([{ idempotencyKey: expect.stringMatching(/:120$/) }]);
   });
 
   it("aren't retried once over 24 hours late", async () => {

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { isTooLateToEmail, reminderEmailIdempotencyKey } from "./reminder-email";
+import { describe, expect, it, vi } from "vitest";
+import { createReminderMailer, isTooLateToEmail, reminderEmailIdempotencyKey } from "./reminder-email";
 
 describe("reminderEmailIdempotencyKey", () => {
   it("is the delivery key under a prefix of its own, so a retried send is one email to Resend", () => {
@@ -26,5 +26,21 @@ describe("isTooLateToEmail", () => {
     ["days late, after an outage", "2026-10-26T09:00:00Z", true],
   ])("%s: %s", (_, now, late) => {
     expect(isTooLateToEmail(sendAt, new Date(now))).toBe(late);
+  });
+});
+
+describe("createReminderMailer", () => {
+  it("without a Resend key, prints each email and says so, so it isn't taken as sent", async () => {
+    const print = vi.spyOn(console, "info").mockImplementation(() => {});
+    const mailer = createReminderMailer({ from: "", appUrl: "http://localhost:3000" });
+
+    const result = await mailer.sendEmail(
+      { to: "avery@example.com", subject: "Reminder: Dentist cleaning", text: "Dentist cleaning" },
+      { idempotencyKey: "reminder-email/appointment:a1:1792078200000:120" },
+    );
+
+    expect(result).toBe("printed");
+    expect(print).toHaveBeenCalledWith(expect.stringContaining("Reminder: Dentist cleaning"));
+    print.mockRestore();
   });
 });

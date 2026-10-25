@@ -32,7 +32,7 @@ export { getMonthlySummary } from "./monthly-summary";
 export { getNetWorth } from "./net-worth";
 export { getPreferences, updatePreferences } from "./preferences";
 export { updateProfile, type Profile } from "./profile";
-export type { ReminderMailer } from "./reminder-email";
+export { createReminderMailer, type ReminderMailer } from "./reminder-email";
 export { listReminders, sweepReminders, unreadReminderCount, type Reminder } from "./reminders";
 export type { QStashSigningKeys } from "./routes/reminder-sweep";
 export { listServiceRecords, type ServiceRecord } from "./service-records";

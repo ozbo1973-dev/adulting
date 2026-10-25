@@ -23,7 +23,8 @@ export const seedReminders: SeedPart = async ({ db, userId }) => {
       })),
     );
   if (sends.length > 0) await db.insert(schema.reminderDelivery).values(sends);
-  await sweepReminders(db, { sendEmail: async () => {}, appUrl: "http://localhost:3000" });
+  // Taken as sent, so no later sweep emails the demo user either.
+  await sweepReminders(db, { sendEmail: async () => "sent", appUrl: "http://localhost:3000" });
   const [, ...earlier] = await listReminders(db, userId);
   for (const reminder of earlier) await updateReminder(db, userId, reminder.id, { read: true });
 };

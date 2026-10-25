@@ -230,7 +230,7 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
  * Emails one Reminder, or skips it, and returns how its email ended: `sent`; skipped as `late`, more than 24 hours
  * late; as `off`, the user turned its source's emails off; as `withdrawn`, its Appointment was cancelled, marked
  * done or moved, or no longer sends it, since its in-app Reminder was created (as when an email waits on a retry); or
- * still `pending`, as sending failed and a later sweep retries it.
+ * still `pending`, as sending failed, or it was only printed for want of a Resend key, and a later sweep retries it.
  */
 async function emailReminder(
   mailer: ReminderMailer,
@@ -246,10 +246,11 @@ async function emailReminder(
   if (!stillSent) return "withdrawn";
   if (!(send.appointmentEmails ?? DEFAULT_APPOINTMENT_REMINDER_EMAILS)) return "off";
   try {
-    await mailer.sendEmail(reminderEmail({ ...send, appointmentId: appointment.id }, mailer.appUrl), {
+    const result = await mailer.sendEmail(reminderEmail({ ...send, appointmentId: appointment.id }, mailer.appUrl), {
       idempotencyKey: reminderEmailIdempotencyKey(send.deliveryKey),
     });
-    return "sent";
+    // Only printed, without a Resend key: it's sent by a sweep once a key is set, if it's not late by then.
+    return result === "sent" ? "sent" : "pending";
   } catch (error) {
     console.error(`Reminder email for ${send.deliveryKey} failed; a later sweep retries it.`, error);
     return "pending";

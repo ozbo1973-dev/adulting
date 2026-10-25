@@ -32,6 +32,7 @@ async function setup(keys: typeof signingKeys | null = signingKeys, { mailer = t
           appUrl: origin,
           sendEmail: async (email) => {
             emailed.push(email);
+            return "sent" as const;
           },
         })
       : undefined,
