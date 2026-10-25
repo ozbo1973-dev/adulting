@@ -7,7 +7,8 @@ import type { SeedPart } from ".";
 
 /**
  * The demo user's Reminders: one for each of their past Appointments, and those of their Maintenance Items already
- * Due Soon or Overdue, scheduled as the seed added them; all but the latest Appointment's read. The Appointments'
+ * Due Soon or Overdue and their Due Dates within their days, scheduled as the seed added them; all but the latest
+ * Appointment's read. The Appointments'
  * sends had passed by the time the seed added them, so none was scheduled; they're added here as if they had been,
  * and the sweep sends them, as it would catch up on sends missed. The emails go nowhere: the demo user's address
  * isn't real, and the seed must never reach Resend.
@@ -27,7 +28,7 @@ export const seedReminders: SeedPart = async ({ db, userId }) => {
   if (sends.length > 0) await db.insert(schema.reminderDelivery).values(sends);
   // Taken as sent, so no later sweep emails the demo user either.
   await sweepReminders(db, { sendEmail: async () => "sent", appUrl: "http://localhost:3000" });
-  // The latest Appointment's stays unread: the items' are sent as the seed adds them, so they tie on when.
+  // The latest Appointment's stays unread: the items' and Due Dates' are sent as the seed adds them, so they tie on when.
   const [latest] = await db
     .select({ id: schema.reminder.id })
     .from(schema.reminder)

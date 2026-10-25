@@ -55,7 +55,8 @@ export function createReminderMailer({
 /** What a Reminder reminds of, which its email links to and names in how to turn these emails off. */
 export type ReminderEmailSource =
   | { appointmentId: string }
-  | { maintenanceItemId: string; vehicleId: string };
+  | { maintenanceItemId: string; vehicleId: string }
+  | { dueDateId: string };
 
 /** A Reminder's email: its text, a link to the record it reminds of, and where to turn these emails off. */
 export function reminderEmail(
@@ -65,7 +66,9 @@ export function reminderEmail(
   const [path, kind] =
     "appointmentId" in source
       ? [`/appointments#appointment-${source.appointmentId}`, "Appointment"]
-      : [`/vehicles/${source.vehicleId}#maintenance-item-${source.maintenanceItemId}`, "Maintenance item"];
+      : "dueDateId" in source
+        ? [`/finance/due-dates#due-date-${source.dueDateId}`, "Due date"]
+        : [`/vehicles/${source.vehicleId}#maintenance-item-${source.maintenanceItemId}`, "Maintenance item"];
   return {
     to,
     subject: `Reminder: ${title}`,

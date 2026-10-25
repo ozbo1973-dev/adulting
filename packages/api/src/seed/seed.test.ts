@@ -62,6 +62,7 @@ describe("db:seed", () => {
       appointmentReminderEmails: null,
       reminderSendTime: null,
       maintenanceReminderEmails: null,
+      dueDateReminderEmails: null,
     });
   });
 
@@ -309,6 +310,29 @@ describe("db:seed", () => {
     expect(upcoming.some((appointment) => appointment.cancelled)).toBe(true);
   });
 
+  it("gives the demo user monthly, yearly and one-off Due Dates, some within their Reminder's days", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-16T18:00:00Z"));
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
+    const dueDates = (await get("/api/v1/due-dates")) as {
+      repeat: string | null;
+      account: unknown;
+      reminderDays: number;
+      nextDate: string | null;
+    }[];
+    vi.useRealTimers();
+
+    expect(new Set(dueDates.map((dueDate) => dueDate.repeat))).toEqual(new Set(["monthly", "yearly", null]));
+    expect(dueDates.some((dueDate) => dueDate.account !== null)).toBe(true);
+    const daysAhead = (date: string) => (Date.parse(date) - Date.parse("2026-10-16")) / 86_400_000;
+    const within = dueDates.filter((dueDate) => dueDate.nextDate !== null && daysAhead(dueDate.nextDate) <= dueDate.reminderDays);
+    expect(within.map((dueDate) => dueDate.repeat).sort()).toEqual(["monthly", "yearly"]);
+  });
+
   it("gives the demo user Reminders of their past Appointments and their items due, the latest Appointment's unread", async () => {
     const { app, db } = await setup();
     // Which Appointments are past depends on now, so now is the seed's today.
@@ -325,6 +349,8 @@ describe("db:seed", () => {
       "Brake inspection",
       "Cabin air filter is due soon",
       "Eye exam",
+      "Home insurance premium is due",
+      "Joint Citi Card payment is due",
       "Oil change is due soon",
       "Registration renewal is overdue",
     ]);

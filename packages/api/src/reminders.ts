@@ -1,6 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import {
   DEFAULT_APPOINTMENT_REMINDER_EMAILS,
+  DEFAULT_DUE_DATE_REMINDER_EMAILS,
   DEFAULT_MAINTENANCE_REMINDER_EMAILS,
   appointmentReminder,
   appointmentReminderSends,
@@ -8,6 +9,12 @@ import {
 } from "@adulting/shared";
 import type { ReminderUpdate } from "@adulting/validation";
 import { and, asc, count, desc, eq, gt, inArray, isNull, lte, notInArray, or } from "drizzle-orm";
+import {
+  dueDateReminderText,
+  remindedDueDates,
+  scheduleDueDateReminders,
+  type DueDateForReminders,
+} from "./due-date-reminders";
 import { isId } from "./id-param";
 import { itemReminderText, remindedItems, type RemindedItem } from "./maintenance-reminders";
 import {
@@ -113,13 +120,15 @@ async function sendBatch(tx: Writer, now: Date) {
       deliveryKey: delivery.deliveryKey,
       appointmentId: delivery.appointmentId,
       maintenanceItemId: delivery.maintenanceItemId,
+      dueDateId: delivery.dueDateId,
       sendAt: delivery.sendAt,
     });
   if (claimed.length === 0) return { claimed: 0, sent: 0 };
   // Created in the order they were due, which the inbox lists them in (RETURNING keeps no order).
   claimed.sort((a, b) => a.sendAt.getTime() - b.sendAt.getTime() || a.deliveryKey.localeCompare(b.deliveryKey));
 
-  const [appointments, items] = await Promise.all([
+  const dueDateIds = claimed.flatMap((send) => (send.dueDateId === null ? [] : [send.dueDateId]));
+  const [appointments, items, dueDates] = await Promise.all([
     remindedAppointments(
       tx,
       claimed.flatMap((send) => (send.appointmentId === null ? [] : [send.appointmentId])),
@@ -131,8 +140,9 @@ async function sendBatch(tx: Writer, now: Date) {
         claimed.flatMap((send) => (send.maintenanceItemId === null ? [] : [send.maintenanceItemId])),
       ),
     ),
+    remindedDueDates(tx, inArray(schema.dueDate.id, dueDateIds)),
   ]);
-  const reminders = claimed.flatMap(({ userId, deliveryKey, appointmentId, maintenanceItemId }) => {
+  const reminders = claimed.flatMap(({ userId, deliveryKey, appointmentId, maintenanceItemId, dueDateId }) => {
     let text: ReminderText | undefined;
     if (appointmentId !== null) {
       const appointment = appointments.find((each) => each.id === appointmentId);
@@ -141,9 +151,17 @@ async function sendBatch(tx: Writer, now: Date) {
     } else if (maintenanceItemId !== null) {
       const item = items.find((each) => each.id === maintenanceItemId);
       text = item && itemReminderText(item, deliveryKey);
+    } else if (dueDateId !== null) {
+      const dueDate = dueDates.find((each) => each.id === dueDateId);
+      text = dueDate && dueDateReminderText(dueDate, deliveryKey);
     }
     return text ? [{ userId, deliveryKey, ...text, createdAt: now }] : [];
   });
+  // A Due Date keeps one send ahead: sending one schedules its next occurrence's.
+  for (const userId of new Set(dueDates.map((dueDate) => dueDate.userId))) {
+    const ids = dueDates.filter((dueDate) => dueDate.userId === userId).map((dueDate) => dueDate.id);
+    await scheduleDueDateReminders(tx, userId, { dueDateIds: ids });
+  }
   if (reminders.length === 0) return { claimed: claimed.length, sent: 0 };
   // A Reminder already created for a delivery is left as it is.
   const created = await tx
@@ -211,9 +229,17 @@ async function emailReminders(db: Database, mailer: ReminderMailer, now: Date) {
         pending.flatMap((send) => (send.maintenanceItemId === null ? [] : [send.maintenanceItemId])),
       ),
     );
+    const dueDates = await remindedDueDates(
+      db,
+      inArray(
+        schema.dueDate.id,
+        pending.flatMap((send) => (send.dueDateId === null ? [] : [send.dueDateId])),
+      ),
+    );
     for (const send of pending) {
       const item = items.find((each) => each.id === send.maintenanceItemId);
-      const status = await emailReminder(mailer, { ...send, item }, now);
+      const dueDate = dueDates.find((each) => each.id === send.dueDateId);
+      const status = await emailReminder(mailer, { ...send, item, dueDate }, now);
       if (status === "pending") continue;
       if (status === "sent") emailed += 1;
       // Still pending: another sweep may have settled it meanwhile.
@@ -246,14 +272,16 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
           doneAt: schema.appointment.doneAt,
         },
         maintenanceItemId: delivery.maintenanceItemId,
+        dueDateId: delivery.dueDateId,
         appointmentEmails: schema.userPreferences.appointmentReminderEmails,
         maintenanceEmails: schema.userPreferences.maintenanceReminderEmails,
+        dueDateEmails: schema.userPreferences.dueDateReminderEmails,
       })
       .from(delivery)
       .innerJoin(schema.reminder, eq(schema.reminder.deliveryKey, delivery.deliveryKey))
       .innerJoin(schema.user, eq(schema.user.id, delivery.userId))
-      // A delivery has one source, its Appointment or its Maintenance Item (see `remindedItems`); deleting it deletes
-      // its deliveries.
+      // A delivery has one source, its Appointment, its Maintenance Item (see `remindedItems`) or its Due Date (see
+      // `remindedDueDates`); deleting it deletes its deliveries.
       .leftJoin(schema.appointment, eq(schema.appointment.id, delivery.appointmentId))
       .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, delivery.userId))
       .where(
@@ -272,16 +300,20 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
  * Emails one Reminder, or skips it, and returns how its email ended: `sent`; skipped as `late`, more than 24 hours
  * late; as `off`, the user turned its source's emails off; as `withdrawn`, its source no longer sends it, since its
  * in-app Reminder was created (as when an email waits on a retry): its Appointment was cancelled, marked done or
- * moved, or its Maintenance Item's Vehicle was archived or the item has a new due point; or still `pending`, as
- * sending failed, or it was only printed for want of a Resend key, and a later sweep retries it.
+ * moved, its Maintenance Item's Vehicle was archived or the item has a new due point, or its Due Date no longer falls
+ * due on that day; or still `pending`, as sending failed, or it was only printed for want of a Resend key, and a later
+ * sweep retries it.
  */
 async function emailReminder(
   mailer: ReminderMailer,
-  send: Awaited<ReturnType<typeof pendingEmails>>[number] & { item: RemindedItem | undefined },
+  send: Awaited<ReturnType<typeof pendingEmails>>[number] & {
+    item: RemindedItem | undefined;
+    dueDate: DueDateForReminders | undefined;
+  },
   now: Date,
 ): Promise<ReminderEmailStatus> {
   if (isTooLateToEmail(send.sendAt, now)) return "late";
-  const { appointment, item } = send;
+  const { appointment, item, dueDate } = send;
   let source: ReminderEmailSource;
   if (appointment) {
     const stillSent =
@@ -295,6 +327,10 @@ async function emailReminder(
     if (itemReminderText(item, send.deliveryKey) === undefined) return "withdrawn";
     if (!(send.maintenanceEmails ?? DEFAULT_MAINTENANCE_REMINDER_EMAILS)) return "off";
     source = { maintenanceItemId: item.id, vehicleId: item.vehicleId };
+  } else if (dueDate) {
+    if (dueDateReminderText(dueDate, send.deliveryKey) === undefined) return "withdrawn";
+    if (!(send.dueDateEmails ?? DEFAULT_DUE_DATE_REMINDER_EMAILS)) return "off";
+    source = { dueDateId: dueDate.id };
   } else {
     // Its source was deleted, which deletes the delivery too; one deleted mid-sweep is left out.
     return "withdrawn";

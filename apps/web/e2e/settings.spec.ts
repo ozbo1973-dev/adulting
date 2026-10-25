@@ -16,8 +16,9 @@ test("saves the due-soon window, the reminder settings and whether reminders are
     await page.getByLabel("2 hours before").uncheck();
     await page.getByLabel("30 minutes before").check();
     await page.getByLabel("Email appointment reminders too").uncheck();
-    await page.getByLabel("Send maintenance reminders at").fill("07:30");
+    await page.getByLabel("Send maintenance and due date reminders at").fill("07:30");
     await page.getByLabel("Email maintenance reminders too").uncheck();
+    await page.getByLabel("Email due date reminders too").uncheck();
     await page.getByRole("button", { name: "Save preferences" }).click();
     await expect(page.getByText("Preferences saved.")).toBeVisible({ timeout: 2_000 });
   }).toPass();
@@ -29,6 +30,7 @@ test("saves the due-soon window, the reminder settings and whether reminders are
   await expect(page.getByLabel("2 hours before")).not.toBeChecked();
   await expect(page.getByLabel("30 minutes before")).toBeChecked();
   await expect(page.getByLabel("Email appointment reminders too")).not.toBeChecked();
-  await expect(page.getByLabel("Send maintenance reminders at")).toHaveValue("07:30");
+  await expect(page.getByLabel("Send maintenance and due date reminders at")).toHaveValue("07:30");
   await expect(page.getByLabel("Email maintenance reminders too")).not.toBeChecked();
+  await expect(page.getByLabel("Email due date reminders too")).not.toBeChecked();
 });

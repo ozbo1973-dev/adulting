@@ -12,6 +12,7 @@ import { budgetMonthsRoutes } from "./routes/budget-months";
 import { categoriesRoutes } from "./routes/categories";
 import { collectionsRoutes } from "./routes/collections";
 import { connectedAccountsRoutes } from "./routes/connected-accounts";
+import { dueDatesRoutes } from "./routes/due-dates";
 import { healthRoutes } from "./routes/health";
 import { investmentsRoutes } from "./routes/investments";
 import { maintenanceItemsRoutes } from "./routes/maintenance-items";
@@ -57,6 +58,7 @@ export function createApp(deps: AppDeps) {
     .route("/budget-months", budgetMonthsRoutes(deps))
     .route("/transactions", transactionsRoutes(deps))
     .route("/transfers", transfersRoutes(deps))
+    .route("/due-dates", dueDatesRoutes(deps))
     .route("/net-worth", netWorthRoutes(deps))
     .route("/investments", investmentsRoutes(deps))
     .route("/year-totals", yearTotalsRoutes(deps))

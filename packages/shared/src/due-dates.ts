@@ -1,0 +1,114 @@
+// Finance Due Dates: when each falls due, when its Reminders are sent, and what they say.
+
+import { instantIn } from "./appointment-ics";
+import type { ReminderSend, ReminderText } from "./appointment-reminders";
+import { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
+import { addMonthsToDate } from "./maintenance";
+import { formatCents } from "./money";
+
+/** How a Due Date repeats, when it does: on the same day each month, or each year. */
+export const DUE_DATE_REPEATS = ["monthly", "yearly"] as const;
+
+export type DueDateRepeat = (typeof DUE_DATE_REPEATS)[number];
+
+/** When a Due Date falls due: its first date ("YYYY-MM-DD"), and how it repeats from there, if it does. */
+export type DueDateSchedule = { date: string; repeat: DueDateRepeat | null };
+
+const MONTHS_PER_REPEAT: Record<DueDateRepeat, number> = { monthly: 1, yearly: 12 };
+
+/**
+ * Each date a Due Date falls due from `from` to `until`, both included, earliest first. A repeat counts each one from
+ * the first date, so one on the 31st falls on a shorter month's last day and back on the 31st after (Jan 31, Feb 28,
+ * Mar 31), and one on Feb 29 falls on Feb 28 in the years without one.
+ */
+export function dueDateOccurrences({ date, repeat }: DueDateSchedule, from: string, until: string): string[] {
+  if (repeat === null) return date >= from && date <= until ? [date] : [];
+  const step = MONTHS_PER_REPEAT[repeat];
+  // Skips the whole months before `from`, rather than walking every one since the first date.
+  const [fromYear, fromMonth] = from.split("-").map(Number) as [number, number];
+  const [year, month] = date.split("-").map(Number) as [number, number];
+  const monthsBefore = (fromYear - year) * 12 + (fromMonth - month);
+  let count = Math.max(0, Math.floor(monthsBefore / step) - 1);
+  const occurrences: string[] = [];
+  for (;;) {
+    const occurrence = addMonthsToDate(date, count * step);
+    if (occurrence > until) return occurrences;
+    if (occurrence >= from) occurrences.push(occurrence);
+    count += 1;
+  }
+}
+
+/** A Due Date's first occurrence on or after `today`, or undefined once it has none still to come. */
+export function nextDueDateOccurrence(schedule: DueDateSchedule, today: string): string | undefined {
+  // None comes before the first date, and a repeat occurs within a year of any day after it.
+  const from = schedule.date > today ? schedule.date : today;
+  return dueDateOccurrences(schedule, from, addDays(from, 366))[0];
+}
+
+/** How many days before each occurrence a Due Date's Reminder is sent until the user chooses: 3. */
+export const DEFAULT_DUE_DATE_REMINDER_DAYS = 3;
+
+/** The most days before each occurrence a Due Date's Reminder can be sent. */
+export const DUE_DATE_REMINDER_MAX_DAYS = 90;
+
+/** Whether Due Date Reminders are emailed until the user chooses: they are. */
+export const DEFAULT_DUE_DATE_REMINDER_EMAILS = true;
+
+/** What a Due Date's Reminders are worked out from. */
+export type RemindedDueDate = DueDateSchedule & { id: string; reminderDays: number };
+
+/** One intended send of a Due Date's Reminder, for one of its occurrences. */
+export type DueDateReminderSend = ReminderSend & { occurrence: string };
+
+/** The delivery key of a Due Date's Reminder for one occurrence: one per occurrence, however often it's saved. */
+function dueDateDeliveryKey(id: string, occurrence: string) {
+  return `due-date:${id}:${occurrence}`;
+}
+
+/** The occurrence a delivery key reminds of, or undefined for a key that isn't a Due Date's. */
+export function dueDateReminderOccurrence(deliveryKey: string): string | undefined {
+  return /^due-date:[^:]+:(\d{4}-\d{2}-\d{2})$/.exec(deliveryKey)?.[1];
+}
+
+/**
+ * The Reminders a Due Date sends now, one per occurrence: each its `reminderDays` before, at `sendTime` in `timeZone`.
+ * They run from its first occurrence still to come (today counts) up to the first whose Reminder is yet to send, so
+ * there's always one ahead; the sweep works them out again as it sends each, which adds the next. Occurrences whose
+ * Reminders are `sent` (by delivery key) are passed over, and one whose time has passed is sent at `now`, as its
+ * occurrence is still to come and it hasn't been reminded of.
+ */
+export function dueDateReminderSends(
+  dueDate: RemindedDueDate,
+  { now, timeZone, sendTime, sent }: { now: Date; timeZone: string; sendTime: string; sent: ReadonlySet<string> },
+): DueDateReminderSend[] {
+  const sends: DueDateReminderSend[] = [];
+  // A window at a time, from the first date if that's later, each long enough to hold an occurrence whose Reminder
+  // is yet to send however it repeats.
+  const today = calendarDateIn(timeZone, now);
+  let from = dueDate.date > today ? dueDate.date : today;
+  for (;;) {
+    const until = addDays(from, dueDate.reminderDays + 366);
+    const occurrences = dueDateOccurrences(dueDate, from, until);
+    if (occurrences.length === 0) return sends;
+    for (const occurrence of occurrences) {
+      const deliveryKey = dueDateDeliveryKey(dueDate.id, occurrence);
+      if (sent.has(deliveryKey)) continue;
+      const sendAt = instantIn(timeZone, addDays(occurrence, -dueDate.reminderDays), sendTime);
+      sends.push({ deliveryKey, occurrence, sendAt: sendAt < now ? now : sendAt });
+      if (sendAt > now) return sends;
+    }
+    from = addDays(until, 1);
+  }
+}
+
+/**
+ * The Reminder of a Due Date's occurrence, e.g. "Rent is due" with "Due Nov 1, 2026 · $1,850.00 · Wells Fargo Joint".
+ * It names when, not how soon, as it may be read long after it's sent.
+ */
+export function dueDateReminder(
+  { title, amountCents, accountName }: { title: string; amountCents: number | null; accountName: string | null },
+  occurrence: string,
+): ReminderText {
+  const parts = [`Due ${formatCalendarDate(occurrence)}`, amountCents === null ? null : formatCents(amountCents), accountName];
+  return { title: `${title} is due`, body: parts.filter((part) => part !== null).join(" · ") };
+}

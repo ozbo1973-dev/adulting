@@ -157,6 +157,40 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await expect(row).toHaveCount(0);
 });
 
+test("adds, edits and deletes a due date, listing its next occurrences", async ({ page }) => {
+  await page.goto("/finance/due-dates");
+  // The seed's Due Dates, soonest first.
+  await expect(page.getByRole("list", { name: "Upcoming due dates" })).toContainText("Joint Citi Card payment");
+
+  const form = page.getByRole("form", { name: "Add a due date" });
+  const dueDates = page.getByRole("list", { name: "Due dates" });
+  const row = dueDates.getByRole("listitem", { name: "E2E water bill" });
+  // An add before hydration reloads the page instead, so it's retried until the row shows.
+  await expect(async () => {
+    await form.getByLabel("Title").fill("E2E water bill");
+    await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
+    await form.getByLabel("Amount (optional)").fill("45");
+    await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+    await form.getByRole("button", { name: "Add" }).click();
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await expect(row).toContainText("$45.00");
+  await expect(row).toContainText("Wells Fargo Joint");
+  await expect(row).toContainText("reminds 3 days before");
+  await expect(page.getByRole("list", { name: "Upcoming due dates" })).toContainText("E2E water bill");
+
+  await row.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByRole("form", { name: "Edit E2E water bill" });
+  await edit.getByLabel("Amount (optional)").fill("50");
+  await edit.getByLabel("Remind me (days before)").fill("5");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText("$50.00");
+  await expect(row).toContainText("reminds 5 days before");
+
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test("shows a month's planned and actual amounts", async ({ page }) => {
   await page.goto("/finance/budget");
   const salary = page.getByRole("listitem").filter({ hasText: "Salary" });

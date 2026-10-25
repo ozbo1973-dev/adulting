@@ -31,8 +31,23 @@ export {
   baselineYear,
 } from "./baseline";
 export { addMonths, formatMonth, lastDayOf, monthOf, yearLabel } from "./budget-month";
-export { calendarDateIn, formatCalendarDate } from "./calendar-date";
+export { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { CATEGORY_TYPES, type CategoryType } from "./category-types";
+export {
+  DEFAULT_DUE_DATE_REMINDER_DAYS,
+  DEFAULT_DUE_DATE_REMINDER_EMAILS,
+  DUE_DATE_REMINDER_MAX_DAYS,
+  DUE_DATE_REPEATS,
+  dueDateOccurrences,
+  dueDateReminder,
+  dueDateReminderOccurrence,
+  dueDateReminderSends,
+  nextDueDateOccurrence,
+  type DueDateReminderSend,
+  type DueDateRepeat,
+  type DueDateSchedule,
+  type RemindedDueDate,
+} from "./due-dates";
 export {
   INVESTMENT_TYPES,
   investments,
