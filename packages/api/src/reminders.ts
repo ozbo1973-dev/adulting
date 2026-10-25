@@ -1,9 +1,23 @@
 import { schema, type Database } from "@adulting/database";
-import { DEFAULT_APPOINTMENT_REMINDER_EMAILS, appointmentReminder, appointmentReminderSends } from "@adulting/shared";
+import {
+  DEFAULT_APPOINTMENT_REMINDER_EMAILS,
+  DEFAULT_MAINTENANCE_REMINDER_EMAILS,
+  appointmentReminder,
+  appointmentReminderSends,
+  type ReminderText,
+} from "@adulting/shared";
 import type { ReminderUpdate } from "@adulting/validation";
 import { and, asc, count, desc, eq, gt, inArray, isNull, lte, notInArray, or } from "drizzle-orm";
 import { isId } from "./id-param";
-import { isTooLateToEmail, reminderEmail, reminderEmailIdempotencyKey, type ReminderMailer } from "./reminder-email";
+import { itemReminderText, remindedItems, type RemindedItem } from "./maintenance-reminders";
+import {
+  isTooLateToEmail,
+  reminderEmail,
+  reminderEmailIdempotencyKey,
+  type ReminderEmailSource,
+  type ReminderMailer,
+} from "./reminder-email";
+import type { Writer } from "./writer";
 
 /** A Reminder sent to the user in the app. */
 export type Reminder = {
@@ -14,9 +28,6 @@ export type Reminder = {
   sentAt: string;
   read: boolean;
 };
-
-/** The database, or a transaction in it. */
-type Writer = Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const delivery = schema.reminderDelivery;
 
@@ -101,39 +112,37 @@ async function sendBatch(tx: Writer, now: Date) {
       userId: delivery.userId,
       deliveryKey: delivery.deliveryKey,
       appointmentId: delivery.appointmentId,
+      maintenanceItemId: delivery.maintenanceItemId,
       sendAt: delivery.sendAt,
     });
   if (claimed.length === 0) return { claimed: 0, sent: 0 };
   // Created in the order they were due, which the inbox lists them in (RETURNING keeps no order).
   claimed.sort((a, b) => a.sendAt.getTime() - b.sendAt.getTime() || a.deliveryKey.localeCompare(b.deliveryKey));
 
-  const appointmentIds = claimed.flatMap((send) => (send.appointmentId === null ? [] : [send.appointmentId]));
-  const appointments = await tx
-    .select({
-      id: schema.appointment.id,
-      title: schema.appointment.title,
-      date: schema.appointment.date,
-      time: schema.appointment.time,
-      timeZone: schema.appointment.timeZone,
-      location: schema.appointment.location,
-      userTimeZone: schema.userPreferences.timeZone,
-    })
-    .from(schema.appointment)
-    .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, schema.appointment.userId))
-    // One cancelled or marked done after its send was claimed, but before its delete could take it, isn't reminded of.
-    .where(
-      and(
-        inArray(schema.appointment.id, appointmentIds),
-        isNull(schema.appointment.cancelledAt),
-        isNull(schema.appointment.doneAt),
+  const [appointments, items] = await Promise.all([
+    remindedAppointments(
+      tx,
+      claimed.flatMap((send) => (send.appointmentId === null ? [] : [send.appointmentId])),
+    ),
+    remindedItems(
+      tx,
+      inArray(
+        schema.maintenanceItem.id,
+        claimed.flatMap((send) => (send.maintenanceItemId === null ? [] : [send.maintenanceItemId])),
       ),
-    );
-  const reminders = claimed.flatMap(({ userId, deliveryKey, appointmentId }) => {
-    const appointment = appointments.find((each) => each.id === appointmentId);
-    if (!appointment) return [];
-    // Postgres gives the time as "HH:MM:SS"; Appointments are to the minute.
-    const text = appointmentReminder({ ...appointment, time: appointment.time.slice(0, 5) }, appointment.userTimeZone);
-    return [{ userId, deliveryKey, ...text, createdAt: now }];
+    ),
+  ]);
+  const reminders = claimed.flatMap(({ userId, deliveryKey, appointmentId, maintenanceItemId }) => {
+    let text: ReminderText | undefined;
+    if (appointmentId !== null) {
+      const appointment = appointments.find((each) => each.id === appointmentId);
+      // Postgres gives the time as "HH:MM:SS"; Appointments are to the minute.
+      text = appointment && appointmentReminder({ ...appointment, time: appointment.time.slice(0, 5) }, appointment.userTimeZone);
+    } else if (maintenanceItemId !== null) {
+      const item = items.find((each) => each.id === maintenanceItemId);
+      text = item && itemReminderText(item, deliveryKey);
+    }
+    return text ? [{ userId, deliveryKey, ...text, createdAt: now }] : [];
   });
   if (reminders.length === 0) return { claimed: claimed.length, sent: 0 };
   // A Reminder already created for a delivery is left as it is.
@@ -156,6 +165,28 @@ async function sendBatch(tx: Writer, now: Date) {
   return { claimed: claimed.length, sent: created.length };
 }
 
+/** The Appointments of claimed sends, with what their Reminders say. */
+function remindedAppointments(tx: Writer, ids: string[]) {
+  return (
+    tx
+      .select({
+        id: schema.appointment.id,
+        title: schema.appointment.title,
+        date: schema.appointment.date,
+        time: schema.appointment.time,
+        timeZone: schema.appointment.timeZone,
+        location: schema.appointment.location,
+        userTimeZone: schema.userPreferences.timeZone,
+      })
+      .from(schema.appointment)
+      .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, schema.appointment.userId))
+      // One cancelled or marked done after its send was claimed, but before its delete could take it, isn't reminded of.
+      .where(
+        and(inArray(schema.appointment.id, ids), isNull(schema.appointment.cancelledAt), isNull(schema.appointment.doneAt)),
+      )
+  );
+}
+
 /** How many emails one sweep looks up at a time. */
 const EMAIL_BATCH = 100;
 
@@ -173,8 +204,16 @@ async function emailReminders(db: Database, mailer: ReminderMailer, now: Date) {
   let after: { sendAt: Date; id: string } | undefined;
   for (;;) {
     const pending = await pendingEmails(db, after);
+    const items = await remindedItems(
+      db,
+      inArray(
+        schema.maintenanceItem.id,
+        pending.flatMap((send) => (send.maintenanceItemId === null ? [] : [send.maintenanceItemId])),
+      ),
+    );
     for (const send of pending) {
-      const status = await emailReminder(mailer, send, now);
+      const item = items.find((each) => each.id === send.maintenanceItemId);
+      const status = await emailReminder(mailer, { ...send, item }, now);
       if (status === "pending") continue;
       if (status === "sent") emailed += 1;
       // Still pending: another sweep may have settled it meanwhile.
@@ -206,13 +245,16 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
           cancelledAt: schema.appointment.cancelledAt,
           doneAt: schema.appointment.doneAt,
         },
+        maintenanceItemId: delivery.maintenanceItemId,
         appointmentEmails: schema.userPreferences.appointmentReminderEmails,
+        maintenanceEmails: schema.userPreferences.maintenanceReminderEmails,
       })
       .from(delivery)
       .innerJoin(schema.reminder, eq(schema.reminder.deliveryKey, delivery.deliveryKey))
       .innerJoin(schema.user, eq(schema.user.id, delivery.userId))
-      // Appointments are the only source yet; deleting one deletes its deliveries.
-      .innerJoin(schema.appointment, eq(schema.appointment.id, delivery.appointmentId))
+      // A delivery has one source, its Appointment or its Maintenance Item (see `remindedItems`); deleting it deletes
+      // its deliveries.
+      .leftJoin(schema.appointment, eq(schema.appointment.id, delivery.appointmentId))
       .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, delivery.userId))
       .where(
         and(
@@ -228,25 +270,37 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
 
 /**
  * Emails one Reminder, or skips it, and returns how its email ended: `sent`; skipped as `late`, more than 24 hours
- * late; as `off`, the user turned its source's emails off; as `withdrawn`, its Appointment was cancelled, marked
- * done or moved, or no longer sends it, since its in-app Reminder was created (as when an email waits on a retry); or
- * still `pending`, as sending failed, or it was only printed for want of a Resend key, and a later sweep retries it.
+ * late; as `off`, the user turned its source's emails off; as `withdrawn`, its source no longer sends it, since its
+ * in-app Reminder was created (as when an email waits on a retry): its Appointment was cancelled, marked done or
+ * moved, or its Maintenance Item's Vehicle was archived or the item has a new due point; or still `pending`, as
+ * sending failed, or it was only printed for want of a Resend key, and a later sweep retries it.
  */
 async function emailReminder(
   mailer: ReminderMailer,
-  send: Awaited<ReturnType<typeof pendingEmails>>[number],
+  send: Awaited<ReturnType<typeof pendingEmails>>[number] & { item: RemindedItem | undefined },
   now: Date,
 ): Promise<ReminderEmailStatus> {
   if (isTooLateToEmail(send.sendAt, now)) return "late";
-  const { appointment } = send;
-  const stillSent =
-    appointment.cancelledAt === null &&
-    appointment.doneAt === null &&
-    appointmentReminderSends(appointment).some((each) => each.deliveryKey === send.deliveryKey);
-  if (!stillSent) return "withdrawn";
-  if (!(send.appointmentEmails ?? DEFAULT_APPOINTMENT_REMINDER_EMAILS)) return "off";
+  const { appointment, item } = send;
+  let source: ReminderEmailSource;
+  if (appointment) {
+    const stillSent =
+      appointment.cancelledAt === null &&
+      appointment.doneAt === null &&
+      appointmentReminderSends(appointment).some((each) => each.deliveryKey === send.deliveryKey);
+    if (!stillSent) return "withdrawn";
+    if (!(send.appointmentEmails ?? DEFAULT_APPOINTMENT_REMINDER_EMAILS)) return "off";
+    source = { appointmentId: appointment.id };
+  } else if (item) {
+    if (itemReminderText(item, send.deliveryKey) === undefined) return "withdrawn";
+    if (!(send.maintenanceEmails ?? DEFAULT_MAINTENANCE_REMINDER_EMAILS)) return "off";
+    source = { maintenanceItemId: item.id, vehicleId: item.vehicleId };
+  } else {
+    // Its source was deleted, which deletes the delivery too; one deleted mid-sweep is left out.
+    return "withdrawn";
+  }
   try {
-    const result = await mailer.sendEmail(reminderEmail({ ...send, appointmentId: appointment.id }, mailer.appUrl), {
+    const result = await mailer.sendEmail(reminderEmail({ ...send, source }, mailer.appUrl), {
       idempotencyKey: reminderEmailIdempotencyKey(send.deliveryKey),
     });
     // Only printed, without a Resend key: it's sent by a sweep once a key is set, if it's not late by then.

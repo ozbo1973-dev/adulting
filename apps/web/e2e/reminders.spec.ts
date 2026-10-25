@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { clickUntil, TRY_TIMEOUT } from "./retry";
 
 // The Reminders page's actions, each sending its request through Next to the API. Starts signed in as the demo user
-// (see sign-in.setup.ts), whom the seed gives a read Reminder for a brake inspection and an unread one for an eye exam.
+// (see sign-in.setup.ts), whom the seed gives a read Reminder for a brake inspection, an unread one for an eye exam,
+// and read ones for their Maintenance Items due.
 let broken: string[];
 
 test.beforeEach(async ({ page }) => {

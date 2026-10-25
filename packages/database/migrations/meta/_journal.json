@@ -127,6 +127,13 @@
       "when": 1792718237373,
       "tag": "0017_reminder_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1792942161951,
+      "tag": "0018_maintenance_reminders",
+      "breakpoints": true
     }
   ]
 }

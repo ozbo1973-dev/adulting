@@ -8,9 +8,11 @@ import {
   type VehicleFilter,
   type VehicleUpdate,
 } from "@adulting/validation";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { unlessTaken } from "./failure";
 import { isId } from "./id-param";
+import { scheduleMaintenanceReminders } from "./maintenance-reminders";
+import { mileagesFor } from "./mileages";
 import { getPreferences } from "./preferences";
 
 /** A Vehicle with what's known of its details (null when not given) and its latest mileage, if any. */
@@ -94,28 +96,6 @@ export async function isAfterToday(db: Database, userId: string, date: string) {
   return date > calendarDateIn(timeZone ?? "UTC");
 }
 
-/** Every dated mileage known for each of `vehicleIds`: their Mileage Readings and their Service Records'. */
-async function mileagesFor(db: Database, vehicleIds: string[]): Promise<Map<string, DatedMileage[]>> {
-  const byVehicle = new Map<string, DatedMileage[]>(vehicleIds.map((id) => [id, []]));
-  if (vehicleIds.length === 0) return byVehicle;
-  const readings = await db
-    .select({ vehicleId: schema.mileageReading.vehicleId, date: schema.mileageReading.date, mileage: schema.mileageReading.mileage })
-    .from(schema.mileageReading)
-    .where(inArray(schema.mileageReading.vehicleId, vehicleIds));
-  const records = await db
-    .select({ vehicleId: schema.serviceRecord.vehicleId, date: schema.serviceRecord.date, mileage: schema.serviceRecord.mileage })
-    .from(schema.serviceRecord)
-    .where(inArray(schema.serviceRecord.vehicleId, vehicleIds));
-  for (const { vehicleId, date, mileage } of [...readings, ...records]) byVehicle.get(vehicleId)?.push({ date, mileage });
-  return byVehicle;
-}
-
-/** The latest mileage of each of `vehicleIds`, or null for one with no reading. */
-export async function latestMileages(db: Database, vehicleIds: string[]): Promise<Map<string, number | null>> {
-  const mileages = await mileagesFor(db, vehicleIds);
-  return new Map([...mileages].map(([id, dated]) => [id, latestMileage(dated)?.mileage ?? null]));
-}
-
 /** The user's Vehicles matching `where`, oldest first, each with its latest mileage. */
 async function vehiclesWhere(db: Database, userId: string, where?: SQL): Promise<Vehicle[]> {
   const rows = await db
@@ -174,13 +154,17 @@ export async function createVehicle(
       await tx
         .insert(schema.maintenanceItem)
         .values(maintenanceItems.map(({ name, ...schedule }) => ({ userId, vehicleId: row!.id, name, ...scheduleOf(schedule) })));
+      await scheduleMaintenanceReminders(tx, userId, { vehicleId: row!.id }, { reading: false });
     }
     return row!.id;
   });
   return (await findVehicle(db, userId, id))!;
 }
 
-/** Saves the changes in `update` to one of the user's Vehicles; `archived` archives or unarchives it. */
+/**
+ * Saves the changes in `update` to one of the user's Vehicles; `archived` archives or unarchives it. Archiving drops
+ * its items' pending Reminders, and unarchiving works them out again.
+ */
 export async function updateVehicle(
   db: Database,
   userId: string,
@@ -195,11 +179,19 @@ export async function updateVehicle(
   // Archiving an archived Vehicle keeps when it was first archived.
   const archivedAt = archived === undefined ? undefined : archived ? (current.archivedAt ?? new Date()) : null;
   const changes = { ...details, ...(archivedAt === undefined ? {} : { archivedAt }) };
-  if (Object.keys(changes).length > 0) await db.update(schema.vehicle).set(changes).where(ownVehicle(userId, id));
+  if (Object.keys(changes).length > 0) {
+    await db.transaction(async (tx) => {
+      await tx.update(schema.vehicle).set(changes).where(ownVehicle(userId, id));
+      if (archived !== undefined) await scheduleMaintenanceReminders(tx, userId, { vehicleId: id }, { reading: false });
+    });
+  }
   return (await findVehicle(db, userId, id)) ?? { error: "not_found" };
 }
 
-/** Records a reading for one of the user's Vehicles, dated today or earlier; a Vehicle has at most one per date. */
+/**
+ * Records a reading for one of the user's Vehicles, dated today or earlier; a Vehicle has at most one per date. A new
+ * reading is when its items can become Due Soon or Overdue by mileage, and send their Reminders.
+ */
 export async function createMileageReading(
   db: Database,
   userId: string,
@@ -208,16 +200,22 @@ export async function createMileageReading(
   const [vehicle] = await db.select({ id: schema.vehicle.id }).from(schema.vehicle).where(ownVehicle(userId, input.vehicleId));
   if (!vehicle) return { error: "vehicle_not_found" };
   if (await isAfterToday(db, userId, input.date)) return { error: "reading_in_future" };
-  return onePerDate(async () => {
-    const [row] = await db
-      .insert(schema.mileageReading)
-      .values({ userId, ...input })
-      .returning(readingColumns);
-    return row!;
-  });
+  return onePerDate(() =>
+    db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(schema.mileageReading)
+        .values({ userId, ...input })
+        .returning(readingColumns);
+      await scheduleMaintenanceReminders(tx, userId, { vehicleId: input.vehicleId }, { reading: true });
+      return row!;
+    }),
+  );
 }
 
-/** Saves the changes in `update` to one of the user's readings; it stays dated today or earlier. */
+/**
+ * Saves the changes in `update` to one of the user's readings; it stays dated today or earlier. A corrected reading
+ * counts as entered, so its Vehicle's items go by the mileage as it now stands.
+ */
 export async function updateMileageReading(
   db: Database,
   userId: string,
@@ -229,24 +227,33 @@ export async function updateMileageReading(
     return current ?? { error: "not_found" };
   }
   if (update.date !== undefined && (await isAfterToday(db, userId, update.date))) return { error: "reading_in_future" };
-  return onePerDate(async () => {
-    const [row] = await db
-      .update(schema.mileageReading)
-      .set(update)
-      .where(ownReading(userId, id))
-      .returning(readingColumns);
-    return row ?? ({ error: "not_found" } as const);
-  });
+  return onePerDate(() =>
+    db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(schema.mileageReading)
+        .set(update)
+        .where(ownReading(userId, id))
+        .returning(readingColumns);
+      if (!row) return { error: "not_found" } as const;
+      await scheduleMaintenanceReminders(tx, userId, { vehicleId: row.vehicleId }, { reading: true });
+      return row;
+    }),
+  );
 }
 
+/** Deletes one of the user's readings; its Vehicle's items go by the mileage left, as a corrected reading does. */
 export async function deleteMileageReading(
   db: Database,
   userId: string,
   id: string,
 ): Promise<{ deleted: true } | VehicleFailure> {
-  const deleted = await db
-    .delete(schema.mileageReading)
-    .where(ownReading(userId, id))
-    .returning({ id: schema.mileageReading.id });
-  return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
+  return db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(schema.mileageReading)
+      .where(ownReading(userId, id))
+      .returning({ vehicleId: schema.mileageReading.vehicleId });
+    if (!deleted) return { error: "not_found" };
+    await scheduleMaintenanceReminders(tx, userId, { vehicleId: deleted.vehicleId }, { reading: true });
+    return { deleted: true };
+  });
 }

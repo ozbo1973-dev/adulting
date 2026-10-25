@@ -4,6 +4,8 @@ import {
   DEFAULT_APPOINTMENT_REMINDER_EMAILS,
   DEFAULT_APPOINTMENT_REMINDER_MINUTES,
   DEFAULT_DUE_SOON_WINDOW,
+  DEFAULT_MAINTENANCE_REMINDER_EMAILS,
+  DEFAULT_REMINDER_SEND_TIME,
 } from "@adulting/shared";
 import { preferencesUpdateSchema, type Preferences } from "@adulting/validation";
 import { useRouter } from "next/navigation";
@@ -42,6 +44,8 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
       dueSoonMiles: whole("dueSoonMiles"),
       appointmentReminderMinutes: reminderMinutesFrom(form),
       appointmentReminderEmails: form.get("appointmentReminderEmails") === "on",
+      reminderSendTime: form.get("reminderSendTime"),
+      maintenanceReminderEmails: form.get("maintenanceReminderEmails") === "on",
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message);
@@ -64,6 +68,29 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <TimeZoneField value={preferences.timeZone} />
       <DueSoonFields days={preferences.dueSoonDays} miles={preferences.dueSoonMiles} />
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="reminderSendTime">Send maintenance reminders at</Label>
+        <Input
+          id="reminderSendTime"
+          name="reminderSendTime"
+          type="time"
+          className="w-36"
+          defaultValue={preferences.reminderSendTime ?? DEFAULT_REMINDER_SEND_TIME}
+        />
+        <p className="text-sm text-muted-foreground">
+          A maintenance item reminds you once when it becomes due soon and once when it becomes overdue, at this time
+          of day for its due date. By mileage, it reminds you when a new reading makes it due.
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="maintenanceReminderEmails"
+            defaultChecked={preferences.maintenanceReminderEmails ?? DEFAULT_MAINTENANCE_REMINDER_EMAILS}
+            className="size-4 accent-primary"
+          />
+          Email maintenance reminders too
+        </label>
+      </div>
       <div className="flex flex-col gap-2">
         <ReminderChoices
           legend="Appointment reminders"

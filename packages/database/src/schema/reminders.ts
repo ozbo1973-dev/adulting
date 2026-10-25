@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { bigint, index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { appointment } from "./appointments";
 import { user } from "./auth";
+import { maintenanceItem } from "./vehicles";
 
 /**
  * Where a delivery's email is: `pending` until a sweep sends it (a failed send stays pending and is retried), then
@@ -12,8 +13,9 @@ export const reminderEmailStatus = pgEnum("reminder_email_status", ["pending", "
 
 /**
  * One intended send of a Reminder, worked out when its source is saved and sent by the reminder sweep once
- * `send_at` passes. `delivery_key` names the send (e.g. an Appointment, its start and the offset), so saving the
- * source again never adds a second row for it, and a sent row is kept so it isn't sent again.
+ * `send_at` passes. `delivery_key` names the send (e.g. an Appointment, its start and the offset, or a Maintenance
+ * Item, its due point and whether it's Due Soon or Overdue), so saving the source again never adds a second row for
+ * it, and a sent row is kept so it isn't sent again.
  *
  * Each source adds its own nullable column here, so a row always has a foreign key to what it reminds of.
  */
@@ -27,6 +29,8 @@ export const reminderDelivery = pgTable(
     deliveryKey: text("delivery_key").notNull().unique(),
     // Deleting the Appointment deletes its sends, sent or not.
     appointmentId: uuid("appointment_id").references(() => appointment.id, { onDelete: "cascade" }),
+    // Deleting the Maintenance Item deletes its sends, sent or not.
+    maintenanceItemId: uuid("maintenance_item_id").references(() => maintenanceItem.id, { onDelete: "cascade" }),
     sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
     /** When a sweep claimed it and created its Reminder; null while it's pending. */
     sentAt: timestamp("sent_at", { withTimezone: true }),
@@ -41,6 +45,7 @@ export const reminderDelivery = pgTable(
     // What each sweep looks for: pending sends, soonest first.
     index("reminder_delivery_pending_index").on(table.sendAt).where(sql`${table.sentAt} is null`),
     index("reminder_delivery_appointment_id_index").on(table.appointmentId),
+    index("reminder_delivery_maintenance_item_id_index").on(table.maintenanceItemId),
     // What each sweep emails: those whose email is still to send, or to retry.
     index("reminder_delivery_email_pending_index").on(table.sendAt).where(sql`${table.emailStatus} = 'pending'`),
   ],

@@ -60,6 +60,8 @@ describe("db:seed", () => {
       dueSoonMiles: null,
       appointmentReminderMinutes: null,
       appointmentReminderEmails: null,
+      reminderSendTime: null,
+      maintenanceReminderEmails: null,
     });
   });
 
@@ -307,7 +309,7 @@ describe("db:seed", () => {
     expect(upcoming.some((appointment) => appointment.cancelled)).toBe(true);
   });
 
-  it("gives the demo user Reminders of their past Appointments, the latest unread", async () => {
+  it("gives the demo user Reminders of their past Appointments and their items due, the latest Appointment's unread", async () => {
     const { app, db } = await setup();
     // Which Appointments are past depends on now, so now is the seed's today.
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -317,10 +319,16 @@ describe("db:seed", () => {
     const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
     const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
 
-    expect(await get("/api/v1/reminders")).toMatchObject([
-      { title: "Eye exam", read: false },
-      { title: "Brake inspection", read: true },
+    // The items' Reminders are all sent as the seed adds them, so they tie, in no order that means anything.
+    const reminders = (await get("/api/v1/reminders")) as { title: string; read: boolean }[];
+    expect(reminders.map((reminder) => reminder.title).sort()).toEqual([
+      "Brake inspection",
+      "Cabin air filter is due soon",
+      "Eye exam",
+      "Oil change is due soon",
+      "Registration renewal is overdue",
     ]);
+    expect(reminders.filter((reminder) => !reminder.read)).toMatchObject([{ title: "Eye exam" }]);
     expect(await get("/api/v1/reminders/unread-count")).toEqual({ count: 1 });
     vi.useRealTimers();
   });

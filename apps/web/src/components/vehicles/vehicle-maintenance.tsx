@@ -82,7 +82,8 @@ function ItemRow({ item }: { item: MaintenanceItem }) {
   }
 
   return (
-    <li aria-label={item.name} className="flex flex-col gap-2 py-3">
+    // Reminder emails link here.
+    <li id={`maintenance-item-${item.id}`} aria-label={item.name} className="flex scroll-mt-4 flex-col gap-2 py-3">
       {editing ? (
         <form onSubmit={onSave} className="flex flex-col gap-3 rounded-lg border p-4">
           <ItemInputs idPrefix={`edit-${item.id}`} item={item} />

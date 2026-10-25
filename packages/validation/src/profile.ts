@@ -50,6 +50,10 @@ const preferenceSchemas = {
   appointmentReminderMinutes: reminderMinutesSchema,
   /** Whether Appointment Reminders are emailed as well as shown in the app; DEFAULT_APPOINTMENT_REMINDER_EMAILS until set. */
   appointmentReminderEmails: z.boolean(),
+  /** When date-based Reminders are sent, "HH:MM" in the user's time zone; DEFAULT_REMINDER_SEND_TIME until set. */
+  reminderSendTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a time, e.g. 08:00"),
+  /** Whether Maintenance Item Reminders are emailed as well as shown in the app; DEFAULT_MAINTENANCE_REMINDER_EMAILS until set. */
+  maintenanceReminderEmails: z.boolean(),
 };
 
 /**

@@ -52,11 +52,20 @@ export function createReminderMailer({
   };
 }
 
+/** What a Reminder reminds of, which its email links to and names in how to turn these emails off. */
+export type ReminderEmailSource =
+  | { appointmentId: string }
+  | { maintenanceItemId: string; vehicleId: string };
+
 /** A Reminder's email: its text, a link to the record it reminds of, and where to turn these emails off. */
 export function reminderEmail(
-  { to, title, body, appointmentId }: { to: string; title: string; body: string; appointmentId: string },
+  { to, title, body, source }: { to: string; title: string; body: string; source: ReminderEmailSource },
   appUrl: string,
 ): Email {
+  const [path, kind] =
+    "appointmentId" in source
+      ? [`/appointments#appointment-${source.appointmentId}`, "Appointment"]
+      : [`/vehicles/${source.vehicleId}#maintenance-item-${source.maintenanceItemId}`, "Maintenance item"];
   return {
     to,
     subject: `Reminder: ${title}`,
@@ -64,9 +73,9 @@ export function reminderEmail(
       title,
       body,
       "",
-      `See it in Adulting: ${appUrl}/appointments#appointment-${appointmentId}`,
+      `See it in Adulting: ${appUrl}${path}`,
       "",
-      `Appointment reminder emails can be turned off in Settings: ${appUrl}/settings`,
+      `${kind} reminder emails can be turned off in Settings: ${appUrl}/settings`,
     ].join("\n"),
   };
 }
