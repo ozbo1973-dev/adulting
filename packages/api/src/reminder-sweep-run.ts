@@ -4,7 +4,7 @@
 // or they are more than a day late.
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createDb } from "@adulting/database";
+import { closeDb, createDb } from "@adulting/database";
 import { sweepEnvSchema } from "@adulting/validation";
 import { createReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
@@ -14,12 +14,14 @@ const envFile = fileURLToPath(new URL("../../../.env", import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const env = sweepEnvSchema.parse(process.env);
+const db = createDb(env.DATABASE_URL);
 const { sent, emailed } = await sweepReminders(
-  createDb(env.DATABASE_URL),
+  db,
   // EMAIL_FROM is guaranteed by the env schema whenever a Resend key is set.
   createReminderMailer({ resendApiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM ?? "", appUrl: env.BETTER_AUTH_URL }),
 );
 
 console.info(`Sent ${sent} Reminder${sent === 1 ? "" : "s"}, emailed ${emailed}.`);
-// postgres-js holds its connections open; the sweep is done with them.
-process.exit(0);
+// postgres-js holds its connections open until closed. Closing them lets the script end by itself: on Windows,
+// process.exit after printing an email through a pipe crashed Node with a libuv assertion.
+await closeDb(db);

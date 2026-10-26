@@ -279,6 +279,20 @@ describe("/api/v1/dashboard", () => {
     );
   });
 
+  it("shows nothing of another user's", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const personal = await created(send(app, "POST", "/api/v1/collections", avery, { name: "Personal" }));
+    await created(send(app, "POST", "/api/v1/accounts", avery, { name: "Checking", type: "checking", collectionId: personal.id }));
+    await created(send(app, "POST", "/api/v1/vehicles", avery, { name: "Blue Civic" }));
+    const blake = await signUp("Blake", "blake@example.com");
+
+    const { body } = await dashboardOf(app, blake);
+
+    expect(body.finance.hasAccounts).toBe(false);
+    expect(body.vehicles.hasVehicles).toBe(false);
+  });
+
   it("is for signed-in users only", async () => {
     const { app } = await setup();
 

@@ -1,16 +1,22 @@
-import { getDashboard } from "@adulting/api";
+import { getDashboard, type AuthSession } from "@adulting/api";
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { HealthStatus } from "@/components/health-status";
+import { Homepage } from "@/components/home/homepage";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDb } from "@/server/db";
-import { requireSession } from "@/server/session";
+import { getSession } from "@/server/session";
+
+/** The public homepage for visitors, and the dashboard once signed in. */
+export default async function Home() {
+  const session = await getSession();
+  return session ? <Dashboard user={session.user} /> : <Homepage />;
+}
 
 /** The signed-in landing page: what needs attention across the user's finances, Vehicles and Appointments. */
-export default async function Dashboard() {
-  const { user } = await requireSession();
+async function Dashboard({ user }: { user: AuthSession["user"] }) {
   const dashboard = await getDashboard(getDb(), user.id);
   const { timeZone } = dashboard;
   const unreadReminders = dashboard.reminders.unreadCount;

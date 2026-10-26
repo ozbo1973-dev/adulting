@@ -20,5 +20,6 @@ A Reminder source is a record whose Reminders the 15-minute sweep sends: Appoint
 - **Keep one send ahead.** Schedule up to the first send still in the future, and have `sendBatch` reschedule the claimed records, so sending one adds the next.
 - **A rescheduled send drops pending rows the record no longer makes**, except ones already due (sweeps were missed): those stay for the next sweep to catch up.
 - **The new preference column breaks `toEqual`** in `packages/api/src/profile.test.ts` and the Settings flow in `apps/web/e2e/settings.spec.ts`: add it to their expectations.
+- **An e2e flow sees a Reminder arrive** as the new user in `apps/web/e2e/new-user.spec.ts`, not the demo user, whose unread count other specs assert. `runReminderSweep()` in `apps/web/e2e/server.ts` runs the real sweep, for every user, so `playwright.config.ts` runs that spec last. A send due later can be brought forward to now, as `bringAppointmentRemindersDue` does, instead of waiting for it.
 - **Merge Danger:** the migration adds nullable columns to the populated `reminder_delivery` and `user_preferences` tables; say whether it backfills.
 - **CRLF from Write or Python on Windows** is converted on `git add` by `.gitattributes`; leave it.

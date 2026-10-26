@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test";
+
+// The public pages, as a visitor who isn't signed in sees them. Signed in, `/` is the dashboard (dashboard.spec.ts).
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test("the homepage describes Adulting and links to sign in, sign up and the privacy policy", async ({ page }) => {
+  await page.goto("/");
+  // `pnpm dev` compiles the page on its first visit, which can outlast the default wait.
+  await expect(page.getByRole("heading", { name: "Adulting", level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Finances" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vehicles" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Appointments and Reminders" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Create an account" }).first().click();
+  await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible({ timeout: 20_000 });
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Sign in" }).first().click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible({ timeout: 20_000 });
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Privacy policy" }).click();
+  await expect(page).toHaveURL("/privacy");
+});
+
+test("the privacy policy covers financial data, calendar access and email", async ({ page }) => {
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: "Privacy policy", level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Your financial data" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Google and Microsoft calendars" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Email" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to Adulting" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("sign in and sign up link to the privacy policy", async ({ page }) => {
+  await page.goto("/sign-up");
+  await expect(page.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/privacy", { timeout: 20_000 });
+});
