@@ -17,3 +17,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 ### Finance views
 
 Adding or changing a finance page or view: see `docs/agents/finance-view.md` for the files to copy and the gotchas.
+
+### Reminder sources
+
+Adding Reminders to a record, or changing how one's are sent: see `docs/agents/reminder-source.md`.
