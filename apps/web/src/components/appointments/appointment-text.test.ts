@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkFromValue, linkValue, scheduledAppointment } from "./appointment-text";
+import { calendarFromValue, calendarOptions, calendarValue, linkFromValue, linkValue, scheduledAppointment } from "./appointment-text";
 
 describe("the For choice", () => {
   const vehicleId = "0b5f3a52-7d1c-4c0e-9a51-0d6c1f2e3a4b";
@@ -35,5 +35,42 @@ describe("scheduledAppointment", () => {
     expect(scheduledAppointment({ ...oilChange, nextDue: { date: null, mileage: 46_200, overridden: false } }, today))
       .toMatchObject({ date: today });
     expect(scheduledAppointment({ ...oilChange, nextDue: null }, today)).toMatchObject({ date: today });
+  });
+});
+
+describe("the calendar choice", () => {
+  const personal = { id: "avery@gmail.com", name: "Avery", primary: true };
+  const work = { id: "work@group.calendar.google.com", name: "Work", primary: false };
+  const avery = { accountId: "account-1", email: "avery@gmail.com", missingScopes: [], calendars: [personal, work] };
+
+  it("names a calendar on an account, and back, whatever its id holds", () => {
+    const choice = { accountId: "account-1", calendarId: "odd\"id,with:colons" };
+
+    expect(calendarFromValue(calendarValue(choice))).toEqual(choice);
+  });
+
+  it("offers each calendar Google listed, starting on the default one", () => {
+    const options = calendarOptions({ accounts: [avery], defaultCalendar: { accountId: "account-1", calendarId: work.id } });
+
+    expect(options.options.map(({ label }) => label)).toEqual(["Avery", "Work"]);
+    expect(calendarFromValue(options.defaultValue)).toEqual({ accountId: "account-1", calendarId: work.id });
+  });
+
+  it("starts on the first calendar with no default, and names the account when there are several", () => {
+    const other = { accountId: "account-2", email: "sam@gmail.com", missingScopes: [], calendars: [work] };
+    const unreachable = { accountId: "account-3", email: "lee@gmail.com", missingScopes: [], calendars: null };
+
+    const options = calendarOptions({ accounts: [avery, other, unreachable], defaultCalendar: null });
+
+    expect(options.options.map(({ label }) => label)).toEqual([
+      "Avery (avery@gmail.com)",
+      "Work (avery@gmail.com)",
+      "Work (sam@gmail.com)",
+    ]);
+    expect(calendarFromValue(options.defaultValue)).toEqual({ accountId: "account-1", calendarId: personal.id });
+  });
+
+  it("offers nothing when no calendar can be listed", () => {
+    expect(calendarOptions({ accounts: [], defaultCalendar: null })).toEqual({ options: [], defaultValue: "" });
   });
 });

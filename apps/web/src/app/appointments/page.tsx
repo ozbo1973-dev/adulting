@@ -1,23 +1,30 @@
-import { getPreferences, listAppointments, listMaintenanceItems, listVehicles } from "@adulting/api";
+import { getPreferences, listAppointments, listCalendarConnections, listMaintenanceItems, listVehicles } from "@adulting/api";
 import { DEFAULT_APPOINTMENT_REMINDER_MINUTES, calendarDateIn } from "@adulting/shared";
 import Link from "next/link";
-import { linkGroups, scheduledAppointment } from "@/components/appointments/appointment-text";
+import { calendarOptions, linkGroups, scheduledAppointment } from "@/components/appointments/appointment-text";
 import { AppointmentList, NewAppointmentForm } from "@/components/appointments/appointments";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getAuth } from "@/server/auth";
 import { getDb } from "@/server/db";
+import { getServerEnv } from "@/server/env";
 import { requireSession } from "@/server/session";
 
 export default async function AppointmentsPage({ searchParams }: PageProps<"/appointments">) {
   const { user } = await requireSession();
   const { schedule } = await searchParams;
   const db = getDb();
-  const [{ timeZone, appointmentReminderMinutes }, upcoming, past, vehicles, items] = await Promise.all([
+  const { googleCalendarEnabled } = getServerEnv();
+  const [{ timeZone, appointmentReminderMinutes }, upcoming, past, vehicles, items, connections] = await Promise.all([
     getPreferences(db, user.id),
     listAppointments(db, user.id, { when: "upcoming" }),
     listAppointments(db, user.id, { when: "past" }),
     listVehicles(db, user.id, { archived: false }),
     listMaintenanceItems(db, user.id, {}),
+    // Asks Google for each connected account's calendars, so only while Google Calendar is switched on.
+    googleCalendarEnabled ? listCalendarConnections(db, getAuth(), user.id) : undefined,
   ]);
+  const calendars = connections && calendarOptions(connections);
+  const needsReconnect = [...upcoming, ...past].some((appointment) => appointment.calendar?.status === "reconnect");
   // Active Vehicles only: an archived one has nothing due to book.
   const links = linkGroups(vehicles, items);
   const today = calendarDateIn(timeZone ?? "UTC");
@@ -36,9 +43,22 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           </Link>
         </div>
       </header>
+      {needsReconnect && (
+        <div role="alert" className="flex flex-col gap-1 rounded-lg border border-destructive p-4 text-sm">
+          <span className="font-medium">Google Calendar needs reconnecting</span>
+          <span>
+            Google stopped accepting Adulting&apos;s access, so changes here aren&apos;t reaching your calendar.{" "}
+            <Link href="/settings" className="underline underline-offset-4">
+              Connect it again in Settings
+            </Link>
+            , then retry each appointment. Meanwhile, you can download an appointment as an .ics file.
+          </span>
+        </div>
+      )}
       <p className="text-sm text-muted-foreground">
-        Times are in your time zone. Download an appointment as an .ics file to add it to Google Calendar, Outlook
-        or another calendar; it&apos;s a copy, so later changes here don&apos;t reach it.
+        {calendars && calendars.options.length > 0
+          ? "Times are in your time zone. Add an appointment to a Google calendar you've connected, and changes here update it there. Or download one as an .ics file, a copy that later changes don't reach."
+          : "Times are in your time zone. Download an appointment as an .ics file to add it to Google Calendar, Outlook or another calendar; it's a copy, so later changes here don't reach it."}
       </p>
       <section aria-labelledby="upcoming" className="flex flex-col gap-3">
         <h2 id="upcoming" className="text-lg font-semibold">
@@ -47,7 +67,13 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
         {upcoming.length === 0 ? (
           <p className="text-sm text-muted-foreground">No upcoming appointments. Add one below.</p>
         ) : (
-          <AppointmentList label="Upcoming appointments" appointments={upcoming} links={links} userTimeZone={timeZone} />
+          <AppointmentList
+            label="Upcoming appointments"
+            appointments={upcoming}
+            links={links}
+            userTimeZone={timeZone}
+            calendars={calendars}
+          />
         )}
       </section>
       <NewAppointmentForm
@@ -55,13 +81,20 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
         today={today}
         defaultReminderMinutes={appointmentReminderMinutes ?? DEFAULT_APPOINTMENT_REMINDER_MINUTES}
         draft={draft}
+        calendars={calendars}
       />
       {past.length > 0 && (
         <section aria-labelledby="past" className="flex flex-col gap-3">
           <h2 id="past" className="text-lg font-semibold">
             Past
           </h2>
-          <AppointmentList label="Past appointments" appointments={past} links={links} userTimeZone={timeZone} />
+          <AppointmentList
+            label="Past appointments"
+            appointments={past}
+            links={links}
+            userTimeZone={timeZone}
+            calendars={calendars}
+          />
         </section>
       )}
     </main>

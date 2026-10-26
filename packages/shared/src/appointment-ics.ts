@@ -81,6 +81,18 @@ export type IcsAppointment = {
 /** How long an Appointment's calendar event lasts: Appointments have a start time only. */
 const EVENT_LENGTH = 60 * MINUTE;
 
+/** When an Appointment's calendar event ends, given when it starts. */
+export function appointmentEventEnd(start: Date) {
+  return new Date(start.getTime() + EVENT_LENGTH);
+}
+
+/** What an Appointment's calendar event says about it: what it's for, then its notes; "" for neither. */
+export function appointmentEventDescription(appointment: { linkedTo: string | null; notes: string | null }) {
+  return [appointment.linkedTo === null ? null : `For ${appointment.linkedTo}`, appointment.notes]
+    .filter((part) => part !== null)
+    .join("\n\n");
+}
+
 /** An instant as iCalendar's UTC date-time, e.g. "20261028T153000Z". */
 function utcDateTime(instant: Date) {
   return instant.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -93,9 +105,7 @@ function utcDateTime(instant: Date) {
  */
 export function appointmentIcs(appointment: IcsAppointment, now: Date): string {
   const start = instantIn(appointment.timeZone, appointment.date, appointment.time);
-  const description = [appointment.linkedTo === null ? null : `For ${appointment.linkedTo}`, appointment.notes]
-    .filter((part) => part !== null)
-    .join("\n\n");
+  const description = appointmentEventDescription(appointment);
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -106,7 +116,7 @@ export function appointmentIcs(appointment: IcsAppointment, now: Date): string {
     `UID:${appointment.id}@adulting`,
     `DTSTAMP:${utcDateTime(now)}`,
     `DTSTART:${utcDateTime(start)}`,
-    `DTEND:${utcDateTime(new Date(start.getTime() + EVENT_LENGTH))}`,
+    `DTEND:${utcDateTime(appointmentEventEnd(start))}`,
     `SUMMARY:${escapeText(appointment.title)}`,
     ...(appointment.location === null ? [] : [`LOCATION:${escapeText(appointment.location)}`]),
     ...(description === "" ? [] : [`DESCRIPTION:${escapeText(description)}`]),

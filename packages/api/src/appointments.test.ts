@@ -103,6 +103,8 @@ describe("/api/v1/appointments", () => {
       // An Appointment for an item is for its Vehicle too.
       vehicle: { id: vehicleId, name: "Civic" },
       maintenanceItem: { id: itemId, name: "Oil change" },
+      // On no calendar, as none was chosen.
+      calendar: null,
     });
   });
 

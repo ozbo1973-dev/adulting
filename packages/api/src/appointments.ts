@@ -1,7 +1,26 @@
 import { schema, type Database } from "@adulting/database";
-import { DEFAULT_APPOINTMENT_REMINDER_MINUTES, appointmentIcs, appointmentLinkLabel, instantIn } from "@adulting/shared";
-import type { AppointmentCreate, AppointmentFilter, AppointmentUpdate } from "@adulting/validation";
+import {
+  DEFAULT_APPOINTMENT_REMINDER_MINUTES,
+  appointmentEventDescription,
+  appointmentEventEnd,
+  appointmentIcs,
+  appointmentLinkLabel,
+  instantIn,
+} from "@adulting/shared";
+import type { AppointmentCreate, AppointmentFilter, AppointmentUpdate, CalendarChoice } from "@adulting/validation";
 import { and, asc, desc, eq, gte, isNull, lt, type SQL } from "drizzle-orm";
+import {
+  appointmentCalendar,
+  appointmentCalendarColumns,
+  isConnectedCalendar,
+  recordCalendarRetry,
+  recordCalendarWrites,
+  syncCalendarEvents,
+  wantedEventOf,
+  type AppointmentCalendar,
+  type CalendarEventBody,
+  type CalendarProviders,
+} from "./calendar-sync";
 import { isFailure } from "./failure";
 import { isId } from "./id-param";
 import { getPreferences } from "./preferences";
@@ -32,13 +51,16 @@ export type Appointment = {
   /** Set whenever `maintenanceItem` is: an Appointment for an item is for its Vehicle too. */
   vehicle: NamedLink | null;
   maintenanceItem: NamedLink | null;
+  /** The connected calendar it's added to as an event, and how that stands; null when it's on none. */
+  calendar: AppointmentCalendar | null;
 };
 
 /** Why a change to an Appointment didn't happen. Another user's are "not found", as if they didn't exist. */
 export type AppointmentFailure =
   | { error: "not_found" }
   | { error: "link_not_found" }
-  | { error: "item_not_on_vehicle" };
+  | { error: "item_not_on_vehicle" }
+  | { error: "calendar_not_found" };
 
 const appointmentColumns = {
   id: schema.appointment.id,
@@ -56,6 +78,7 @@ const appointmentColumns = {
   vehicleName: schema.vehicle.name,
   maintenanceItemId: schema.maintenanceItem.id,
   maintenanceItemName: schema.maintenanceItem.name,
+  calendar: appointmentCalendarColumns,
 };
 
 /** A time as Postgres gives it ("HH:MM:SS"), to the minute, as Appointments are. */
@@ -80,11 +103,12 @@ async function appointmentsWhere(
     .from(schema.appointment)
     .leftJoin(schema.vehicle, eq(schema.vehicle.id, schema.appointment.vehicleId))
     .leftJoin(schema.maintenanceItem, eq(schema.maintenanceItem.id, schema.appointment.maintenanceItemId))
+    .leftJoin(schema.calendarEvent, wantedEventOf(schema.appointment.id))
     .where(and(eq(schema.appointment.userId, userId), where))
     .orderBy(...order)
     .$dynamic();
   const rows = await (limit === undefined ? query : query.limit(limit));
-  return rows.map(({ time, startsAt, cancelledAt, doneAt, vehicleId, vehicleName, maintenanceItemId, maintenanceItemName, ...row }) => ({
+  return rows.map(({ time, startsAt, cancelledAt, doneAt, vehicleId, vehicleName, maintenanceItemId, maintenanceItemName, calendar, ...row }) => ({
     ...row,
     time: toMinute(time),
     startsAt: startsAt.toISOString(),
@@ -93,6 +117,7 @@ async function appointmentsWhere(
     vehicle: vehicleId === null || vehicleName === null ? null : { id: vehicleId, name: vehicleName },
     maintenanceItem:
       maintenanceItemId === null || maintenanceItemName === null ? null : { id: maintenanceItemId, name: maintenanceItemName },
+    calendar: appointmentCalendar(calendar),
   }));
 }
 
@@ -171,16 +196,56 @@ async function checkedLinks(
 }
 
 /**
+ * Checks a calendar an Appointment is to be added to is on one of the user's Connected Accounts that `providers`
+ * can write to; none can be chosen without providers, i.e. while connected calendars are switched off.
+ */
+async function checkedCalendar(
+  db: Database,
+  providers: CalendarProviders | undefined,
+  userId: string,
+  calendar: CalendarChoice | null | undefined,
+): Promise<AppointmentFailure | undefined> {
+  if (!calendar) return undefined;
+  if (!providers || !(await isConnectedCalendar(db, providers, userId, calendar))) return { error: "calendar_not_found" };
+  return undefined;
+}
+
+/** What an Appointment's calendar event says: the same as its `.ics` file. */
+function eventBodyOf(appointment: Appointment): CalendarEventBody {
+  const start = new Date(appointment.startsAt);
+  return {
+    summary: appointment.title,
+    description: appointmentEventDescription({ linkedTo: appointmentLinkLabel(appointment), notes: appointment.notes }) || null,
+    location: appointment.location,
+    start,
+    end: appointmentEventEnd(start),
+    timeZone: appointment.timeZone,
+  };
+}
+
+/** Carries out the calendar writes recorded for one of the user's Appointments, then reads it with how they went. */
+async function syncAndGet(db: Database, providers: CalendarProviders | undefined, userId: string, id: string) {
+  const appointment = await getAppointment(db, userId, id);
+  if (!providers || !appointment) return appointment;
+  await syncCalendarEvents(db, providers, userId, id, eventBodyOf(appointment));
+  return getAppointment(db, userId, id);
+}
+
+/**
  * Adds an Appointment at a time in the user's time zone (UTC until they save one), linked as `input` says, and
- * schedules its Reminders: the user's default ones unless `input` names others.
+ * schedules its Reminders: the user's default ones unless `input` names others. Given a calendar, it's added to it
+ * as an event through `providers`.
  */
 export async function createAppointment(
   db: Database,
   userId: string,
-  { vehicleId, maintenanceItemId = null, reminderMinutes, ...input }: AppointmentCreate,
+  { vehicleId, maintenanceItemId = null, reminderMinutes, calendar, ...input }: AppointmentCreate,
+  providers?: CalendarProviders,
 ): Promise<Appointment | AppointmentFailure> {
   const links = await checkedLinks(db, userId, { vehicleId, maintenanceItemId });
   if (isFailure(links)) return links;
+  const calendarFailure = await checkedCalendar(db, providers, userId, calendar);
+  if (calendarFailure) return calendarFailure;
   const preferences = await getPreferences(db, userId);
   const timeZone = preferences.timeZone ?? "UTC";
   const id = await db.transaction(async (tx) => {
@@ -196,21 +261,24 @@ export async function createAppointment(
       })
       .returning({ id: schema.appointment.id });
     await scheduleAppointmentReminders(tx, userId, row!.id);
+    if (calendar) await recordCalendarWrites(tx, userId, row!.id, { calendar, cancelled: false });
     return row!.id;
   });
-  return (await getAppointment(db, userId, id))!;
+  return (await syncAndGet(db, providers, userId, id))!;
 }
 
 /**
  * Saves the changes in `update` to one of the user's Appointments; it keeps its time zone. `cancelled` cancels
  * or restores it, and `done` marks it done or not. Linking an item links its Vehicle too, and an item can't stay
- * linked to another Vehicle. Its Reminders are scheduled again for what it is now.
+ * linked to another Vehicle. Its Reminders are scheduled again for what it is now, and its calendar event is
+ * updated, or deleted while it's cancelled; `calendar` moves it to another calendar, or with null takes it off.
  */
 export async function updateAppointment(
   db: Database,
   userId: string,
   id: string,
-  { cancelled, done, vehicleId, maintenanceItemId, ...changes }: AppointmentUpdate,
+  { cancelled, done, vehicleId, maintenanceItemId, calendar, ...changes }: AppointmentUpdate,
+  providers?: CalendarProviders,
 ): Promise<Appointment | AppointmentFailure> {
   const [current] = await db
     .select({
@@ -236,6 +304,8 @@ export async function updateAppointment(
     if (isFailure(checked)) return checked;
     links = checked;
   }
+  const calendarFailure = await checkedCalendar(db, providers, userId, calendar);
+  if (calendarFailure) return calendarFailure;
   const date = changes.date ?? current.date;
   const time = changes.time ?? toMinute(current.time);
   const startsAt =
@@ -247,13 +317,19 @@ export async function updateAppointment(
     ...(cancelled === undefined ? {} : { cancelledAt: stampedAt(cancelled, current.cancelledAt) }),
     ...(done === undefined ? {} : { doneAt: stampedAt(done, current.doneAt) }),
   };
-  if (Object.keys(set).length > 0) {
+  // Marking it done leaves its event as it is.
+  const eventChanged = calendar !== undefined || Object.keys(set).some((key) => key !== "doneAt");
+  if (Object.keys(set).length > 0 || calendar !== undefined) {
     await db.transaction(async (tx) => {
-      await tx.update(schema.appointment).set(set).where(ownAppointment(userId, id));
+      if (Object.keys(set).length > 0) await tx.update(schema.appointment).set(set).where(ownAppointment(userId, id));
       await scheduleAppointmentReminders(tx, userId, id);
+      if (eventChanged) {
+        const isCancelled = cancelled ?? current.cancelledAt !== null;
+        await recordCalendarWrites(tx, userId, id, { calendar, cancelled: isCancelled });
+      }
     });
   }
-  return (await getAppointment(db, userId, id)) ?? { error: "not_found" };
+  return (await syncAndGet(db, providers, userId, id)) ?? { error: "not_found" };
 }
 
 /** When a state such as cancelled or done is set `on`: kept from `since` if it already was, so it's when it was first set. */
@@ -261,17 +337,33 @@ function stampedAt(on: boolean, since: Date | null) {
   return on ? (since ?? new Date()) : null;
 }
 
-/** Deletes one of the user's Appointments, and with it the Reminders it has yet to send. */
+/** Deletes one of the user's Appointments, and with it the Reminders it has yet to send and its calendar event. */
 export async function deleteAppointment(
   db: Database,
   userId: string,
   id: string,
+  providers?: CalendarProviders,
 ): Promise<{ deleted: true } | AppointmentFailure> {
-  const deleted = await db
-    .delete(schema.appointment)
-    .where(ownAppointment(userId, id))
-    .returning({ id: schema.appointment.id });
-  return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
+  const deleted = await db.transaction(async (tx) => {
+    const rows = await tx.delete(schema.appointment).where(ownAppointment(userId, id)).returning({ id: schema.appointment.id });
+    if (rows.length > 0) await recordCalendarWrites(tx, userId, id, { cancelled: true, deleted: true });
+    return rows.length > 0;
+  });
+  if (!deleted) return { error: "not_found" };
+  if (providers) await syncCalendarEvents(db, providers, userId, id, null);
+  return { deleted: true };
+}
+
+/** Tries again each of an Appointment's calendar writes that failed, or waited on a reconnect. */
+export async function retryAppointmentCalendar(
+  db: Database,
+  providers: CalendarProviders,
+  userId: string,
+  id: string,
+): Promise<Appointment | AppointmentFailure> {
+  if (!(await getAppointment(db, userId, id))) return { error: "not_found" };
+  await recordCalendarRetry(db, userId, id);
+  return (await syncAndGet(db, providers, userId, id)) ?? { error: "not_found" };
 }
 
 /** One of the user's Appointments as an `.ics` file made now, or undefined if they have no such Appointment. */

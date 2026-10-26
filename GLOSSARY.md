@@ -89,3 +89,7 @@ _Avoid_: Alert, notification (alone), alarm
 **Appointment**:
 A scheduled time for something the user has to attend, with a title, date, time, location and notes, optionally linked to a Vehicle or Maintenance Item. It can be cancelled, or marked done once attended; marking one for a Vehicle done offers to log a prefilled Service Record, never logging one itself. It can be added to one connected calendar or downloaded as an `.ics` file.
 _Avoid_: Event, booking, meeting
+
+**Calendar Event**:
+An Appointment's copy on the connected calendar it's added to, kept in step one way: editing the Appointment updates it, and cancelling or deleting it deletes it; changes made in the calendar aren't brought back. Each shows as added, failed (with retry) or needing a reconnect. Disconnecting the account leaves its events in place. An `.ics` download is not one: it's a one-off copy.
+_Avoid_: Entry, Appointment (for the calendar's copy)
