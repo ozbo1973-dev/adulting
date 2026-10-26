@@ -1,0 +1,24 @@
+# Adding a Reminder source
+
+A Reminder source is a record whose Reminders the 15-minute sweep sends: Appointments, Maintenance Items, Due Dates. Copy Due Dates: read its files below rather than surveying the other sources. Maintenance Items is the one to read only when sends depend on more than the record's own fields (mileage readings, completion cycles).
+
+| Layer | Due Dates' file | Wire it up in |
+| --- | --- | --- |
+| Sends and text, pure | `dueDateReminderSends`, `dueDateReminder` in `packages/shared/src/due-dates.ts` (+ `.test.ts`) | `packages/shared/src/index.ts` |
+| Delivery link | `dueDateId` column and index on `reminderDelivery` in `packages/database/src/schema/reminders.ts` | a migration (`pnpm db:generate`) |
+| Email preference | `dueDateReminderEmails` in `packages/database/src/schema/preferences.ts` and `preferenceSchemas` in `packages/validation/src/profile.ts` | a checkbox in `apps/web/src/components/profile/preferences-form.tsx` |
+| Scheduling | `scheduleDueDateReminders`, `remindedDueDates`, `dueDateReminderText` in `packages/api/src/due-date-reminders.ts` (+ `.test.ts`, through the Hono app) | each write of the record (`packages/api/src/due-dates.ts`), inside its transaction |
+| Timing preferences | | `updatePreferences` in `packages/api/src/preferences.ts`: reschedule `"all"` |
+| Sweep | | `sendBatch`, `emailReminders`, `pendingEmails`, `emailReminder` in `packages/api/src/reminders.ts`: one branch each |
+| Email link | | `ReminderEmailSource` and `reminderEmail` in `packages/api/src/reminder-email.ts` |
+| Seed | `packages/api/src/seed/due-dates.ts`, some within their Reminder window | `packages/api/src/seed/index.ts`, the comment in `seed/reminders.ts`, and the titles in `seed/seed.test.ts` |
+| Docs | | the Reminder sweep paragraph in `README.md` |
+
+## Gotchas
+
+- **One delivery key per intended send** (`due-date:<id>:<YYYY-MM-DD>`). The unique key is what stops a send twice however often the record is saved; a send already made (`sentAt` set) is never moved or deleted.
+- **Keep one send ahead.** Schedule up to the first send still in the future, and have `sendBatch` reschedule the claimed records, so sending one adds the next.
+- **A rescheduled send drops pending rows the record no longer makes**, except ones already due (sweeps were missed): those stay for the next sweep to catch up.
+- **The new preference column breaks `toEqual`** in `packages/api/src/profile.test.ts` and the Settings flow in `apps/web/e2e/settings.spec.ts`: add it to their expectations.
+- **Merge Danger:** the migration adds nullable columns to the populated `reminder_delivery` and `user_preferences` tables; say whether it backfills.
+- **CRLF from Write or Python on Windows** is converted on `git add` by `.gitattributes`; leave it.
