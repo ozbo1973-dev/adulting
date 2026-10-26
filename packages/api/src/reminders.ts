@@ -373,6 +373,17 @@ export async function listReminders(db: Database, userId: string): Promise<Remin
   return rows.map(toReminder);
 }
 
+/** The latest `limit` of the user's Reminders they haven't read, the latest sent first. */
+export async function listUnreadReminders(db: Database, userId: string, limit: number): Promise<Reminder[]> {
+  const rows = await db
+    .select(reminderColumns)
+    .from(schema.reminder)
+    .where(and(eq(schema.reminder.userId, userId), isNull(schema.reminder.readAt)))
+    .orderBy(desc(schema.reminder.seq))
+    .limit(limit);
+  return rows.map(toReminder);
+}
+
 /** How many of the user's Reminders they haven't read. */
 export async function unreadReminderCount(db: Database, userId: string): Promise<number> {
   const [row] = await db

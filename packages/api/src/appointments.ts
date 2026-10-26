@@ -1,7 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import { DEFAULT_APPOINTMENT_REMINDER_MINUTES, appointmentIcs, appointmentLinkLabel, instantIn } from "@adulting/shared";
 import type { AppointmentCreate, AppointmentFilter, AppointmentUpdate } from "@adulting/validation";
-import { and, asc, desc, eq, gte, lt, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, type SQL } from "drizzle-orm";
 import { isFailure } from "./failure";
 import { isId } from "./id-param";
 import { getPreferences } from "./preferences";
@@ -67,20 +67,23 @@ function ownAppointment(userId: string, id: string) {
   return and(eq(schema.appointment.id, id), eq(schema.appointment.userId, userId));
 }
 
-/** The user's Appointments matching `where`, in `order`, with what each is linked to. */
+/** The user's Appointments matching `where`, in `order` (the first `limit` of them, given one), with what each is linked to. */
 async function appointmentsWhere(
   db: Database,
   userId: string,
   where: SQL | undefined,
   order: SQL[] = [asc(schema.appointment.startsAt), asc(schema.appointment.seq)],
+  limit?: number,
 ): Promise<Appointment[]> {
-  const rows = await db
+  const query = db
     .select(appointmentColumns)
     .from(schema.appointment)
     .leftJoin(schema.vehicle, eq(schema.vehicle.id, schema.appointment.vehicleId))
     .leftJoin(schema.maintenanceItem, eq(schema.maintenanceItem.id, schema.appointment.maintenanceItemId))
     .where(and(eq(schema.appointment.userId, userId), where))
-    .orderBy(...order);
+    .orderBy(...order)
+    .$dynamic();
+  const rows = await (limit === undefined ? query : query.limit(limit));
   return rows.map(({ time, startsAt, cancelledAt, doneAt, vehicleId, vehicleName, maintenanceItemId, maintenanceItemName, ...row }) => ({
     ...row,
     time: toMinute(time),
@@ -107,6 +110,25 @@ export function listAppointments(db: Database, userId: string, { when }: Appoint
     case undefined:
       return appointmentsWhere(db, userId, undefined);
   }
+}
+
+/**
+ * The next `limit` of the user's Appointments still to attend: yet to start, neither cancelled nor done, and not for
+ * an archived Vehicle; soonest first.
+ */
+export function listNextAppointments(db: Database, userId: string, limit: number): Promise<Appointment[]> {
+  return appointmentsWhere(
+    db,
+    userId,
+    and(
+      gte(schema.appointment.startsAt, new Date()),
+      isNull(schema.appointment.cancelledAt),
+      isNull(schema.appointment.doneAt),
+      isNull(schema.vehicle.archivedAt),
+    ),
+    undefined,
+    limit,
+  );
 }
 
 /** One of the user's Appointments, or undefined if they have no such Appointment. */

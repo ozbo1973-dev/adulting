@@ -12,6 +12,7 @@ import { budgetMonthsRoutes } from "./routes/budget-months";
 import { categoriesRoutes } from "./routes/categories";
 import { collectionsRoutes } from "./routes/collections";
 import { connectedAccountsRoutes } from "./routes/connected-accounts";
+import { dashboardRoutes } from "./routes/dashboard";
 import { dueDatesRoutes } from "./routes/due-dates";
 import { healthRoutes } from "./routes/health";
 import { investmentsRoutes } from "./routes/investments";
@@ -47,6 +48,7 @@ export function createApp(deps: AppDeps) {
     .route("/reminder-sweep", reminderSweepRoutes(deps))
     .use(requireSession(deps.getAuth))
     .route("/me", meRoutes(deps))
+    .route("/dashboard", dashboardRoutes(deps))
     .route("/connected-accounts", connectedAccountsRoutes(deps))
     .route("/preferences", preferencesRoutes(deps))
     .route("/budget", budgetRoutes(deps))

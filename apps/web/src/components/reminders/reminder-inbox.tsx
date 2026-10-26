@@ -41,6 +41,19 @@ export function ReminderInbox({ reminders, timeZone }: { reminders: Reminder[]; 
   );
 }
 
+/** The latest of the user's unread Reminders, as the dashboard shows them, each marked read in place. */
+export function UnreadReminders({ reminders, timeZone }: { reminders: Reminder[]; timeZone: string | null }) {
+  const format = new Intl.DateTimeFormat("en-US", { ...sentFormat, timeZone: timeZone ?? "UTC" });
+
+  return (
+    <ul aria-label="Unread reminders" className="flex flex-col divide-y rounded-lg border bg-card text-card-foreground">
+      {reminders.map((reminder) => (
+        <ReminderRow key={reminder.id} reminder={reminder} sentAt={format.format(new Date(reminder.sentAt))} />
+      ))}
+    </ul>
+  );
+}
+
 function ReminderRow({ reminder, sentAt }: { reminder: Reminder; sentAt: string }) {
   const { run, error, pending } = useApiAction();
   const setRead = (read: boolean) =>
