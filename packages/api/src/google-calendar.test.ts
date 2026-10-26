@@ -6,80 +6,10 @@ import { createAuth } from "./auth";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
 import type { CalendarConnections } from "./google-calendar";
+import { connectCalendar, fakeGoogle, startCalendarConnect } from "./fake-google";
 import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
 
 const [calendarListScope, eventsScope] = CALENDAR_SCOPES;
-const signInScopes = ["openid", "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"];
-
-const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-
-type GoogleCalendar = { id: string; summary: string; accessRole: string; primary?: boolean };
-
-/**
- * Stands in for Google: its token endpoint grants whatever scopes the next consent is given, every
- * refresh rotates the refresh token (refusing a stale one), and its Calendar API lists `calendars`.
- */
-function fakeGoogle() {
-  let granted = signInScopes;
-  let refreshes = 0;
-  let calendars: GoogleCalendar[] = [];
-  let expiresIn = 3600;
-  const calendarListRequests: URL[] = [];
-  const currentRefreshToken = () => `google-refresh-token-${refreshes}`;
-
-  vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.href === "https://oauth2.googleapis.com/token") {
-      const body = new URLSearchParams(String(init?.body));
-      if (body.get("grant_type") === "refresh_token") {
-        if (body.get("refresh_token") !== currentRefreshToken()) return Response.json({ error: "invalid_grant" }, { status: 400 });
-        refreshes += 1;
-        return Response.json({
-          access_token: `google-access-token-${refreshes}`,
-          refresh_token: currentRefreshToken(),
-          expires_in: expiresIn,
-          scope: granted.join(" "),
-          token_type: "Bearer",
-        });
-      }
-      const identity = { sub: "google-123", email: "avery@gmail.com", email_verified: true, name: "Avery" };
-      return Response.json({
-        access_token: `google-access-token-${refreshes}`,
-        refresh_token: currentRefreshToken(),
-        id_token: `${base64url({ alg: "RS256" })}.${base64url(identity)}.signature`,
-        expires_in: expiresIn,
-        scope: granted.join(" "),
-        token_type: "Bearer",
-      });
-    }
-    if (url.origin + url.pathname === "https://www.googleapis.com/calendar/v3/users/me/calendarList") {
-      calendarListRequests.push(url);
-      const authorization = new Headers(init?.headers).get("authorization");
-      if (authorization !== `Bearer google-access-token-${refreshes}`) return new Response("unauthorized", { status: 401 });
-      const minAccessRole = url.searchParams.get("minAccessRole");
-      return Response.json({
-        items: calendars.filter((calendar) => !minAccessRole || calendar.accessRole === minAccessRole),
-      });
-    }
-    return new Response("not found", { status: 404 });
-  });
-
-  return {
-    /** What the user ticks on Google's next consent screen. */
-    willGrant(scopes: readonly string[]) {
-      granted = [...signInScopes, ...scopes];
-    },
-    hasCalendars(list: GoogleCalendar[]) {
-      calendars = list;
-    },
-    /** Tokens issued from now on expire at once, so each use refreshes first. */
-    expireTokensAtOnce() {
-      expiresIn = 1;
-    },
-    calendarListRequests,
-    refreshes: () => refreshes,
-  };
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -119,26 +49,6 @@ async function signUpWithPassword(app: App, outbox: Email[]) {
   await post(app, "/api/auth/sign-up/email", { name: "Avery", email: "avery@example.com", password });
   await app.request(linkIn(outbox.at(-1)));
   return cookiesFrom(await post(app, "/api/auth/sign-in/email", { email: "avery@example.com", password }));
-}
-
-/** Settings' "Connect Google Calendar": asks Google for the calendar scopes, as the web app does. */
-function startCalendarConnect(app: App, session: string, scopes: readonly string[] = CALENDAR_SCOPES) {
-  return post(
-    app,
-    "/api/auth/link-social",
-    { provider: "google", scopes, callbackURL: "/settings?calendar=connected", errorCallbackURL: "/settings" },
-    { cookie: session },
-  );
-}
-
-/** Runs the whole connect: start, consent at Google, and come back to the callback. */
-async function connectCalendar(app: App, session: string) {
-  const start = await startCalendarConnect(app, session);
-  const { url } = (await start.json()) as { url: string };
-  const state = new URL(url).searchParams.get("state");
-  return app.request(`/api/auth/callback/google?code=fake-code&state=${state}`, {
-    headers: { cookie: `${session}; ${cookiesFrom(start)}` },
-  });
 }
 
 async function connectedAccounts(app: App, session: string) {

@@ -3,6 +3,7 @@ import { CALENDAR_SCOPES, type CalendarScope, type DefaultCalendar } from "@adul
 import { APIError } from "better-auth/api";
 import { and, asc, eq } from "drizzle-orm";
 import type { Auth } from "./auth";
+import type { CalendarEventBody, CalendarEventTarget, CalendarProvider, CalendarWriteOutcome } from "./calendar-sync";
 import { emailFromIdToken } from "./id-token";
 
 /** Better Auth stores the scopes Google granted comma-joined, adding each new consent's to the old. */
@@ -158,4 +159,79 @@ export async function setDefaultCalendar(db: Database, auth: Auth, userId: strin
     .values({ userId, ...choice })
     .onConflictDoUpdate({ target: schema.defaultCalendar.userId, set: choice });
   return true;
+}
+
+const eventsUrl = (calendarId: string, eventId?: string) =>
+  `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events${eventId === undefined ? "" : `/${encodeURIComponent(eventId)}`}`;
+
+/** An Appointment's event as Google Calendar's API takes it; `status` brings back one that was deleted. */
+function googleEvent(eventId: string, body: CalendarEventBody) {
+  const time = (instant: Date) => ({ dateTime: instant.toISOString(), timeZone: body.timeZone });
+  return {
+    id: eventId,
+    status: "confirmed",
+    summary: body.summary,
+    description: body.description ?? undefined,
+    location: body.location ?? undefined,
+    start: time(body.start),
+    end: time(body.end),
+  };
+}
+
+/** What Google's answer to an events request means for the write: 401 is its tokens refused. */
+function outcomeOf(status: number | CalendarWriteOutcome): CalendarWriteOutcome {
+  if (typeof status !== "number") return status;
+  if (status >= 200 && status < 300) return "done";
+  return status === 401 ? "reconnect" : "failed";
+}
+
+/**
+ * Google Calendar as a calendar provider. An event's idempotency key is its client-supplied id, so a retry finds the
+ * event its first try added: inserting it again answers 409, which counts as added, and the event is then updated to
+ * match. Tokens Better Auth can't get (refused at refresh) ask for a reconnect.
+ */
+export function googleCalendarProvider(auth: Auth): CalendarProvider {
+  /** Sends an events request for `target`; its status, or why it couldn't be sent. */
+  async function send(target: CalendarEventTarget, method: string, url: string, body?: unknown) {
+    let accessToken: string;
+    try {
+      ({ accessToken } = await auth.api.getAccessToken({ body: { accountId: target.accountId, userId: target.userId } }));
+    } catch {
+      return "reconnect" as const;
+    }
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { authorization: `Bearer ${accessToken}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return res.status;
+    } catch {
+      return "failed" as const;
+    }
+  }
+
+  return {
+    canWrite: (account) => missingCalendarScopes(account.scope).length === 0,
+    async upsertEvent(target, body) {
+      const id = target.idempotencyKey;
+      const event = googleEvent(id, body);
+      const insert = () => send(target, "POST", eventsUrl(target.calendarId), event);
+      const update = () => send(target, "PUT", eventsUrl(target.calendarId, id), event);
+      const added = target.providerEventId !== null;
+      let status = added ? await update() : await insert();
+      // Gone from Google since: purged, so it can be inserted again.
+      if (added && status === 404) status = await insert();
+      // Added by an earlier try whose answer was lost, or deleted by Adulting before (Google keeps the id).
+      else if (!added && status === 409) status = await update();
+      const outcome = outcomeOf(status);
+      return outcome === "done" ? { outcome, providerEventId: id } : { outcome };
+    },
+    async deleteEvent(target) {
+      // By its id even when not known to be added: an insert whose answer was lost may have added it.
+      const status = await send(target, "DELETE", eventsUrl(target.calendarId, target.idempotencyKey));
+      // Already gone.
+      return status === 404 || status === 410 ? "done" : outcomeOf(status);
+    },
+  };
 }

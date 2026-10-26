@@ -1,12 +1,13 @@
 "use client";
 
-import type { Appointment } from "@adulting/api";
+import type { Appointment, AppointmentCalendar } from "@adulting/api";
 import {
   APPOINTMENT_LOCATION_MAX_LENGTH,
   APPOINTMENT_NOTES_MAX_LENGTH,
   APPOINTMENT_TITLE_MAX_LENGTH,
   appointmentCreateSchema,
   appointmentUpdateSchema,
+  type CalendarChoice,
 } from "@adulting/validation";
 import { appointmentLinkLabel, appointmentWhen, reminderOffsetLabel } from "@adulting/shared";
 import Link from "next/link";
@@ -24,28 +25,41 @@ import { getApiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import {
   appointmentFields,
+  calendarValue,
   linkOptions,
   linkValue,
   type AppointmentDraft,
+  type CalendarOptions,
   type LinkGroup,
 } from "./appointment-text";
 
-/** A list of Appointments, each changed in place; `userTimeZone` is the user's now. */
+/**
+ * A list of Appointments, each changed in place; `userTimeZone` is the user's now. `calendars` are those they can
+ * be added to, while connected calendars are switched on.
+ */
 export function AppointmentList({
   label,
   appointments,
   links,
   userTimeZone,
+  calendars,
 }: {
   label: string;
   appointments: Appointment[];
   links: LinkGroup[];
   userTimeZone: string | null;
+  calendars?: CalendarOptions;
 }) {
   return (
     <ul aria-label={label} className="flex flex-col divide-y rounded-lg border bg-card text-card-foreground">
       {appointments.map((appointment) => (
-        <AppointmentRow key={appointment.id} appointment={appointment} links={links} userTimeZone={userTimeZone} />
+        <AppointmentRow
+          key={appointment.id}
+          appointment={appointment}
+          links={links}
+          userTimeZone={userTimeZone}
+          calendars={calendars}
+        />
       ))}
     </ul>
   );
@@ -55,10 +69,12 @@ function AppointmentRow({
   appointment,
   links,
   userTimeZone,
+  calendars,
 }: {
   appointment: Appointment;
   links: LinkGroup[];
   userTimeZone: string | null;
+  calendars?: CalendarOptions;
 }) {
   const { run, error, setError, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
@@ -92,6 +108,8 @@ function AppointmentRow({
     if (marked) setPrompting(done && appointment.vehicle !== null);
   }
 
+  const retryCalendar = () => run(() => getApiClient().api.v1.appointments[":id"].calendar.retry.$post({ param }));
+
   return (
     // Reminder emails link here by its id.
     <li id={`appointment-${appointment.id}`} aria-label={appointment.title} className="flex scroll-mt-4 flex-col gap-2 p-4">
@@ -102,6 +120,7 @@ function AppointmentRow({
             appointment={appointment}
             links={links}
             reminderMinutes={appointment.reminderMinutes}
+            calendars={calendars}
           />
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending}>
@@ -125,10 +144,18 @@ function AppointmentRow({
             {forWhat && <span className="text-sm text-muted-foreground">For {forWhat}</span>}
             {appointment.notes && <span className="text-sm text-muted-foreground">{appointment.notes}</span>}
             <span className="text-sm text-muted-foreground">{remindersText(appointment.reminderMinutes)}</span>
+            {appointment.calendar && (
+              <CalendarStatus
+                calendar={appointment.calendar}
+                label={calendarLabel(calendars, appointment.calendar)}
+                pending={pending}
+                onRetry={() => void retryCalendar()}
+              />
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-1">
             <Button asChild variant="ghost" size="sm">
-              {/* A one-off copy: later edits don't reach a calendar it was added to. */}
+              {/* A one-off copy: later edits don't reach a calendar it's imported into. */}
               <a href={`/api/v1/appointments/${appointment.id}/ics`} download>
                 Download .ics
               </a>
@@ -161,7 +188,11 @@ function AppointmentRow({
               </>
             )}
             <DeleteButton
-              confirmation={`Delete ${appointment.title}? A calendar you added it to keeps its copy.`}
+              confirmation={
+                appointment.calendar
+                  ? `Delete ${appointment.title}? Its event is deleted from your calendar too.`
+                  : `Delete ${appointment.title}? A calendar you imported its .ics file into keeps its copy.`
+              }
               disabled={pending}
               onConfirm={() => run(() => getApiClient().api.v1.appointments[":id"].$delete({ param }))}
             />
@@ -190,6 +221,56 @@ function AppointmentRow({
   );
 }
 
+/** The name a calendar is offered by, or its id when it isn't offered (its account can't list it now). */
+function calendarLabel(calendars: CalendarOptions | undefined, calendar: CalendarChoice) {
+  const value = calendarValue(calendar);
+  return calendars?.options.find((option) => option.value === value)?.label ?? calendar.calendarId;
+}
+
+/** Whether an Appointment's event is on its calendar, with a retry when a write didn't go through. */
+function CalendarStatus({
+  calendar,
+  label,
+  pending,
+  onRetry,
+}: {
+  calendar: AppointmentCalendar;
+  label: string;
+  pending: boolean;
+  onRetry: () => void;
+}) {
+  const retry = (
+    <Button variant="link" size="sm" className="h-auto p-0" disabled={pending} onClick={onRetry}>
+      Retry
+    </Button>
+  );
+  switch (calendar.status) {
+    case "added":
+      return <span className="text-sm text-muted-foreground">Added to {label}</span>;
+    case "removed":
+      return <span className="text-sm text-muted-foreground">Removed from {label} while cancelled</span>;
+    // A write recorded but not yet carried out, e.g. made while Google Calendar was switched off.
+    case "pending":
+      return <Problem>Not yet updated on {label}. {retry}</Problem>;
+    case "failed":
+      return <Problem>Couldn&apos;t update {label}. {retry}</Problem>;
+    case "reconnect":
+      return (
+        <Problem>
+          Reconnect Google Calendar to update {label}.
+          <Link href="/settings" className="underline underline-offset-4">
+            Reconnect
+          </Link>
+          {retry}
+        </Problem>
+      );
+  }
+}
+
+function Problem({ children }: { children: React.ReactNode }) {
+  return <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-destructive">{children}</span>;
+}
+
 /** When an Appointment's Reminders are sent, e.g. "Reminders: 1 day before, 2 hours before". */
 function remindersText(reminderMinutes: number[]) {
   if (reminderMinutes.length === 0) return "No reminders";
@@ -205,11 +286,13 @@ export function NewAppointmentForm({
   today,
   defaultReminderMinutes,
   draft,
+  calendars,
 }: {
   links: LinkGroup[];
   today: string;
   defaultReminderMinutes: readonly number[];
   draft?: AppointmentDraft;
+  calendars?: CalendarOptions;
 }) {
   const { run, error, setError, pending } = useApiAction();
   const router = useRouter();
@@ -243,6 +326,7 @@ export function NewAppointmentForm({
         today={today}
         reminderMinutes={defaultReminderMinutes}
         draft={draft}
+        calendars={calendars}
       />
       <div>
         <Button type="submit" disabled={pending}>
@@ -254,7 +338,10 @@ export function NewAppointmentForm({
   );
 }
 
-/** The fields of an Appointment form, `reminderMinutes` ticked; `idPrefix` keeps ids unique. */
+/**
+ * The fields of an Appointment form, `reminderMinutes` ticked; `idPrefix` keeps ids unique. "Add to calendar" is
+ * offered when `calendars` has any, or the Appointment is on one: ticked for a new Appointment, or as it is.
+ */
 function AppointmentInputs({
   idPrefix,
   appointment,
@@ -262,6 +349,7 @@ function AppointmentInputs({
   today,
   reminderMinutes,
   draft,
+  calendars,
 }: {
   idPrefix: string;
   appointment?: Appointment;
@@ -269,6 +357,7 @@ function AppointmentInputs({
   today?: string;
   reminderMinutes: readonly number[];
   draft?: AppointmentDraft;
+  calendars?: CalendarOptions;
 }) {
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
     <div className="flex flex-col gap-1">
@@ -328,6 +417,51 @@ function AppointmentInputs({
       </div>
       <div className="sm:col-span-2">
         <ReminderChoices legend="Remind me" selected={reminderMinutes} />
+      </div>
+      {calendars && <CalendarInputs idPrefix={idPrefix} appointment={appointment} calendars={calendars} />}
+    </div>
+  );
+}
+
+/** "Add to calendar", and which one: at most one connected calendar per Appointment. */
+function CalendarInputs({
+  idPrefix,
+  appointment,
+  calendars,
+}: {
+  idPrefix: string;
+  appointment?: Appointment;
+  calendars: CalendarOptions;
+}) {
+  const currentCalendar = appointment?.calendar ?? null;
+  const current = currentCalendar ? calendarValue(currentCalendar) : undefined;
+  const offered = calendars.options.map((option) => option.value);
+  if (offered.length === 0 && current === undefined) return null;
+  return (
+    <div className="flex flex-wrap items-end gap-3 sm:col-span-2">
+      <div className="flex items-center gap-2 pb-2">
+        <input
+          type="checkbox"
+          id={`${idPrefix}-add-to-calendar`}
+          name="addToCalendar"
+          defaultChecked={appointment ? appointment.calendar !== null : true}
+          className="size-4"
+        />
+        <Label htmlFor={`${idPrefix}-add-to-calendar`}>Add to calendar</Label>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${idPrefix}-calendar`}>Calendar</Label>
+        <NativeSelect id={`${idPrefix}-calendar`} name="calendar" defaultValue={current ?? calendars.defaultValue}>
+          {/* Its calendar, kept when its account can't list it now. */}
+          {currentCalendar && current !== undefined && !offered.includes(current) && (
+            <option value={current}>{calendarLabel(calendars, currentCalendar)}</option>
+          )}
+          {calendars.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </NativeSelect>
       </div>
     </div>
   );

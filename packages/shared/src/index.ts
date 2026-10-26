@@ -8,7 +8,15 @@ export {
   type AccountKind,
   type AccountType,
 } from "./account-types";
-export { appointmentIcs, appointmentLinkLabel, appointmentWhen, instantIn, type IcsAppointment } from "./appointment-ics";
+export {
+  appointmentEventDescription,
+  appointmentEventEnd,
+  appointmentIcs,
+  appointmentLinkLabel,
+  appointmentWhen,
+  instantIn,
+  type IcsAppointment,
+} from "./appointment-ics";
 export {
   APPOINTMENT_REMINDER_CHOICES,
   APPOINTMENT_REMINDER_MAX_MINUTES,

@@ -10,10 +10,15 @@ export const CALENDAR_SCOPES = [
 
 export type CalendarScope = (typeof CALENDAR_SCOPES)[number];
 
-/** The calendar new Appointments go to: a Connected Account and one of the calendars it owns. */
-export const defaultCalendarSchema = z.strictObject({
+/** A connected calendar: a Connected Account and one of the calendars it owns. */
+export const calendarChoiceSchema = z.strictObject({
   accountId: z.string().min(1, "Choose a calendar"),
   calendarId: z.string().min(1, "Choose a calendar"),
 });
 
-export type DefaultCalendar = z.infer<typeof defaultCalendarSchema>;
+export type CalendarChoice = z.infer<typeof calendarChoiceSchema>;
+
+/** The calendar new Appointments go to. */
+export const defaultCalendarSchema = calendarChoiceSchema;
+
+export type DefaultCalendar = CalendarChoice;

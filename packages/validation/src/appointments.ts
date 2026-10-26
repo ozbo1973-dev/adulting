@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { calendarChoiceSchema } from "./calendars";
 import { reminderMinutesSchema } from "./reminders";
 import { detailSchema } from "./vehicles";
 
@@ -26,6 +27,11 @@ const appointmentFieldSchemas = {
   maintenanceItemId: z.uuid("Choose one of your maintenance items").nullable().optional(),
   /** When its Reminders are sent, in minutes before it starts. A new one takes the user's defaults unless it's sent. */
   reminderMinutes: reminderMinutesSchema.optional(),
+  /**
+   * The connected calendar it's added to, as an event kept in step with it, or null for none; at most one. A new one
+   * is added to none unless it's sent, and an update leaves it where it is unless it's sent.
+   */
+  calendar: calendarChoiceSchema.nullable().optional(),
 };
 
 export const appointmentCreateSchema = z.strictObject(appointmentFieldSchemas);

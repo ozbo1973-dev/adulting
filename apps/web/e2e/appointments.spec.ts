@@ -101,3 +101,21 @@ test("downloads an appointment as an .ics file timed in UTC", async ({ page }) =
   // 15:00 in Denver is 21:00 or 22:00 UTC, by the time of year the seed puts it at.
   expect(ics).toMatch(/\r\nDTSTART:\d{8}T2[12]0000Z\r\n/);
 });
+
+// Google Calendar is switched off unless GOOGLE_CALENDAR_ENABLED is set, as in CI, and the demo user has no calendar
+// connected, since Google's consent screen can't be driven from a test: the form offers no "Add to calendar", and
+// no Appointment shows a calendar status to retry. The API tests cover syncing against a fake Google; this checks
+// the page and that Next routes the retry to the API.
+test("offers no calendar without a connected one, and routes a calendar retry", async ({ page, baseURL }) => {
+  await openAppointments(page);
+  const form = page.getByRole("form", { name: "Add an appointment" });
+  await expect(form.getByLabel("Title")).toBeVisible();
+  await expect(form.getByLabel("Add to calendar")).toHaveCount(0);
+
+  const row = page.getByRole("list", { name: "Upcoming appointments" }).getByRole("listitem", { name: "Dentist cleaning" });
+  const id = (await row.getAttribute("id"))?.replace(/^appointment-/, "");
+  const res = await page.request.post(`/api/v1/appointments/${id}/calendar/retry`, { headers: { origin: baseURL ?? "" } });
+
+  // 404 while switched off; switched on, an Appointment on no calendar has nothing to retry.
+  expect([200, 404]).toContain(res.status());
+});

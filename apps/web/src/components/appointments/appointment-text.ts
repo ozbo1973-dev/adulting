@@ -1,4 +1,5 @@
-import type { MaintenanceItem, Vehicle } from "@adulting/api";
+import type { CalendarConnections, MaintenanceItem, Vehicle } from "@adulting/api";
+import type { CalendarChoice } from "@adulting/validation";
 import { appointmentLinkLabel } from "@adulting/shared";
 import { reminderMinutesFrom } from "../reminders/reminder-text";
 
@@ -73,7 +74,52 @@ export function scheduledAppointment(
   };
 }
 
-/** An Appointment form's fields, as the API takes them: blank details are none, and unticked Reminders aren't sent. */
+/** The calendar choice naming a calendar on a Connected Account; its ids can hold any character. */
+export function calendarValue(choice: CalendarChoice) {
+  return JSON.stringify([choice.accountId, choice.calendarId]);
+}
+
+/** The calendar a calendar choice names; see calendarValue. */
+export function calendarFromValue(value: string): CalendarChoice {
+  const [accountId, calendarId] = JSON.parse(value) as [string, string];
+  return { accountId, calendarId };
+}
+
+/** The calendars an Appointment can be added to, and the one a new Appointment starts on. */
+export type CalendarOptions = { options: { value: string; label: string }[]; defaultValue: string };
+
+/**
+ * Each calendar the user's connected accounts own, as listed (an account Google won't answer for offers none),
+ * named with its account's email when there are several. A new Appointment starts on the default calendar, or the
+ * first offered without one; "" when none is.
+ */
+export function calendarOptions({ accounts, defaultCalendar }: CalendarConnections): CalendarOptions {
+  const listed = accounts.filter((account) => account.calendars !== null);
+  const options = listed.flatMap((account) =>
+    (account.calendars ?? []).map((calendar) => ({
+      value: calendarValue({ accountId: account.accountId, calendarId: calendar.id }),
+      label: listed.length > 1 ? `${calendar.name} (${account.email ?? "Google account"})` : calendar.name,
+    })),
+  );
+  const preferred = defaultCalendar && calendarValue(defaultCalendar);
+  const defaultValue = options.find((option) => option.value === preferred)?.value ?? options[0]?.value ?? "";
+  return { options, defaultValue };
+}
+
+/**
+ * An Appointment form's calendar, as the API takes it: the chosen one while "Add to calendar" is ticked, else null.
+ * Nothing when the form offers no calendars, so an Appointment stays where it is.
+ */
+function calendarField(data: FormData): { calendar?: CalendarChoice | null } {
+  const value = data.get("calendar");
+  if (typeof value !== "string" || value === "") return {};
+  return { calendar: data.get("addToCalendar") === "on" ? calendarFromValue(value) : null };
+}
+
+/**
+ * An Appointment form's fields, as the API takes them: blank details are none, unticked Reminders aren't sent, and
+ * an unticked "Add to calendar" takes it off its calendar.
+ */
 export function appointmentFields(form: HTMLFormElement) {
   const data = new FormData(form);
   const text = (name: string) => String(data.get(name) ?? "").trim();
@@ -85,5 +131,6 @@ export function appointmentFields(form: HTMLFormElement) {
     notes: text("notes"),
     ...linkFromValue(text("for")),
     reminderMinutes: reminderMinutesFrom(data),
+    ...calendarField(data),
   };
 }

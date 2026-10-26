@@ -9,10 +9,13 @@ import {
   deleteAppointment,
   getAppointment,
   listAppointments,
+  retryAppointmentCalendar,
   updateAppointment,
   type AppointmentFailure,
 } from "../appointments";
+import type { CalendarProviders } from "../calendar-sync";
 import { isFailure } from "../failure";
+import { googleCalendarProvider } from "../google-calendar";
 import { idParam } from "../id-param";
 import { jsonBody } from "../json-body";
 import type { SessionEnv } from "../middleware/require-session";
@@ -35,11 +38,19 @@ function appointmentFailureResponse(c: Context, failure: AppointmentFailure) {
       return c.json({ error: failure.error, message: "Choose one of your vehicles or maintenance items." }, 400);
     case "item_not_on_vehicle":
       return c.json({ error: failure.error, message: "Choose a maintenance item of that vehicle." }, 400);
+    case "calendar_not_found":
+      return c.json({ error: failure.error, message: "Choose one of your connected calendars." }, 400);
   }
 }
 
-/** The signed-in user's Appointments; another user's answer 404, as if they didn't exist. */
-export function appointmentsRoutes({ getDb }: AppDeps) {
+/**
+ * The signed-in user's Appointments; another user's answer 404, as if they didn't exist. While connected calendars
+ * are switched on, each is kept in step with its event on the calendar it's added to.
+ */
+export function appointmentsRoutes({ getDb, getAuth, isGoogleCalendarEnabled }: AppDeps) {
+  const calendarProviders = (): CalendarProviders | undefined =>
+    isGoogleCalendarEnabled?.() ? { google: googleCalendarProvider(getAuth()) } : undefined;
+
   return new Hono<SessionEnv>()
     .get("/", filterQuery(), async (c) => {
       return c.json(await listAppointments(getDb(), c.get("user").id, c.req.valid("query")), 200);
@@ -58,17 +69,30 @@ export function appointmentsRoutes({ getDb }: AppDeps) {
       });
     })
     .post("/", jsonBody(appointmentCreateSchema), async (c) => {
-      const result = await createAppointment(getDb(), c.get("user").id, c.req.valid("json"));
+      const result = await createAppointment(getDb(), c.get("user").id, c.req.valid("json"), calendarProviders());
       if (isFailure(result)) return appointmentFailureResponse(c, result);
       return c.json(result, 201);
     })
     .patch("/:id", idParam(), jsonBody(appointmentUpdateSchema), async (c) => {
-      const result = await updateAppointment(getDb(), c.get("user").id, c.req.valid("param").id, c.req.valid("json"));
+      const result = await updateAppointment(
+        getDb(),
+        c.get("user").id,
+        c.req.valid("param").id,
+        c.req.valid("json"),
+        calendarProviders(),
+      );
+      if (isFailure(result)) return appointmentFailureResponse(c, result);
+      return c.json(result, 200);
+    })
+    .post("/:id/calendar/retry", idParam(), async (c) => {
+      const providers = calendarProviders();
+      if (!providers) return c.json({ error: "not_found" } as const, 404);
+      const result = await retryAppointmentCalendar(getDb(), providers, c.get("user").id, c.req.valid("param").id);
       if (isFailure(result)) return appointmentFailureResponse(c, result);
       return c.json(result, 200);
     })
     .delete("/:id", idParam(), async (c) => {
-      const result = await deleteAppointment(getDb(), c.get("user").id, c.req.valid("param").id);
+      const result = await deleteAppointment(getDb(), c.get("user").id, c.req.valid("param").id, calendarProviders());
       if (isFailure(result)) return appointmentFailureResponse(c, result);
       return c.body(null, 204);
     });

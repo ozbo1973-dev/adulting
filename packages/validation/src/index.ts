@@ -117,4 +117,11 @@ export {
   type DueDateCreate,
   type DueDateUpdate,
 } from "./due-dates";
-export { CALENDAR_SCOPES, defaultCalendarSchema, type CalendarScope, type DefaultCalendar } from "./calendars";
+export {
+  CALENDAR_SCOPES,
+  calendarChoiceSchema,
+  defaultCalendarSchema,
+  type CalendarChoice,
+  type CalendarScope,
+  type DefaultCalendar,
+} from "./calendars";
