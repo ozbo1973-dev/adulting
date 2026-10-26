@@ -2,7 +2,9 @@ import { schema, type Database } from "@adulting/database";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@adulting/validation";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createAuthMiddleware } from "better-auth/api";
 import type { SendEmail } from "./email";
+import { checkCalendarLinkRequest } from "./google-calendar";
 import { encryptIdToken } from "./id-token";
 
 export type AuthConfig = {
@@ -17,6 +19,8 @@ export type AuthConfig = {
   runInBackground?: (promise: Promise<unknown>) => void;
   /** Sign in with Google / Microsoft; a provider is offered only when its OAuth client is configured. */
   socialProviders?: Partial<Record<SocialProvider, OAuthClient>>;
+  /** Whether Google Calendar is switched on; off, `link-social` refuses its scopes. */
+  googleCalendarEnabled?: boolean;
 };
 
 export type SocialProvider = "google" | "microsoft";
@@ -34,6 +38,7 @@ export function createAuth({
   sendEmail,
   runInBackground,
   socialProviders = {},
+  googleCalendarEnabled = false,
 }: AuthConfig) {
   return betterAuth({
     baseURL,
@@ -100,6 +105,14 @@ export function createAuth({
       // is refused outright: no user is created, linked or emailed on the strength of an unproven address.
       validateUserInfo: ({ user, source }) =>
         source.method === "oauth" && !user.emailVerified ? { error: "unverified_provider_email" } : undefined,
+    },
+    hooks: {
+      // Calendar scopes are asked for only at "Connect Google Calendar", never at sign-in.
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/link-social") return;
+        const body = checkCalendarLinkRequest(ctx.body, googleCalendarEnabled);
+        return body && { context: { body } };
+      }),
     },
     rateLimit: { enabled: true, storage: "database" },
     advanced: {

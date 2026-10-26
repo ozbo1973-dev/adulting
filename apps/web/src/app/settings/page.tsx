@@ -1,22 +1,26 @@
-import { getPreferences, listSignInMethods } from "@adulting/api";
+import { getPreferences, listCalendarConnections, listSignInMethods } from "@adulting/api";
 import Link from "next/link";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { PreferencesForm } from "@/components/profile/preferences-form";
 import { ProfileForm } from "@/components/profile/profile-form";
+import { CalendarSettings } from "@/components/settings/calendar-settings";
 import { SignInMethods } from "@/components/settings/sign-in-methods";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { connectErrorMessage } from "@/lib/social-providers";
-import { getSocialProviders } from "@/server/auth";
+import { getAuth, getSocialProviders } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { getServerEnv } from "@/server/env";
 import { requireSession } from "@/server/session";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const { user } = await requireSession();
-  const { error } = await searchParams;
-  const [methods, preferences] = await Promise.all([
-    listSignInMethods(getDb(), getServerEnv().BETTER_AUTH_SECRET, user.id),
+  const { error, calendar } = await searchParams;
+  const { BETTER_AUTH_SECRET, googleCalendarEnabled } = getServerEnv();
+  const [methods, preferences, calendars] = await Promise.all([
+    listSignInMethods(getDb(), BETTER_AUTH_SECRET, user.id, { googleCalendarEnabled }),
     getPreferences(getDb(), user.id),
+    // Asks Google for each connected account's calendars, so only while Google Calendar is switched on.
+    googleCalendarEnabled ? listCalendarConnections(getDb(), getAuth(), user.id) : undefined,
   ]);
 
   return (
@@ -39,6 +43,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <h2 className="text-lg font-semibold">Preferences</h2>
         {/* Keyed on the saved values so the form resets to them after a save, or once the default time zone lands. */}
         <PreferencesForm key={JSON.stringify(preferences)} preferences={preferences} />
+      </section>
+      <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
+        <h2 className="text-lg font-semibold">Calendars</h2>
+        {calendars ? (
+          <CalendarSettings connections={calendars} justConnected={calendar === "connected"} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Google Calendar is coming soon: you&apos;ll be able to add Appointments to a calendar you own. Until then,
+            each Appointment can be downloaded as an .ics file.
+          </p>
+        )}
       </section>
       <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
         <h2 className="text-lg font-semibold">Sign-in</h2>

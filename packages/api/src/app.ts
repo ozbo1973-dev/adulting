@@ -9,6 +9,7 @@ import { balanceSnapshotsRoutes } from "./routes/balance-snapshots";
 import { baselineRoutes } from "./routes/baseline";
 import { budgetRoutes } from "./routes/budget";
 import { budgetMonthsRoutes } from "./routes/budget-months";
+import { calendarsRoutes } from "./routes/calendars";
 import { categoriesRoutes } from "./routes/categories";
 import { collectionsRoutes } from "./routes/collections";
 import { connectedAccountsRoutes } from "./routes/connected-accounts";
@@ -37,6 +38,8 @@ export type AppDeps = {
   getQStashSigningKeys?: () => QStashSigningKeys | undefined;
   /** What the reminder sweep emails Reminders with; without it, as without the signing keys, it can't be triggered. */
   getReminderMailer?: () => ReminderMailer;
+  /** Whether Google Calendar is switched on; off, its endpoints answer 404 and no account is labelled for calendars. */
+  isGoogleCalendarEnabled?: () => boolean;
 };
 
 export function createApp(deps: AppDeps) {
@@ -51,6 +54,7 @@ export function createApp(deps: AppDeps) {
     .route("/dashboard", dashboardRoutes(deps))
     .route("/connected-accounts", connectedAccountsRoutes(deps))
     .route("/preferences", preferencesRoutes(deps))
+    .route("/calendars", calendarsRoutes(deps))
     .route("/budget", budgetRoutes(deps))
     .route("/collections", collectionsRoutes(deps))
     .route("/accounts", accountsRoutes(deps))

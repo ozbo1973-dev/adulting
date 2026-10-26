@@ -18,6 +18,7 @@ export function getAuth(): Auth {
     sendEmail: emailSender(),
     runInBackground: waitUntil,
     socialProviders: env.socialProviders,
+    googleCalendarEnabled: env.googleCalendarEnabled,
   });
   return auth;
 }

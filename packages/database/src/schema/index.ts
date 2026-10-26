@@ -5,6 +5,7 @@
 // to reset the demo user (packages/api/src/seed).
 export * from "./auth";
 export * from "./appointments";
+export * from "./calendars";
 export * from "./finance";
 export * from "./preferences";
 export * from "./reminders";

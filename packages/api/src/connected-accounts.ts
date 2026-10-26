@@ -1,10 +1,11 @@
 import { schema, type Database } from "@adulting/database";
 import { asc, eq } from "drizzle-orm";
 import type { SocialProvider } from "./auth";
+import { usedForCalendars } from "./google-calendar";
 import { emailFromIdToken } from "./id-token";
 
-/** What a Connected Account is used for. Calendar connections will add "calendar". */
-export type ConnectedAccountUse = "sign-in";
+/** What a Connected Account is used for. Every one signs in; one connected for calendars also holds them. */
+export type ConnectedAccountUse = "sign-in" | "calendar";
 
 export type ConnectedAccount = {
   /** The Better Auth account id, as `unlink-account` takes it. */
@@ -23,8 +24,16 @@ export type SignInMethods = {
   connectedAccounts: ConnectedAccount[];
 };
 
-/** A user's ways of signing in: their password, if any, and their Connected Accounts. */
-export async function listSignInMethods(db: Database, secret: string, userId: string): Promise<SignInMethods> {
+/**
+ * A user's ways of signing in: their password, if any, and their Connected Accounts. A Google account
+ * granted every calendar scope is labelled for calendars too, while Google Calendar is switched on.
+ */
+export async function listSignInMethods(
+  db: Database,
+  secret: string,
+  userId: string,
+  { googleCalendarEnabled }: { googleCalendarEnabled: boolean },
+): Promise<SignInMethods> {
   const accounts = await db
     .select()
     .from(schema.authAccount)
@@ -43,7 +52,7 @@ export async function listSignInMethods(db: Database, secret: string, userId: st
           id: account.id,
           provider: account.providerId as SocialProvider,
           email: await emailFromIdToken(account.idToken, secret),
-          uses: ["sign-in" as const],
+          uses: ["sign-in" as const, ...(usedForCalendars(account, googleCalendarEnabled) ? ["calendar" as const] : [])],
           connectedAt: account.createdAt,
           removable,
         })),

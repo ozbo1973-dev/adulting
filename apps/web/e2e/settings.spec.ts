@@ -34,3 +34,32 @@ test("saves the due-soon window, the reminder settings and whether reminders are
   await expect(page.getByLabel("Email maintenance reminders too")).not.toBeChecked();
   await expect(page.getByLabel("Email due date reminders too")).not.toBeChecked();
 });
+
+// Google Calendar is switched off unless GOOGLE_CALENDAR_ENABLED is set, as in CI: Settings says it's coming
+// soon. Switched on (a local `pnpm dev` may be), Connect sends the user to Google for the calendar scopes;
+// the request is stopped there, since Google's consent screen can't be driven from a test.
+test("shows Google Calendar as coming soon, or connects it when switched on", async ({ page }) => {
+  await page.goto("/settings");
+  const calendars = page.locator("section").filter({ has: page.getByRole("heading", { name: "Calendars" }) });
+  await expect(calendars).toBeVisible({ timeout: 20_000 });
+
+  const connect = calendars.getByRole("button", { name: /^Connect (another )?Google Calendar$/ });
+  if (!(await connect.isVisible())) {
+    await expect(calendars.getByText("Google Calendar is coming soon")).toBeVisible();
+    return;
+  }
+
+  let googleUrl: URL | undefined;
+  await page.route("https://accounts.google.com/**", async (route) => {
+    googleUrl = new URL(route.request().url());
+    await route.fulfill({ body: "Google consent screen" });
+  });
+  await expect(async () => {
+    await connect.click();
+    await page.waitForURL(/accounts\.google\.com/, { timeout: 2_000 });
+  }).toPass();
+
+  expect(googleUrl?.searchParams.get("scope")).toContain("https://www.googleapis.com/auth/calendar.events.owned");
+  expect(googleUrl?.searchParams.get("access_type")).toBe("offline");
+  expect(googleUrl?.searchParams.get("prompt")).toBe("consent");
+});
