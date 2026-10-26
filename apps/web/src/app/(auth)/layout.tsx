@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function AuthLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -8,6 +9,11 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
         <ThemeToggle />
       </header>
       <section className="rounded-lg border bg-card p-6 text-card-foreground">{children}</section>
+      <footer className="text-center text-sm text-muted-foreground">
+        <Link href="/privacy" className="underline-offset-4 hover:underline">
+          Privacy policy
+        </Link>
+      </footer>
     </main>
   );
 }

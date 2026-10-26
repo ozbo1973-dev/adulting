@@ -20,9 +20,12 @@ export default defineConfig({
     { name: "sign-in", testMatch: /sign-in\.setup\.ts/, use: { ...devices["Desktop Chrome"] } },
     {
       name: "chromium",
+      testIgnore: /new-user\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], storageState: DEMO_SESSION },
       dependencies: ["sign-in"],
     },
+    // Last: its reminder sweeps send every user's Reminders due, the demo user's too, whose counts the others assert.
+    { name: "new-user", testMatch: /new-user\.spec\.ts/, use: { ...devices["Desktop Chrome"] }, dependencies: ["chromium"] },
   ],
   webServer: {
     command: process.env.CI ? "pnpm build && pnpm start" : "pnpm dev",

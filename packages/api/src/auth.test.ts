@@ -38,6 +38,23 @@ describe("/api/v1 session protection", () => {
     expect(res.status).toBe(401);
   });
 
+  it("rejects every private route without a session, whatever its method", async () => {
+    const { app } = await setup();
+    // Only these answer before the session check: health for uptime checks, the sweep for QStash's signature.
+    const isPublic = (path: string) => path === "/api/v1/health" || path === "/api/v1/reminder-sweep";
+    const routes = app.routes.filter(
+      ({ method, path }) => method !== "ALL" && path.startsWith("/api/v1/") && !isPublic(path),
+    );
+
+    // A floor, so a change to how routes are listed can't pass this by finding none.
+    expect(routes.length).toBeGreaterThan(50);
+    for (const { method, path } of routes) {
+      const url = path.replace(/:\w+/g, "00000000-0000-4000-8000-000000000000");
+      const res = await app.request(url, { method, headers: { "content-type": "application/json", origin }, body: method === "GET" ? undefined : "{}" });
+      expect(res.status, `${method} ${path}`).toBe(401);
+    }
+  });
+
   it("serves requests from a verified, signed-in user", async () => {
     const { app, outbox } = await setup();
     await signUpAndVerify(app, outbox);
