@@ -3,7 +3,7 @@
 import type { MileageReading, VehicleWithReadings } from "@adulting/api";
 import { formatCalendarDate, staleMileageDays } from "@adulting/shared";
 import { mileageReadingCreateSchema, mileageReadingUpdateSchema } from "@adulting/validation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
 import { useApiAction } from "@/components/finance/use-api-action";
@@ -77,20 +77,36 @@ export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReading
   );
 }
 
-/** "Mileage last updated N days ago", with a field to record today's mileage there and then. */
-function StaleMileagePrompt({ vehicleId, days, today }: { vehicleId: string; days: number; today: string }) {
+/**
+ * "Mileage last updated N days ago", with a field to record today's mileage there and then; named for the Vehicle
+ * where it's one of several, as on the dashboard.
+ */
+export function StaleMileagePrompt({
+  vehicleId,
+  vehicleName,
+  days,
+  today,
+}: {
+  vehicleId: string;
+  vehicleName?: string;
+  days: number;
+  today: string;
+}) {
   const { onSubmit, error, pending } = useRecordReading(vehicleId);
+  const id = useId();
 
   return (
-    <section aria-labelledby="stale-mileage" className="flex flex-col gap-2 rounded-md border border-dashed p-4 text-sm">
-      <h2 id="stale-mileage" className="font-semibold">
-        Mileage last updated {days} days ago
+    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-2 rounded-md border border-dashed p-4 text-sm">
+      <h2 id={`${id}-heading`} className="font-semibold">
+        {vehicleName === undefined
+          ? `Mileage last updated ${days} days ago`
+          : `${vehicleName}: mileage last updated ${days} days ago`}
       </h2>
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
         <input type="hidden" name="date" value={today} />
         <div className="flex flex-1 flex-col gap-1">
-          <Label htmlFor="quick-mileage">Today&rsquo;s mileage</Label>
-          <Input id="quick-mileage" name="mileage" inputMode="numeric" placeholder="e.g. 43,760" />
+          <Label htmlFor={`${id}-mileage`}>Today&rsquo;s mileage</Label>
+          <Input id={`${id}-mileage`} name="mileage" inputMode="numeric" placeholder="e.g. 43,760" />
         </div>
         <Button type="submit" size="sm" disabled={pending}>
           Update mileage

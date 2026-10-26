@@ -25,6 +25,14 @@ export {
   type ConnectedAccountUse,
   type SignInMethods,
 } from "./connected-accounts";
+export {
+  DASHBOARD_LIST_MAX,
+  getDashboard,
+  type Dashboard,
+  type DashboardItem,
+  type DashboardVehicle,
+  type StaleMileage,
+} from "./dashboard";
 export { listDueDates, listUpcomingDueDates, type DueDate, type UpcomingDueDate } from "./due-dates";
 export { createEmailSender, type Email, type SendEmail, type SendEmailOptions } from "./email";
 export { getInvestments } from "./investments";
