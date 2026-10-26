@@ -95,6 +95,30 @@ describe("serverEnvSchema", () => {
     });
   });
 
+  describe("Google Calendar", () => {
+    const google = { GOOGLE_CLIENT_ID: "google-id", GOOGLE_CLIENT_SECRET: "google-secret" };
+
+    it("is off unless switched on", () => {
+      expect(serverEnvSchema.parse({ ...valid, ...google }).googleCalendarEnabled).toBe(false);
+      expect(serverEnvSchema.parse({ ...valid, ...google, GOOGLE_CALENDAR_ENABLED: "" }).googleCalendarEnabled).toBe(false);
+      expect(serverEnvSchema.parse({ ...valid, ...google, GOOGLE_CALENDAR_ENABLED: "false" }).googleCalendarEnabled).toBe(false);
+    });
+
+    it("is on when switched on with Google's OAuth client set", () => {
+      const env = serverEnvSchema.parse({ ...valid, ...google, GOOGLE_CALENDAR_ENABLED: "true" });
+
+      expect(env.googleCalendarEnabled).toBe(true);
+    });
+
+    it("rejects being switched on without Google's OAuth client", () => {
+      expect(serverEnvSchema.safeParse({ ...valid, GOOGLE_CALENDAR_ENABLED: "true" }).success).toBe(false);
+    });
+
+    it("rejects a value other than true or false", () => {
+      expect(serverEnvSchema.safeParse({ ...valid, ...google, GOOGLE_CALENDAR_ENABLED: "yes" }).success).toBe(false);
+    });
+  });
+
   describe("BETTER_AUTH_URL on Vercel", () => {
     const preview = {
       ...valid,

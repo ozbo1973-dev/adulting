@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { lastSignInMethodMessage, providerNames, removeErrorMessage } from "@/lib/social-providers";
 
-const useLabels: Record<ConnectedAccountUse, string> = { "sign-in": "Sign-in" };
+const useLabels: Record<ConnectedAccountUse, string> = { "sign-in": "Sign-in", calendar: "Calendar" };
 
 export function SignInMethods({
   methods,
