@@ -1,15 +1,15 @@
 import { createTestDb } from "@adulting/database/testing";
-import { CALENDAR_SCOPES } from "@adulting/validation";
+import { GOOGLE_CALENDAR_SCOPES } from "@adulting/validation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
-import type { CalendarConnections } from "./google-calendar";
+import type { CalendarConnections } from "./calendar-connections";
 import { connectCalendar, fakeGoogle, startCalendarConnect } from "./fake-google";
 import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
 
-const [calendarListScope, eventsScope] = CALENDAR_SCOPES;
+const [calendarListScope, eventsScope] = GOOGLE_CALENDAR_SCOPES;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -114,7 +114,7 @@ describe("connecting Google Calendar", () => {
     const url = new URL(((await res.json()) as { url: string }).url);
 
     expect(url.origin).toBe("https://accounts.google.com");
-    expect(url.searchParams.get("scope")?.split(" ")).toEqual(expect.arrayContaining([...CALENDAR_SCOPES]));
+    expect(url.searchParams.get("scope")?.split(" ")).toEqual(expect.arrayContaining([...GOOGLE_CALENDAR_SCOPES]));
     expect(url.searchParams.get("access_type")).toBe("offline");
     expect(url.searchParams.get("prompt")).toBe("consent");
   });
@@ -127,7 +127,7 @@ describe("connecting Google Calendar", () => {
     const microsoft = await post(
       app,
       "/api/auth/link-social",
-      { provider: "microsoft", scopes: CALENDAR_SCOPES, callbackURL: "/settings" },
+      { provider: "microsoft", scopes: GOOGLE_CALENDAR_SCOPES, callbackURL: "/settings" },
       { cookie: session },
     );
 
@@ -139,7 +139,7 @@ describe("connecting Google Calendar", () => {
   it("labels the account with its calendar use once both scopes are granted", async () => {
     const { app, outbox, google } = await setup();
     const session = await signUpWithPassword(app, outbox);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
 
     const callback = await connectCalendar(app, session);
 
@@ -155,7 +155,7 @@ describe("connecting Google Calendar", () => {
   it("adds the calendar use to a Google account already used to sign in", async () => {
     const { app, google } = await setup();
     const session = await signInWithGoogle(app);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
 
     await connectCalendar(app, session);
 
@@ -191,7 +191,7 @@ describe("connecting Google Calendar", () => {
   it("doesn't label the calendar use while switched off, even when granted", async () => {
     const { app, db, auth, outbox, google } = await setup();
     const session = await signUpWithPassword(app, outbox);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
     await connectCalendar(app, session);
     const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, isGoogleCalendarEnabled: () => false });
 
@@ -205,7 +205,7 @@ describe("owned calendars", () => {
   it("lists only calendars the user owns, the primary one first", async () => {
     const { app, outbox, google } = await setup();
     const session = await signUpWithPassword(app, outbox);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
     google.hasCalendars([work, shared, personal]);
     await connectCalendar(app, session);
 
@@ -221,7 +221,7 @@ describe("owned calendars", () => {
   it("saves a default calendar the user owns", async () => {
     const { app, outbox, google } = await setup();
     const session = await signUpWithPassword(app, outbox);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
     google.hasCalendars([personal, work]);
     await connectCalendar(app, session);
     const { accounts } = await calendarConnections(app, session);
@@ -236,7 +236,7 @@ describe("owned calendars", () => {
   it("refuses a default calendar the user doesn't own", async () => {
     const { app, outbox, google } = await setup();
     const session = await signUpWithPassword(app, outbox);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
     google.hasCalendars([personal, shared]);
     await connectCalendar(app, session);
     const { accounts } = await calendarConnections(app, session);
@@ -253,7 +253,7 @@ describe("owned calendars", () => {
   it("saves each rotated refresh token, so every later refresh still works", async () => {
     const { app, outbox, google } = await setup();
     const session = await signUpWithPassword(app, outbox);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
     google.hasCalendars([personal]);
     google.expireTokensAtOnce();
     await connectCalendar(app, session);
@@ -269,7 +269,7 @@ describe("owned calendars", () => {
   it("asks to reconnect when Google refuses the stored tokens", async () => {
     const { app, outbox, google } = await setup();
     const session = await signUpWithPassword(app, outbox);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
     await connectCalendar(app, session);
     // Revoked at Google: the stored access token is no longer accepted.
     vi.stubGlobal("fetch", async () => new Response("unauthorized", { status: 401 }));
@@ -282,7 +282,7 @@ describe("owned calendars", () => {
   it("asks to reconnect, rather than failing, when Google can't be reached", async () => {
     const { app, outbox, google } = await setup();
     const session = await signUpWithPassword(app, outbox);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
     await connectCalendar(app, session);
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("fetch failed");
@@ -303,7 +303,7 @@ describe("disconnecting a calendar's Google account", () => {
   it("removes both its sign-in and calendar uses, and the default calendar on it", async () => {
     const { app, outbox, google } = await setup();
     const session = await signUpWithPassword(app, outbox);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
     google.hasCalendars([personal]);
     await connectCalendar(app, session);
     const { accounts } = await calendarConnections(app, session);
@@ -319,7 +319,7 @@ describe("disconnecting a calendar's Google account", () => {
   it("is refused when it's the last sign-in method", async () => {
     const { app, google } = await setup();
     const session = await signInWithGoogle(app);
-    google.willGrant(CALENDAR_SCOPES);
+    google.willGrant(GOOGLE_CALENDAR_SCOPES);
     await connectCalendar(app, session);
     const { accounts } = await calendarConnections(app, session);
 

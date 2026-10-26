@@ -1,4 +1,4 @@
-import { getPreferences, listCalendarConnections, listSignInMethods } from "@adulting/api";
+import { enabledCalendarProviders, getPreferences, listCalendarConnections, listSignInMethods } from "@adulting/api";
 import Link from "next/link";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { PreferencesForm } from "@/components/profile/preferences-form";
@@ -15,12 +15,14 @@ import { requireSession } from "@/server/session";
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const { user } = await requireSession();
   const { error, calendar } = await searchParams;
-  const { BETTER_AUTH_SECRET, googleCalendarEnabled } = getServerEnv();
+  const { BETTER_AUTH_SECRET, googleCalendarEnabled, outlookCalendarEnabled } = getServerEnv();
+  const switches = { googleCalendarEnabled, outlookCalendarEnabled };
+  const calendarProviders = enabledCalendarProviders(switches);
   const [methods, preferences, calendars] = await Promise.all([
-    listSignInMethods(getDb(), BETTER_AUTH_SECRET, user.id, { googleCalendarEnabled }),
+    listSignInMethods(getDb(), BETTER_AUTH_SECRET, user.id, switches),
     getPreferences(getDb(), user.id),
-    // Asks Google for each connected account's calendars, so only while Google Calendar is switched on.
-    googleCalendarEnabled ? listCalendarConnections(getDb(), getAuth(), user.id) : undefined,
+    // Asks each provider for its connected accounts' calendars, so only while some provider's are switched on.
+    calendarProviders.length > 0 ? listCalendarConnections(getDb(), getAuth(), user.id, switches) : undefined,
   ]);
 
   return (
@@ -47,11 +49,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
         <h2 className="text-lg font-semibold">Calendars</h2>
         {calendars ? (
-          <CalendarSettings connections={calendars} justConnected={calendar === "connected"} />
+          <CalendarSettings connections={calendars} providers={calendarProviders} justConnected={calendar === "connected"} />
         ) : (
           <p className="text-sm text-muted-foreground">
-            Google Calendar is coming soon: you&apos;ll be able to add Appointments to a calendar you own. Until then,
-            each Appointment can be downloaded as an .ics file.
+            Google Calendar and Outlook calendars are coming soon: you&apos;ll be able to add Appointments to a calendar
+            you own. Until then, each Appointment can be downloaded as an .ics file.
           </p>
         )}
       </section>

@@ -249,7 +249,7 @@ function CalendarStatus({
       return <span className="text-sm text-muted-foreground">Added to {label}</span>;
     case "removed":
       return <span className="text-sm text-muted-foreground">Removed from {label} while cancelled</span>;
-    // A write recorded but not yet carried out, e.g. made while Google Calendar was switched off.
+    // A write recorded but not yet carried out, e.g. made while its provider's calendars were switched off.
     case "pending":
       return <Problem>Not yet updated on {label}. {retry}</Problem>;
     case "failed":
@@ -257,7 +257,7 @@ function CalendarStatus({
     case "reconnect":
       return (
         <Problem>
-          Reconnect Google Calendar to update {label}.
+          Reconnect this calendar&apos;s account to update {label}.
           <Link href="/settings" className="underline underline-offset-4">
             Reconnect
           </Link>

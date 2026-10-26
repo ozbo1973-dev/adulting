@@ -40,6 +40,8 @@ export type AppDeps = {
   getReminderMailer?: () => ReminderMailer;
   /** Whether Google Calendar is switched on; off, its endpoints answer 404 and no account is labelled for calendars. */
   isGoogleCalendarEnabled?: () => boolean;
+  /** Whether Outlook calendars are switched on; off, likewise for Microsoft accounts. */
+  isOutlookCalendarEnabled?: () => boolean;
 };
 
 export function createApp(deps: AppDeps) {

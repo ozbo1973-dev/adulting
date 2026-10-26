@@ -3,7 +3,10 @@ import type { SocialProvider } from "@adulting/api";
 export const providerNames: Record<SocialProvider, string> = { google: "Google", microsoft: "Microsoft" };
 
 const unverifiedProviderEmail =
-  "That Google or Microsoft account's email isn't verified by its provider, so it can't be used with Adulting. Work and school Microsoft accounts aren't supported yet.";
+  "That Google or Microsoft account's email isn't verified by its provider, so it can't be used with Adulting.";
+
+const workSchoolMicrosoftAccount =
+  "That's a work or school Microsoft account, which Adulting doesn't support yet. Use a personal Microsoft account (Outlook.com, Hotmail or Live) for signing in and for Outlook calendars.";
 
 /** Errors Better Auth redirects back to /sign-in with (`?error=`), in words a user can act on. */
 export function signInErrorMessage(code: string | undefined) {
@@ -13,6 +16,8 @@ export function signInErrorMessage(code: string | undefined) {
       return "An Adulting account already uses this email, but it couldn't be linked automatically. Sign in with your password (verify your email first if asked), then connect this Google or Microsoft account in Settings.";
     case "unverified_provider_email":
       return unverifiedProviderEmail;
+    case "work_school_microsoft_account":
+      return workSchoolMicrosoftAccount;
     default:
       return "Couldn't sign in with that Google or Microsoft account. Try again.";
   }
@@ -27,6 +32,8 @@ export function connectErrorMessage(code: string | undefined) {
     case "unverified_provider_email":
     case "unable_to_link_account":
       return unverifiedProviderEmail;
+    case "work_school_microsoft_account":
+      return workSchoolMicrosoftAccount;
     default:
       return "Couldn't connect that Google or Microsoft account. Try again.";
   }

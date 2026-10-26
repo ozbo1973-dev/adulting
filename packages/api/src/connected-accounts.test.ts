@@ -195,7 +195,7 @@ describe("Sign in with Microsoft", () => {
     expect(await res.json()).toMatchObject({ email: "avery@outlook.com" });
   });
 
-  it("refuses a work or school account, whose email its organisation sets unverified", async () => {
+  it("refuses a work or school account, whose email its organisation sets, saying why", async () => {
     const { app, outbox, providers } = await setup();
     providers.willSignInAs("microsoft", { ...microsoftUser, email: "avery@gmail.com", tid: "contoso-tenant" });
 
@@ -206,7 +206,7 @@ describe("Sign in with Microsoft", () => {
       password: "correct horse battery",
     });
 
-    expect(errorFrom(callback)).toBe("unverified_provider_email");
+    expect(errorFrom(callback)).toBe("work_school_microsoft_account");
     expect(cookiesFrom(callback)).not.toContain("session_token");
     // No user was created for that email, and nobody was emailed on the signer's behalf.
     expect(signUp.status).toBe(200);

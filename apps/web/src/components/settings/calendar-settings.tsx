@@ -1,7 +1,7 @@
 "use client";
 
 import type { CalendarConnection, CalendarConnections } from "@adulting/api";
-import { CALENDAR_SCOPES, defaultCalendarSchema, type CalendarScope } from "@adulting/validation";
+import { CALENDAR_SCOPES, defaultCalendarSchema, type CalendarProviderId, type CalendarScope } from "@adulting/validation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
@@ -11,30 +11,44 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
 
-/** What each calendar scope lets Adulting do, for explaining one left unticked at Google's consent screen. */
+/** What each calendar scope lets Adulting do, for explaining one left out at the provider's consent screen. */
 const scopeAbilities: Record<CalendarScope, string> = {
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly": "see your list of calendars",
   "https://www.googleapis.com/auth/calendar.events.owned": "add events to calendars you own",
+  "Calendars.ReadWrite": "add events to your calendars",
+  offline_access: "keep your calendar up to date while you're away",
 };
 
-const accountName = (account: CalendarConnection) => account.email ?? "Google account";
+/** Each provider's name, and what its calendars are called. */
+const providerWords: Record<CalendarProviderId, { company: string; calendar: string }> = {
+  google: { company: "Google", calendar: "Google Calendar" },
+  microsoft: { company: "Microsoft", calendar: "Outlook calendar" },
+};
+
+const accountName = (account: CalendarConnection) => account.email ?? `${providerWords[account.provider].company} account`;
+
+/** "Google Calendar or Outlook calendar", for the providers switched on. */
+const calendarNames = (providers: CalendarProviderId[]) => providers.map((provider) => providerWords[provider].calendar).join(" or ");
 
 /**
- * Google Calendar connections and the default calendar, while Google Calendar is switched on. Connecting
- * sends the user to Google for the calendar scopes; Google sends them back to /settings?calendar=connected.
+ * Calendar connections and the default calendar, on the providers switched on. Connecting sends the user to the
+ * provider for its calendar scopes; it sends them back to /settings?calendar=connected.
  */
 export function CalendarSettings({
   connections,
+  providers,
   justConnected,
 }: {
   connections: CalendarConnections;
-  /** Back from Google's consent screen, so an account without calendar access is worth explaining. */
+  /** The providers whose calendars are switched on, in the order their buttons appear. */
+  providers: CalendarProviderId[];
+  /** Back from a provider's consent screen, so an account without calendar access is worth explaining. */
   justConnected: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
-  const [pending, setPending] = useState<"connect" | "save">();
+  const [pending, setPending] = useState<CalendarProviderId | "save">();
   const usable = connections.accounts.filter((account) => account.calendars !== null);
   // Every calendar that can be the default; each select option's value is its index here.
   const choices = usable.flatMap((account) =>
@@ -45,19 +59,19 @@ export function CalendarSettings({
   const { defaultCalendar } = connections;
   const defaultIndex = defaultCalendar ? indexOf(defaultCalendar.accountId, defaultCalendar.calendarId) : -1;
 
-  async function connect() {
-    setPending("connect");
+  async function connect(provider: CalendarProviderId) {
+    setPending(provider);
     setError(undefined);
-    // Navigates away to Google; a failure comes back to /settings as ?error=, shown under Sign-in.
+    // Navigates away to the provider; a failure comes back to /settings as ?error=, shown under Sign-in.
     const { error } = await authClient.linkSocial({
-      provider: "google",
-      scopes: [...CALENDAR_SCOPES],
+      provider,
+      scopes: [...CALENDAR_SCOPES[provider]],
       callbackURL: "/settings?calendar=connected",
       errorCallbackURL: "/settings",
     });
     if (error) {
       setPending(undefined);
-      setError(error.message ?? "Couldn't connect Google Calendar. Try again.");
+      setError(error.message ?? `Couldn't connect ${providerWords[provider].calendar}. Try again.`);
     }
   }
 
@@ -86,14 +100,17 @@ export function CalendarSettings({
     <div className="flex flex-col gap-4">
       {connections.accounts.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Connect Google Calendar to add Appointments to a calendar you own. The Google account also becomes a way to
-          sign in.
+          Connect {calendarNames(providers)} to add Appointments to a calendar you own. The account also becomes a way
+          to sign in.
         </p>
       ) : (
         <ul className="flex flex-col divide-y rounded-md border">
           {connections.accounts.map((account) => (
             <li key={account.accountId} className="flex flex-col gap-1 p-3">
-              <span className="text-sm font-medium">{accountName(account)}</span>
+              <span className="text-sm font-medium">
+                {accountName(account)}{" "}
+                <span className="font-normal text-muted-foreground">({providerWords[account.provider].calendar})</span>
+              </span>
               <AccountStatus account={account} />
             </li>
           ))}
@@ -102,8 +119,8 @@ export function CalendarSettings({
 
       {justConnected && connections.accounts.length === 0 && (
         <FormMessage tone="error">
-          Google didn&apos;t give Adulting access to your calendars, so none were connected. Connect again and tick
-          both calendar boxes on Google&apos;s screen.
+          Adulting wasn&apos;t given access to your calendars, so none were connected. Connect again and allow
+          calendar access on the consent screen.
         </FormMessage>
       )}
 
@@ -139,15 +156,25 @@ export function CalendarSettings({
         </form>
       )}
 
-      <Button variant="outline" className="self-start" disabled={pending !== undefined} onClick={connect}>
-        {pending === "connect"
-          ? "Redirecting…"
-          : connections.accounts.length === 0
-            ? "Connect Google Calendar"
-            : "Connect another Google Calendar"}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {providers.map((provider) => (
+          <Button key={provider} variant="outline" disabled={pending !== undefined} onClick={() => connect(provider)}>
+            {pending === provider
+              ? "Redirecting…"
+              : connections.accounts.some((account) => account.provider === provider)
+                ? `Connect another ${providerWords[provider].calendar}`
+                : `Connect ${providerWords[provider].calendar}`}
+          </Button>
+        ))}
+      </div>
+      {providers.includes("microsoft") && (
+        <p className="text-sm text-muted-foreground">
+          Outlook calendars need a personal Microsoft account (Outlook.com, Hotmail or Live); work and school accounts
+          aren&apos;t supported yet.
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
-        To disconnect a calendar, remove its Google account under Sign-in. That removes it as a sign-in method too.
+        To disconnect a calendar, remove its account under Sign-in. That removes it as a sign-in method too.
       </p>
 
       {error && <FormMessage tone="error">{error}</FormMessage>}
@@ -157,18 +184,19 @@ export function CalendarSettings({
 }
 
 function AccountStatus({ account }: { account: CalendarConnection }) {
+  const { company } = providerWords[account.provider];
   if (account.missingScopes.length > 0) {
     const abilities = account.missingScopes.map((scope) => scopeAbilities[scope]).join(" or ");
     return (
       <span className="text-sm text-muted-foreground">
-        Google didn&apos;t give Adulting permission to {abilities}. Connect it again and tick both calendar boxes.
+        {company} didn&apos;t give Adulting permission to {abilities}. Connect it again and allow calendar access.
       </span>
     );
   }
   if (account.calendars === null) {
     return (
       <span className="text-sm text-muted-foreground">
-        Google stopped accepting Adulting&apos;s access to this account. Connect it again to keep using its calendars.
+        {company} stopped accepting Adulting&apos;s access to this account. Connect it again to keep using its calendars.
       </span>
     );
   }
