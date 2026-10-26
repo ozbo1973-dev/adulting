@@ -1,5 +1,5 @@
 import type { CalendarConnections, MaintenanceItem, Vehicle } from "@adulting/api";
-import type { CalendarChoice } from "@adulting/validation";
+import type { CalendarChoice, CalendarProviderId } from "@adulting/validation";
 import { appointmentLinkLabel } from "@adulting/shared";
 import { reminderMinutesFrom } from "../reminders/reminder-text";
 
@@ -85,11 +85,14 @@ export function calendarFromValue(value: string): CalendarChoice {
   return { accountId, calendarId };
 }
 
+/** What an account is called when its provider gave no email. */
+const providerAccount: Record<CalendarProviderId, string> = { google: "Google account", microsoft: "Microsoft account" };
+
 /** The calendars an Appointment can be added to, and the one a new Appointment starts on. */
 export type CalendarOptions = { options: { value: string; label: string }[]; defaultValue: string };
 
 /**
- * Each calendar the user's connected accounts own, as listed (an account Google won't answer for offers none),
+ * Each calendar the user's connected accounts own, as listed (an account its provider won't answer for offers none),
  * named with its account's email when there are several. A new Appointment starts on the default calendar, or the
  * first offered without one; "" when none is.
  */
@@ -98,7 +101,7 @@ export function calendarOptions({ accounts, defaultCalendar }: CalendarConnectio
   const options = listed.flatMap((account) =>
     (account.calendars ?? []).map((calendar) => ({
       value: calendarValue({ accountId: account.accountId, calendarId: calendar.id }),
-      label: listed.length > 1 ? `${calendar.name} (${account.email ?? "Google account"})` : calendar.name,
+      label: listed.length > 1 ? `${calendar.name} (${account.email ?? providerAccount[account.provider]})` : calendar.name,
     })),
   );
   const preferred = defaultCalendar && calendarValue(defaultCalendar);

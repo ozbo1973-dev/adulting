@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // The Settings page's preferences form, sending its PATCH through Next to the API. Starts signed in as the
 // demo user (see sign-in.setup.ts); the global setup reseeds them each run.
@@ -35,19 +35,29 @@ test("saves the due-soon window, the reminder settings and whether reminders are
   await expect(page.getByLabel("Email due date reminders too")).not.toBeChecked();
 });
 
-// Google Calendar is switched off unless GOOGLE_CALENDAR_ENABLED is set, as in CI: Settings says it's coming
-// soon. Switched on (a local `pnpm dev` may be), Connect sends the user to Google for the calendar scopes;
-// the request is stopped there, since Google's consent screen can't be driven from a test.
-test("shows Google Calendar as coming soon, or connects it when switched on", async ({ page }) => {
+/**
+ * The Calendars section of Settings, and its Connect button for `provider`; null when that provider's calendars are
+ * switched off, after checking Settings says calendars are coming soon if every provider's are.
+ */
+async function calendarConnect(page: Page, provider: "Google Calendar" | "Outlook calendar") {
   await page.goto("/settings");
   const calendars = page.locator("section").filter({ has: page.getByRole("heading", { name: "Calendars" }) });
   await expect(calendars).toBeVisible({ timeout: 20_000 });
 
-  const connect = calendars.getByRole("button", { name: /^Connect (another )?Google Calendar$/ });
-  if (!(await connect.isVisible())) {
-    await expect(calendars.getByText("Google Calendar is coming soon")).toBeVisible();
-    return;
+  const connect = calendars.getByRole("button", { name: new RegExp(`^Connect (another )?${provider}$`) });
+  if (await connect.isVisible()) return connect;
+  if (!(await calendars.getByRole("button", { name: /^Connect / }).count())) {
+    await expect(calendars.getByText("Google Calendar and Outlook calendars are coming soon")).toBeVisible();
   }
+  return null;
+}
+
+// Google Calendar is switched off unless GOOGLE_CALENDAR_ENABLED is set, as in CI: Settings says it's coming
+// soon. Switched on (a local `pnpm dev` may be), Connect sends the user to Google for the calendar scopes;
+// the request is stopped there, since Google's consent screen can't be driven from a test.
+test("shows Google Calendar as coming soon, or connects it when switched on", async ({ page }) => {
+  const connect = await calendarConnect(page, "Google Calendar");
+  if (!connect) return;
 
   let googleUrl: URL | undefined;
   await page.route("https://accounts.google.com/**", async (route) => {
@@ -62,4 +72,26 @@ test("shows Google Calendar as coming soon, or connects it when switched on", as
   expect(googleUrl?.searchParams.get("scope")).toContain("https://www.googleapis.com/auth/calendar.events.owned");
   expect(googleUrl?.searchParams.get("access_type")).toBe("offline");
   expect(googleUrl?.searchParams.get("prompt")).toBe("consent");
+});
+
+// Outlook calendars likewise, behind OUTLOOK_CALENDAR_ENABLED: Connect sends the user to Microsoft for calendar
+// access, letting them pick which personal account; the request is stopped at Microsoft's sign-in page.
+test("shows Outlook calendars as coming soon, or connects one when switched on", async ({ page }) => {
+  const connect = await calendarConnect(page, "Outlook calendar");
+  if (!connect) return;
+
+  let microsoftUrl: URL | undefined;
+  await page.route("https://login.microsoftonline.com/**", async (route) => {
+    microsoftUrl = new URL(route.request().url());
+    await route.fulfill({ body: "Microsoft sign-in" });
+  });
+  await expect(async () => {
+    await connect.click();
+    await page.waitForURL(/login\.microsoftonline\.com/, { timeout: 2_000 });
+  }).toPass();
+
+  expect(microsoftUrl?.searchParams.get("scope")?.split(" ")).toEqual(
+    expect.arrayContaining(["Calendars.ReadWrite", "offline_access"]),
+  );
+  expect(microsoftUrl?.searchParams.get("prompt")).toBe("select_account");
 });

@@ -102,10 +102,10 @@ test("downloads an appointment as an .ics file timed in UTC", async ({ page }) =
   expect(ics).toMatch(/\r\nDTSTART:\d{8}T2[12]0000Z\r\n/);
 });
 
-// Google Calendar is switched off unless GOOGLE_CALENDAR_ENABLED is set, as in CI, and the demo user has no calendar
-// connected, since Google's consent screen can't be driven from a test: the form offers no "Add to calendar", and
-// no Appointment shows a calendar status to retry. The API tests cover syncing against a fake Google; this checks
-// the page and that Next routes the retry to the API.
+// Google Calendar and Outlook calendars are switched off unless GOOGLE_CALENDAR_ENABLED or OUTLOOK_CALENDAR_ENABLED
+// is set, as in CI, and the demo user has no calendar connected, since a consent screen can't be driven from a test:
+// the form offers no "Add to calendar", and no Appointment shows a calendar status to retry. The API tests cover
+// syncing against fake Google and Microsoft APIs; this checks the page and that Next routes the retry to the API.
 test("offers no calendar without a connected one, and routes a calendar retry", async ({ page, baseURL }) => {
   await openAppointments(page);
   const form = page.getByRole("form", { name: "Add an appointment" });

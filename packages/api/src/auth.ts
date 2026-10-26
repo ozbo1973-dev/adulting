@@ -4,7 +4,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
 import type { SendEmail } from "./email";
-import { checkCalendarLinkRequest } from "./google-calendar";
+import { checkCalendarLinkRequest } from "./calendar-connections";
 import { encryptIdToken } from "./id-token";
 
 export type AuthConfig = {
@@ -21,6 +21,8 @@ export type AuthConfig = {
   socialProviders?: Partial<Record<SocialProvider, OAuthClient>>;
   /** Whether Google Calendar is switched on; off, `link-social` refuses its scopes. */
   googleCalendarEnabled?: boolean;
+  /** Whether Outlook calendars are switched on; off, `link-social` refuses their scopes. */
+  outlookCalendarEnabled?: boolean;
 };
 
 export type SocialProvider = "google" | "microsoft";
@@ -28,7 +30,7 @@ export type SocialProvider = "google" | "microsoft";
 export type OAuthClient = { clientId: string; clientSecret: string };
 
 /** The tenant id on every personal (consumer) Microsoft account's tokens. */
-const MICROSOFT_PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
+export const MICROSOFT_PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 export function createAuth({
   db,
@@ -39,6 +41,7 @@ export function createAuth({
   runInBackground,
   socialProviders = {},
   googleCalendarEnabled = false,
+  outlookCalendarEnabled = false,
 }: AuthConfig) {
   return betterAuth({
     baseURL,
@@ -103,14 +106,20 @@ export function createAuth({
     user: {
       // Google and Microsoft sign-ins count as verified, so one whose email the provider hasn't verified
       // is refused outright: no user is created, linked or emailed on the strength of an unproven address.
-      validateUserInfo: ({ user, source }) =>
-        source.method === "oauth" && !user.emailVerified ? { error: "unverified_provider_email" } : undefined,
+      // Work and school Microsoft accounts are refused for sign-in and calendars alike, with their own error.
+      validateUserInfo: ({ user, source }) => {
+        if (source.method !== "oauth") return undefined;
+        if (source.oauth?.providerId === "microsoft" && source.oauth.profile?.tid !== MICROSOFT_PERSONAL_TENANT) {
+          return { error: "work_school_microsoft_account" };
+        }
+        return user.emailVerified ? undefined : { error: "unverified_provider_email" };
+      },
     },
     hooks: {
-      // Calendar scopes are asked for only at "Connect Google Calendar", never at sign-in.
+      // Calendar scopes are asked for only at "Connect calendar", never at sign-in.
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/link-social") return;
-        const body = checkCalendarLinkRequest(ctx.body, googleCalendarEnabled);
+        const body = checkCalendarLinkRequest(ctx.body, { googleCalendarEnabled, outlookCalendarEnabled });
         return body && { context: { body } };
       }),
     },

@@ -1,4 +1,4 @@
-import { CALENDAR_SCOPES } from "@adulting/validation";
+import { GOOGLE_CALENDAR_SCOPES } from "@adulting/validation";
 import { vi } from "vitest";
 import type { createApp } from "./app";
 import { cookiesFrom, post } from "./test-helpers";
@@ -170,7 +170,7 @@ export function fakeGoogle() {
 }
 
 /** Settings' "Connect Google Calendar": asks Google for the calendar scopes, as the web app does. */
-export function startCalendarConnect(app: App, session: string, scopes: readonly string[] = CALENDAR_SCOPES) {
+export function startCalendarConnect(app: App, session: string, scopes: readonly string[] = GOOGLE_CALENDAR_SCOPES) {
   return post(
     app,
     "/api/auth/link-social",

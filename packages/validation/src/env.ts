@@ -63,6 +63,8 @@ export const serverEnvSchema = databaseEnvSchema
     MICROSOFT_CLIENT_SECRET: optional(z.string()),
     // Google Calendar connections, off until Google's sensitive-scope verification passes; needs the Google client.
     GOOGLE_CALENDAR_ENABLED: optional(z.enum(["true", "false"], { error: "GOOGLE_CALENDAR_ENABLED must be true or false" })),
+    // Outlook calendar connections, off until they work end to end against the Entra app; needs the Microsoft client.
+    OUTLOOK_CALENDAR_ENABLED: optional(z.enum(["true", "false"], { error: "OUTLOOK_CALENDAR_ENABLED must be true or false" })),
     // Upstash QStash's signing keys, which the reminder sweep's requests are checked against.
     QSTASH_CURRENT_SIGNING_KEY: optional(z.string()),
     QSTASH_NEXT_SIGNING_KEY: optional(z.string()),
@@ -83,6 +85,10 @@ export const serverEnvSchema = databaseEnvSchema
   .refine((env) => env.GOOGLE_CALENDAR_ENABLED !== "true" || env.GOOGLE_CLIENT_ID, {
     path: ["GOOGLE_CALENDAR_ENABLED"],
     error: "GOOGLE_CALENDAR_ENABLED needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET",
+  })
+  .refine((env) => env.OUTLOOK_CALENDAR_ENABLED !== "true" || env.MICROSOFT_CLIENT_ID, {
+    path: ["OUTLOOK_CALENDAR_ENABLED"],
+    error: "OUTLOOK_CALENDAR_ENABLED needs MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET",
   })
   .refine((env) => !env.QSTASH_CURRENT_SIGNING_KEY === !env.QSTASH_NEXT_SIGNING_KEY, {
     path: ["QSTASH_NEXT_SIGNING_KEY"],
@@ -115,6 +121,7 @@ export const serverEnvSchema = databaseEnvSchema
       BETTER_AUTH_URL: authUrl,
       socialProviders: { ...(google && { google }), ...(microsoft && { microsoft }) },
       googleCalendarEnabled: env.GOOGLE_CALENDAR_ENABLED === "true" && google !== undefined,
+      outlookCalendarEnabled: env.OUTLOOK_CALENDAR_ENABLED === "true" && microsoft !== undefined,
       qstashSigningKeys,
     };
   });

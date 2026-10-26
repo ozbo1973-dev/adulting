@@ -1,7 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import { asc, eq } from "drizzle-orm";
 import type { SocialProvider } from "./auth";
-import { usedForCalendars } from "./google-calendar";
+import { usedForCalendars, type CalendarSwitches } from "./calendar-connections";
 import { emailFromIdToken } from "./id-token";
 
 /** What a Connected Account is used for. Every one signs in; one connected for calendars also holds them. */
@@ -25,14 +25,14 @@ export type SignInMethods = {
 };
 
 /**
- * A user's ways of signing in: their password, if any, and their Connected Accounts. A Google account
- * granted every calendar scope is labelled for calendars too, while Google Calendar is switched on.
+ * A user's ways of signing in: their password, if any, and their Connected Accounts. An account granted every
+ * calendar scope is labelled for calendars too, while its provider's calendars are switched on.
  */
 export async function listSignInMethods(
   db: Database,
   secret: string,
   userId: string,
-  { googleCalendarEnabled }: { googleCalendarEnabled: boolean },
+  calendarSwitches: CalendarSwitches,
 ): Promise<SignInMethods> {
   const accounts = await db
     .select()
@@ -52,7 +52,7 @@ export async function listSignInMethods(
           id: account.id,
           provider: account.providerId as SocialProvider,
           email: await emailFromIdToken(account.idToken, secret),
-          uses: ["sign-in" as const, ...(usedForCalendars(account, googleCalendarEnabled) ? ["calendar" as const] : [])],
+          uses: ["sign-in" as const, ...(usedForCalendars(account, calendarSwitches) ? ["calendar" as const] : [])],
           connectedAt: account.createdAt,
           removable,
         })),

@@ -19,6 +19,7 @@ export function getAuth(): Auth {
     runInBackground: waitUntil,
     socialProviders: env.socialProviders,
     googleCalendarEnabled: env.googleCalendarEnabled,
+    outlookCalendarEnabled: env.outlookCalendarEnabled,
   });
   return auth;
 }

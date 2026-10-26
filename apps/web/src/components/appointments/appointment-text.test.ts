@@ -41,7 +41,7 @@ describe("scheduledAppointment", () => {
 describe("the calendar choice", () => {
   const personal = { id: "avery@gmail.com", name: "Avery", primary: true };
   const work = { id: "work@group.calendar.google.com", name: "Work", primary: false };
-  const avery = { accountId: "account-1", email: "avery@gmail.com", missingScopes: [], calendars: [personal, work] };
+  const avery = { accountId: "account-1", provider: "google" as const, email: "avery@gmail.com", missingScopes: [], calendars: [personal, work] };
 
   it("names a calendar on an account, and back, whatever its id holds", () => {
     const choice = { accountId: "account-1", calendarId: "odd\"id,with:colons" };
@@ -57,8 +57,8 @@ describe("the calendar choice", () => {
   });
 
   it("starts on the first calendar with no default, and names the account when there are several", () => {
-    const other = { accountId: "account-2", email: "sam@gmail.com", missingScopes: [], calendars: [work] };
-    const unreachable = { accountId: "account-3", email: "lee@gmail.com", missingScopes: [], calendars: null };
+    const other = { accountId: "account-2", provider: "google" as const, email: "sam@gmail.com", missingScopes: [], calendars: [work] };
+    const unreachable = { accountId: "account-3", provider: "google" as const, email: "lee@gmail.com", missingScopes: [], calendars: null };
 
     const options = calendarOptions({ accounts: [avery, other, unreachable], defaultCalendar: null });
 
@@ -68,6 +68,20 @@ describe("the calendar choice", () => {
       "Work (sam@gmail.com)",
     ]);
     expect(calendarFromValue(options.defaultValue)).toEqual({ accountId: "account-1", calendarId: personal.id });
+  });
+
+  it("offers Google and Outlook calendars side by side, naming an account without an email by its provider", () => {
+    const outlook = { id: "AAMkADcal1/Q=", name: "Calendar", primary: true };
+    const microsoft = { accountId: "account-2", provider: "microsoft" as const, email: null, missingScopes: [], calendars: [outlook] };
+
+    const options = calendarOptions({ accounts: [avery, microsoft], defaultCalendar: { accountId: "account-2", calendarId: outlook.id } });
+
+    expect(options.options.map(({ label }) => label)).toEqual([
+      "Avery (avery@gmail.com)",
+      "Work (avery@gmail.com)",
+      "Calendar (Microsoft account)",
+    ]);
+    expect(calendarFromValue(options.defaultValue)).toEqual({ accountId: "account-2", calendarId: outlook.id });
   });
 
   it("offers nothing when no calendar can be listed", () => {

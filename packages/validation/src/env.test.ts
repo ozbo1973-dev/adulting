@@ -119,6 +119,33 @@ describe("serverEnvSchema", () => {
     });
   });
 
+  describe("Outlook calendar", () => {
+    const microsoft = { MICROSOFT_CLIENT_ID: "microsoft-id", MICROSOFT_CLIENT_SECRET: "microsoft-secret" };
+
+    it("is off unless switched on", () => {
+      expect(serverEnvSchema.parse({ ...valid, ...microsoft }).outlookCalendarEnabled).toBe(false);
+      expect(serverEnvSchema.parse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "" }).outlookCalendarEnabled).toBe(false);
+      expect(serverEnvSchema.parse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "false" }).outlookCalendarEnabled).toBe(
+        false,
+      );
+    });
+
+    it("is on when switched on with Microsoft's OAuth client set, independently of Google Calendar", () => {
+      const env = serverEnvSchema.parse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "true" });
+
+      expect(env.outlookCalendarEnabled).toBe(true);
+      expect(env.googleCalendarEnabled).toBe(false);
+    });
+
+    it("rejects being switched on without Microsoft's OAuth client", () => {
+      expect(serverEnvSchema.safeParse({ ...valid, OUTLOOK_CALENDAR_ENABLED: "true" }).success).toBe(false);
+    });
+
+    it("rejects a value other than true or false", () => {
+      expect(serverEnvSchema.safeParse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "yes" }).success).toBe(false);
+    });
+  });
+
   describe("BETTER_AUTH_URL on Vercel", () => {
     const preview = {
       ...valid,

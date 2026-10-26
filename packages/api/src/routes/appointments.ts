@@ -15,10 +15,12 @@ import {
 } from "../appointments";
 import type { CalendarProviders } from "../calendar-sync";
 import { isFailure } from "../failure";
+import { calendarSwitchesOf, enabledCalendarProviders } from "../calendar-connections";
 import { googleCalendarProvider } from "../google-calendar";
 import { idParam } from "../id-param";
 import { jsonBody } from "../json-body";
 import type { SessionEnv } from "../middleware/require-session";
+import { outlookCalendarProvider } from "../outlook-calendar";
 
 /** Which Appointments to list, from the query string; anything else is a 400 with Zod's issues. */
 function filterQuery() {
@@ -47,9 +49,15 @@ function appointmentFailureResponse(c: Context, failure: AppointmentFailure) {
  * The signed-in user's Appointments; another user's answer 404, as if they didn't exist. While connected calendars
  * are switched on, each is kept in step with its event on the calendar it's added to.
  */
-export function appointmentsRoutes({ getDb, getAuth, isGoogleCalendarEnabled }: AppDeps) {
-  const calendarProviders = (): CalendarProviders | undefined =>
-    isGoogleCalendarEnabled?.() ? { google: googleCalendarProvider(getAuth()) } : undefined;
+export function appointmentsRoutes(deps: AppDeps) {
+  const { getDb, getAuth } = deps;
+  const providerOf = { google: googleCalendarProvider, microsoft: outlookCalendarProvider };
+  /** The providers switched on, by Better Auth provider id; undefined while none is. */
+  const calendarProviders = (): CalendarProviders | undefined => {
+    const enabled = enabledCalendarProviders(calendarSwitchesOf(deps));
+    if (enabled.length === 0) return undefined;
+    return Object.fromEntries(enabled.map((provider) => [provider, providerOf[provider](getAuth())]));
+  };
 
   return new Hono<SessionEnv>()
     .get("/", filterQuery(), async (c) => {

@@ -1,12 +1,12 @@
 import { createTestDb } from "@adulting/database/testing";
-import { CALENDAR_SCOPES } from "@adulting/validation";
+import { GOOGLE_CALENDAR_SCOPES } from "@adulting/validation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import type { Appointment } from "./appointments";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
 import { connectCalendar, fakeGoogle } from "./fake-google";
-import type { CalendarConnections } from "./google-calendar";
+import type { CalendarConnections } from "./calendar-connections";
 import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
 
 const personal = { id: "avery@gmail.com", summary: "Avery", accessRole: "owner", primary: true };
@@ -38,7 +38,7 @@ async function connected() {
   await app.request(linkIn(outbox.at(-1)));
   const cookie = cookiesFrom(await post(app, "/api/auth/sign-in/email", { email: "avery@example.com", password }));
   await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
-  google.willGrant(CALENDAR_SCOPES);
+  google.willGrant(GOOGLE_CALENDAR_SCOPES);
   google.hasCalendars([personal, work]);
   await connectCalendar(app, cookie);
   const connections = (await (await send(app, "GET", "/api/v1/calendars", cookie)).json()) as CalendarConnections;

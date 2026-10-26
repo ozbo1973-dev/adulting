@@ -13,6 +13,7 @@ const app = createApp({
   getQStashSigningKeys: () => getServerEnv().qstashSigningKeys,
   getReminderMailer,
   isGoogleCalendarEnabled: () => getServerEnv().googleCalendarEnabled,
+  isOutlookCalendarEnabled: () => getServerEnv().outlookCalendarEnabled,
 });
 
 // Pass only the Request: Next's second argument (route context) is not Hono's env.

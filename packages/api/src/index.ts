@@ -37,11 +37,13 @@ export {
 export { listDueDates, listUpcomingDueDates, type DueDate, type UpcomingDueDate } from "./due-dates";
 export { createEmailSender, type Email, type SendEmail, type SendEmailOptions } from "./email";
 export {
+  enabledCalendarProviders,
   listCalendarConnections,
   type CalendarConnection,
   type CalendarConnections,
-  type OwnedCalendar,
-} from "./google-calendar";
+  type CalendarSwitches,
+} from "./calendar-connections";
+export type { OwnedCalendar } from "./calendar-access";
 export { getInvestments } from "./investments";
 export { listMaintenanceItems, type MaintenanceItem } from "./maintenance-items";
 export { getMonthlySummary } from "./monthly-summary";

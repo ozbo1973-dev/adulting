@@ -119,9 +119,12 @@ export {
 } from "./due-dates";
 export {
   CALENDAR_SCOPES,
+  GOOGLE_CALENDAR_SCOPES,
+  OUTLOOK_CALENDAR_SCOPES,
   calendarChoiceSchema,
   defaultCalendarSchema,
   type CalendarChoice,
+  type CalendarProviderId,
   type CalendarScope,
   type DefaultCalendar,
 } from "./calendars";
