@@ -84,6 +84,10 @@ _Avoid_: Login, linked account, account (alone)
 A notice sent to the user, in the app and optionally by email, that something needs attention: a Maintenance Item becoming Due Soon or Overdue, an upcoming Appointment, or a finance due date.
 _Avoid_: Alert, notification (alone), alarm
 
+**Reminder Source**:
+The kind of record a Reminder is about: an Appointment, a Maintenance Item or a Due Date. Each kind can have its Reminder emails turned on or off separately, and a Reminder its record no longer calls for (e.g. an Appointment cancelled or moved) is withdrawn rather than sent.
+_Avoid_: Trigger, origin, reminder type
+
 ### Calendars
 
 **Appointment**:

@@ -1,5 +1,6 @@
 import { schema } from "@adulting/database";
 import {
+  DEFAULT_DUE_DATE_REMINDER_EMAILS,
   DEFAULT_REMINDER_SEND_TIME,
   dueDateOccurrences,
   dueDateReminder,
@@ -9,12 +10,13 @@ import {
   type ReminderText,
 } from "@adulting/shared";
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
 const delivery = schema.reminderDelivery;
 
 /** A Due Date as its Reminders need it: its schedule, whose it is, and what they say. */
-export type DueDateForReminders = RemindedDueDate & {
+type DueDateForReminders = RemindedDueDate & {
   userId: string;
   title: string;
   amountCents: number | null;
@@ -22,7 +24,7 @@ export type DueDateForReminders = RemindedDueDate & {
 };
 
 /** The Due Dates matching `where`, with what their Reminders need. */
-export function remindedDueDates(db: Writer, where: SQL | undefined): Promise<DueDateForReminders[]> {
+function remindedDueDates(db: Writer, where: SQL | undefined): Promise<DueDateForReminders[]> {
   return db
     .select({
       id: schema.dueDate.id,
@@ -40,11 +42,29 @@ export function remindedDueDates(db: Writer, where: SQL | undefined): Promise<Du
 }
 
 /** What the send `deliveryKey` of `dueDate` says, or undefined once the Due Date no longer falls due on its date. */
-export function dueDateReminderText(dueDate: DueDateForReminders, deliveryKey: string): ReminderText | undefined {
+function dueDateReminderText(dueDate: DueDateForReminders, deliveryKey: string): ReminderText | undefined {
   const occurrence = dueDateReminderOccurrence(deliveryKey);
   if (occurrence === undefined || dueDateOccurrences(dueDate, occurrence, occurrence).length === 0) return undefined;
   return dueDateReminder(dueDate, occurrence);
 }
+
+/** Due Dates, as a Reminder Source. Each keeps one send ahead: sending one schedules its next occurrence's. */
+export const dueDateReminderSource: ReminderSource = {
+  column: "dueDateId",
+  kind: "Due date",
+  emailsOn: (preferences) => preferences?.dueDateReminderEmails ?? DEFAULT_DUE_DATE_REMINDER_EMAILS,
+  load: async (db, ids) =>
+    new Map(
+      (await remindedDueDates(db, inArray(schema.dueDate.id, ids))).map((dueDate) => [
+        dueDate.id,
+        {
+          link: `/finance/due-dates#due-date-${dueDate.id}`,
+          text: (deliveryKey) => dueDateReminderText(dueDate, deliveryKey),
+        },
+      ]),
+    ),
+  afterSent: (tx, userId, ids) => scheduleDueDateReminders(tx, userId, { dueDateIds: ids }),
+};
 
 /**
  * Works out the sends of some of the user's Due Dates again, or every one, after they or the user's preferences

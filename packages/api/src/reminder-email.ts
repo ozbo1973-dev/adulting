@@ -52,23 +52,14 @@ export function createReminderMailer({
   };
 }
 
-/** What a Reminder reminds of, which its email links to and names in how to turn these emails off. */
-export type ReminderEmailSource =
-  | { appointmentId: string }
-  | { maintenanceItemId: string; vehicleId: string }
-  | { dueDateId: string };
-
-/** A Reminder's email: its text, a link to the record it reminds of, and where to turn these emails off. */
+/**
+ * A Reminder's email: its text, a link to the record it reminds of at `link` (a path in the app), and where to turn
+ * emails of its `kind` of record off.
+ */
 export function reminderEmail(
-  { to, title, body, source }: { to: string; title: string; body: string; source: ReminderEmailSource },
+  { to, title, body, link, kind }: { to: string; title: string; body: string; link: string; kind: string },
   appUrl: string,
 ): Email {
-  const [path, kind] =
-    "appointmentId" in source
-      ? [`/appointments#appointment-${source.appointmentId}`, "Appointment"]
-      : "dueDateId" in source
-        ? [`/finance/due-dates#due-date-${source.dueDateId}`, "Due date"]
-        : [`/vehicles/${source.vehicleId}#maintenance-item-${source.maintenanceItemId}`, "Maintenance item"];
   return {
     to,
     subject: `Reminder: ${title}`,
@@ -76,7 +67,7 @@ export function reminderEmail(
       title,
       body,
       "",
-      `See it in Adulting: ${appUrl}${path}`,
+      `See it in Adulting: ${appUrl}${link}`,
       "",
       `${kind} reminder emails can be turned off in Settings: ${appUrl}/settings`,
     ].join("\n"),

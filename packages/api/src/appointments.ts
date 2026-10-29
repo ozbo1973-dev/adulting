@@ -24,7 +24,7 @@ import {
 import { isFailure } from "./failure";
 import { isId } from "./id-param";
 import { getPreferences } from "./preferences";
-import { scheduleAppointmentReminders } from "./reminders";
+import { scheduleAppointmentReminders } from "./appointment-reminders";
 
 /** A Vehicle or Maintenance Item an Appointment is for, by name. */
 type NamedLink = { id: string; name: string };
