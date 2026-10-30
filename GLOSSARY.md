@@ -19,8 +19,8 @@ A named group of accounts within the budget (e.g. "Personal", "Rental property")
 _Avoid_: Portfolio, group, account set
 
 **Account**:
-A named thing the user holds a balance in (e.g. "Wells Fargo Joint", "Joint Citi Card"); its type gives it an **Account Kind**.
-_Avoid_: Wallet, holding
+A named thing the user holds a balance in (e.g. "Wells Fargo Joint", "Joint Citi Card"), optionally with the website where the user manages it online; its type gives it an **Account Kind**.
+_Avoid_: Wallet, holding; for its website: link, URL, portal
 
 **Account Kind**:
 What an account's type makes it: cash (checking, savings, cash), a liability (credit card, loan, mortgage, other) or another asset (property, investment, retirement, insurance, other). Finance rules go by kind: only cash accounts take transactions, and liabilities are subtracted in net worth.
