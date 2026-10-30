@@ -35,8 +35,8 @@ One calendar month of the budget, holding its own copy of categories and planned
 _Avoid_: Period, cycle
 
 **Category**:
-A user-defined income or expense label that transactions are assigned to and that carries a planned amount in each budget month.
-_Avoid_: Bucket, envelope
+A user-defined income or expense label that transactions are assigned to and that carries a planned amount in each budget month. An archived category keeps its planned amounts and transactions in every month that has them, but takes no new ones; only a category that was never given a planned amount or used can be deleted.
+_Avoid_: Bucket, envelope, hidden category
 
 **Transaction**:
 Income received into, or an expense paid out of, a cash account, counted when the cash moves; paying a card or loan is an expense, and card purchases themselves are not transactions.
