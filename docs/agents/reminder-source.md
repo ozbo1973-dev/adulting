@@ -1,23 +1,22 @@
-# Adding a Reminder source
+# Adding a Reminder Source
 
-A Reminder source is a record whose Reminders the 15-minute sweep sends: Appointments, Maintenance Items, Due Dates. Copy Due Dates: read its files below rather than surveying the other sources. Maintenance Items is the one to read only when sends depend on more than the record's own fields (mileage readings, completion cycles).
+A Reminder Source (see `GLOSSARY.md`) is a kind of record whose Reminders the 15-minute sweep sends: Appointments, Maintenance Items, Due Dates. Copy Due Dates: read its files below rather than surveying the other sources. Maintenance Items is the one to read only when sends depend on more than the record's own fields (mileage readings, completion cycles).
 
 | Layer | Due Dates' file | Wire it up in |
 | --- | --- | --- |
 | Sends and text, pure | `dueDateReminderSends`, `dueDateReminder` in `packages/shared/src/due-dates.ts` (+ `.test.ts`) | `packages/shared/src/index.ts` |
 | Delivery link | `dueDateId` column and index on `reminderDelivery` in `packages/database/src/schema/reminders.ts` | a migration (`pnpm db:generate`) |
 | Email preference | `dueDateReminderEmails` in `packages/database/src/schema/preferences.ts` and `preferenceSchemas` in `packages/validation/src/profile.ts` | a checkbox in `apps/web/src/components/profile/preferences-form.tsx` |
-| Scheduling | `scheduleDueDateReminders`, `remindedDueDates`, `dueDateReminderText` in `packages/api/src/due-date-reminders.ts` (+ `.test.ts`, through the Hono app) | each write of the record (`packages/api/src/due-dates.ts`), inside its transaction |
+| Scheduling | `scheduleDueDateReminders` in `packages/api/src/due-date-reminders.ts` (+ `.test.ts`, through the Hono app) | each write of the record (`packages/api/src/due-dates.ts`), inside its transaction |
 | Timing preferences | | `updatePreferences` in `packages/api/src/preferences.ts`: reschedule `"all"` |
-| Sweep | | `sendBatch`, `emailReminders`, `pendingEmails`, `emailReminder` in `packages/api/src/reminders.ts`: one branch each |
-| Email link | | `ReminderEmailSource` and `reminderEmail` in `packages/api/src/reminder-email.ts` |
+| Reminder Source adapter | `dueDateReminderSource` in `packages/api/src/due-date-reminders.ts` (the `ReminderSource` interface is in `reminder-source.ts`): its column, `load` with each record's `text` (undefined once withdrawn) and email `link`, `kind`, `emailsOn`, and `afterSent` only if sending one schedules the next | `REMINDER_SOURCES` in `packages/api/src/reminders.ts`, the `column` union in `reminder-source.ts`, and a `sources` entry in `reminder-sources.test.ts` |
 | Seed | `packages/api/src/seed/due-dates.ts`, some within their Reminder window | `packages/api/src/seed/index.ts`, the comment in `seed/reminders.ts`, and the titles in `seed/seed.test.ts` |
 | Docs | | the Reminder sweep paragraph in `README.md` |
 
 ## Gotchas
 
 - **One delivery key per intended send** (`due-date:<id>:<YYYY-MM-DD>`). The unique key is what stops a send twice however often the record is saved; a send already made (`sentAt` set) is never moved or deleted.
-- **Keep one send ahead.** Schedule up to the first send still in the future, and have `sendBatch` reschedule the claimed records, so sending one adds the next.
+- **Keep one send ahead.** Schedule up to the first send still in the future, and have the adapter's `afterSent` reschedule the claimed records, so sending one adds the next.
 - **A rescheduled send drops pending rows the record no longer makes**, except ones already due (sweeps were missed): those stay for the next sweep to catch up.
 - **The new preference column breaks `toEqual`** in `packages/api/src/profile.test.ts` and the Settings flow in `apps/web/e2e/settings.spec.ts`: add it to their expectations.
 - **An e2e flow sees a Reminder arrive** as the new user in `apps/web/e2e/new-user.spec.ts`, not the demo user, whose unread count other specs assert. `runReminderSweep()` in `apps/web/e2e/server.ts` runs the real sweep, for every user, so `playwright.config.ts` runs that spec last. A send due later can be brought forward to now, as `bringAppointmentRemindersDue` does, instead of waiting for it.

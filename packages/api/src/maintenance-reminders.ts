@@ -1,6 +1,7 @@
 import { schema } from "@adulting/database";
 import {
   DEFAULT_DUE_SOON_WINDOW,
+  DEFAULT_MAINTENANCE_REMINDER_EMAILS,
   DEFAULT_REMINDER_SEND_TIME,
   maintenanceReminder,
   maintenanceReminderCycle,
@@ -12,6 +13,7 @@ import {
 } from "@adulting/shared";
 import { and, eq, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { latestMileages } from "./mileages";
+import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
 const delivery = schema.reminderDelivery;
@@ -32,10 +34,10 @@ const remindedItemColumns = {
   archived: sql<boolean>`${schema.vehicle.archivedAt} is not null`.mapWith(Boolean),
 };
 
-export type RemindedItem = MaintenanceSchedule & { id: string; name: string; vehicleId: string; vehicleName: string; archived: boolean };
+type RemindedItem = MaintenanceSchedule & { id: string; name: string; vehicleId: string; vehicleName: string; archived: boolean };
 
 /** The Maintenance Items matching `where`, with what their Reminders need. */
-export function remindedItems(db: Writer, where: SQL | undefined): Promise<RemindedItem[]> {
+function remindedItems(db: Writer, where: SQL | undefined): Promise<RemindedItem[]> {
   return db
     .select(remindedItemColumns)
     .from(schema.maintenanceItem)
@@ -47,13 +49,30 @@ export function remindedItems(db: Writer, where: SQL | undefined): Promise<Remin
  * What the send `deliveryKey` of `item` says, or undefined once it no longer sends it: its Vehicle was archived, or it
  * has a new due point (completed, or set by hand), since the send was due.
  */
-export function itemReminderText(item: RemindedItem, deliveryKey: string): ReminderText | undefined {
+function itemReminderText(item: RemindedItem, deliveryKey: string): ReminderText | undefined {
   const next = nextDue(item);
   const kind = maintenanceReminderKind(deliveryKey);
   if (item.archived || next === undefined || kind === undefined) return undefined;
   if (!deliveryKey.startsWith(maintenanceReminderCycle(item.id, next))) return undefined;
   return maintenanceReminder({ name: item.name, vehicleName: item.vehicleName, kind, next });
 }
+
+/** Maintenance Items, as a Reminder Source. */
+export const maintenanceReminderSource: ReminderSource = {
+  column: "maintenanceItemId",
+  kind: "Maintenance item",
+  emailsOn: (preferences) => preferences?.maintenanceReminderEmails ?? DEFAULT_MAINTENANCE_REMINDER_EMAILS,
+  load: async (db, ids) =>
+    new Map(
+      (await remindedItems(db, inArray(schema.maintenanceItem.id, ids))).map((item) => [
+        item.id,
+        {
+          link: `/vehicles/${item.vehicleId}#maintenance-item-${item.id}`,
+          text: (deliveryKey) => itemReminderText(item, deliveryKey),
+        },
+      ]),
+    ),
+};
 
 /** Which of the user's Maintenance Items to work out again: some of them, one Vehicle's, or every one. */
 export type ItemSelection = { itemIds: string[] } | { vehicleId: string } | "all";
