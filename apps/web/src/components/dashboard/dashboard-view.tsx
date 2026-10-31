@@ -133,7 +133,7 @@ function VehiclesSection({ vehicles, today }: { vehicles: Dashboard["vehicles"];
                   return (
                     <li key={item.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
                       <span
-                        className={cn("font-medium", item.status === "overdue" ? "text-destructive" : "text-primary")}
+                        className={cn("font-medium", item.status === "overdue" ? "text-destructive" : "text-warning-foreground dark:text-warning")}
                       >
                         {dueStatusLabels[item.status]}
                       </span>

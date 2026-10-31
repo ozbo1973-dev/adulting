@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import { Suspense } from "react";
+import { PaletteSwitcher } from "@/components/prototype/palette-switcher";
+import { PrototypeShell } from "@/components/prototype/prototype-shell";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
+import "@/components/prototype/palettes.css";
+
+// PROTOTYPE (#69): Inter, the sidebar shell and the palette switcher are prototype-only wiring.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "Adulting",
@@ -9,10 +17,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="min-h-dvh antialiased">
+    <html lang="en" data-palette="teal" className={inter.variable} suppressHydrationWarning>
+      <body className="min-h-dvh antialiased tabular-nums" style={{ fontFamily: "var(--font-inter)" }}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          {children}
+          <PrototypeShell>{children}</PrototypeShell>
+          <Suspense>
+            <PaletteSwitcher />
+          </Suspense>
         </ThemeProvider>
       </body>
     </html>
