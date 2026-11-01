@@ -21,9 +21,10 @@ export default async function CategoriesPage() {
         </div>
       </header>
       <p className="text-sm text-muted-foreground">
-        Name the kinds of income and expenses you plan for. Renaming or deleting a category changes it in every month;
-        to drop one from a single month, remove it from that month&rsquo;s plan. Archive a category you no longer use:
-        it keeps its history but isn&rsquo;t planned in new months.
+        Name the kinds of income and expenses you plan for. Renaming a category changes it in every month; to drop one
+        from a single month, remove it from that month&rsquo;s plan. Archive a category you no longer use: it keeps its
+        history but isn&rsquo;t planned in new months. Only a category that was never given a planned amount or used
+        for a transaction can be deleted.
       </p>
       <CategoryList categories={categories} />
     </main>
