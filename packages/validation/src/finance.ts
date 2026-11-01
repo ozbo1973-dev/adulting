@@ -19,10 +19,56 @@ export type CollectionInput = z.infer<typeof collectionInputSchema>;
 
 export const accountTypeSchema = z.enum(ACCOUNT_TYPES, "Choose an account type");
 
+export const ACCOUNT_WEBSITE_MAX_LENGTH = 2048;
+
+const WEBSITE_MESSAGE = "Enter a website address";
+
+/** Starts with a scheme, like `https:` or `javascript:`, rather than a host and port like `bank.com:8443`. */
+const SCHEME = /^[a-z][a-z\d+.-]*:(?!\d+(?:[/?#]|$))/i;
+
+/** Written out in full: `https://` or `http://`, so a form like `https:bank.com` isn't kept as typed. */
+const WEB_SCHEME = /^https?:\/\//i;
+
+/**
+ * An Account's optional Website. Only http(s) is kept, because it's rendered into an `href`.
+ * An address without a scheme gets `https://`. Blank is the same as none, and none is null.
+ */
+const websiteSchema = z
+  .string(WEBSITE_MESSAGE)
+  .trim()
+  .transform((text, ctx) => {
+    if (text === "") return null;
+    const address = SCHEME.test(text) ? text : `https://${text}`;
+    if (address.length > ACCOUNT_WEBSITE_MAX_LENGTH || !isWebAddress(address)) {
+      ctx.issues.push({ code: "custom", message: WEBSITE_MESSAGE, input: text });
+      return z.NEVER;
+    }
+    return address;
+  })
+  .nullable()
+  .optional();
+
+/** An http(s) address with a host and no sign-in details, which are never kept and can disguise the host. */
+function isWebAddress(address: string) {
+  if (!WEB_SCHEME.test(address)) return false;
+  try {
+    const url = new URL(address);
+    return (
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      url.hostname !== "" &&
+      url.username === "" &&
+      url.password === ""
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const accountCreateSchema = z.strictObject({
   name: financeNameSchema("Enter an account name"),
   type: accountTypeSchema,
   collectionId: z.uuid("Choose a collection"),
+  website: websiteSchema,
 });
 
 export type AccountCreate = z.infer<typeof accountCreateSchema>;

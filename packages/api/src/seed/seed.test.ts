@@ -72,7 +72,7 @@ describe("db:seed", () => {
     await seed({ db, secret: testSecret, today });
     const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
     const budget = (await (await app.request("/api/v1/budget", { headers: { cookie } })).json()) as {
-      collections: { name: string; accounts: { type: string }[] }[];
+      collections: { name: string; accounts: { type: string; website: string | null }[] }[];
     };
 
     expect(budget.collections.map((collection) => collection.name)).toEqual(["Personal", "Rental property"]);
@@ -81,6 +81,9 @@ describe("db:seed", () => {
       new Set(["checking", "savings", "credit_card", "mortgage", "property", "investment", "retirement", "insurance"]),
     );
     expect(budget.collections[1]?.accounts.map((account) => account.type)).toEqual(["checking", "mortgage", "property"]);
+    const websites = budget.collections.flatMap((collection) => collection.accounts.flatMap((account) => account.website ?? []));
+    expect(websites).toHaveLength(3);
+    for (const website of websites) expect(new URL(website).hostname).toMatch(/\.example\.com$/);
   });
 
   it("gives every demo Account Balance Snapshots over the last few months, with liabilities paid down", async () => {

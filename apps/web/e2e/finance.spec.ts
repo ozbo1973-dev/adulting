@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { clickUntil, TRY_TIMEOUT } from "./retry";
 
 // One flow per finance page, each sending every HTTP method the page uses through Next to the API.
@@ -100,6 +100,59 @@ test("adds a collection with an account, renames the account, then deletes both"
   await renamed.getByRole("button", { name: "Delete" }).click();
   await expect(renamed).toHaveCount(0);
 
+  await collection.getByRole("button", { name: "Delete" }).click();
+  await expect(collection).toHaveCount(0);
+});
+
+/** An Account's Website, found by its accessible name. */
+function websiteOf(scope: Page | Locator, host: string) {
+  return scope.getByRole("link", { name: `Open the website ${host} in a new tab` });
+}
+
+test("gives an account a Website, shown on the list and the account's page, then clears it", async ({ page }) => {
+  await page.goto("/finance/accounts");
+  await page.getByLabel("New collection").fill("E2E websites");
+  await page.getByRole("button", { name: "Add collection" }).click();
+  const collection = page.locator("section").filter({ has: page.getByRole("heading", { name: "E2E websites" }) });
+  await collection.getByLabel("Add an account").fill("E2E Bank");
+  await collection.getByLabel("Website (optional)").fill("bank.example.com");
+  await collection.getByRole("button", { name: "Add", exact: true }).click();
+
+  const account = collection.getByRole("listitem").filter({ hasText: "E2E Bank" });
+  const listed = websiteOf(account, "bank.example.com");
+  await expect(listed).toHaveAttribute("href", "https://bank.example.com");
+  await expect(listed).toHaveText("bank.example.com");
+
+  // An address that isn't a website is turned away before it's sent.
+  const edit = formWith(page, "Account name");
+  await clickUntil(account.getByRole("button", { name: "Edit" }), () => expect(edit).toBeVisible());
+  await edit.getByLabel("Website (optional)").fill("javascript:alert(1)");
+  await edit.getByRole("button", { name: "Save" }).click();
+  // While editing, the name is only in the field, so the row's message is found from its Collection.
+  await expect(collection.getByRole("alert")).toHaveText("Enter a website address");
+  await edit.getByLabel("Website (optional)").fill("https://www.online.example.com/login");
+  await edit.getByRole("button", { name: "Save" }).click();
+  const changed = websiteOf(account, "online.example.com");
+  await expect(changed).toHaveAttribute("href", "https://www.online.example.com/login");
+
+  await account.getByRole("link", { name: "E2E Bank" }).click();
+  // `pnpm dev` compiles the account page on its first visit, which can outlast the default wait.
+  await expect(page.getByRole("heading", { name: "E2E Bank" })).toBeVisible({ timeout: 20_000 });
+  const onPage = websiteOf(page, "online.example.com");
+  await expect(onPage).toHaveAttribute("href", "https://www.online.example.com/login");
+  await expect(onPage).toHaveAttribute("target", "_blank");
+  await expect(onPage).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(onPage).toHaveAttribute("title", "https://www.online.example.com/login");
+
+  await page.goto("/finance/accounts");
+  await clickUntil(account.getByRole("button", { name: "Edit" }), () => expect(edit).toBeVisible());
+  await edit.getByLabel("Website (optional)").fill("");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(account.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(account.getByRole("link", { name: /Open the website/ })).toHaveCount(0);
+
+  await account.getByRole("button", { name: "Delete" }).click();
+  await expect(account).toHaveCount(0);
   await collection.getByRole("button", { name: "Delete" }).click();
   await expect(collection).toHaveCount(0);
 });
@@ -250,7 +303,14 @@ test("shows assets, debt and net worth, with debt paid down, for the whole budge
   await expect(totals).toContainText("Estimated net worth");
   // The seed pays the card down by $482 every month.
   const debt = page.getByRole("region", { name: "Debt" });
-  await expect(debt.getByRole("listitem").filter({ hasText: "Joint Citi Card" })).toContainText("Paid down $482.00");
+  const card = debt.getByRole("listitem").filter({ hasText: "Joint Citi Card" });
+  await expect(card).toContainText("Paid down $482.00");
+  // Its Website is a click away, to read the balance off; an Account without one shows none.
+  await expect(websiteOf(card, "card.example.com")).toHaveAttribute("href", "https://card.example.com");
+  await expect(websiteOf(card, "card.example.com")).toHaveAttribute("target", "_blank");
+  const mortgage = debt.getByRole("listitem").filter({ hasText: "Home Mortgage" });
+  await expect(mortgage).toBeVisible();
+  await expect(mortgage.getByRole("link", { name: /Open the website/ })).toHaveCount(0);
 
   await expect(async () => {
     await page.getByLabel("Collection").selectOption({ label: "Rental property" });

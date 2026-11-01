@@ -27,6 +27,10 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
     notFound();
   }
   const netWorth = await getNetWorth(db, user.id, view.data);
+  // The Budget is loaded anyway, and has each Account's Website.
+  const websites = new Map(
+    budget.collections.flatMap(({ accounts }) => accounts.map((account) => [account.id, account.website] as const)),
+  );
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
@@ -51,7 +55,12 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
         collectionId={view.data.collectionId}
         collections={budget.collections}
       />
-      <NetWorthView month={view.data.month} collectionId={view.data.collectionId} netWorth={netWorth} />
+      <NetWorthView
+        month={view.data.month}
+        collectionId={view.data.collectionId}
+        netWorth={netWorth}
+        websites={websites}
+      />
     </main>
   );
 }
