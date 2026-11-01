@@ -13,6 +13,7 @@ import {
 } from "@adulting/shared";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { AccountWebsite } from "./account-website";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { withCollection } from "./collection-href";
 
@@ -45,13 +46,19 @@ function Total({ label, cents, kind, changeCents }: { label: string; cents: numb
   );
 }
 
-function AccountRow({ line }: { line: NetWorthLine }) {
+/** Each Account's Website by its id; an Account without one maps to null or isn't there. */
+export type AccountWebsites = ReadonlyMap<string, string | null>;
+
+function AccountRow({ line, website }: { line: NetWorthLine; website: string | null }) {
   return (
     <li className="flex items-center justify-between gap-4 py-3">
       <div className="flex flex-col">
-        <Link href={`/finance/accounts/${line.id}`} className="font-medium underline-offset-4 hover:underline">
-          {line.name}
-        </Link>
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <Link href={`/finance/accounts/${line.id}`} className="font-medium underline-offset-4 hover:underline">
+            {line.name}
+          </Link>
+          <AccountWebsite website={website} />
+        </div>
         <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           {accountTypeLabel(line.type)}
           {line.date && ` · as of ${formatCalendarDate(line.date)}`}
@@ -73,7 +80,17 @@ function AccountRow({ line }: { line: NetWorthLine }) {
   );
 }
 
-function Breakdown({ id, title, lines }: { id: string; title: string; lines: NetWorthLine[] }) {
+function Breakdown({
+  id,
+  title,
+  lines,
+  websites,
+}: {
+  id: string;
+  title: string;
+  lines: NetWorthLine[];
+  websites: AccountWebsites;
+}) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
       <h2 id={id} className="text-lg font-semibold">
@@ -84,7 +101,7 @@ function Breakdown({ id, title, lines }: { id: string; title: string; lines: Net
       ) : (
         <ul className="flex flex-col divide-y">
           {lines.map((line) => (
-            <AccountRow key={line.id} line={line} />
+            <AccountRow key={line.id} line={line} website={websites.get(line.id) ?? null} />
           ))}
         </ul>
       )}
@@ -95,9 +112,19 @@ function Breakdown({ id, title, lines }: { id: string; title: string; lines: Net
 /**
  * Assets, debt and estimated net worth at the end of `month`, each Account's balance, and how each moved
  * since the end of the month before; debt going down reads as paid down. Accounts with no balance yet are
- * named, with a prompt to add one.
+ * named, with a prompt to add one. Each Account's Website, from `websites`, is beside its name, to read its balance off.
  */
-export function NetWorthView({ month, collectionId, netWorth }: { month: string; collectionId?: string; netWorth: NetWorth }) {
+export function NetWorthView({
+  month,
+  collectionId,
+  netWorth,
+  websites,
+}: {
+  month: string;
+  collectionId?: string;
+  netWorth: NetWorth;
+  websites: AccountWebsites;
+}) {
   const previous = addMonths(month, -1);
   const next = addMonths(month, 1);
   const end = formatCalendarDate(lastDayOf(month));
@@ -145,8 +172,8 @@ export function NetWorthView({ month, collectionId, netWorth }: { month: string;
         </p>
       ) : (
         <>
-          <Breakdown id="net-worth-assets" title="Assets" lines={assets} />
-          <Breakdown id="net-worth-debt" title="Debt" lines={debt} />
+          <Breakdown id="net-worth-assets" title="Assets" lines={assets} websites={websites} />
+          <Breakdown id="net-worth-debt" title="Debt" lines={debt} websites={websites} />
         </>
       )}
     </div>

@@ -303,7 +303,14 @@ test("shows assets, debt and net worth, with debt paid down, for the whole budge
   await expect(totals).toContainText("Estimated net worth");
   // The seed pays the card down by $482 every month.
   const debt = page.getByRole("region", { name: "Debt" });
-  await expect(debt.getByRole("listitem").filter({ hasText: "Joint Citi Card" })).toContainText("Paid down $482.00");
+  const card = debt.getByRole("listitem").filter({ hasText: "Joint Citi Card" });
+  await expect(card).toContainText("Paid down $482.00");
+  // Its Website is a click away, to read the balance off; an Account without one shows none.
+  await expect(websiteOf(card, "card.example.com")).toHaveAttribute("href", "https://card.example.com");
+  await expect(websiteOf(card, "card.example.com")).toHaveAttribute("target", "_blank");
+  const mortgage = debt.getByRole("listitem").filter({ hasText: "Home Mortgage" });
+  await expect(mortgage).toBeVisible();
+  await expect(mortgage.getByRole("link", { name: /Open the website/ })).toHaveCount(0);
 
   await expect(async () => {
     await page.getByLabel("Collection").selectOption({ label: "Rental property" });
