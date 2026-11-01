@@ -95,6 +95,23 @@ describe("checkGitCommand", () => {
   });
 
   it.each([
+    "gh pr create --body-file - <<'EOF'\nThe hook's `cwd` matters.\n  git push origin main\nit's fine\nEOF",
+    'cat > notes.md <<EOF\ngit commit -m "x" && git push --force origin main\nEOF',
+    "cat <<-END\n\tgit push origin main\n\tEND",
+  ])("treats heredoc bodies as text, not commands: `%s`", (command) => {
+    expect(checkGitCommand(command, FEATURE_BRANCH).block).toBe(false);
+  });
+
+  it("still checks the commands after a heredoc ends", () => {
+    const command = "cat > notes.md <<'EOF'\nhello\nEOF\ngit push origin main";
+    expect(checkGitCommand(command, FEATURE_BRANCH).block).toBe(true);
+  });
+
+  it("checks the command that starts the heredoc", () => {
+    expect(checkGitCommand("git commit -F - <<'EOF'\nmessage\nEOF", "main").block).toBe(true);
+  });
+
+  it.each([
     "git reset --hard",
     "git clean -fd",
     "git branch -D x",

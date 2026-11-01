@@ -115,8 +115,35 @@ function splitCommands(command) {
     words = [];
   };
 
+  /** @type {{ delimiter: string, stripTabs: boolean }[]} Heredocs whose bodies start after this line. */
+  let heredocs = [];
+
   for (let i = 0; i < command.length; i++) {
     const char = command[i];
+    if (!quote && char === "<" && command[i + 1] === "<" && command[i + 2] !== "<") {
+      const heredoc = readHeredocStart(command, i + 2);
+      if (heredoc) {
+        endWord();
+        heredocs.push(heredoc);
+        i = heredoc.end - 1;
+        continue;
+      }
+    }
+    if (!quote && char === "\n" && heredocs.length > 0) {
+      // A heredoc body is text fed to stdin, not shell: skip it up to its delimiter line.
+      for (const { delimiter, stripTabs } of heredocs) {
+        while (i < command.length) {
+          const lineEnd = command.indexOf("\n", i + 1);
+          const end = lineEnd === -1 ? command.length : lineEnd;
+          const line = command.slice(i + 1, end);
+          i = end;
+          if ((stripTabs ? line.replace(/^\t+/, "") : line) === delimiter) break;
+        }
+      }
+      heredocs = [];
+      endCommand();
+      continue;
+    }
     if (quote) {
       if (char === quote) quote = null;
       else if (char === "\\" && quote === '"' && i + 1 < command.length) word += command[++i];
@@ -142,6 +169,24 @@ function splitCommands(command) {
   }
   endCommand();
   return commands;
+}
+
+/**
+ * Reads the delimiter after `<<` or `<<-`, e.g. `EOF`, `'EOF'` or `"EOF"`.
+ *
+ * @param {string} command
+ * @param {number} start Index just after `<<`.
+ * @returns {{ delimiter: string, stripTabs: boolean, end: number } | null}
+ */
+function readHeredocStart(command, start) {
+  let i = start;
+  const stripTabs = command[i] === "-";
+  if (stripTabs) i++;
+  while (command[i] === " " || command[i] === "\t") i++;
+  const match = /^(?:'([^'\n]*)'|"([^"\n]*)"|([^\s;&|()<>`'"]+))/.exec(command.slice(i));
+  if (!match) return null;
+  const delimiter = match[1] ?? match[2] ?? (match[3] ?? "").replace(/\\/g, "");
+  return { delimiter, stripTabs, end: i + match[0].length };
 }
 
 /**
