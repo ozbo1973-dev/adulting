@@ -1,7 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import { calendarDateIn, monthOf, type CategoryType } from "@adulting/shared";
 import type { CategoryCreate, CategoryFilter, CategoryUpdate } from "@adulting/validation";
-import { and, asc, count, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { budgetIdFor, type BudgetFailure } from "./budget";
 import { getPreferences } from "./preferences";
 
@@ -10,9 +10,10 @@ export type Category = { id: string; name: string; type: CategoryType; archived:
 
 /**
  * A Category as the Categories list shows it: with the Budget Months after the current one ("YYYY-MM", oldest
- * first) whose plan has it, which archiving it leaves alone for the user to unplan.
+ * first) whose plan has it, which archiving it leaves alone for the user to unplan, and whether it can be deleted
+ * (it was never used, so has no history to lose).
  */
-export type ListedCategory = Category & { plannedLater: string[] };
+export type ListedCategory = Category & { plannedLater: string[]; deletable: boolean };
 
 export const categoryColumns = {
   id: schema.category.id,
@@ -53,12 +54,9 @@ async function categoriesWhere(db: Database, userId: string, where?: SQL): Promi
     .from(schema.category)
     .where(and(eq(schema.category.userId, userId), where))
     .orderBy(asc(schema.category.seq));
-  const later = await plannedLaterFor(
-    db,
-    userId,
-    rows.map((row) => row.id),
-  );
-  return rows.map((row) => ({ ...row, plannedLater: later.get(row.id) ?? [] }));
+  const ids = rows.map((row) => row.id);
+  const [later, uses] = await Promise.all([plannedLaterFor(db, userId, ids), usesOf(db, userId, ids)]);
+  return rows.map((row) => ({ ...row, plannedLater: later.get(row.id) ?? [], deletable: !uses.has(row.id) }));
 }
 
 /**
@@ -104,16 +102,44 @@ export async function updateCategory(
   return category ?? { error: "not_found" };
 }
 
+/** How much history a Category has: its Transactions, and the Budget Months that plan a non-zero amount for it. */
+type CategoryUse = { transactions: number; plannedMonths: number };
+
+/** The history each of `categoryIds` has; one with none is missing from the map. */
+async function usesOf(db: Database, userId: string, categoryIds: string[]): Promise<Map<string, CategoryUse>> {
+  const uses = new Map<string, CategoryUse>();
+  if (categoryIds.length === 0) return uses;
+  const [transactions, planned] = await Promise.all([
+    db
+      .select({ categoryId: schema.transaction.categoryId, count: count() })
+      .from(schema.transaction)
+      .where(and(eq(schema.transaction.userId, userId), inArray(schema.transaction.categoryId, categoryIds)))
+      .groupBy(schema.transaction.categoryId),
+    db
+      .select({ categoryId: schema.budgetMonthCategory.categoryId, count: count() })
+      .from(schema.budgetMonthCategory)
+      .where(
+        and(
+          eq(schema.budgetMonthCategory.userId, userId),
+          inArray(schema.budgetMonthCategory.categoryId, categoryIds),
+          ne(schema.budgetMonthCategory.plannedCents, 0),
+        ),
+      )
+      .groupBy(schema.budgetMonthCategory.categoryId),
+  ]);
+  const currentUse = (id: string) => uses.get(id) ?? { transactions: 0, plannedMonths: 0 };
+  for (const row of transactions) uses.set(row.categoryId, { ...currentUse(row.categoryId), transactions: row.count });
+  for (const row of planned) uses.set(row.categoryId, { ...currentUse(row.categoryId), plannedMonths: row.count });
+  return uses;
+}
+
 /**
- * Deletes one of the user's Categories, taking it out of every Budget Month's plan, but only once it has
- * no Transactions, so no recorded money goes missing from a month's actuals.
+ * Deletes one of the user's Categories, but only one that was never used: no Transactions and no non-zero planned
+ * amount in any Budget Month. Its $0 plan lines go with it. One with history is archived instead (ADR 0004).
  */
 export async function deleteCategory(db: Database, userId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
-  const [{ transactions } = { transactions: 0 }] = await db
-    .select({ transactions: count() })
-    .from(schema.transaction)
-    .where(and(eq(schema.transaction.categoryId, id), eq(schema.transaction.userId, userId)));
-  if (transactions > 0) return { error: "category_has_transactions", transactions };
+  const use = (await usesOf(db, userId, [id])).get(id);
+  if (use) return { error: "category_in_use", ...use };
   const deleted = await db.delete(schema.category).where(ownCategory(userId, id)).returning({ id: schema.category.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }

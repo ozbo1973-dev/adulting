@@ -8,6 +8,15 @@ function counted(count: number, noun: string) {
   return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 }
 
+/** What a Category in use has: its Transactions, its planned amounts, or both. */
+function categoryUse({ transactions, plannedMonths }: { transactions: number; plannedMonths: number }) {
+  const uses = [
+    ...(transactions > 0 ? [`has ${counted(transactions, "transaction")}`] : []),
+    ...(plannedMonths > 0 ? [`is planned in ${counted(plannedMonths, "budget month")}`] : []),
+  ];
+  return uses.join(" and ");
+}
+
 /** How each failure is answered; a "not found" carries no message, as if the thing didn't exist. */
 function refusalFor(failure: BudgetFailure): Refusal {
   switch (failure.error) {
@@ -31,8 +40,8 @@ function refusalFor(failure: BudgetFailure): Refusal {
       return { status: 409, message: "Payments are linked to this account, so it must stay a liability." };
     case "account_has_transactions":
       return { status: 409, message: `Delete or move this account's ${counted(failure.transactions, "transaction")} before deleting it.` };
-    case "category_has_transactions":
-      return { status: 409, message: `Delete or recategorize this category's ${counted(failure.transactions, "transaction")} before deleting it.` };
+    case "category_in_use":
+      return { status: 409, message: `This category ${categoryUse(failure)}, so it can't be deleted. Archive it instead.` };
     case "category_archived":
       return { status: 409, message: "This category is archived. Restore it before using it again." };
     case "transfer_not_from_cash":

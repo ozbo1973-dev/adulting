@@ -155,11 +155,13 @@ function CategoryRow({ category }: { category: ListedCategory }) {
                 Archive
               </Button>
             )}
-            <DeleteButton
-              confirmation={`Delete the category "${category.name}"? It's taken out of every month's plan.`}
-              disabled={pending}
-              onConfirm={() => run(() => getApiClient().api.v1.categories[":id"].$delete({ param }))}
-            />
+            {category.deletable && (
+              <DeleteButton
+                confirmation={`Delete the category "${category.name}"? It has never been planned or used, so nothing else changes.`}
+                disabled={pending}
+                onConfirm={() => run(() => getApiClient().api.v1.categories[":id"].$delete({ param }))}
+              />
+            )}
           </div>
         </div>
       )}

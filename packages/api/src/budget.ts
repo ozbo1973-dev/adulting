@@ -32,7 +32,7 @@ export type BudgetFailure =
   | { error: "account_must_stay_cash" }
   | { error: "account_must_stay_liability" }
   | { error: "account_has_transactions"; transactions: number }
-  | { error: "category_has_transactions"; transactions: number }
+  | { error: "category_in_use"; transactions: number; plannedMonths: number }
   | { error: "category_archived" }
   | { error: "transfer_not_from_cash" }
   | { error: "transfer_to_same_account" }

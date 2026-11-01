@@ -83,6 +83,32 @@ test("adds a category to this month, plans an amount and removes it", async ({ p
   await expect(row.getByRole("button", { name: "Add to this month" })).toBeVisible();
 });
 
+test("deletes a category only planned at $0, and offers no Delete on one with history", async ({ page }) => {
+  await page.goto("/finance/categories");
+  await formWith(page, "Add an expense category").getByLabel("Add an expense category").fill("Hobbies");
+  await formWith(page, "Add an expense category").getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Hobbies" })).toBeVisible();
+
+  await page.goto("/finance/budget");
+  const planned = page.getByRole("listitem").filter({ hasText: "Hobbies" });
+  await planned.getByRole("button", { name: "Add to this month" }).click();
+  await expect(planned.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(planned).toContainText("$0.00");
+
+  await page.goto("/finance/categories");
+  const hobbies = page.getByRole("listitem").filter({ hasText: "Hobbies" });
+  await hobbies.getByRole("button", { name: "Delete" }).click();
+  await expect(hobbies).toHaveCount(0);
+
+  // The seeded archived Category has planned amounts and Transactions, so it can only be restored.
+  const magazine = page
+    .getByRole("list", { name: "Archived categories" })
+    .getByRole("listitem")
+    .filter({ hasText: "Magazine subscription" });
+  await expect(magazine.getByRole("button", { name: "Restore" })).toBeVisible();
+  await expect(magazine.getByRole("button", { name: "Delete" })).toHaveCount(0);
+});
+
 test("adds a collection with an account, renames the account, then deletes both", async ({ page }) => {
   await page.goto("/finance/accounts");
   await page.getByLabel("New collection").fill("Holiday fund");
