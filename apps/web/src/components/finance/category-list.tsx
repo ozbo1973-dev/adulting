@@ -1,7 +1,7 @@
 "use client";
 
 import type { ListedCategory } from "@adulting/api";
-import { CATEGORY_TYPES, formatMonth, type CategoryType } from "@adulting/shared";
+import { CATEGORY_TYPES, byStanding, formatMonth, type CategoryType } from "@adulting/shared";
 import { FINANCE_NAME_MAX_LENGTH, categoryCreateSchema, categoryRenameSchema } from "@adulting/validation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
+import { ARCHIVED_NOTE } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
 import { DeleteButton } from "./delete-button";
 import { useApiAction } from "./use-api-action";
@@ -17,11 +18,11 @@ const placeholders: Record<CategoryType, string> = { income: "e.g. Salary", expe
 
 /** The Budget's income and expense Categories, archived ones apart, with every change to them made in place. */
 export function CategoryList({ categories }: { categories: ListedCategory[] }) {
-  const archived = categories.filter((category) => category.archived);
+  const { active, archived } = byStanding(categories);
   return (
     <div className="flex flex-col gap-6">
       {CATEGORY_TYPES.map((type) => {
-        const ofType = categories.filter((category) => category.type === type && !category.archived);
+        const ofType = active[type];
         return (
           <section key={type} className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
             <h2 className="text-lg font-semibold">{categoryTypeHeadings[type]}</h2>
@@ -41,10 +42,7 @@ export function CategoryList({ categories }: { categories: ListedCategory[] }) {
       {archived.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">Archived</h2>
-          <p className="text-sm text-muted-foreground">
-            Archived categories keep their planned amounts and transactions, but can&rsquo;t be planned or used for new
-            transactions.
-          </p>
+          <p className="text-sm text-muted-foreground">{ARCHIVED_NOTE}</p>
           <ul aria-label="Archived categories" className="flex flex-col divide-y">
             {archived.map((category) => (
               <CategoryRow key={category.id} category={category} />
@@ -58,7 +56,7 @@ export function CategoryList({ categories }: { categories: ListedCategory[] }) {
 
 /** What the user confirms before archiving `category`, naming the later months that still plan it. */
 function archiveConfirmation({ name, plannedLater }: ListedCategory) {
-  const archiving = `Archive the category "${name}"? It keeps its planned amounts and transactions, but can't be planned or used for new transactions.`;
+  const archiving = `Archive the category "${name}"? ${ARCHIVED_NOTE}`;
   if (plannedLater.length === 0) return archiving;
   const months = plannedLater.map(formatMonth).join(", ");
   return `${archiving}\n\nIt's still planned in ${months}. Remove it from ${plannedLater.length === 1 ? "that month's plan" : "those months' plans"} if you no longer need it there.`;

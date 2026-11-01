@@ -1,5 +1,6 @@
-/** What an archived Category's history shows: it keeps its past, but takes nothing new (ADR 0004). */
-const ARCHIVED_NOTE = "Archived: it keeps its planned amounts and transactions, but takes no new ones.";
+/** What archiving a Category means, wherever it's explained: it keeps its past, but takes nothing new (ADR 0004). */
+export const ARCHIVED_NOTE =
+  "An archived category keeps its planned amounts and transactions, but can't be planned or used for new transactions.";
 
 /** Marks an archived Category wherever its history shows. */
 export function ArchivedMark() {

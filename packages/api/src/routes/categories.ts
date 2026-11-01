@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { validator } from "hono/validator";
 import type { AppDeps } from "../app";
 import { isFailure } from "../budget";
-import { createCategory, deleteCategory, listCategories, updateCategory } from "../categories";
+import { createCategory, deleteCategory, listCategoriesWithUse, updateCategory } from "../categories";
 import { idParam } from "../id-param";
 import { jsonBody } from "../json-body";
 import type { SessionEnv } from "../middleware/require-session";
@@ -22,7 +22,7 @@ function filterQuery() {
 export function categoriesRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", filterQuery(), async (c) => {
-      return c.json(await listCategories(getDb(), c.get("user").id, c.req.valid("query")), 200);
+      return c.json(await listCategoriesWithUse(getDb(), c.get("user").id, c.req.valid("query")), 200);
     })
     .post("/", jsonBody(categoryCreateSchema), async (c) => {
       return c.json(await createCategory(getDb(), c.get("user").id, c.req.valid("json")), 201);

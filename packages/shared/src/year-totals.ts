@@ -98,6 +98,7 @@ export function yearTotals({
   }
   const used = new Set(actuals.map((line) => line.categoryId));
   // An archived Category's zero-only plan lines with no Transactions are left out: they add nothing to the totals.
+  // It's the API's rule for a Category having history (`CategoryUse`), applied to this year alone.
   const listed = (category: { id: string; archived: boolean }) =>
     !category.archived || plannedNonZero.has(category.id) || used.has(category.id);
   const byType = planVsActual({

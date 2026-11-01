@@ -1,5 +1,5 @@
 import { getBudget, getNetWorth, getPreferences } from "@adulting/api";
-import { calendarDateIn, monthOf } from "@adulting/shared";
+import { monthIn } from "@adulting/shared";
 import { netWorthViewSchema } from "@adulting/validation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,7 +18,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
   const { month, collectionId } = await searchParams;
   const { timeZone } = await getPreferences(db, user.id);
   const view = netWorthViewSchema.safeParse({
-    month: month || monthOf(calendarDateIn(timeZone ?? "UTC")),
+    month: month || monthIn(timeZone),
     collectionId: collectionId || undefined,
   });
   if (!view.success) notFound();

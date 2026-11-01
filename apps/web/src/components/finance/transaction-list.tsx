@@ -4,6 +4,7 @@ import type { Account, Category, Collection, Transaction } from "@adulting/api";
 import {
   CATEGORY_TYPES,
   accountKind,
+  byStanding,
   centsFromText,
   formatCalendarDate,
   formatCents,
@@ -52,18 +53,16 @@ export function AccountOptions({ collections, include }: { collections: Collecti
 
 /** Options for `categories`: active ones by type, then archived ones, marked, under their own heading. */
 function CategoryOptions({ categories }: { categories: Category[] }) {
-  const archived = categories.filter((category) => category.archived);
+  const { active, archived } = byStanding(categories);
   return (
     <>
       {CATEGORY_TYPES.map((type) => (
         <optgroup key={type} label={categoryTypeHeadings[type]}>
-          {categories
-            .filter((category) => category.type === type && !category.archived)
-            .map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
+          {active[type].map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
         </optgroup>
       ))}
       {archived.length > 0 && (

@@ -1,5 +1,5 @@
 import { schema, type Database } from "@adulting/database";
-import { calendarDateIn, monthOf, type CategoryType } from "@adulting/shared";
+import { monthIn, type CategoryType } from "@adulting/shared";
 import type { CategoryCreate, CategoryFilter, CategoryUpdate } from "@adulting/validation";
 import { and, asc, count, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { budgetIdFor, type BudgetFailure } from "./budget";
@@ -39,7 +39,7 @@ async function plannedLaterFor(db: Database, userId: string, categoryIds: string
       and(
         eq(schema.budgetMonthCategory.userId, userId),
         inArray(schema.budgetMonthCategory.categoryId, categoryIds),
-        gt(schema.budgetMonth.month, monthOf(calendarDateIn(timeZone ?? "UTC"))),
+        gt(schema.budgetMonth.month, monthIn(timeZone)),
       ),
     )
     .orderBy(asc(schema.budgetMonth.month));
@@ -47,26 +47,46 @@ async function plannedLaterFor(db: Database, userId: string, categoryIds: string
   return later;
 }
 
-/** The user's Categories matching `where`, oldest first, each with the later months that plan it. */
-async function categoriesWhere(db: Database, userId: string, where?: SQL): Promise<ListedCategory[]> {
-  const rows = await db
+/** The user's Categories matching `where`, oldest first. */
+function categoriesWhere(db: Database, userId: string, where?: SQL): Promise<Category[]> {
+  return db
     .select(categoryColumns)
     .from(schema.category)
     .where(and(eq(schema.category.userId, userId), where))
     .orderBy(asc(schema.category.seq));
-  const ids = rows.map((row) => row.id);
+}
+
+/** `categories` as the Categories list shows them: with the later months that plan each, and whether it's deletable. */
+async function listed(db: Database, userId: string, categories: Category[]): Promise<ListedCategory[]> {
+  const ids = categories.map((category) => category.id);
   const [later, uses] = await Promise.all([plannedLaterFor(db, userId, ids), usesOf(db, userId, ids)]);
-  return rows.map((row) => ({ ...row, plannedLater: later.get(row.id) ?? [], deletable: !uses.has(row.id) }));
+  return categories.map((category) => ({
+    ...category,
+    plannedLater: later.get(category.id) ?? [],
+    deletable: !uses.has(category.id),
+  }));
 }
 
 /**
  * The user's Categories, oldest first: every one, or with `archived`, only their archived (true) or active (false)
  * ones.
  */
-export function listCategories(db: Database, userId: string, { archived }: Partial<CategoryFilter> = {}): Promise<ListedCategory[]> {
+export function listCategories(db: Database, userId: string, { archived }: Partial<CategoryFilter> = {}): Promise<Category[]> {
   const where =
     archived === undefined ? undefined : archived ? isNotNull(schema.category.archivedAt) : isNull(schema.category.archivedAt);
   return categoriesWhere(db, userId, where);
+}
+
+/**
+ * The Categories `listCategories` gives, each with what the Categories list needs to manage it: the later months
+ * that plan it and whether it can be deleted. Only that list needs them, so they're looked up apart.
+ */
+export async function listCategoriesWithUse(
+  db: Database,
+  userId: string,
+  filter: Partial<CategoryFilter> = {},
+): Promise<ListedCategory[]> {
+  return listed(db, userId, await listCategories(db, userId, filter));
 }
 
 /** Adds a Category to the Budget. It joins no Budget Month until it's added to one. */
@@ -98,12 +118,15 @@ export async function updateCategory(
   const archivedAt = archived === undefined ? undefined : archived ? (current.archivedAt ?? new Date()) : null;
   const changes = { ...details, ...(archivedAt === undefined ? {} : { archivedAt }) };
   if (Object.keys(changes).length > 0) await db.update(schema.category).set(changes).where(ownCategory(userId, id));
-  const [category] = await categoriesWhere(db, userId, eq(schema.category.id, id));
+  const [category] = await listed(db, userId, await categoriesWhere(db, userId, eq(schema.category.id, id)));
   return category ?? { error: "not_found" };
 }
 
-/** How much history a Category has: its Transactions, and the Budget Months that plan a non-zero amount for it. */
-type CategoryUse = { transactions: number; plannedMonths: number };
+/**
+ * How much history a Category has: its Transactions, and the Budget Months that plan a non-zero amount for it. Year
+ * Totals lists an archived Category by the same rule, over one year's plan lines (`yearTotals` in @adulting/shared).
+ */
+export type CategoryUse = { transactions: number; plannedMonths: number };
 
 /** The history each of `categoryIds` has; one with none is missing from the map. */
 async function usesOf(db: Database, userId: string, categoryIds: string[]): Promise<Map<string, CategoryUse>> {
