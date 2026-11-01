@@ -45,8 +45,8 @@ async function addCategory(app: App, cookie: string, name: string, type: "income
   return (await (await send(app, "POST", "/api/v1/categories", cookie, { name, type })).json()) as Created;
 }
 
-async function categoriesOf(app: App, cookie: string) {
-  return (await send(app, "GET", "/api/v1/categories", cookie)).json();
+async function categoriesOf(app: App, cookie: string, query = "") {
+  return (await send(app, "GET", `/api/v1/categories${query}`, cookie)).json();
 }
 
 afterEach(() => {
@@ -73,10 +73,10 @@ describe("/api/v1/categories", () => {
 
     expect(res.status).toBe(201);
     const salary = (await res.json()) as Created;
-    expect(salary).toEqual({ id: expect.any(String), name: "Salary", type: "income" });
+    expect(salary).toEqual({ id: expect.any(String), name: "Salary", type: "income", archived: false });
     expect(await categoriesOf(app, avery)).toEqual([
-      salary,
-      { id: expect.any(String), name: "Groceries", type: "expense" },
+      { ...salary, plannedLater: [] },
+      { id: expect.any(String), name: "Groceries", type: "expense", archived: false, plannedLater: [] },
     ]);
   });
 
@@ -102,9 +102,9 @@ describe("/api/v1/categories", () => {
     const deleted = await send(app, "DELETE", `/api/v1/categories/${rent.id}`, avery);
 
     expect(renamed.status).toBe(200);
-    expect(await renamed.json()).toEqual({ id: food.id, name: "Groceries", type: "expense" });
+    expect(await renamed.json()).toEqual({ id: food.id, name: "Groceries", type: "expense", archived: false, plannedLater: [] });
     expect(deleted.status).toBe(204);
-    expect(await categoriesOf(app, avery)).toEqual([{ id: food.id, name: "Groceries", type: "expense" }]);
+    expect(await categoriesOf(app, avery)).toEqual([{ id: food.id, name: "Groceries", type: "expense", archived: false, plannedLater: [] }]);
   });
 });
 
@@ -159,7 +159,7 @@ describe("another user's Categories", () => {
 
     expect(await categoriesOf(app, blake)).toEqual([]);
     expect(responses.map((res) => res.status)).toEqual([404, 404]);
-    expect(await categoriesOf(app, avery)).toEqual([{ id: salary.id, name: "Salary", type: "income" }]);
+    expect(await categoriesOf(app, avery)).toEqual([{ id: salary.id, name: "Salary", type: "income", archived: false, plannedLater: [] }]);
   });
 
   it("are only for signed-in users", async () => {
@@ -194,7 +194,81 @@ describe("invalid Categories", () => {
     expect(await messagesFrom(blank)).toEqual(["Enter a category name", "Choose income or expense"]);
     // A Category's type can't change.
     expect(retyped.status).toBe(400);
-    expect(await categoriesOf(app, avery)).toEqual([{ id: salary.id, name: "Salary", type: "income" }]);
+    expect(await categoriesOf(app, avery)).toEqual([{ id: salary.id, name: "Salary", type: "income", archived: false, plannedLater: [] }]);
     expect((await send(app, "DELETE", "/api/v1/categories/not-an-id", avery)).status).toBe(404);
+  });
+});
+
+describe("archiving a Category", () => {
+  it("moves it to the archived list, and restoring brings it back", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const salary = await addCategory(app, avery, "Salary", "income");
+    const gifts = await addCategory(app, avery, "Gifts", "expense");
+
+    const archived = await send(app, "PATCH", `/api/v1/categories/${gifts.id}`, avery, { archived: true });
+
+    expect(archived.status).toBe(200);
+    expect(await archived.json()).toEqual({ id: gifts.id, name: "Gifts", type: "expense", archived: true, plannedLater: [] });
+    expect(await categoriesOf(app, avery, "?archived=false")).toEqual([
+      { id: salary.id, name: "Salary", type: "income", archived: false, plannedLater: [] },
+    ]);
+    expect(await categoriesOf(app, avery, "?archived=true")).toEqual([
+      { id: gifts.id, name: "Gifts", type: "expense", archived: true, plannedLater: [] },
+    ]);
+    // Without a filter, every Category, archived or not.
+    expect(((await categoriesOf(app, avery)) as { name: string }[]).map((category) => category.name)).toEqual([
+      "Salary",
+      "Gifts",
+    ]);
+
+    const restored = await send(app, "PATCH", `/api/v1/categories/${gifts.id}`, avery, { archived: false });
+
+    expect(await restored.json()).toMatchObject({ archived: false });
+    expect(await categoriesOf(app, avery, "?archived=true")).toEqual([]);
+  });
+
+  it("can still be renamed", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const gifts = await addCategory(app, avery, "Gifts", "expense");
+    await send(app, "PATCH", `/api/v1/categories/${gifts.id}`, avery, { archived: true });
+
+    const renamed = await send(app, "PATCH", `/api/v1/categories/${gifts.id}`, avery, { name: "Presents" });
+
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toMatchObject({ name: "Presents", archived: true });
+  });
+
+  it("names the Budget Months after the current one that still plan it", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const gifts = await addCategory(app, avery, "Gifts", "expense");
+    for (const month of ["2026-08", "2026-09", "2026-10", "2026-11"]) {
+      await send(app, "POST", "/api/v1/budget-months", avery, { month });
+    }
+    await send(app, "DELETE", `/api/v1/budget-months/2026-10/categories/${gifts.id}`, avery);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
+
+    const archived = await send(app, "PATCH", `/api/v1/categories/${gifts.id}`, avery, { archived: true });
+
+    // September is the current month; October no longer plans it.
+    expect(await archived.json()).toMatchObject({ plannedLater: ["2026-11"] });
+    expect(await categoriesOf(app, avery)).toMatchObject([{ plannedLater: ["2026-11"] }]);
+  });
+
+  it("can't be done to another user's Category, nor with anything but true or false", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const blake = await signUp("Blake", "blake@example.com");
+    const gifts = await addCategory(app, avery, "Gifts", "expense");
+
+    const theirs = await send(app, "PATCH", `/api/v1/categories/${gifts.id}`, blake, { archived: true });
+    const malformed = await send(app, "PATCH", `/api/v1/categories/${gifts.id}`, avery, { archived: "yes" });
+    const badFilter = await send(app, "GET", "/api/v1/categories?archived=maybe", avery);
+
+    expect([theirs.status, malformed.status, badFilter.status]).toEqual([404, 400, 400]);
+    expect(await categoriesOf(app, avery)).toMatchObject([{ archived: false }]);
   });
 });

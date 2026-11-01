@@ -45,7 +45,7 @@ function useStartMonth(collectionId?: string) {
   return { ...action, start };
 }
 
-/** The form for the first Budget Month, which plans for every Category. */
+/** The form for the first Budget Month, which plans for every active Category. */
 export function StartFirstMonth({ thisMonth }: { thisMonth: string }) {
   const { start, error, pending } = useStartMonth();
 
@@ -89,7 +89,8 @@ export function BudgetMonthPlan({
 }) {
   const compared = planVsActual({ categories, plan: budgetMonth.categories, actuals: budgetMonth.actuals });
   const shown = new Set(CATEGORY_TYPES.flatMap((type) => compared[type].lines.map((line) => line.id)));
-  const unplanned = categories.filter((category) => !shown.has(category.id));
+  // An archived Category can't be added to a plan, so it isn't offered.
+  const unplanned = categories.filter((category) => !shown.has(category.id) && !category.archived);
 
   return (
     <div className="flex flex-col gap-6">

@@ -3,7 +3,7 @@ import { seedAppointments } from "./appointments";
 import { seedBalanceSnapshots } from "./balance-snapshots";
 import { seedBaseline } from "./baseline";
 import { seedBudget } from "./budget";
-import { seedBudgetMonths } from "./budget-months";
+import { seedArchivedCategory, seedBudgetMonths } from "./budget-months";
 import { resetDemoUser } from "./demo-user";
 import { seedDueDates } from "./due-dates";
 import { seedProfile } from "./profile";
@@ -37,6 +37,7 @@ const parts: SeedPart[] = [
   seedBudgetMonths,
   seedBaseline,
   seedTransactions,
+  seedArchivedCategory,
   seedTransfers,
   seedDueDates,
   seedVehicles,

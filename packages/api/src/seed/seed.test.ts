@@ -175,6 +175,30 @@ describe("db:seed", () => {
     }
   });
 
+  it("gives the demo user one archived Category, planned and used in past Budget Months only", async () => {
+    const { app, db } = await setup();
+
+    await seed({ db, secret: testSecret, today });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
+    const archived = (await get("/api/v1/categories?archived=true")) as { id: string; archived: boolean }[];
+    const planned = async (month: string) => {
+      const { categories } = (await get(`/api/v1/budget-months/${month}`)) as {
+        categories: { id: string; plannedCents: number }[];
+      };
+      return categories.find((category) => category.id === archived[0]!.id)?.plannedCents;
+    };
+    const used = (await get(`/api/v1/transactions?categoryId=${archived[0]!.id}`)) as { date: string }[];
+
+    expect(archived).toHaveLength(1);
+    expect(await planned("2026-08")).toBeGreaterThan(0);
+    expect(await planned("2026-09")).toBeGreaterThan(0);
+    // Not this month: it was archived before it started.
+    expect(await planned("2026-10")).toBeUndefined();
+    expect(used.length).toBeGreaterThan(0);
+    expect(used.every((transaction) => transaction.date < "2026-10-01")).toBe(true);
+  });
+
   it("gives the demo user Transfers out of cash Accounts, including one across Collections", async () => {
     const { app, db } = await setup();
 

@@ -266,6 +266,74 @@ describe("changing a Transaction", () => {
   });
 });
 
+describe("a Transaction in an archived Category", () => {
+  async function withArchivedGroceries() {
+    const context = await setup();
+    const budget = await withBudget("Avery", "avery@example.com", context);
+    const { cookie, checking, groceries } = budget;
+    const kept = await created(
+      record(context.app, cookie, {
+        date: "2026-10-03",
+        amountCents: 8_412,
+        description: "Corner market",
+        categoryId: groceries.id,
+        accountId: checking.id,
+      }),
+    );
+    await send(context.app, "PATCH", `/api/v1/categories/${groceries.id}`, cookie, { archived: true });
+    return { ...context, ...budget, kept };
+  }
+
+  const archivedMessage = "This category is archived. Restore it before using it again.";
+
+  it("can't be recorded", async () => {
+    const { app, cookie, checking, groceries } = await withArchivedGroceries();
+
+    const res = await record(app, cookie, {
+      date: "2026-10-05",
+      amountCents: 2_000,
+      description: "Farmers market",
+      categoryId: groceries.id,
+      accountId: checking.id,
+    });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "category_archived", message: archivedMessage });
+  });
+
+  it("can't be moved there from another Category", async () => {
+    const { app, cookie, checking, rent, groceries } = await withArchivedGroceries();
+    const { id } = await created(
+      record(app, cookie, {
+        date: "2026-10-01",
+        amountCents: 180_000,
+        description: "October rent",
+        categoryId: rent.id,
+        accountId: checking.id,
+      }),
+    );
+
+    const res = await send(app, "PATCH", `/api/v1/transactions/${id}`, cookie, { categoryId: groceries.id });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "category_archived", message: archivedMessage });
+  });
+
+  it("already there can still be edited and deleted", async () => {
+    const { app, cookie, savings, kept } = await withArchivedGroceries();
+
+    const edited = await send(app, "PATCH", `/api/v1/transactions/${kept.id}`, cookie, {
+      amountCents: 9_000,
+      accountId: savings.id,
+    });
+    const deleted = await send(app, "DELETE", `/api/v1/transactions/${kept.id}`, cookie);
+
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({ amountCents: 9_000, accountId: savings.id });
+    expect(deleted.status).toBe(204);
+  });
+});
+
 describe("finding Transactions", () => {
   async function withHistory() {
     const context = await setup();

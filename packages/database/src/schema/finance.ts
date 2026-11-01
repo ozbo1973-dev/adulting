@@ -164,7 +164,10 @@ export const balanceSnapshot = pgTable(
 
 export const categoryType = pgEnum("category_type", CATEGORY_TYPES);
 
-/** A budget-level income or expense label; each Budget Month plans its own amount for it. */
+/**
+ * A budget-level income or expense label; each Budget Month plans its own amount for it. An archived one
+ * (`archived_at` set) keeps its plan lines and Transactions but takes no new ones (ADR 0004).
+ */
 export const category = pgTable(
   "category",
   {
@@ -177,6 +180,7 @@ export const category = pgTable(
       .references(() => budget.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     type: categoryType("type").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Creation order for listing: created_at can tie (PGlite keeps only milliseconds), and ids are random.
     seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),

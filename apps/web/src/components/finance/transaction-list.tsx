@@ -175,7 +175,10 @@ function TransactionFields({
           <option value="" disabled>
             Choose a category
           </option>
-          <CategoryOptions categories={categories} />
+          {/* An archived Category takes no new Transactions, but one already in it keeps showing it. */}
+          <CategoryOptions
+            categories={categories.filter((category) => !category.archived || category.id === transaction?.categoryId)}
+          />
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-1">
@@ -214,7 +217,7 @@ export function TransactionList({
 
   return (
     <div className="flex flex-col gap-6">
-      {hasCashAccount && categories.length > 0 ? (
+      {hasCashAccount && categories.some((category) => !category.archived) ? (
         <NewTransactionForm collections={collections} categories={categories} today={today} />
       ) : (
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">

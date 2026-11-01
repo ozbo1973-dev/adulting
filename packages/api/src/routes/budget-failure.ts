@@ -33,6 +33,8 @@ function refusalFor(failure: BudgetFailure): Refusal {
       return { status: 409, message: `Delete or move this account's ${counted(failure.transactions, "transaction")} before deleting it.` };
     case "category_has_transactions":
       return { status: 409, message: `Delete or recategorize this category's ${counted(failure.transactions, "transaction")} before deleting it.` };
+    case "category_archived":
+      return { status: 409, message: "This category is archived. Restore it before using it again." };
     case "transfer_not_from_cash":
       return { status: 400, message: "Transfer from a cash account: checking, savings or cash." };
     case "transfer_to_same_account":
