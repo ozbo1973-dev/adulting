@@ -116,6 +116,21 @@ export const categoryRenameSchema = categoryCreateSchema.pick({ name: true });
 
 export type CategoryRename = z.infer<typeof categoryRenameSchema>;
 
+/** A partial update: only the fields sent change. `archived` archives or restores the Category. */
+export const categoryUpdateSchema = categoryRenameSchema.partial().extend({ archived: z.boolean().optional() });
+
+export type CategoryUpdate = z.infer<typeof categoryUpdateSchema>;
+
+/** Which Categories to list: every one, or with `archived=true` or `false`, only archived or only active ones. */
+export const categoryFilterSchema = z.object({
+  archived: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((archived) => (archived === undefined ? undefined : archived === "true")),
+});
+
+export type CategoryFilter = z.infer<typeof categoryFilterSchema>;
+
 /** A Budget Month is named by its calendar month, "YYYY-MM". */
 export const monthSchema = z.string("Choose a month").regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month");
 

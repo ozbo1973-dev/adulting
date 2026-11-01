@@ -417,3 +417,38 @@ test("edits, removes and adds the Baseline, and remembers dismissing the prompt 
   await saveBaseline(page);
   await expect(page.getByText(/Your Baseline covers \d{4}/)).toBeVisible();
 });
+
+// Last in the file: it starts next month's budget, which the flows above don't expect.
+test("archives a category, leaves it out of a new month, names the later months planning one, and restores them", async ({
+  page,
+}) => {
+  const archivedList = page.getByRole("list", { name: "Archived categories" });
+  const row = (name: string) => page.getByRole("listitem").filter({ hasText: name });
+
+  await page.goto("/finance/categories");
+  await clickUntil(row("Dining out").getByRole("button", { name: "Archive" }), () =>
+    expect(archivedList).toContainText("Dining out", { timeout: TRY_TIMEOUT }),
+  );
+
+  await page.goto("/finance/budget");
+  const start = page.getByRole("button", { name: /^Start / });
+  const nextMonth = (await start.textContent())!.replace("Start ", "");
+  await clickUntil(page.getByRole("button", { name: `Start ${nextMonth}` }), () =>
+    expect(page.getByLabel("Month").locator("option:checked")).toHaveText(nextMonth, { timeout: TRY_TIMEOUT }),
+  );
+  await expect(row("Fuel")).toBeVisible();
+  // Neither in the new month's plan nor offered for it.
+  await expect(row("Dining out")).toHaveCount(0);
+
+  await page.goto("/finance/categories");
+  const restore = archivedList.getByRole("listitem").filter({ hasText: "Dining out" }).getByRole("button", { name: "Restore" });
+  await clickUntil(restore, () => expect(archivedList).not.toContainText("Dining out", { timeout: TRY_TIMEOUT }));
+
+  // Fuel is in the month just started, which comes after this one.
+  const confirmation = page.waitForEvent("dialog").then((dialog) => dialog.message());
+  await row("Fuel").getByRole("button", { name: "Archive" }).click();
+  expect(await confirmation).toContain(`still planned in ${nextMonth}`);
+  await expect(archivedList).toContainText("Fuel");
+  await archivedList.getByRole("listitem").filter({ hasText: "Fuel" }).getByRole("button", { name: "Restore" }).click();
+  await expect(archivedList).not.toContainText("Fuel");
+});

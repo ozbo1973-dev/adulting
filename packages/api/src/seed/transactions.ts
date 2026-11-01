@@ -2,6 +2,7 @@ import { addMonths } from "@adulting/shared";
 import { getBudget, isFailure } from "../budget";
 import { listCategories } from "../categories";
 import { createTransaction } from "../transactions";
+import { ARCHIVED_CATEGORY } from "./budget-months";
 import type { SeedPart } from ".";
 
 type SeededTransaction = {
@@ -12,6 +13,8 @@ type SeededTransaction = {
   amountCents: number;
   /** Bills and pay are the same each month; everyday spending moves around. */
   varies?: boolean;
+  /** Only before this month: its Category was given up, and is archived. */
+  pastOnly?: boolean;
   /** For a card or loan payment, the liability Account it paid. */
   paid?: string;
 };
@@ -35,6 +38,14 @@ const month: SeededTransaction[] = [
     account: "Rental Checking",
     amountCents: 128_000,
     paid: "Rental Mortgage",
+  },
+  {
+    day: 4,
+    description: "The Atlantic",
+    category: ARCHIVED_CATEGORY,
+    account: "Wells Fargo Joint",
+    amountCents: 1_499,
+    pastOnly: true,
   },
   { day: 6, description: "Safeway", category: "Groceries", account: "Wells Fargo Joint", amountCents: 18_734, varies: true },
   { day: 12, description: "Xcel Energy", category: "Utilities", account: "Wells Fargo Joint", amountCents: 14_210, varies: true },
@@ -78,8 +89,8 @@ export const seedTransactions: SeedPart = async ({ db, userId, today, thisMonth 
   for (const [index, factor] of variation.entries()) {
     const seededMonth = addMonths(thisMonth, index - (variation.length - 1));
     for (const transaction of month) {
-      // Nothing yet for the rest of this month.
-      if (seededMonth === thisMonth && transaction.day > today.getDate()) continue;
+      // Nothing yet for the rest of this month, nor at all in the archived Category.
+      if (seededMonth === thisMonth && (transaction.day > today.getDate() || transaction.pastOnly)) continue;
       const result = await createTransaction(db, userId, {
         date: `${seededMonth}-${String(transaction.day).padStart(2, "0")}`,
         amountCents: transaction.varies ? Math.round(transaction.amountCents * factor) : transaction.amountCents,
