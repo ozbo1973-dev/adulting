@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // The public pages, as a visitor who isn't signed in sees them. Signed in, `/` is the dashboard (dashboard.spec.ts).
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -31,6 +31,31 @@ test("the privacy policy covers financial data, calendar access and email", asyn
   await expect(page.getByRole("heading", { name: "Email" })).toBeVisible();
 
   await page.getByRole("link", { name: "Back to Adulting" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+// The auth layout's "Adulting" heading is the way back to the homepage. Keep this list in step with src/app/(auth)/.
+const authPages = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
+const homeLink = (page: Page) => page.getByRole("heading", { name: "Adulting" }).getByRole("link", { name: "Adulting" });
+
+test("the Adulting heading on every auth page links back to the homepage", async ({ page }) => {
+  for (const path of authPages) {
+    await page.goto(path);
+    await expect(homeLink(page)).toHaveAttribute("href", "/", { timeout: 20_000 });
+  }
+
+  await page.goto("/sign-in");
+  await homeLink(page).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "Adulting", level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+
+  // Keyboard: the heading's link is the first stop in the tab order, and Enter follows it.
+  await page.goto("/sign-in");
+  await expect(homeLink(page)).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Tab");
+  await expect(homeLink(page)).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/");
 });
 
