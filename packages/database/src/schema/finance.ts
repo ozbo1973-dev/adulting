@@ -65,6 +65,8 @@ export const account = pgTable(
     collectionId: uuid("collection_id").notNull(),
     name: text("name").notNull(),
     type: accountType("type").notNull(),
+    // The Account's optional Website: an http(s) address only, since it's rendered into a link.
+    website: text("website"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Creation order for listing: created_at can tie (PGlite keeps only milliseconds), and ids are random.
     seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),

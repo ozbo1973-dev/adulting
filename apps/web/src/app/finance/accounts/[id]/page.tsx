@@ -3,6 +3,7 @@ import { accountTypeLabel, calendarDateIn } from "@adulting/shared";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccountBalances } from "@/components/finance/account-balances";
+import { AccountWebsite } from "@/components/finance/account-website";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -18,7 +19,10 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
       <header className="flex items-center justify-between gap-4">
         <div className="flex flex-col">
-          <h1 className="text-2xl font-semibold tracking-tight">{account.name}</h1>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h1 className="text-2xl font-semibold tracking-tight">{account.name}</h1>
+            <AccountWebsite website={account.website} />
+          </div>
           <span className="text-sm text-muted-foreground">{accountTypeLabel(account.type)}</span>
         </div>
         <div className="flex items-center gap-2">

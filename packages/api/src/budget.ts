@@ -5,7 +5,8 @@ import { and, asc, count, eq, notExists, type SQL } from "drizzle-orm";
 import { transactionsUsingAccount } from "./transactions";
 import { transfersUsingAccount } from "./transfers";
 
-export type Account = { id: string; name: string; type: AccountType; collectionId: string };
+/** An Account; `website` is an http(s) address, or null when it has none. */
+export type Account = { id: string; name: string; type: AccountType; collectionId: string; website: string | null };
 
 export type Collection = { id: string; name: string; accounts: Account[] };
 
@@ -50,6 +51,7 @@ const accountColumns = {
   name: schema.account.name,
   type: schema.account.type,
   collectionId: schema.account.collectionId,
+  website: schema.account.website,
 };
 
 function ownCollection(userId: string, id: string) {

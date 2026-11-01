@@ -82,6 +82,7 @@ describe("/api/v1/balance-snapshots", () => {
       name: "Citi Card",
       type: "credit_card",
       collectionId: expect.any(String),
+      website: null,
       snapshots: [
         { id: expect.any(String), accountId: card.id, date: "2026-09-01", amountCents: 180_050, baseline: false },
         august,

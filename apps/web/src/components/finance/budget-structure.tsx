@@ -3,6 +3,7 @@
 import type { Account, Budget, Collection } from "@adulting/api";
 import { accountTypeLabel } from "@adulting/shared";
 import {
+  ACCOUNT_WEBSITE_MAX_LENGTH,
   FINANCE_NAME_MAX_LENGTH,
   accountCreateSchema,
   accountUpdateSchema,
@@ -17,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { AccountTypeSelect } from "./account-type-select";
+import { AccountWebsite } from "./account-website";
 import { DeleteButton } from "./delete-button";
 import { useApiAction } from "./use-api-action";
 
@@ -138,7 +140,12 @@ function NewAccountForm({ collectionId }: { collectionId: string }) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const parsed = accountCreateSchema.safeParse({ name: data.get("name"), type: data.get("type"), collectionId });
+    const parsed = accountCreateSchema.safeParse({
+      name: data.get("name"),
+      type: data.get("type"),
+      collectionId,
+      website: data.get("website"),
+    });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message);
       return;
@@ -152,6 +159,7 @@ function NewAccountForm({ collectionId }: { collectionId: string }) {
       <div className="flex flex-wrap gap-2 sm:flex-nowrap">
         <Input id={nameId} name="name" placeholder="e.g. Wells Fargo Joint" maxLength={FINANCE_NAME_MAX_LENGTH} />
         <AccountTypeSelect name="type" aria-label="Account type" className="sm:w-48" />
+        <WebsiteInput className="sm:w-56" />
         <Button type="submit" variant="outline" disabled={pending}>
           Add
         </Button>
@@ -173,6 +181,7 @@ function AccountRow({ account, collections }: { account: Account; collections: C
       name: data.get("name"),
       type: data.get("type"),
       collectionId: data.get("collectionId"),
+      website: data.get("website"),
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message);
@@ -204,6 +213,7 @@ function AccountRow({ account, collections }: { account: Account; collections: C
               ))}
             </NativeSelect>
           </div>
+          <WebsiteInput defaultValue={account.website ?? ""} />
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending}>
               Save
@@ -219,7 +229,10 @@ function AccountRow({ account, collections }: { account: Account; collections: C
             <Link href={`/finance/accounts/${account.id}`} className="font-medium underline-offset-4 hover:underline">
               {account.name}
             </Link>
-            <span className="text-sm text-muted-foreground">{accountTypeLabel(account.type)}</span>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <span className="text-sm text-muted-foreground">{accountTypeLabel(account.type)}</span>
+              <AccountWebsite website={account.website} />
+            </div>
           </div>
           <div className="flex gap-1">
             <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
@@ -235,5 +248,20 @@ function AccountRow({ account, collections }: { account: Account; collections: C
       )}
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </li>
+  );
+}
+
+/** An Account's optional Website. Plain text, not `type="url"`, so a bare domain like `wellsfargo.com` is taken. */
+function WebsiteInput(props: { defaultValue?: string; className?: string }) {
+  return (
+    <Input
+      name="website"
+      aria-label="Website (optional)"
+      placeholder="Website (optional)"
+      inputMode="url"
+      autoComplete="url"
+      maxLength={ACCOUNT_WEBSITE_MAX_LENGTH}
+      {...props}
+    />
   );
 }

@@ -68,7 +68,11 @@ async function createCollection(app: App, cookie: string, name: string) {
   return (await (await send(app, "POST", "/api/v1/collections", cookie, { name })).json()) as Created;
 }
 
-async function createAccount(app: App, cookie: string, body: { name: string; type: string; collectionId: string }) {
+async function createAccount(
+  app: App,
+  cookie: string,
+  body: { name: string; type: string; collectionId: string; website?: string },
+) {
   return (await (await send(app, "POST", "/api/v1/accounts", cookie, body)).json()) as Created;
 }
 
@@ -94,6 +98,7 @@ describe("/api/v1/collections and /api/v1/accounts", () => {
       name: "Wells Fargo Joint",
       type: "checking",
       collectionId: personal.id,
+      website: null,
     });
 
     expect(await budgetOf(app, avery)).toEqual({
@@ -169,15 +174,64 @@ describe("changing Accounts", () => {
     const moved = await send(app, "PATCH", `/api/v1/accounts/${loan.id}`, avery, { collectionId: rental.id });
 
     expect(edited.status).toBe(200);
-    expect(await edited.json()).toEqual({ id: loan.id, name: "Rental mortgage", type: "mortgage", collectionId: personal.id });
+    expect(await edited.json()).toEqual({ id: loan.id, name: "Rental mortgage", type: "mortgage", collectionId: personal.id, website: null });
     expect(moved.status).toBe(200);
-    expect(await moved.json()).toEqual({ id: loan.id, name: "Rental mortgage", type: "mortgage", collectionId: rental.id });
+    expect(await moved.json()).toEqual({ id: loan.id, name: "Rental mortgage", type: "mortgage", collectionId: rental.id, website: null });
     expect(await budgetOf(app, avery)).toMatchObject({
       collections: [
         { id: personal.id, accounts: [] },
         { id: rental.id, accounts: [{ id: loan.id }] },
       ],
     });
+  });
+
+  it("keeps an Account's Website, adding https:// to a bare domain, until it's cleared", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const personal = await createCollection(app, avery, "Personal");
+
+    const given = await send(app, "POST", "/api/v1/accounts", avery, {
+      name: "Wells Fargo Joint",
+      type: "checking",
+      collectionId: personal.id,
+      website: "https://www.wellsfargo.com",
+    });
+    const bare = await createAccount(app, avery, {
+      name: "Citi Card",
+      type: "credit_card",
+      collectionId: personal.id,
+      website: "citi.com",
+    });
+    const renamed = await send(app, "PATCH", `/api/v1/accounts/${bare.id}`, avery, { name: "Joint Citi Card" });
+    const changed = await send(app, "PATCH", `/api/v1/accounts/${bare.id}`, avery, { website: "online.citi.com" });
+    const cleared = await send(app, "PATCH", `/api/v1/accounts/${bare.id}`, avery, { website: "" });
+
+    expect(given.status).toBe(201);
+    expect(await given.json()).toMatchObject({ website: "https://www.wellsfargo.com" });
+    expect(bare).toMatchObject({ website: "https://citi.com" });
+    expect(await renamed.json()).toMatchObject({ name: "Joint Citi Card", website: "https://citi.com" });
+    expect(await changed.json()).toMatchObject({ website: "https://online.citi.com" });
+    expect(await cleared.json()).toMatchObject({ name: "Joint Citi Card", website: null });
+    expect(await budgetOf(app, avery)).toMatchObject({
+      collections: [{ accounts: [{ website: "https://www.wellsfargo.com" }, { website: null }] }],
+    });
+    expect(await (await send(app, "GET", `/api/v1/accounts/${bare.id}`, avery)).json()).toMatchObject({ website: null });
+  });
+
+  it("clears an Account's Website with null", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const personal = await createCollection(app, avery, "Personal");
+    const savings = await createAccount(app, avery, {
+      name: "Savings",
+      type: "savings",
+      collectionId: personal.id,
+      website: "bank.example.com",
+    });
+
+    const cleared = await send(app, "PATCH", `/api/v1/accounts/${savings.id}`, avery, { website: null });
+
+    expect(await cleared.json()).toMatchObject({ website: null });
   });
 });
 
@@ -207,7 +261,7 @@ describe("Accounts with Transactions", () => {
     const toProperty = await send(app, "PATCH", `/api/v1/accounts/${checking.id}`, avery, { type: "property" });
 
     expect(toSavings.status).toBe(200);
-    expect(await toSavings.json()).toEqual({ id: checking.id, name: "Checking", type: "savings", collectionId: personal.id });
+    expect(await toSavings.json()).toEqual({ id: checking.id, name: "Checking", type: "savings", collectionId: personal.id, website: null });
     for (const res of [toCard, toProperty]) {
       expect(res.status).toBe(409);
       expect(await res.json()).toEqual({
@@ -405,6 +459,24 @@ describe("invalid input", () => {
     expect(await messagesFrom(badAccount)).toEqual(["Enter an account name", "Choose an account type", "Choose a collection"]);
     expect(await messagesFrom(blankRename)).toEqual(["Enter a collection name"]);
     expect(await budgetOf(app, avery)).toMatchObject({ collections: [{ name: "Personal", accounts: [] }] });
+  });
+
+  it("rejects a Website that isn't an http or https address", async () => {
+    const { app, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const personal = await createCollection(app, avery, "Personal");
+    const savings = await createAccount(app, avery, { name: "Savings", type: "savings", collectionId: personal.id });
+    const account = { name: "Card", type: "credit_card", collectionId: personal.id };
+
+    for (const website of ["javascript:alert(1)", "data:text/html,<b>hi</b>", "file:///etc/passwd", "mailto:x@y.z", "not a url"]) {
+      const created = await send(app, "POST", "/api/v1/accounts", avery, { ...account, website });
+      const updated = await send(app, "PATCH", `/api/v1/accounts/${savings.id}`, avery, { website });
+      for (const res of [created, updated]) {
+        expect(res.status).toBe(400);
+        expect(await messagesFrom(res)).toEqual(["Enter a website address"]);
+      }
+    }
+    expect(await budgetOf(app, avery)).toMatchObject({ collections: [{ accounts: [{ name: "Savings", website: null }] }] });
   });
 
   it("rejects fields that can't be set", async () => {
