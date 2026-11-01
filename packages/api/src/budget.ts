@@ -2,6 +2,7 @@ import { schema, type Database } from "@adulting/database";
 import { accountKind, isCashAccount, type AccountType } from "@adulting/shared";
 import type { AccountCreate, AccountUpdate, CollectionInput } from "@adulting/validation";
 import { and, asc, count, eq, notExists, type SQL } from "drizzle-orm";
+import type { CategoryUse } from "./categories";
 import { transactionsUsingAccount } from "./transactions";
 import { transfersUsingAccount } from "./transfers";
 
@@ -32,7 +33,7 @@ export type BudgetFailure =
   | { error: "account_must_stay_cash" }
   | { error: "account_must_stay_liability" }
   | { error: "account_has_transactions"; transactions: number }
-  | { error: "category_in_use"; transactions: number; plannedMonths: number }
+  | ({ error: "category_in_use" } & CategoryUse)
   | { error: "category_archived" }
   | { error: "transfer_not_from_cash" }
   | { error: "transfer_to_same_account" }

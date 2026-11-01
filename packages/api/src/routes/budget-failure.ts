@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { BudgetFailure } from "../budget";
+import type { CategoryUse } from "../categories";
 
 type Refusal = { status: 400 | 404 | 409; message?: string };
 
@@ -9,7 +10,7 @@ function counted(count: number, noun: string) {
 }
 
 /** What a Category in use has: its Transactions, its planned amounts, or both. */
-function categoryUse({ transactions, plannedMonths }: { transactions: number; plannedMonths: number }) {
+function categoryUse({ transactions, plannedMonths }: CategoryUse) {
   const uses = [
     ...(transactions > 0 ? [`has ${counted(transactions, "transaction")}`] : []),
     ...(plannedMonths > 0 ? [`is planned in ${counted(plannedMonths, "budget month")}`] : []),

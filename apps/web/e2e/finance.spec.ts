@@ -494,7 +494,15 @@ test("archives a category, leaves it out of a new month, names the later months 
   const restore = archivedList.getByRole("listitem").filter({ hasText: "Dining out" }).getByRole("button", { name: "Restore" });
   await clickUntil(restore, () => expect(archivedList).not.toContainText("Dining out", { timeout: TRY_TIMEOUT }));
 
+  // Restoring changes no month's plan: the new month still leaves it out, but offers it again.
+  await page.goto("/finance/budget");
+  await page.getByLabel("Month").selectOption({ label: nextMonth });
+  await expect(page.getByLabel("Month").locator("option:checked")).toHaveText(nextMonth);
+  await expect(row("Dining out").getByRole("button", { name: "Add to this month" })).toBeVisible();
+  await expect(row("Dining out").getByRole("button", { name: "Edit" })).toHaveCount(0);
+
   // Fuel is in the month just started, which comes after this one.
+  await page.goto("/finance/categories");
   const confirmation = page.waitForEvent("dialog").then((dialog) => dialog.message());
   await row("Fuel").getByRole("button", { name: "Archive" }).click();
   expect(await confirmation).toContain(`still planned in ${nextMonth}`);

@@ -284,14 +284,17 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
                   </Button>
                 </>
               ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => void run(() => plannedRoute().$put({ param, json: { plannedCents: 0 } }))}
-                >
-                  Add to this month
-                </Button>
+                // An archived Category can't be planned in a month that doesn't already plan it.
+                !line.archived && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => void run(() => plannedRoute().$put({ param, json: { plannedCents: 0 } }))}
+                  >
+                    Add to this month
+                  </Button>
+                )
               )}
             </div>
           </div>

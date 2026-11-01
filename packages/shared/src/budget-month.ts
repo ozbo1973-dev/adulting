@@ -1,8 +1,14 @@
 // A Budget Month is named by its calendar month, "YYYY-MM", which sorts as a string.
+import { calendarDateIn } from "./calendar-date";
 
 /** The month a calendar date ("YYYY-MM-DD") falls in. */
 export function monthOf(date: string) {
   return date.slice(0, 7);
+}
+
+/** The month it is at `instant` in `timeZone`, the user's preference; in UTC when they have none. */
+export function monthIn(timeZone: string | null, instant: Date = new Date()) {
+  return monthOf(calendarDateIn(timeZone ?? "UTC", instant));
 }
 
 /** The month `count` months after `month` (before it, if negative). */

@@ -114,13 +114,13 @@ export async function transactionsUsingAccount(db: Database, userId: string, acc
 
 /**
  * Why a Transaction with these Accounts and Category can't be recorded for the user, if it can't. An archived
- * Category takes no new Transactions, but one already in it (`keptCategoryId`) can stay there.
+ * Category takes no new Transactions, but a Transaction already in it (its `currentCategoryId`) can stay there.
  */
 async function refusal(
   db: Database,
   userId: string,
   { accountId, categoryId, liabilityAccountId }: Pick<Transaction, "accountId" | "categoryId" | "liabilityAccountId">,
-  keptCategoryId?: string,
+  currentCategoryId?: string,
 ): Promise<BudgetFailure | undefined> {
   const accountIds = liabilityAccountId === null ? [accountId] : [accountId, liabilityAccountId];
   const accounts = await db
@@ -136,7 +136,7 @@ async function refusal(
   const accountType = typeOf(accountId);
   if (!accountType) return { error: "account_not_found" };
   if (!category) return { error: "category_not_found" };
-  if (category.archivedAt !== null && categoryId !== keptCategoryId) return { error: "category_archived" };
+  if (category.archivedAt !== null && categoryId !== currentCategoryId) return { error: "category_archived" };
   if (!isCashAccount(accountType)) return { error: "not_cash_account" };
   if (liabilityAccountId !== null) {
     const liabilityType = typeOf(liabilityAccountId);

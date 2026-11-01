@@ -19,7 +19,7 @@ export {
   type BudgetMonthSummary,
   type PlannedCategory,
 } from "./budget-months";
-export { listCategories, type Category, type ListedCategory } from "./categories";
+export { listCategories, listCategoriesWithUse, type Category, type ListedCategory } from "./categories";
 export {
   listSignInMethods,
   type ConnectedAccount,
