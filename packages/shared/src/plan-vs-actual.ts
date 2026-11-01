@@ -2,7 +2,8 @@
 // month's Transactions in it (ADR 0001: cash basis, so only cash moving in or out counts).
 import { CATEGORY_TYPES, type CategoryType } from "./category-types";
 
-type CategoryLike = { id: string; name: string; type: CategoryType };
+/** A Category; an archived one takes nothing new but still shows in history, marked (ADR 0004). */
+type CategoryLike = { id: string; name: string; type: CategoryType; archived: boolean };
 
 /** A Category in a month's plan, with its planned amount in cents. */
 export type PlanLine = CategoryLike & { plannedCents: number };
@@ -38,10 +39,10 @@ export function planVsActual({
   const actualOf = new Map(actuals.map((line) => [line.categoryId, line.actualCents]));
   const plannedIds = new Set(plan.map((line) => line.id));
   const lines: ComparedLine[] = [
-    ...plan.map(({ id, name, type, plannedCents }) => compared({ id, name, type }, true, plannedCents)),
+    ...plan.map(({ id, name, type, archived, plannedCents }) => compared({ id, name, type, archived }, true, plannedCents)),
     ...categories
       .filter((category) => !plannedIds.has(category.id) && actualOf.has(category.id))
-      .map(({ id, name, type }) => compared({ id, name, type }, false, 0)),
+      .map(({ id, name, type, archived }) => compared({ id, name, type, archived }, false, 0)),
   ];
 
   function compared(category: CategoryLike, planned: boolean, plannedCents: number): ComparedLine {
