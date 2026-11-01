@@ -47,7 +47,8 @@ export type YearTotals = {
   comparison: YearComparison | null;
   /**
    * Each Category's planned amounts summed over the year's Budget Months against its Transactions in the
-   * year: those planned in any month, in the order given, then any others with Transactions.
+   * year: those planned in any month, in the order given, then any others with Transactions. An archived one is
+   * listed, marked, only in a year it has a non-zero planned amount or Transactions; the rest would be all zeros.
    */
   categories: Record<CategoryType, ComparedTotals>;
   balances: YearBalances;
@@ -75,8 +76,8 @@ export function yearTotals({
   year: string;
   /** The year's Budget Months, "YYYY-MM", in any order. */
   months: readonly string[];
-  /** Every Category in the Budget, in the order they are listed. */
-  categories: readonly { id: string; name: string; type: CategoryType }[];
+  /** Every Category in the Budget, archived or not, in the order they are listed. */
+  categories: readonly { id: string; name: string; type: CategoryType; archived: boolean }[];
   /** Each planned amount in each of the year's Budget Months. */
   plans: readonly { categoryId: string; plannedCents: number }[];
   /** What each Category's Transactions dated in the months the year's Budget Months cover add up to. */
@@ -90,13 +91,19 @@ export function yearTotals({
   baseline?: BaselineCashFlow;
 }): YearTotals {
   const plannedOf = new Map<string, number>();
+  const plannedNonZero = new Set<string>();
   for (const { categoryId, plannedCents } of plans) {
     plannedOf.set(categoryId, (plannedOf.get(categoryId) ?? 0) + plannedCents);
+    if (plannedCents !== 0) plannedNonZero.add(categoryId);
   }
+  const used = new Set(actuals.map((line) => line.categoryId));
+  // An archived Category's zero-only plan lines with no Transactions are left out: they add nothing to the totals.
+  const listed = (category: { id: string; archived: boolean }) =>
+    !category.archived || plannedNonZero.has(category.id) || used.has(category.id);
   const byType = planVsActual({
     categories,
     plan: categories.flatMap((category) =>
-      plannedOf.has(category.id) ? [{ ...category, plannedCents: plannedOf.get(category.id)! }] : [],
+      plannedOf.has(category.id) && listed(category) ? [{ ...category, plannedCents: plannedOf.get(category.id)! }] : [],
     ),
     actuals,
   });

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { planVsActual } from "./plan-vs-actual";
 
-const salary = { id: "salary", name: "Salary", type: "income" } as const;
-const bonus = { id: "bonus", name: "Bonus", type: "income" } as const;
-const rent = { id: "rent", name: "Rent", type: "expense" } as const;
-const groceries = { id: "groceries", name: "Groceries", type: "expense" } as const;
-const gifts = { id: "gifts", name: "Gifts", type: "expense" } as const;
+const salary = { id: "salary", name: "Salary", type: "income", archived: false } as const;
+const bonus = { id: "bonus", name: "Bonus", type: "income", archived: false } as const;
+const rent = { id: "rent", name: "Rent", type: "expense", archived: false } as const;
+const groceries = { id: "groceries", name: "Groceries", type: "expense", archived: false } as const;
+const gifts = { id: "gifts", name: "Gifts", type: "expense", archived: false } as const;
 
 const categories = [salary, bonus, rent, groceries, gifts];
 
@@ -69,5 +69,24 @@ describe("planned vs actual for a Budget Month", () => {
       { ...gifts, planned: false, plannedCents: 0, actualCents: 4_500, differenceCents: 4_500 },
     ]);
     expect(result.expense).toMatchObject({ plannedCents: 60_000, actualCents: 194_500, differenceCents: 134_500 });
+  });
+
+  it("marks the lines of an archived Category, planned or not", () => {
+    const magazines = { id: "magazines", name: "Magazines", type: "expense", archived: true } as const;
+    const fuel = { id: "fuel", name: "Fuel", type: "expense", archived: true } as const;
+    const result = planVsActual({
+      categories: [...categories, magazines, fuel],
+      plan: [
+        { ...magazines, plannedCents: 1_500 },
+        { ...rent, plannedCents: 180_000 },
+      ],
+      actuals: [{ categoryId: "fuel", actualCents: 3_000 }],
+    });
+
+    expect(result.expense.lines.map(({ id, archived }) => ({ id, archived }))).toEqual([
+      { id: "magazines", archived: true },
+      { id: "rent", archived: false },
+      { id: "fuel", archived: true },
+    ]);
   });
 });

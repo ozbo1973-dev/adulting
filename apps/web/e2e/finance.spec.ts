@@ -418,6 +418,30 @@ test("edits, removes and adds the Baseline, and remembers dismissing the prompt 
   await expect(page.getByText(/Your Baseline covers \d{4}/)).toBeVisible();
 });
 
+test("marks the archived category in past months, its transactions and year totals", async ({ page }) => {
+  const archived = "Magazine subscription";
+  const mark = (row: Locator) => row.getByText("archived", { exact: true });
+
+  // The seed plans it in the months before this one.
+  await page.goto("/finance/budget");
+  await page.getByRole("link", { name: /^← / }).click();
+  await expect(mark(page.getByRole("listitem").filter({ hasText: archived }))).toBeVisible();
+
+  // Still offered by the filter, marked, to find its Transactions.
+  await page.goto("/finance/transactions?month=");
+  await page.locator("#filter-category").selectOption({ label: `${archived} (archived)` });
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(/categoryId=/);
+  const used = page.getByRole("listitem").filter({ hasText: "The Atlantic" });
+  await expect(used.first()).toBeVisible();
+  await expect(mark(used.first())).toBeVisible();
+
+  // Its first month is always in the Budget's first year.
+  await openFirstYear(page);
+  const expenses = page.getByRole("region", { name: "Expenses by category" });
+  await expect(mark(expenses.getByRole("listitem").filter({ hasText: archived }))).toBeVisible();
+});
+
 // Last in the file: it starts next month's budget, which the flows above don't expect.
 test("archives a category, leaves it out of a new month, names the later months planning one, and restores them", async ({
   page,

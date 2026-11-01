@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
+import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
 import { DeleteButton } from "./delete-button";
 import { useApiAction } from "./use-api-action";
@@ -49,18 +50,33 @@ export function AccountOptions({ collections, include }: { collections: Collecti
   });
 }
 
+/** Options for `categories`: active ones by type, then archived ones, marked, under their own heading. */
 function CategoryOptions({ categories }: { categories: Category[] }) {
-  return CATEGORY_TYPES.map((type) => (
-    <optgroup key={type} label={categoryTypeHeadings[type]}>
-      {categories
-        .filter((category) => category.type === type)
-        .map((category) => (
-          <option key={category.id} value={category.id}>
-            {category.name}
-          </option>
-        ))}
-    </optgroup>
-  ));
+  const archived = categories.filter((category) => category.archived);
+  return (
+    <>
+      {CATEGORY_TYPES.map((type) => (
+        <optgroup key={type} label={categoryTypeHeadings[type]}>
+          {categories
+            .filter((category) => category.type === type && !category.archived)
+            .map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+        </optgroup>
+      ))}
+      {archived.length > 0 && (
+        <optgroup label="Archived">
+          {archived.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name} (archived)
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
 }
 
 const isLiability = (account: Account) => accountKind(account.type) === "liability";
@@ -349,7 +365,7 @@ function TransactionRow({
           <div className="flex flex-col">
             <span className="font-medium">{transaction.description}</span>
             <span className="text-sm text-muted-foreground">
-              {formatCalendarDate(transaction.date)} · {category?.name} · {account?.name}
+              {formatCalendarDate(transaction.date)} · {category && <CategoryName category={category} />} · {account?.name}
               {collection ? ` (${collection.name})` : null}
               {paid ? ` · Paid ${paid.name}` : null}
             </span>

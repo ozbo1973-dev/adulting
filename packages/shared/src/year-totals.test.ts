@@ -134,11 +134,11 @@ describe("year totals: balance movements", () => {
 
 describe("year totals: cash flow", () => {
   const categories = [
-    { id: "salary", name: "Salary", type: "income" as const },
-    { id: "gift", name: "Gifts", type: "income" as const },
-    { id: "rent", name: "Rent", type: "expense" as const },
-    { id: "fuel", name: "Fuel", type: "expense" as const },
-    { id: "unused", name: "Unused", type: "expense" as const },
+    { id: "salary", name: "Salary", type: "income" as const, archived: false },
+    { id: "gift", name: "Gifts", type: "income" as const, archived: false },
+    { id: "rent", name: "Rent", type: "expense" as const, archived: false },
+    { id: "fuel", name: "Fuel", type: "expense" as const, archived: false },
+    { id: "unused", name: "Unused", type: "expense" as const, archived: false },
   ];
 
   it("sums each Category's planned amounts over the year's months against its actual for the year", () => {
@@ -165,9 +165,9 @@ describe("year totals: cash flow", () => {
 
     expect(byType.income).toEqual({
       lines: [
-        { id: "salary", name: "Salary", type: "income", planned: true, plannedCents: 1_050_000, actualCents: 1_060_000, differenceCents: 10_000 },
+        { id: "salary", name: "Salary", type: "income", archived: false, planned: true, plannedCents: 1_050_000, actualCents: 1_060_000, differenceCents: 10_000 },
         // Never planned this year, but it has Transactions.
-        { id: "gift", name: "Gifts", type: "income", planned: false, plannedCents: 0, actualCents: 5_000, differenceCents: 5_000 },
+        { id: "gift", name: "Gifts", type: "income", archived: false, planned: false, plannedCents: 0, actualCents: 5_000, differenceCents: 5_000 },
       ],
       plannedCents: 1_050_000,
       actualCents: 1_065_000,
@@ -194,6 +194,98 @@ describe("year totals: cash flow", () => {
     });
 
     expect(cashFlow).toEqual({ incomeCents: 600_000, expenseCents: 650_000, savingsCents: -50_000 });
+  });
+});
+
+describe("year totals: archived Categories", () => {
+  const categories = [
+    { id: "rent", name: "Rent", type: "expense" as const, archived: false },
+    { id: "parking", name: "Parking", type: "expense" as const, archived: false },
+    { id: "magazines", name: "Magazines", type: "expense" as const, archived: true },
+    { id: "gym", name: "Gym", type: "expense" as const, archived: true },
+    { id: "tips", name: "Tips", type: "income" as const, archived: true },
+  ];
+  const listed = (totals: ReturnType<typeof yearTotals>) =>
+    [...totals.categories.income.lines, ...totals.categories.expense.lines].map(({ id, archived }) => ({ id, archived }));
+
+  it("lists an archived Category, marked, in a year it has a non-zero planned amount or Transactions", () => {
+    const totals = yearTotals({
+      year: "2026",
+      months: ["2026-08", "2026-09"],
+      categories,
+      plans: [
+        { categoryId: "rent", plannedCents: 200_000 },
+        // Planned in one month only, and never used.
+        { categoryId: "magazines", plannedCents: 0 },
+        { categoryId: "magazines", plannedCents: 1_500 },
+      ],
+      // Used, though never planned this year.
+      actuals: [{ categoryId: "tips", actualCents: 2_000 }],
+      accounts: [],
+    });
+
+    expect(listed(totals)).toEqual([
+      { id: "tips", archived: true },
+      { id: "rent", archived: false },
+      { id: "magazines", archived: true },
+    ]);
+  });
+
+  it("leaves out an archived Category planned only at zero and unused that year, but still lists an active one", () => {
+    const totals = yearTotals({
+      year: "2027",
+      months: ["2027-01", "2027-02"],
+      categories,
+      plans: [
+        { categoryId: "rent", plannedCents: 200_000 },
+        { categoryId: "parking", plannedCents: 0 },
+        { categoryId: "gym", plannedCents: 0 },
+        { categoryId: "gym", plannedCents: 0 },
+      ],
+      actuals: [{ categoryId: "rent", actualCents: 200_000 }],
+      accounts: [],
+    });
+
+    expect(listed(totals)).toEqual([
+      { id: "rent", archived: false },
+      { id: "parking", archived: false },
+    ]);
+  });
+
+  it("lists an archived Category planned at zero that has Transactions that year", () => {
+    const totals = yearTotals({
+      year: "2027",
+      months: ["2027-01"],
+      categories,
+      plans: [{ categoryId: "gym", plannedCents: 0 }],
+      actuals: [{ categoryId: "gym", actualCents: 4_000 }],
+      accounts: [],
+    });
+
+    expect(totals.categories.expense.lines).toEqual([
+      { id: "gym", name: "Gym", type: "expense", archived: true, planned: true, plannedCents: 0, actualCents: 4_000, differenceCents: 4_000 },
+    ]);
+  });
+
+  it("sums the same figures as when the archived Category's rows are counted", () => {
+    const year = {
+      year: "2027",
+      months: ["2027-01"],
+      plans: [
+        { categoryId: "rent", plannedCents: 200_000 },
+        { categoryId: "gym", plannedCents: 0 },
+      ],
+      actuals: [{ categoryId: "rent", actualCents: 190_000 }],
+      accounts: [],
+    };
+    const withArchived = yearTotals({ ...year, categories });
+    const allActive = yearTotals({ ...year, categories: categories.map((category) => ({ ...category, archived: false })) });
+
+    expect(withArchived.categories.expense.lines).toHaveLength(1);
+    expect(allActive.categories.expense.lines).toHaveLength(2);
+    expect(withArchived.cashFlow).toEqual(allActive.cashFlow);
+    expect(withArchived.categories.expense).toMatchObject({ plannedCents: 200_000, actualCents: 190_000, differenceCents: -10_000 });
+    expect(allActive.categories.expense).toMatchObject({ plannedCents: 200_000, actualCents: 190_000, differenceCents: -10_000 });
   });
 });
 
@@ -286,7 +378,7 @@ describe("year totals: Baseline", () => {
     const { comparison, label } = yearTotals({
       year: "2026",
       months: ["2026-10", "2026-11", "2026-12"],
-      categories: [{ id: "salary", name: "Salary", type: "income" }],
+      categories: [{ id: "salary", name: "Salary", type: "income", archived: false }],
       plans: [],
       actuals: [{ categoryId: "salary", actualCents: 600_000 }],
       accounts: [],

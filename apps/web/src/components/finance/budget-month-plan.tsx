@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
 import { budgetMonthHref } from "./month-summary";
 import { useApiAction } from "./use-api-action";
@@ -228,7 +229,9 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
     <li className="flex flex-col gap-2 py-3">
       {editing ? (
         <form onSubmit={onSave} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-          <span className="flex-1 font-medium">{line.name}</span>
+          <span className="flex-1 font-medium">
+            <CategoryName category={line} />
+          </span>
           <Input
             name="amount"
             aria-label={`Planned for ${line.name}`}
@@ -247,7 +250,9 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex flex-col">
-            <span className="font-medium">{line.name}</span>
+            <span className="font-medium">
+              <CategoryName category={line} />
+            </span>
             <span className={cn("text-sm", differenceTone(line.type, line.differenceCents))}>
               {line.planned ? differenceText(line.type, line.differenceCents) : "Not in this month’s plan"}
             </span>

@@ -220,6 +220,22 @@ describe("year totals", () => {
     expect(later.body).toMatchObject({ comparison: null });
   });
 
+  it("lists an archived Category, marked, only in a year it has a non-zero planned amount or Transactions", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, rent } = await withBudget("Avery", "avery@example.com", context, ["2026-12", "2027-01"]);
+    await plan(app, cookie, "2026-12", rent.id, 1_500);
+    // Planned only at zero in 2027.
+    await plan(app, cookie, "2027-01", rent.id, 0);
+    await send(app, "PATCH", `/api/v1/categories/${rent.id}`, cookie, { archived: true });
+
+    const in2026 = (await yearTotalsOf(app, cookie, "?year=2026")).body;
+    const in2027 = (await yearTotalsOf(app, cookie, "?year=2027")).body;
+
+    expect(in2026).toMatchObject({ categories: { expense: { lines: [{ id: rent.id, archived: true, plannedCents: 1_500 }] } } });
+    expect(in2027).toMatchObject({ categories: { expense: { lines: [], plannedCents: 0, actualCents: 0 } } });
+  });
+
   it("needs a session", async () => {
     const { app } = await setup();
 
