@@ -1,0 +1,224 @@
+// Pure matching logic for the block-main-git hook: no I/O, no git calls.
+//
+// Known limits: a commit's branch is the one checked out in the hook's cwd, so
+// `git -C <other-worktree> commit` or `cd <other-worktree> && git commit` is judged
+// by the cwd's branch. Words built at run time (`git push origin $(echo main)`) aren't
+// expanded. This is a guard against agent slips, not a sandbox.
+
+const PROTECTED = "main";
+
+// git global options whose value is the next argument (`git -C <path> commit`).
+const GLOBAL_OPTIONS_WITH_VALUE = new Set([
+  "-C",
+  "-c",
+  "--git-dir",
+  "--work-tree",
+  "--namespace",
+  "--super-prefix",
+  "--config-env",
+]);
+
+// `git push` options whose value is the next argument rather than `--opt=value`.
+const PUSH_OPTIONS_WITH_VALUE = new Set(["--repo", "-o", "--push-option", "--receive-pack", "--exec"]);
+
+// Unquoted characters that end one simple command and start the next.
+const SEPARATORS = new Set([";", "&", "|", "\n", "(", ")", "`"]);
+
+const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+
+// Commands that run their arguments as a command: `sudo git commit`.
+const PREFIX_COMMANDS = new Set(["sudo", "command", "env", "exec", "time", "nohup", "nice"]);
+
+// Shells whose `-c` argument is itself a command to check.
+const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
+
+/** @typedef {{ block: false } | { block: true, reason: string }} GuardResult */
+
+/**
+ * Decides whether a Bash command commits or pushes to `main`.
+ *
+ * @param {string} command The Bash command the agent wants to run.
+ * @param {string | null} branch The branch checked out where it will run, or null if none.
+ * @returns {GuardResult}
+ */
+export function checkGitCommand(command, branch) {
+  for (const invocation of gitInvocations(command)) {
+    if (invocation.subcommand === "commit" && branch === PROTECTED) {
+      return { block: true, reason: blockedMessage("commit on") };
+    }
+    if (invocation.subcommand === "push" && pushTargetsMain(invocation.args, branch)) {
+      return { block: true, reason: blockedMessage("push to") };
+    }
+  }
+  return { block: false };
+}
+
+/** @param {"commit on" | "push to"} action */
+function blockedMessage(action) {
+  return [
+    `Blocked: ${action} \`${PROTECTED}\`. \`${PROTECTED}\` is protected: agents may not commit or push to it.`,
+    "Create or switch to a feature branch in a separate command first:",
+    "  git checkout -b feature/<issue#>-<slug>",
+    "then commit or push there. The hook checks the branch before the whole command runs,",
+    "so `git checkout -b ... && git commit ...` in one call is still blocked.",
+  ].join("\n");
+}
+
+/**
+ * Every git invocation in a shell command, including those run through
+ * `bash -c "..."`, `eval ...` or a prefix such as `sudo` or `env`.
+ *
+ * @param {string} command
+ * @returns {Generator<{ subcommand: string, args: string[] }>}
+ */
+function* gitInvocations(command) {
+  for (const words of splitCommands(command)) {
+    const rest = stripPrefixes(words);
+    const program = programName(rest[0]);
+    if (program === "eval") {
+      yield* gitInvocations(rest.slice(1).join(" "));
+    } else if (SHELLS.has(program ?? "")) {
+      const script = shellScript(rest.slice(1));
+      if (script !== null) yield* gitInvocations(script);
+    } else if (program === "git") {
+      const invocation = parseGitArgs(rest.slice(1));
+      if (invocation) yield invocation;
+    }
+  }
+}
+
+/**
+ * Splits a shell command into simple commands, each a list of words with quotes removed.
+ * Separators inside quotes are kept as text, so a commit message can't split a command.
+ *
+ * @param {string} command
+ * @returns {string[][]}
+ */
+function splitCommands(command) {
+  /** @type {string[][]} */
+  const commands = [];
+  /** @type {string[]} */
+  let words = [];
+  let word = "";
+  let inWord = false;
+  /** @type {"'" | '"' | null} */
+  let quote = null;
+
+  const endWord = () => {
+    if (inWord) words.push(word);
+    word = "";
+    inWord = false;
+  };
+  const endCommand = () => {
+    endWord();
+    if (words.length > 0) commands.push(words);
+    words = [];
+  };
+
+  for (let i = 0; i < command.length; i++) {
+    const char = command[i];
+    if (quote) {
+      if (char === quote) quote = null;
+      else if (char === "\\" && quote === '"' && i + 1 < command.length) word += command[++i];
+      else word += char;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+      inWord = true;
+    } else if (char === "\\" && i + 1 < command.length) {
+      const next = command[++i];
+      // A backslash-newline is a line continuation, not part of a word.
+      if (next !== "\n") {
+        word += next;
+        inWord = true;
+      }
+    } else if (SEPARATORS.has(char)) {
+      endCommand();
+    } else if (/\s/.test(char)) {
+      endWord();
+    } else {
+      word += char;
+      inWord = true;
+    }
+  }
+  endCommand();
+  return commands;
+}
+
+/**
+ * Drops leading env assignments and wrappers that run the rest as a command (`sudo git ...`).
+ *
+ * @param {string[]} words
+ */
+function stripPrefixes(words) {
+  let i = 0;
+  while (i < words.length && (ENV_ASSIGNMENT.test(words[i]) || PREFIX_COMMANDS.has(words[i]))) i++;
+  return words.slice(i);
+}
+
+/** @param {string | undefined} word e.g. `git`, `/usr/bin/git`, `C:/Git/bin/git.exe`. */
+function programName(word) {
+  return word?.split(/[\\/]/).pop()?.replace(/\.exe$/i, "");
+}
+
+/**
+ * The script passed to a shell with `-c` (or a flag group ending in `c`, like `-lc`).
+ *
+ * @param {string[]} args Arguments after the shell's name.
+ * @returns {string | null}
+ */
+function shellScript(args) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (!arg.startsWith("-")) return null;
+    if (/^-[a-z]*c[a-z]*$/.test(arg)) return args[i + 1] ?? null;
+  }
+  return null;
+}
+
+/**
+ * Finds the git subcommand and its arguments, skipping git's global options.
+ *
+ * @param {string[]} args Arguments after `git`.
+ * @returns {{ subcommand: string, args: string[] } | null}
+ */
+function parseGitArgs(args) {
+  let i = 0;
+  while (i < args.length && args[i].startsWith("-")) {
+    if (GLOBAL_OPTIONS_WITH_VALUE.has(args[i])) i++;
+    i++;
+  }
+  if (i >= args.length) return null;
+  return { subcommand: args[i], args: args.slice(i + 1) };
+}
+
+/**
+ * @param {string[]} args Arguments after `git push`.
+ * @param {string | null} branch
+ */
+function pushTargetsMain(args, branch) {
+  const positional = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    // These push every local branch, `main` included, whichever is checked out.
+    if (arg === "--all" || arg === "--branches" || arg === "--mirror") return true;
+    if (PUSH_OPTIONS_WITH_VALUE.has(arg)) i++;
+    else if (!arg.startsWith("-")) positional.push(arg);
+  }
+  const refspecs = positional.slice(1);
+  // With no refspec, git pushes the current branch (push.default=simple).
+  if (refspecs.length === 0) return branch === PROTECTED;
+  return refspecs.some((refspec) => refspecTargetsMain(refspec, branch));
+}
+
+/**
+ * @param {string} refspec e.g. `main`, `+main`, `HEAD:main`, `feature/x:refs/heads/main`.
+ * @param {string | null} branch
+ */
+function refspecTargetsMain(refspec, branch) {
+  const spec = refspec.replace(/^\+/, "");
+  const colon = spec.indexOf(":");
+  let destination = colon === -1 ? spec : spec.slice(colon + 1);
+  // `git push origin HEAD` pushes the current branch to its namesake.
+  if (destination === "HEAD" || destination === "@") destination = branch ?? "";
+  return [PROTECTED, `heads/${PROTECTED}`, `refs/heads/${PROTECTED}`].includes(destination);
+}
