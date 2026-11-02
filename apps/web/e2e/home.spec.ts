@@ -69,6 +69,14 @@ test("the Adulting heading on every auth page links back to the homepage", async
   await expect(page).toHaveURL("/");
 });
 
+test("the public pages have no app sidebar", async ({ page }) => {
+  for (const path of ["/", "/privacy", ...authPages]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("navigation", { name: "Main" }), path).toHaveCount(0);
+  }
+});
+
 test("sign in and sign up link to the privacy policy", async ({ page }) => {
   await page.goto("/sign-up");
   await expect(page.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/privacy", { timeout: 20_000 });
