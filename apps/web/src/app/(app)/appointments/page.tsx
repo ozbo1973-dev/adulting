@@ -45,7 +45,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
     <PageContent>
       <PageHeader title="Appointments" />
       {needsReconnect && (
-        <div role="alert" className="flex flex-col gap-1 rounded-lg border border-destructive p-4 text-sm">
+        <div role="alert" className="flex flex-col gap-1 rounded-xl border border-destructive bg-card p-4 text-sm shadow-sm">
           <span className="font-medium">A calendar needs reconnecting</span>
           <span>
             Google or Microsoft stopped accepting Adulting&apos;s access, so changes here aren&apos;t reaching your
@@ -67,7 +67,9 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           Upcoming
         </h2>
         {upcoming.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No upcoming appointments. Add one below.</p>
+          <p className="rounded-xl border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">
+            No upcoming appointments. Add one below.
+          </p>
         ) : (
           <AppointmentList
             label="Upcoming appointments"

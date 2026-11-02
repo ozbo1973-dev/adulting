@@ -1,0 +1,27 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The Vehicles, Appointments, Reminders and Settings pages on a small phone, as the demo user (see sign-in.setup.ts):
+// nothing is wider than the screen, so the page never scrolls sideways; a wide table scrolls inside its card.
+test.use({ viewport: { width: 375, height: 812 } });
+
+/** How far the page is wider than the screen, in CSS pixels; 0 when nothing overflows. */
+async function overflow(page: Page) {
+  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+}
+
+async function expectNoOverflow(page: Page, what: string) {
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
+  expect(await overflow(page), what).toBe(0);
+}
+
+test("the Vehicles, Appointments, Reminders and Settings pages fit a 375px-wide screen", async ({ page }) => {
+  for (const path of ["/vehicles", "/appointments", "/reminders", "/settings"]) {
+    await page.goto(path);
+    await expectNoOverflow(page, path);
+  }
+
+  await page.goto("/vehicles");
+  await page.getByRole("main").getByRole("link", { name: "Work truck" }).click({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expectNoOverflow(page, "a Vehicle's page");
+});

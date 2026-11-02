@@ -1,4 +1,5 @@
 import { schema, type Database } from "@adulting/database";
+import { maintenanceReminderKind, type MaintenanceReminderKind } from "@adulting/shared";
 import type { ReminderUpdate } from "@adulting/validation";
 import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import { appointmentReminderSource } from "./appointment-reminders";
@@ -17,6 +18,8 @@ export type Reminder = {
   /** ISO 8601, in UTC. */
   sentAt: string;
   read: boolean;
+  /** For a Maintenance Item's Reminder, whether it said the item was Due Soon or Overdue; null for any other. */
+  dueStatus: MaintenanceReminderKind | null;
 };
 
 const delivery = schema.reminderDelivery;
@@ -230,12 +233,23 @@ const reminderColumns = {
   id: schema.reminder.id,
   title: schema.reminder.title,
   body: schema.reminder.body,
+  deliveryKey: schema.reminder.deliveryKey,
   createdAt: schema.reminder.createdAt,
   readAt: schema.reminder.readAt,
 };
 
-function toReminder({ createdAt, readAt, ...row }: { id: string; title: string; body: string; createdAt: Date; readAt: Date | null }): Reminder {
-  return { ...row, sentAt: createdAt.toISOString(), read: readAt !== null };
+function toReminder({
+  createdAt,
+  readAt,
+  deliveryKey,
+  ...row
+}: { id: string; title: string; body: string; deliveryKey: string; createdAt: Date; readAt: Date | null }): Reminder {
+  return {
+    ...row,
+    sentAt: createdAt.toISOString(),
+    read: readAt !== null,
+    dueStatus: maintenanceReminderKind(deliveryKey) ?? null,
+  };
 }
 
 function ownReminder(userId: string, id: string) {

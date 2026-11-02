@@ -3,7 +3,10 @@
 import type { Reminder } from "@adulting/api";
 import { FormMessage } from "@/components/auth/form-parts";
 import { useApiAction } from "@/components/finance/use-api-action";
+import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getApiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
@@ -32,11 +35,13 @@ export function ReminderInbox({ reminders, timeZone }: { reminders: Reminder[]; 
         )}
       </div>
       {error && <FormMessage tone="error">{error}</FormMessage>}
-      <ul aria-label="Reminders" className="flex flex-col divide-y rounded-lg border bg-card text-card-foreground">
-        {reminders.map((reminder) => (
-          <ReminderRow key={reminder.id} reminder={reminder} sentAt={format.format(new Date(reminder.sentAt))} />
-        ))}
-      </ul>
+      <Card className="overflow-hidden py-0">
+        <ul aria-label="Reminders" className="flex flex-col divide-y">
+          {reminders.map((reminder) => (
+            <ReminderRow key={reminder.id} reminder={reminder} sentAt={format.format(new Date(reminder.sentAt))} />
+          ))}
+        </ul>
+      </Card>
     </div>
   );
 }
@@ -46,11 +51,13 @@ export function UnreadReminders({ reminders, timeZone }: { reminders: Reminder[]
   const format = new Intl.DateTimeFormat("en-US", { ...sentFormat, timeZone: timeZone ?? "UTC" });
 
   return (
-    <ul aria-label="Unread reminders" className="flex flex-col divide-y rounded-lg border bg-card text-card-foreground">
-      {reminders.map((reminder) => (
-        <ReminderRow key={reminder.id} reminder={reminder} sentAt={format.format(new Date(reminder.sentAt))} />
-      ))}
-    </ul>
+    <Card className="overflow-hidden py-0">
+      <ul aria-label="Unread reminders" className="flex flex-col divide-y">
+        {reminders.map((reminder) => (
+          <ReminderRow key={reminder.id} reminder={reminder} sentAt={format.format(new Date(reminder.sentAt))} />
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -60,12 +67,16 @@ function ReminderRow({ reminder, sentAt }: { reminder: Reminder; sentAt: string 
     run(() => getApiClient().api.v1.reminders[":id"].$patch({ param: { id: reminder.id }, json: { read } }));
 
   return (
-    <li aria-label={reminder.title} className="flex flex-col gap-2 p-4">
+    <li
+      aria-label={reminder.title}
+      className={cn("flex flex-col gap-2 border-l-4 p-4", reminder.read ? "border-l-transparent" : "border-l-primary bg-accent/40")}
+    >
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-baseline gap-x-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={cn(reminder.read ? "font-normal" : "font-semibold")}>{reminder.title}</span>
-            {!reminder.read && <span className="text-sm font-medium text-primary">Unread</span>}
+            {reminder.dueStatus && <DueStatusBadge status={reminder.dueStatus} />}
+            {!reminder.read && <Badge>Unread</Badge>}
           </div>
           <span className="text-sm">{reminder.body}</span>
           <span className="text-xs text-muted-foreground">Sent {sentAt}</span>

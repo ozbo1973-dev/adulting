@@ -1,7 +1,7 @@
 "use client";
 
 import type { MaintenanceItem } from "@adulting/api";
-import { MAINTENANCE_REPEATS, formatCalendarDate, type DueStatus, type MaintenanceRepeat } from "@adulting/shared";
+import { MAINTENANCE_REPEATS, formatCalendarDate, type MaintenanceRepeat } from "@adulting/shared";
 import {
   MAINTENANCE_ITEM_NAME_MAX_LENGTH,
   maintenanceItemCreateSchema,
@@ -13,13 +13,13 @@ import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
 import { useApiAction } from "@/components/finance/use-api-action";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
+import { DueStatusBadge } from "./due-status-badge";
 import {
-  dueStatusLabels,
   maintenanceItemFields,
   nextDueDescription,
   repeatLabels,
@@ -29,37 +29,29 @@ import {
 /** A Vehicle's Maintenance Items with when each is next due and where it stands, changed in place. */
 export function VehicleMaintenance({ vehicleId, items }: { vehicleId: string; items: MaintenanceItem[] }) {
   return (
-    <section aria-labelledby="maintenance" className="flex flex-col gap-3">
-      <h2 id="maintenance" className="text-lg font-semibold">
-        Maintenance
-      </h2>
-      {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing to keep up with yet. Add an item below.</p>
-      ) : (
-        <ul aria-label="Maintenance items" className="flex flex-col divide-y">
-          {items.map((item) => (
-            <ItemRow key={item.id} item={item} />
-          ))}
-        </ul>
-      )}
-      <NewItemForm vehicleId={vehicleId} />
-    </section>
-  );
-}
-
-const statusStyles: Record<DueStatus, string> = {
-  overdue: "bg-destructive text-destructive-foreground",
-  due_soon: "bg-warning text-warning-foreground",
-  not_due: "bg-secondary text-secondary-foreground",
-  unscheduled: "bg-muted text-muted-foreground",
-  done: "bg-muted text-muted-foreground",
-};
-
-function StatusBadge({ status }: { status: DueStatus }) {
-  return (
-    <span className={cn("rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap", statusStyles[status])}>
-      {dueStatusLabels[status]}
-    </span>
+    <Card role="region" aria-labelledby="maintenance">
+      <CardHeader>
+        <CardTitle>
+          <h2 id="maintenance" className="text-lg">
+            Maintenance
+          </h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {items.length === 0 ? (
+          <p className="rounded-lg border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">
+            Nothing to keep up with yet. Add an item below.
+          </p>
+        ) : (
+          <ul aria-label="Maintenance items" className="flex flex-col divide-y">
+            {items.map((item) => (
+              <ItemRow key={item.id} item={item} />
+            ))}
+          </ul>
+        )}
+        <NewItemForm vehicleId={vehicleId} />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -97,11 +89,11 @@ function ItemRow({ item }: { item: MaintenanceItem }) {
           </div>
         </form>
       ) : (
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{item.name}</span>
-              {item.status !== null && <StatusBadge status={item.status} />}
+              {item.status !== null && <DueStatusBadge status={item.status} />}
             </div>
             <span className="text-sm text-muted-foreground">{scheduleDescription(item)}</span>
             {item.nextDue === null ? (

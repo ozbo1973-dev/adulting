@@ -23,7 +23,7 @@ export default async function RemindersPage() {
         .
       </p>
       {reminders.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No reminders yet.</p>
+        <p className="rounded-xl border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">No reminders yet.</p>
       ) : (
         <ReminderInbox reminders={reminders} timeZone={timeZone} />
       )}

@@ -102,17 +102,18 @@ test("records, edits and deletes a mileage reading", async ({ page }) => {
   await expect(page.getByText("No mileage yet")).toBeVisible();
 
   const form = page.locator("form").filter({ has: page.getByLabel("Mileage", { exact: true }) });
+  const readings = page.getByRole("table", { name: "Mileage readings" });
   await expect(async () => {
     await form.getByLabel("Mileage", { exact: true }).fill("12,345");
     await form.getByRole("button", { name: "Add" }).click();
-    await expect(page.getByRole("listitem").filter({ hasText: "12,345 mi" })).toBeVisible({ timeout: 2_000 });
+    await expect(readings.getByRole("row").filter({ hasText: "12,345 mi" })).toBeVisible({ timeout: 2_000 });
   }).toPass();
 
-  const row = page.getByRole("listitem").filter({ hasText: "12,345 mi" });
+  const row = readings.getByRole("row").filter({ hasText: "12,345 mi" });
   await row.getByRole("button", { name: "Edit" }).click();
-  await page.getByRole("listitem").getByLabel("Mileage").fill("12,400");
-  await page.getByRole("listitem").getByRole("button", { name: "Save" }).click();
-  const edited = page.getByRole("listitem").filter({ hasText: "12,400 mi" });
+  await readings.getByLabel("Mileage").fill("12,400");
+  await readings.getByRole("button", { name: "Save" }).click();
+  const edited = readings.getByRole("row").filter({ hasText: "12,400 mi" });
   await expect(edited).toBeVisible();
 
   await edited.getByRole("button", { name: "Delete" }).click();
@@ -138,7 +139,12 @@ test("updates stale mileage from the prompt", async ({ page }) => {
   await expect(page.getByText("122,900 mi").first()).toBeVisible();
 
   // Put the seeded stale mileage back, so a retried run finds the prompt again.
-  await page.getByRole("listitem").filter({ hasText: "122,900 mi" }).getByRole("button", { name: "Delete" }).click();
+  await page
+    .getByRole("table", { name: "Mileage readings" })
+    .getByRole("row")
+    .filter({ hasText: "122,900 mi" })
+    .getByRole("button", { name: "Delete" })
+    .click();
   await expect(prompt).toBeVisible();
 });
 
@@ -314,4 +320,11 @@ test("shows the demo user's Due Soon and Overdue items", async ({ page }) => {
 
   await expect(items.getByRole("listitem", { name: "Registration renewal" })).toContainText("Overdue");
   await expect(items.getByRole("listitem", { name: "Cabin air filter" })).toContainText("Due soon");
+  // Shown as Badges: Overdue destructive and Due Soon a warning, as on Reminders.
+  await expect(
+    items.getByRole("listitem", { name: "Registration renewal" }).getByText("Overdue", { exact: true }),
+  ).toHaveAttribute("data-variant", "destructive");
+  await expect(
+    items.getByRole("listitem", { name: "Cabin air filter" }).getByText("Due soon", { exact: true }),
+  ).toHaveAttribute("data-variant", "warning");
 });

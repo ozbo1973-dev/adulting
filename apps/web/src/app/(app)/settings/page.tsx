@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/app-shell/page-header";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { PreferencesForm } from "@/components/profile/preferences-form";
 import { ProfileForm } from "@/components/profile/profile-form";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CalendarSettings } from "@/components/settings/calendar-settings";
 import { SignInMethods } from "@/components/settings/sign-in-methods";
 import { connectErrorMessage } from "@/lib/social-providers";
@@ -29,35 +30,59 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     <PageContent>
       <PageHeader title="Settings" />
       <DefaultTimeZone timeZone={preferences.timeZone} />
-      <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-        <h2 className="text-lg font-semibold">Profile</h2>
-        <ProfileForm profile={{ id: user.id, name: user.name, email: user.email }} />
-      </section>
-      <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-        <h2 className="text-lg font-semibold">Preferences</h2>
-        {/* Keyed on the saved values so the form resets to them after a save, or once the default time zone lands. */}
-        <PreferencesForm key={JSON.stringify(preferences)} preferences={preferences} />
-      </section>
-      <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-        <h2 className="text-lg font-semibold">Calendars</h2>
-        {calendars ? (
-          <CalendarSettings connections={calendars} providers={calendarProviders} justConnected={calendar === "connected"} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Google Calendar and Outlook calendars are coming soon: you&apos;ll be able to add Appointments to a calendar
-            you own. Until then, each Appointment can be downloaded as an .ics file.
-          </p>
-        )}
-      </section>
-      <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-        <h2 className="text-lg font-semibold">Sign-in</h2>
-        <SignInMethods
-          methods={methods}
-          providers={getSocialProviders()}
-          email={user.email}
-          initialError={connectErrorMessage(typeof error === "string" ? error : undefined)}
-        />
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-lg">Profile</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <ProfileForm profile={{ id: user.id, name: user.name, email: user.email }} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-lg">Preferences</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {/* Keyed on the saved values so the form resets to them after a save, or once the default time zone lands. */}
+          <PreferencesForm key={JSON.stringify(preferences)} preferences={preferences} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-lg">Calendars</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {calendars ? (
+            <CalendarSettings connections={calendars} providers={calendarProviders} justConnected={calendar === "connected"} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Google Calendar and Outlook calendars are coming soon: you&apos;ll be able to add Appointments to a calendar
+              you own. Until then, each Appointment can be downloaded as an .ics file.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-lg">Sign-in</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <SignInMethods
+            methods={methods}
+            providers={getSocialProviders()}
+            email={user.email}
+            initialError={connectErrorMessage(typeof error === "string" ? error : undefined)}
+          />
+        </CardContent>
+      </Card>
     </PageContent>
   );
 }

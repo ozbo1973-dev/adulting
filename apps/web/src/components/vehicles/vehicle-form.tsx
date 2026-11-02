@@ -7,6 +7,7 @@ import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { useApiAction } from "@/components/finance/use-api-action";
 import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
@@ -123,17 +124,23 @@ export function NewVehicleForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-3 rounded-lg border border-dashed p-4">
-      <span className="text-sm font-medium">Add a vehicle</span>
-      <VehicleInputs idPrefix="new-vehicle" />
-      <StartingList />
-      <div>
-        <Button type="submit" disabled={pending}>
-          Add vehicle
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    <Card className="border-dashed">
+      <CardHeader>
+        <CardTitle>Add a vehicle</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} className="flex flex-col gap-3">
+          <VehicleInputs idPrefix="new-vehicle" />
+          <StartingList />
+          <div>
+            <Button type="submit" disabled={pending}>
+              Add vehicle
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -154,32 +161,38 @@ export function VehicleDetails({ vehicle, children }: { vehicle: Vehicle; childr
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card p-6 text-card-foreground">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold">Details</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2 className="text-lg">Details</h2>
+        </CardTitle>
         {!editing && (
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-            Edit details
-          </Button>
+          <CardAction>
+            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+              Edit details
+            </Button>
+          </CardAction>
         )}
-      </div>
-      {editing ? (
-        <form onSubmit={onSave} className="flex flex-col gap-3">
-          <VehicleInputs idPrefix="edit-vehicle" vehicle={vehicle} />
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      ) : (
-        children
-      )}
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </section>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {editing ? (
+          <form onSubmit={onSave} className="flex flex-col gap-3">
+            <VehicleInputs idPrefix="edit-vehicle" vehicle={vehicle} />
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={pending}>
+                Save
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : (
+          children
+        )}
+        {error && <FormMessage tone="error">{error}</FormMessage>}
+      </CardContent>
+    </Card>
   );
 }
 
