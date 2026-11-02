@@ -12,6 +12,7 @@ import {
   type ReminderText,
 } from "@adulting/shared";
 import { and, eq, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { maintenanceStatusOf } from "./maintenance-status";
 import { latestMileages } from "./mileages";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
@@ -72,6 +73,24 @@ export const maintenanceReminderSource: ReminderSource = {
         },
       ]),
     ),
+  dueStatuses: async (db, userId, ids) => {
+    const items = await remindedItems(
+      db,
+      and(eq(schema.maintenanceItem.userId, userId), inArray(schema.maintenanceItem.id, ids)),
+    );
+    if (items.length === 0) return new Map();
+    const statusOf = await maintenanceStatusOf(
+      db,
+      userId,
+      items.map((item) => item.vehicleId),
+    );
+    return new Map(
+      items.flatMap((item) => {
+        const status = statusOf(item);
+        return status === "due_soon" || status === "overdue" ? [[item.id, status] as const] : [];
+      }),
+    );
+  },
 };
 
 /** Which of the user's Maintenance Items to work out again: some of them, one Vehicle's, or every one. */

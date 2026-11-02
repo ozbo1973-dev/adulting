@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
 import { lastSignInMethodMessage, providerNames, removeErrorMessage } from "@/lib/social-providers";
 
@@ -74,29 +75,31 @@ export function SignInMethods({
         {methods.connectedAccounts.length === 0 ? (
           <p className="text-sm text-muted-foreground">No Google or Microsoft accounts connected.</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-md border">
-            {methods.connectedAccounts.map((account) => (
-              <li key={account.id} className="flex items-center justify-between gap-4 p-3">
-                <div className="flex flex-col gap-1">
-                  <span className="text-sm font-medium">{providerNames[account.provider]}</span>
-                  {account.email && <span className="text-sm text-muted-foreground">{account.email}</span>}
-                  <span className="flex gap-1">
-                    {account.uses.map((use) => (
-                      <span key={use} className="rounded-sm bg-secondary px-1.5 py-0.5 text-xs text-secondary-foreground">
-                        {useLabels[use]}
-                      </span>
-                    ))}
-                  </span>
-                </div>
-                <RemoveButton
-                  removable={account.removable}
-                  pending={pending === account.id}
-                  disabled={pending !== undefined}
-                  onClick={() => remove(account.id)}
-                />
-              </li>
-            ))}
-          </ul>
+          <Card className="gap-0 py-0 shadow-none">
+            <ul className="flex flex-col divide-y">
+              {methods.connectedAccounts.map((account) => (
+                <li key={account.id} className="flex items-center justify-between gap-4 p-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium">{providerNames[account.provider]}</span>
+                    {account.email && <span className="text-sm text-muted-foreground">{account.email}</span>}
+                    <span className="flex gap-1">
+                      {account.uses.map((use) => (
+                        <span key={use} className="rounded-sm bg-secondary px-1.5 py-0.5 text-xs text-secondary-foreground">
+                          {useLabels[use]}
+                        </span>
+                      ))}
+                    </span>
+                  </div>
+                  <RemoveButton
+                    removable={account.removable}
+                    pending={pending === account.id}
+                    disabled={pending !== undefined}
+                    onClick={() => remove(account.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </Card>
         )}
         {providers
           .filter((provider) => !connected.has(provider))
@@ -115,7 +118,7 @@ export function SignInMethods({
 
       <section className="flex flex-col gap-3">
         <h3 className="font-medium">Password</h3>
-        <div className="flex items-center justify-between gap-4 rounded-md border p-3">
+        <Card className="flex-row items-center justify-between gap-4 p-3 shadow-none">
           <span className="text-sm">
             {methods.password ? "You can sign in with your email and password." : "No password set."}
           </span>
@@ -131,7 +134,7 @@ export function SignInMethods({
               {pending === "password" ? "Sending…" : "Set a password"}
             </Button>
           )}
-        </div>
+        </Card>
       </section>
 
       {onlyMethod && <FormMessage tone="info">{lastSignInMethodMessage}</FormMessage>}

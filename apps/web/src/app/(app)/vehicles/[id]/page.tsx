@@ -10,6 +10,7 @@ import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/share
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { ArchiveButton, VehicleDetails } from "@/components/vehicles/vehicle-form";
 import { VehicleMaintenance } from "@/components/vehicles/vehicle-maintenance";
@@ -51,9 +52,7 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
         description={description}
       />
       {vehicle.archived && (
-        <p role="status" className="rounded-xl border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">
-          This vehicle is archived. Its history is kept, but it has nothing due.
-        </p>
+        <EmptyState role="status">This vehicle is archived. Its history is kept, but it has nothing due.</EmptyState>
       )}
       <VehicleDetails vehicle={vehicle}>
         <DetailList vehicle={vehicle} />

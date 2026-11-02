@@ -207,14 +207,14 @@ test("logs a service record that completes maintenance items, edits it, deletes 
   await expect(page.getByText("No service records yet.")).toBeVisible();
 
   const form = page.getByRole("form", { name: "Log a service record" });
-  const records = page.getByRole("list", { name: "Service records" });
+  const records = page.getByRole("table", { name: "Service records" });
   await form.getByLabel("Mileage at service").fill("20,000");
   await form.getByLabel("Cost (optional)").fill("89.95");
   await form.getByLabel("Shop (optional)").fill("Main St Auto");
   await form.getByLabel("Oil change").check();
   await form.getByLabel("Recall fix").check();
   await form.getByRole("button", { name: "Log service record" }).click();
-  const record = records.getByRole("listitem");
+  const record = records.getByRole("row", { name: /^Service on/ });
   await expect(record).toContainText("20,000 mi");
   await expect(record).toContainText("$89.95");
   await expect(record).toContainText("Oil change, Recall fix");
@@ -288,7 +288,7 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   await expect(recordForm.getByLabel("Shop (optional)")).toHaveValue("Main St Auto");
   await expect(recordForm.getByLabel("Oil change")).toBeChecked();
 
-  const record = page.getByRole("list", { name: "Service records" }).getByRole("listitem");
+  const record = page.getByRole("table", { name: "Service records" }).getByRole("row", { name: /^Service on/ });
   await expect(async () => {
     await recordForm.getByLabel("Mileage at service").fill("61,000");
     await recordForm.getByRole("button", { name: "Log service record" }).click();
@@ -305,11 +305,11 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
 test("shows the demo user's service history", async ({ page }) => {
   await page.goto("/vehicles");
   await page.getByRole("link", { name: "Blue Civic" }).click();
-  const records = page.getByRole("list", { name: "Service records" });
+  const records = page.getByRole("table", { name: "Service records" });
   await expect(records).toBeVisible({ timeout: 20_000 });
 
-  await expect(records.getByRole("listitem").filter({ hasText: "Oil change, Tire rotation" })).toBeVisible();
-  await expect(records.getByRole("listitem").filter({ hasText: "No maintenance items completed" })).toBeVisible();
+  await expect(records.getByRole("row").filter({ hasText: "Oil change, Tire rotation" })).toBeVisible();
+  await expect(records.getByRole("row").filter({ hasText: "No maintenance items completed" })).toBeVisible();
 });
 
 test("shows the demo user's Due Soon and Overdue items", async ({ page }) => {

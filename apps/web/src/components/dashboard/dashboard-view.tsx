@@ -3,9 +3,9 @@ import { appointmentLinkLabel, appointmentWhen, formatCents } from "@adulting/sh
 import Link from "next/link";
 import { UnreadReminders } from "@/components/reminders/reminder-inbox";
 import { StaleMileagePrompt } from "@/components/vehicles/vehicle-mileage";
-import { dueStatusLabels, nextDueDescription } from "@/components/vehicles/vehicle-text";
+import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
+import { nextDueDescription } from "@/components/vehicles/vehicle-text";
 import { EmptyState } from "@/components/empty-state";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 
 const linkClass = "text-sm underline-offset-4 hover:underline";
@@ -134,9 +134,7 @@ function VehiclesSection({ vehicles, today }: { vehicles: Dashboard["vehicles"];
                   const due = nextDueDescription(item);
                   return (
                     <li key={item.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                      <Badge variant={item.status === "overdue" ? "destructive" : "warning"}>
-                        {dueStatusLabels[item.status]}
-                      </Badge>
+                      <DueStatusBadge status={item.status} />
                       <span>{item.name}</span>
                       {due && <span className="text-muted-foreground">{due}</span>}
                     </li>

@@ -20,7 +20,7 @@ import { ReminderChoices } from "@/components/reminders/reminder-choices";
 import { useApiAction } from "@/components/finance/use-api-action";
 import { Badge, type badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -205,10 +205,10 @@ function AppointmentRow({
         </div>
       )}
       {prompting && logService && (
-        <div
+        <Card
           role="group"
           aria-label="Log a service record?"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed p-3 text-sm"
+          className="flex-row flex-wrap items-center justify-between gap-2 border-dashed p-3 text-sm shadow-none"
         >
           <span>Log a service record for {forWhat}?</span>
           <div className="flex gap-1">
@@ -219,7 +219,7 @@ function AppointmentRow({
               Not now
             </Button>
           </div>
-        </div>
+        </Card>
       )}
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </li>
@@ -334,29 +334,28 @@ export function NewAppointmentForm({
   }
 
   return (
-    <form
-      key={draft?.link}
-      id="new-appointment"
-      onSubmit={onSubmit}
-      aria-label="Add an appointment"
-      className="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-dashed bg-card p-6 text-card-foreground shadow-sm"
-    >
-      <span className="font-semibold">Add an appointment</span>
-      <AppointmentInputs
-        idPrefix="new-appointment"
-        links={links}
-        today={today}
-        reminderMinutes={defaultReminderMinutes}
-        draft={draft}
-        calendars={calendars}
-      />
-      <div>
-        <Button type="submit" disabled={pending}>
-          Add appointment
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    // "Schedule" on a Maintenance Item links here.
+    <Card id="new-appointment" className="scroll-mt-4 border-dashed">
+      <CardContent>
+        <form key={draft?.link} onSubmit={onSubmit} aria-label="Add an appointment" className="flex flex-col gap-3">
+          <span className="font-semibold">Add an appointment</span>
+          <AppointmentInputs
+            idPrefix="new-appointment"
+            links={links}
+            today={today}
+            reminderMinutes={defaultReminderMinutes}
+            draft={draft}
+            calendars={calendars}
+          />
+          <div>
+            <Button type="submit" disabled={pending}>
+              Add appointment
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

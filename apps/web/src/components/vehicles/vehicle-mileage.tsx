@@ -126,24 +126,26 @@ export function StaleMileagePrompt({
   const id = useId();
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-2 rounded-md border border-dashed p-4 text-sm">
-      <h2 id={`${id}-heading`} className="font-semibold">
-        {vehicleName === undefined
-          ? `Mileage last updated ${days} days ago`
-          : `${vehicleName}: mileage last updated ${days} days ago`}
-      </h2>
-      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
-        <input type="hidden" name="date" value={today} />
-        <div className="flex flex-1 flex-col gap-1">
-          <Label htmlFor={`${id}-mileage`}>Today&rsquo;s mileage</Label>
-          <Input id={`${id}-mileage`} name="mileage" inputMode="numeric" placeholder="e.g. 43,760" />
-        </div>
-        <Button type="submit" size="sm" disabled={pending}>
-          Update mileage
-        </Button>
-      </form>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </section>
+    <Card role="region" aria-labelledby={`${id}-heading`} className="border-dashed py-4 text-sm shadow-none">
+      <CardContent className="flex flex-col gap-2 px-4">
+        <h2 id={`${id}-heading`} className="font-semibold">
+          {vehicleName === undefined
+            ? `Mileage last updated ${days} days ago`
+            : `${vehicleName}: mileage last updated ${days} days ago`}
+        </h2>
+        <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+          <input type="hidden" name="date" value={today} />
+          <div className="flex flex-1 flex-col gap-1">
+            <Label htmlFor={`${id}-mileage`}>Today&rsquo;s mileage</Label>
+            <Input id={`${id}-mileage`} name="mileage" inputMode="numeric" placeholder="e.g. 43,760" />
+          </div>
+          <Button type="submit" size="sm" disabled={pending}>
+            Update mileage
+          </Button>
+        </form>
+        {error && <FormMessage tone="error">{error}</FormMessage>}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -151,23 +153,27 @@ function NewReadingForm({ vehicleId, today }: { vehicleId: string; today: string
   const { onSubmit, error, pending } = useRecordReading(vehicleId);
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-2 rounded-lg border border-dashed p-4">
-      <span className="text-sm font-medium">Record a mileage reading</span>
-      <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="new-reading-date">Date</Label>
-          <Input id="new-reading-date" name="date" type="date" defaultValue={today} max={today} className="sm:w-44" />
-        </div>
-        <div className="flex flex-1 flex-col gap-1">
-          <Label htmlFor="new-reading-mileage">Mileage</Label>
-          <Input id="new-reading-mileage" name="mileage" inputMode="numeric" placeholder="e.g. 43,760" />
-        </div>
-        <Button type="submit" disabled={pending}>
-          Add
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    <Card className="border-dashed py-4 shadow-none">
+      <CardContent className="px-4">
+        <form onSubmit={onSubmit} className="flex flex-col gap-2">
+          <span className="text-sm font-medium">Record a mileage reading</span>
+          <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="new-reading-date">Date</Label>
+              <Input id="new-reading-date" name="date" type="date" defaultValue={today} max={today} className="sm:w-44" />
+            </div>
+            <div className="flex flex-1 flex-col gap-1">
+              <Label htmlFor="new-reading-mileage">Mileage</Label>
+              <Input id="new-reading-mileage" name="mileage" inputMode="numeric" placeholder="e.g. 43,760" />
+            </div>
+            <Button type="submit" disabled={pending}>
+              Add
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

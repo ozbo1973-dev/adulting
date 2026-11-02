@@ -32,8 +32,6 @@
   --success: oklch(0.5 0.15 150);
   --warning: oklch(0.79 0.15 75);
   --warning-foreground: oklch(0.28 0.06 60);
-  /* Warning as text on a plain background: the amber is too light to read on light backgrounds. */
-  --warning-text: var(--warning-foreground);
   --border: oklch(0.9 0.01 85);
   --input: oklch(0.88 0.012 85);
   --ring: oklch(0.6 0.1 185);
@@ -70,7 +68,6 @@
   --success: oklch(0.72 0.17 150);
   --warning: oklch(0.8 0.14 80);
   --warning-foreground: oklch(0.22 0.05 60);
-  --warning-text: var(--warning);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.6 0.1 185);
@@ -103,8 +100,6 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
-  /* text-warning-text: Due Soon and other warning text on a plain background, readable in both modes. */
-  --color-warning-text: var(--warning-text);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

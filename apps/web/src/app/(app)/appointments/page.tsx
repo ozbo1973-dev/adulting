@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/app-shell/page-header";
 import { calendarOptions, linkGroups, scheduledAppointment } from "@/components/appointments/appointment-text";
 import { AppointmentList, NewAppointmentForm } from "@/components/appointments/appointments";
 import { EmptyState } from "@/components/empty-state";
+import { Card, CardContent } from "@/components/ui/card";
 import { getAuth } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { getServerEnv } from "@/server/env";
@@ -46,17 +47,19 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
     <PageContent>
       <PageHeader title="Appointments" />
       {needsReconnect && (
-        <div role="alert" className="flex flex-col gap-1 rounded-xl border border-destructive bg-card p-4 text-sm shadow-sm">
-          <span className="font-medium">A calendar needs reconnecting</span>
-          <span>
-            Google or Microsoft stopped accepting Adulting&apos;s access, so changes here aren&apos;t reaching your
-            calendar.{" "}
-            <Link href="/settings" className="underline underline-offset-4">
-              Connect it again in Settings
-            </Link>
-            , then retry each appointment. Meanwhile, you can download an appointment as an .ics file.
-          </span>
-        </div>
+        <Card role="alert" className="gap-1 border-destructive py-4 text-sm">
+          <CardContent className="flex flex-col gap-1 px-4">
+            <span className="font-medium">A calendar needs reconnecting</span>
+            <span>
+              Google or Microsoft stopped accepting Adulting&apos;s access, so changes here aren&apos;t reaching your
+              calendar.{" "}
+              <Link href="/settings" className="underline underline-offset-4">
+                Connect it again in Settings
+              </Link>
+              , then retry each appointment. Meanwhile, you can download an appointment as an .ics file.
+            </span>
+          </CardContent>
+        </Card>
       )}
       <p className="text-sm text-muted-foreground">
         {calendars && calendars.options.length > 0

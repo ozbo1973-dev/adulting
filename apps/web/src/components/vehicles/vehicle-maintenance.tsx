@@ -78,17 +78,21 @@ function ItemRow({ item }: { item: MaintenanceItem }) {
     // Reminder emails link here.
     <li id={`maintenance-item-${item.id}`} aria-label={item.name} className="flex scroll-mt-4 flex-col gap-2 py-3">
       {editing ? (
-        <form onSubmit={onSave} className="flex flex-col gap-3 rounded-lg border p-4">
-          <ItemInputs idPrefix={`edit-${item.id}`} item={item} />
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
+        <Card className="py-4 shadow-none">
+          <CardContent className="px-4">
+            <form onSubmit={onSave} className="flex flex-col gap-3">
+              <ItemInputs idPrefix={`edit-${item.id}`} item={item} />
+              <div className="flex gap-2">
+                <Button type="submit" size="sm" disabled={pending}>
+                  Save
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       ) : (
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 flex-col gap-1">
@@ -170,21 +174,20 @@ function NewItemForm({ vehicleId }: { vehicleId: string }) {
   }
 
   return (
-    <form
-      key={formKey}
-      onSubmit={onSubmit}
-      aria-label="Add a maintenance item"
-      className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
-    >
-      <span className="text-sm font-medium">Add a maintenance item</span>
-      <ItemInputs idPrefix="new-item" />
-      <div>
-        <Button type="submit" disabled={pending}>
-          Add item
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    <Card className="border-dashed py-4 shadow-none">
+      <CardContent className="px-4">
+        <form key={formKey} onSubmit={onSubmit} aria-label="Add a maintenance item" className="flex flex-col gap-3">
+          <span className="text-sm font-medium">Add a maintenance item</span>
+          <ItemInputs idPrefix="new-item" />
+          <div>
+            <Button type="submit" disabled={pending}>
+              Add item
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

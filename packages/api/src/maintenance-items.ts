@@ -1,13 +1,5 @@
 import { schema, type Database } from "@adulting/database";
-import {
-  DEFAULT_DUE_SOON_WINDOW,
-  calendarDateIn,
-  dueStatus,
-  nextDue,
-  type DueStatus,
-  type MaintenanceSchedule,
-  type NextDue,
-} from "@adulting/shared";
+import { nextDue, type DueStatus, type MaintenanceSchedule, type NextDue } from "@adulting/shared";
 import {
   maintenanceScheduleIssue,
   scheduleOf,
@@ -17,8 +9,7 @@ import {
 } from "@adulting/validation";
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
-import { getPreferences } from "./preferences";
-import { latestMileages } from "./mileages";
+import { maintenanceStatusOf } from "./maintenance-status";
 import type { VehicleFailure } from "./vehicles";
 
 /**
@@ -63,24 +54,16 @@ async function itemsWhere(db: Database, userId: string, where?: SQL): Promise<Ma
     .where(and(eq(schema.maintenanceItem.userId, userId), where))
     .orderBy(asc(schema.maintenanceItem.seq));
   if (rows.length === 0) return [];
-  const [mileages, preferences] = await Promise.all([
-    latestMileages(db, [...new Set(rows.map((row) => row.vehicleId))]),
-    getPreferences(db, userId),
-  ]);
-  const today = calendarDateIn(preferences.timeZone ?? "UTC");
-  const window = {
-    days: preferences.dueSoonDays ?? DEFAULT_DUE_SOON_WINDOW.days,
-    miles: preferences.dueSoonMiles ?? DEFAULT_DUE_SOON_WINDOW.miles,
-  };
-  return rows.map(({ archived, ...item }) => {
-    const next = nextDue(item);
-    const mileage = mileages.get(item.vehicleId) ?? null;
-    return {
-      ...item,
-      nextDue: next ?? null,
-      status: archived ? null : dueStatus(next, { today, mileage, window }),
-    };
-  });
+  const statusOf = await maintenanceStatusOf(
+    db,
+    userId,
+    rows.map((row) => row.vehicleId),
+  );
+  return rows.map(({ archived, ...item }) => ({
+    ...item,
+    nextDue: nextDue(item) ?? null,
+    status: statusOf({ ...item, archived }),
+  }));
 }
 
 /** The user's Maintenance Items, or one of their Vehicles' (none for another user's), in the order added. */

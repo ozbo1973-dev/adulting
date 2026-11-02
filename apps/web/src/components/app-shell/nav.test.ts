@@ -1,5 +1,19 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { currentNavHref } from "./nav";
+import { currentNavHref, financeNav } from "./nav";
+
+describe("financeNav", () => {
+  it("lists every top-level Finance page, and only those", () => {
+    const finance = join(import.meta.dirname, "../../app/(app)/finance");
+    const pages = readdirSync(finance, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(finance, entry.name, "page.tsx")))
+      .map((entry) => `/finance/${entry.name}`);
+
+    expect(pages.length).toBeGreaterThan(0);
+    expect(financeNav.map(({ href }) => href).sort()).toEqual(pages.sort());
+  });
+});
 
 describe("currentNavHref", () => {
   it("is the item for the page itself", () => {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
@@ -104,17 +105,19 @@ export function CalendarSettings({
           to sign in.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-md border">
-          {connections.accounts.map((account) => (
-            <li key={account.accountId} className="flex flex-col gap-1 p-3">
-              <span className="text-sm font-medium">
-                {accountName(account)}{" "}
-                <span className="font-normal text-muted-foreground">({providerWords[account.provider].calendar})</span>
-              </span>
-              <AccountStatus account={account} />
-            </li>
-          ))}
-        </ul>
+        <Card className="gap-0 py-0 shadow-none">
+          <ul className="flex flex-col divide-y">
+            {connections.accounts.map((account) => (
+              <li key={account.accountId} className="flex flex-col gap-1 p-3">
+                <span className="text-sm font-medium">
+                  {accountName(account)}{" "}
+                  <span className="font-normal text-muted-foreground">({providerWords[account.provider].calendar})</span>
+                </span>
+                <AccountStatus account={account} />
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
 
       {justConnected && connections.accounts.length === 0 && (
