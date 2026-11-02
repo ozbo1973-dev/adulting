@@ -52,7 +52,7 @@ test("marks a Reminder read and unread, then marks them all read", async ({ page
   await clickUntil(brakes.getByRole("button", { name: "Mark unread" }), () =>
     expect(brakes).toContainText("Unread", { timeout: TRY_TIMEOUT }),
   );
-  await expect(page.getByText("1 unread")).toBeVisible();
+  await expect(page.getByRole("main").getByText("1 unread")).toBeVisible();
 
   await clickUntil(page.getByRole("button", { name: "Mark all read" }), () =>
     expect(page.getByText("All read.")).toBeVisible({ timeout: TRY_TIMEOUT }),
