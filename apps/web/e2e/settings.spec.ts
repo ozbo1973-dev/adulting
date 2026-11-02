@@ -41,7 +41,7 @@ test("saves the due-soon window, the reminder settings and whether reminders are
  */
 async function calendarConnect(page: Page, provider: "Google Calendar" | "Outlook calendar") {
   await page.goto("/settings");
-  const calendars = page.locator("section").filter({ has: page.getByRole("heading", { name: "Calendars" }) });
+  const calendars = page.getByRole("region", { name: "Calendars" });
   await expect(calendars).toBeVisible({ timeout: 20_000 });
 
   const connect = calendars.getByRole("button", { name: new RegExp(`^Connect (another )?${provider}$`) });

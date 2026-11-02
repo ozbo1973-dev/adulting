@@ -7,10 +7,10 @@ import {
   type Vehicle,
 } from "@adulting/api";
 import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/shared";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { Badge } from "@/components/ui/badge";
 import { ArchiveButton, VehicleDetails } from "@/components/vehicles/vehicle-form";
 import { VehicleMaintenance } from "@/components/vehicles/vehicle-maintenance";
 import { VehicleMileage } from "@/components/vehicles/vehicle-mileage";
@@ -42,16 +42,16 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
   return (
     <PageContent>
       <PageHeader
-        title={vehicle.name}
-        description={description}
-        actions={
-          <Link href="/vehicles" className="text-sm underline-offset-4 hover:underline">
-            Back to vehicles
-          </Link>
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            {vehicle.name}
+            {vehicle.archived && <Badge variant="secondary">archived</Badge>}
+          </span>
         }
+        description={description}
       />
       {vehicle.archived && (
-        <p role="status" className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+        <p role="status" className="rounded-xl border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">
           This vehicle is archived. Its history is kept, but it has nothing due.
         </p>
       )}
@@ -82,7 +82,7 @@ function DetailList({ vehicle }: { vehicle: Vehicle }) {
 
   if (known.length === 0) return <p className="text-sm text-muted-foreground">No details yet.</p>;
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm [&_dd]:min-w-0 [&_dd]:break-words">
       {known.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-muted-foreground">{label}</dt>

@@ -12,6 +12,7 @@ import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { calendarOptions, linkGroups, scheduledAppointment } from "@/components/appointments/appointment-text";
 import { AppointmentList, NewAppointmentForm } from "@/components/appointments/appointments";
+import { EmptyState } from "@/components/empty-state";
 import { getAuth } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { getServerEnv } from "@/server/env";
@@ -45,7 +46,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
     <PageContent>
       <PageHeader title="Appointments" />
       {needsReconnect && (
-        <div role="alert" className="flex flex-col gap-1 rounded-lg border border-destructive p-4 text-sm">
+        <div role="alert" className="flex flex-col gap-1 rounded-xl border border-destructive bg-card p-4 text-sm shadow-sm">
           <span className="font-medium">A calendar needs reconnecting</span>
           <span>
             Google or Microsoft stopped accepting Adulting&apos;s access, so changes here aren&apos;t reaching your
@@ -67,7 +68,9 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           Upcoming
         </h2>
         {upcoming.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No upcoming appointments. Add one below.</p>
+          <EmptyState>
+            No upcoming appointments. Add one below.
+          </EmptyState>
         ) : (
           <AppointmentList
             label="Upcoming appointments"

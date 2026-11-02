@@ -95,6 +95,11 @@ test("updates stale mileage from the dashboard prompt", async ({ page }) => {
   // Put the seeded stale mileage back, for the flows after this one.
   await page.getByRole("link", { name: "Work truck" }).click();
   await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("listitem").filter({ hasText: "122,950 mi" }).getByRole("button", { name: "Delete" }).click();
+  await page
+    .getByRole("table", { name: "Mileage readings" })
+    .getByRole("row")
+    .filter({ hasText: "122,950 mi" })
+    .getByRole("button", { name: "Delete" })
+    .click();
   await expect(page.getByRole("region", { name: /Mileage last updated \d+ days ago/ })).toBeVisible();
 });

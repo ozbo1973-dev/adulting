@@ -8,8 +8,11 @@ import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
 import { useApiAction } from "@/components/finance/use-api-action";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { formatMileage, mileageFromText } from "./vehicle-text";
 
@@ -47,33 +50,60 @@ export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReading
   const staleDays = latest && !vehicle.archived ? staleMileageDays(latest, today) : undefined;
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-1 rounded-lg border bg-card p-6 text-card-foreground">
-        <h2 className="text-sm font-medium text-muted-foreground">Mileage</h2>
-        {latest ? (
-          <>
-            <p className="text-3xl font-semibold tabular-nums">{formatMileage(latest.mileage)}</p>
-            <p className="text-sm text-muted-foreground">As of {formatCalendarDate(latest.date)}</p>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">No mileage yet. Add a reading below.</p>
-        )}
-      </section>
-      {staleDays !== undefined && <StaleMileagePrompt vehicleId={vehicle.id} days={staleDays} today={today} />}
-      <NewReadingForm vehicleId={vehicle.id} today={today} />
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Mileage history</h2>
-        {vehicle.readings.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No mileage recorded for this vehicle yet.</p>
-        ) : (
-          <ul className="flex flex-col divide-y">
-            {vehicle.readings.map((reading) => (
-              <ReadingRow key={reading.id} reading={reading} today={today} />
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-lg">Mileage</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {latest ? (
+            <div className="flex flex-col gap-1">
+              <p className="text-3xl font-semibold tabular-nums">{formatMileage(latest.mileage)}</p>
+              <p className="text-sm text-muted-foreground">As of {formatCalendarDate(latest.date)}</p>
+            </div>
+          ) : (
+            <EmptyState>
+              No mileage yet. Add a reading below.
+            </EmptyState>
+          )}
+          {staleDays !== undefined && <StaleMileagePrompt vehicleId={vehicle.id} days={staleDays} today={today} />}
+          <NewReadingForm vehicleId={vehicle.id} today={today} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-lg">Mileage history</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {vehicle.readings.length === 0 ? (
+            <EmptyState>
+              No mileage recorded for this vehicle yet.
+            </EmptyState>
+          ) : (
+            <Table aria-label="Mileage readings">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead className="text-right">Mileage</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {vehicle.readings.map((reading) => (
+                  <ReadingRow key={reading.id} reading={reading} today={today} />
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }
 
@@ -158,9 +188,11 @@ function ReadingRow({ reading, today }: { reading: MileageReading; today: string
     }
   }
 
-  return (
-    <li className="flex flex-col gap-2 py-3">
-      {editing ? (
+  const message = error && <FormMessage tone="error">{error}</FormMessage>;
+
+  return editing ? (
+    <TableRow>
+      <TableCell colSpan={3} className="whitespace-normal">
         <form onSubmit={onSave} className="flex flex-wrap gap-2 sm:flex-nowrap">
           <Input name="date" type="date" aria-label="Date" defaultValue={reading.date} max={today} className="sm:w-44" />
           <Input name="mileage" aria-label="Mileage" inputMode="numeric" defaultValue={reading.mileage} autoFocus />
@@ -171,25 +203,26 @@ function ReadingRow({ reading, today }: { reading: MileageReading; today: string
             Cancel
           </Button>
         </form>
-      ) : (
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-sm text-muted-foreground">{formatCalendarDate(reading.date)}</span>
-          <div className="flex items-center gap-3">
-            <span className="font-medium tabular-nums">{formatMileage(reading.mileage)}</span>
-            <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                Edit
-              </Button>
-              <DeleteButton
-                confirmation={`Delete the mileage reading for ${formatCalendarDate(reading.date)}?`}
-                disabled={pending}
-                onConfirm={() => run(() => getApiClient().api.v1["mileage-readings"][":id"].$delete({ param }))}
-              />
-            </div>
-          </div>
+        {message}
+      </TableCell>
+    </TableRow>
+  ) : (
+    <TableRow>
+      <TableCell className="text-muted-foreground">{formatCalendarDate(reading.date)}</TableCell>
+      <TableCell className="text-right font-medium tabular-nums">{formatMileage(reading.mileage)}</TableCell>
+      <TableCell className="text-right">
+        <div className="flex justify-end gap-1">
+          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+            Edit
+          </Button>
+          <DeleteButton
+            confirmation={`Delete the mileage reading for ${formatCalendarDate(reading.date)}?`}
+            disabled={pending}
+            onConfirm={() => run(() => getApiClient().api.v1["mileage-readings"][":id"].$delete({ param }))}
+          />
         </div>
-      )}
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </li>
+        {message}
+      </TableCell>
+    </TableRow>
   );
 }

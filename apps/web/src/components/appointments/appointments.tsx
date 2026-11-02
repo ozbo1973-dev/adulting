@@ -12,12 +12,15 @@ import {
 import { appointmentLinkLabel, appointmentWhen, reminderOffsetLabel } from "@adulting/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { VariantProps } from "class-variance-authority";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
 import { ReminderChoices } from "@/components/reminders/reminder-choices";
 import { useApiAction } from "@/components/finance/use-api-action";
+import { Badge, type badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -51,17 +54,19 @@ export function AppointmentList({
   calendars?: CalendarOptions;
 }) {
   return (
-    <ul aria-label={label} className="flex flex-col divide-y rounded-lg border bg-card text-card-foreground">
-      {appointments.map((appointment) => (
-        <AppointmentRow
-          key={appointment.id}
-          appointment={appointment}
-          links={links}
-          userTimeZone={userTimeZone}
-          calendars={calendars}
-        />
-      ))}
-    </ul>
+    <Card className="py-0">
+      <ul aria-label={label} className="flex flex-col divide-y">
+        {appointments.map((appointment) => (
+          <AppointmentRow
+            key={appointment.id}
+            appointment={appointment}
+            links={links}
+            userTimeZone={userTimeZone}
+            calendars={calendars}
+          />
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -133,11 +138,11 @@ function AppointmentRow({
         </form>
       ) : (
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-baseline gap-x-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
               <span className={cn("font-medium", appointment.cancelled && "line-through")}>{appointment.title}</span>
-              {appointment.cancelled && <span className="text-sm font-medium text-destructive">Cancelled</span>}
-              {appointment.done && <span className="text-sm font-medium text-muted-foreground">Done</span>}
+              {appointment.cancelled && <Badge variant="outline">Cancelled</Badge>}
+              {appointment.done && <Badge variant="secondary">Done</Badge>}
             </div>
             <span className="text-sm">{appointmentWhen(appointment, userTimeZone)}</span>
             {appointment.location && <span className="text-sm text-muted-foreground">{appointment.location}</span>}
@@ -221,6 +226,8 @@ function AppointmentRow({
   );
 }
 
+type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
+
 /** The name a calendar is offered by, or its id when it isn't offered (its account can't list it now). */
 function calendarLabel(calendars: CalendarOptions | undefined, calendar: CalendarChoice) {
   const value = calendarValue(calendar);
@@ -246,29 +253,44 @@ function CalendarStatus({
   );
   switch (calendar.status) {
     case "added":
-      return <span className="text-sm text-muted-foreground">Added to {label}</span>;
+      return <CalendarBadge variant="secondary">Added to {label}</CalendarBadge>;
     case "removed":
-      return <span className="text-sm text-muted-foreground">Removed from {label} while cancelled</span>;
+      return <CalendarBadge variant="outline">Removed from {label} while cancelled</CalendarBadge>;
     // A write recorded but not yet carried out, e.g. made while its provider's calendars were switched off.
     case "pending":
-      return <Problem>Not yet updated on {label}. {retry}</Problem>;
+      return (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <CalendarBadge variant="warning">Not yet updated on {label}.</CalendarBadge>
+          {retry}
+        </span>
+      );
     case "failed":
-      return <Problem>Couldn&apos;t update {label}. {retry}</Problem>;
+      return (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <CalendarBadge variant="destructive">Couldn&apos;t update {label}.</CalendarBadge>
+          {retry}
+        </span>
+      );
     case "reconnect":
       return (
-        <Problem>
-          Reconnect this calendar&apos;s account to update {label}.
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <CalendarBadge variant="destructive">Reconnect this calendar&apos;s account to update {label}.</CalendarBadge>
           <Link href="/settings" className="underline underline-offset-4">
             Reconnect
           </Link>
           {retry}
-        </Problem>
+        </span>
       );
   }
 }
 
-function Problem({ children }: { children: React.ReactNode }) {
-  return <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-destructive">{children}</span>;
+/** A Calendar Event's status, wrapping rather than overflowing when its calendar's name is long. */
+function CalendarBadge({ variant, children }: { variant: BadgeVariant; children: React.ReactNode }) {
+  return (
+    <Badge variant={variant} className="max-w-full whitespace-normal">
+      {children}
+    </Badge>
+  );
 }
 
 /** When an Appointment's Reminders are sent, e.g. "Reminders: 1 day before, 2 hours before". */
@@ -317,9 +339,9 @@ export function NewAppointmentForm({
       id="new-appointment"
       onSubmit={onSubmit}
       aria-label="Add an appointment"
-      className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
+      className="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-dashed bg-card p-6 text-card-foreground shadow-sm"
     >
-      <span className="text-sm font-medium">Add an appointment</span>
+      <span className="font-semibold">Add an appointment</span>
       <AppointmentInputs
         idPrefix="new-appointment"
         links={links}

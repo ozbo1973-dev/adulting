@@ -38,6 +38,19 @@ test("the sidebar links to the Reminders inbox with its unread count", async ({ 
   await expect(inbox.getByRole("listitem", { name: "Brake inspection" })).not.toContainText("Unread");
 });
 
+test("shows a Maintenance Item's Reminder as Due Soon or Overdue, with the Vehicle page's Badges", async ({ page }) => {
+  await openReminders(page);
+  const inbox = page.getByRole("list", { name: "Reminders" });
+
+  await expect(
+    inbox.getByRole("listitem", { name: "Registration renewal is overdue" }).getByText("Overdue", { exact: true }),
+  ).toHaveAttribute("data-variant", "destructive");
+  await expect(
+    inbox.getByRole("listitem", { name: "Cabin air filter is due soon" }).getByText("Due soon", { exact: true }),
+  ).toHaveAttribute("data-variant", "warning");
+  await expect(inbox.getByRole("listitem", { name: "Eye exam" }).getByText(/^(Overdue|Due soon)$/)).toHaveCount(0);
+});
+
 test("marks a Reminder read and unread, then marks them all read", async ({ page }) => {
   await openReminders(page);
   const eyeExam = page.getByRole("list", { name: "Reminders" }).getByRole("listitem", { name: "Eye exam" });

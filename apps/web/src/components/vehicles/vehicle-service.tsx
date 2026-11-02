@@ -14,6 +14,8 @@ import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
 import { useApiAction } from "@/components/finance/use-api-action";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
@@ -39,21 +41,29 @@ export function VehicleService({
   draft?: ServiceRecordDraft;
 }) {
   return (
-    <section aria-labelledby="service-history" className="flex flex-col gap-3">
-      <h2 id="service-history" className="text-lg font-semibold">
-        Service history
-      </h2>
-      {records.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No service records yet. Log one below.</p>
-      ) : (
-        <ul aria-label="Service records" className="flex flex-col divide-y">
-          {records.map((record) => (
-            <RecordRow key={record.id} record={record} items={items} today={today} />
-          ))}
-        </ul>
-      )}
-      <NewRecordForm vehicleId={vehicleId} items={items} today={today} draft={draft} />
-    </section>
+    <Card role="region" aria-labelledby="service-history">
+      <CardHeader>
+        <CardTitle>
+          <h2 id="service-history" className="text-lg">
+            Service history
+          </h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {records.length === 0 ? (
+          <EmptyState>
+            No service records yet. Log one below.
+          </EmptyState>
+        ) : (
+          <ul aria-label="Service records" className="flex flex-col divide-y">
+            {records.map((record) => (
+              <RecordRow key={record.id} record={record} items={items} today={today} />
+            ))}
+          </ul>
+        )}
+        <NewRecordForm vehicleId={vehicleId} items={items} today={today} draft={draft} />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -93,8 +103,8 @@ function RecordRow({ record, items, today }: { record: ServiceRecord; items: Ite
           </div>
         </form>
       ) : (
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-baseline gap-x-3">
               <span className="font-medium">{formatCalendarDate(record.date)}</span>
               <span className="text-sm text-muted-foreground tabular-nums">{formatMileage(record.mileage)}</span>

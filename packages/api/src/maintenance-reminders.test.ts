@@ -121,6 +121,7 @@ describe("Maintenance Item Reminders", () => {
         body: "Blue Civic: due Dec 10, 2026",
         sentAt: "2026-11-10T15:05:00.000Z",
         read: false,
+        dueStatus: "due_soon",
       },
     ]);
 
@@ -130,7 +131,7 @@ describe("Maintenance Item Reminders", () => {
     at("2027-01-11T15:05:00Z");
     expect(await sweep()).toMatchObject({ sent: 0 });
     expect(await reminders(avery)).toMatchObject([
-      { title: "Registration is overdue", body: "Blue Civic: was due Dec 10, 2026" },
+      { title: "Registration is overdue", body: "Blue Civic: was due Dec 10, 2026", dueStatus: "overdue" },
       { title: "Registration is due soon" },
     ]);
   });
