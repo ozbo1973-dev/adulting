@@ -23,6 +23,16 @@ test("the homepage describes Adulting and links to sign in, sign up and the priv
   await expect(page).toHaveURL("/privacy");
 });
 
+test("the homepage shows the Adulting wordmark, set in Inter", async ({ page }) => {
+  await page.goto("/");
+  const wordmark = page.getByRole("heading", { name: "Adulting", level: 1 });
+  await expect(wordmark).toBeVisible({ timeout: 20_000 });
+  // The wordmark is the Sprout icon then the name; the icon is decorative, so the heading's name stays "Adulting".
+  await expect(wordmark.locator("svg")).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("font-family", /Inter/);
+  await expect(page.locator("body")).toHaveCSS("font-variant-numeric", "tabular-nums");
+});
+
 test("the privacy policy covers financial data, calendar access and email", async ({ page }) => {
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: "Privacy policy", level: 1 })).toBeVisible({ timeout: 20_000 });

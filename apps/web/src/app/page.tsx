@@ -6,6 +6,7 @@ import { HealthStatus } from "@/components/health-status";
 import { Homepage } from "@/components/home/homepage";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Wordmark } from "@/components/wordmark";
 import { getDb } from "@/server/db";
 import { getSession } from "@/server/session";
 
@@ -24,7 +25,9 @@ async function Dashboard({ user }: { user: AuthSession["user"] }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Adulting</h1>
+        <h1 className="text-2xl">
+          <Wordmark />
+        </h1>
         <div className="flex items-center gap-2">
           <Link href="/finance/budget" className="text-sm underline-offset-4 hover:underline">
             Budget
