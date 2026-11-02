@@ -30,20 +30,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     <PageContent>
       <PageHeader title="Settings" />
       <DefaultTimeZone timeZone={preferences.timeZone} />
-      <Card>
+      <Card role="region" aria-labelledby="settings-profile">
         <CardHeader>
           <CardTitle>
-            <h2 className="text-lg">Profile</h2>
+            <h2 id="settings-profile" className="text-lg">
+              Profile
+            </h2>
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <ProfileForm profile={{ id: user.id, name: user.name, email: user.email }} />
         </CardContent>
       </Card>
-      <Card>
+      <Card role="region" aria-labelledby="settings-preferences">
         <CardHeader>
           <CardTitle>
-            <h2 className="text-lg">Preferences</h2>
+            <h2 id="settings-preferences" className="text-lg">
+              Preferences
+            </h2>
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -51,10 +55,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           <PreferencesForm key={JSON.stringify(preferences)} preferences={preferences} />
         </CardContent>
       </Card>
-      <Card>
+      <Card role="region" aria-labelledby="settings-calendars">
         <CardHeader>
           <CardTitle>
-            <h2 className="text-lg">Calendars</h2>
+            <h2 id="settings-calendars" className="text-lg">
+              Calendars
+            </h2>
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -68,10 +74,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           )}
         </CardContent>
       </Card>
-      <Card>
+      <Card role="region" aria-labelledby="settings-sign-in">
         <CardHeader>
           <CardTitle>
-            <h2 className="text-lg">Sign-in</h2>
+            <h2 id="settings-sign-in" className="text-lg">
+              Sign-in
+            </h2>
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
