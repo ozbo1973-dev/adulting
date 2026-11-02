@@ -27,7 +27,7 @@ async function openReminders(page: Page) {
   await expect(page.getByRole("heading", { name: "Reminders", level: 1 })).toBeVisible({ timeout: 20_000 });
 }
 
-test("the dashboard links to the Reminders inbox with its unread count", async ({ page }) => {
+test("the sidebar links to the Reminders inbox with its unread count", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Reminders (1 unread)" }).click({ timeout: 20_000 });
 

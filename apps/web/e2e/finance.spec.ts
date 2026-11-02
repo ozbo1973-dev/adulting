@@ -353,7 +353,7 @@ test("shows assets, debt and net worth, with debt paid down, for the whole budge
 
 test("shows investment, retirement and insurance balances as entered, totalled by type, with their changes", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Retirement and investments" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Investments" }).click();
   await expect(page).toHaveURL(/\/finance\/investments$/);
   await expect(page.getByText(/aren.t live market prices/)).toBeVisible();
 
@@ -377,7 +377,7 @@ test("shows investment, retirement and insurance balances as entered, totalled b
 
 test("shows a year's cash flow and balance movements apart, compared with the Baseline", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Year totals" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Year Totals" }).click();
   await expect(page).toHaveURL(/\/finance\/year-totals$/);
 
   // The seed's three months are a partial year, labelled with the months covered.
@@ -436,7 +436,7 @@ test("edits, removes and adds the Baseline, and remembers dismissing the prompt 
   await expect(page.getByRole("region", { name: "Cash flow" })).toBeVisible();
   await expect(prompt).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Baseline", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Baseline", exact: true }).click();
   await page.getByLabel("Income for the period").fill("90,000");
   await page.getByLabel("Expenses for the period").fill("80,000");
   await page.getByLabel("Wells Fargo Joint").fill("4,000");
