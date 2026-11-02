@@ -4,7 +4,9 @@ import Link from "next/link";
 import { UnreadReminders } from "@/components/reminders/reminder-inbox";
 import { StaleMileagePrompt } from "@/components/vehicles/vehicle-mileage";
 import { dueStatusLabels, nextDueDescription } from "@/components/vehicles/vehicle-text";
-import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 
 const linkClass = "text-sm underline-offset-4 hover:underline";
 
@@ -22,22 +24,22 @@ function Section({
 }) {
   const id = `dashboard-${title.toLowerCase().replace(/\W+/g, "-")}`;
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-lg border bg-card p-6 text-card-foreground">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 id={id} className="text-lg font-semibold">
-          {title}
-        </h2>
-        <Link href={href} className={linkClass}>
-          {linkLabel}
-        </Link>
-      </div>
-      {children}
+    <section aria-labelledby={id}>
+      <Card>
+        <CardHeader>
+          <h2 id={id} className="text-lg font-semibold">
+            {title}
+          </h2>
+          <CardAction>
+            <Link href={href} className={linkClass}>
+              {linkLabel}
+            </Link>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">{children}</CardContent>
+      </Card>
     </section>
   );
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
 function Figure({ label, cents, note }: { label: string; cents: number; note?: string }) {
@@ -59,13 +61,13 @@ function FinanceSection({ finance }: { finance: Dashboard["finance"] }) {
   if (!finance.hasAccounts) {
     return (
       <Section title="Finances" href="/finance/accounts" linkLabel="Set up your finances">
-        <Empty>
+        <EmptyState>
           No finances yet. Add your accounts and their balances to see your net worth here, then plan a month in the{" "}
           <Link href="/finance/budget" className="underline underline-offset-4">
             budget
           </Link>{" "}
           to track what you save.
-        </Empty>
+        </EmptyState>
       </Section>
     );
   }
@@ -80,13 +82,13 @@ function FinanceSection({ finance }: { finance: Dashboard["finance"] }) {
             note={`${formatCents(monthSummary.incomeCents)} in, ${formatCents(monthSummary.expenseCents)} out`}
           />
         ) : (
-          <Empty>
+          <EmptyState>
             This month&rsquo;s budget isn&rsquo;t started yet.{" "}
             <Link href="/finance/budget" className="underline underline-offset-4">
               Start it
             </Link>{" "}
             to track this month&rsquo;s savings.
-          </Empty>
+          </EmptyState>
         )}
         {netWorth ? (
           <Figure
@@ -95,13 +97,13 @@ function FinanceSection({ finance }: { finance: Dashboard["finance"] }) {
             note={`${signedCents(netWorth.changeCents)} since last month`}
           />
         ) : (
-          <Empty>
+          <EmptyState>
             No balances yet.{" "}
             <Link href="/finance/accounts" className="underline underline-offset-4">
               Record your accounts&rsquo; balances
             </Link>{" "}
             to see your net worth.
-          </Empty>
+          </EmptyState>
         )}
       </div>
     </Section>
@@ -112,14 +114,14 @@ function VehiclesSection({ vehicles, today }: { vehicles: Dashboard["vehicles"];
   if (!vehicles.hasVehicles) {
     return (
       <Section title="Vehicles" href="/vehicles" linkLabel="Add a vehicle">
-        <Empty>No vehicles yet. Add one to keep up with its maintenance and mileage.</Empty>
+        <EmptyState>No vehicles yet. Add one to keep up with its maintenance and mileage.</EmptyState>
       </Section>
     );
   }
   return (
     <Section title="Vehicles" href="/vehicles" linkLabel="All vehicles">
       {vehicles.due.length === 0 ? (
-        <Empty>Nothing due soon or overdue.</Empty>
+        <EmptyState>Nothing due soon or overdue.</EmptyState>
       ) : (
         <ul aria-label="Vehicles with maintenance due" className="flex flex-col gap-3">
           {vehicles.due.map((vehicle) => (
@@ -132,11 +134,9 @@ function VehiclesSection({ vehicles, today }: { vehicles: Dashboard["vehicles"];
                   const due = nextDueDescription(item);
                   return (
                     <li key={item.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                      <span
-                        className={cn("font-medium", item.status === "overdue" ? "text-destructive" : "text-warning-text")}
-                      >
+                      <Badge variant={item.status === "overdue" ? "destructive" : "warning"}>
                         {dueStatusLabels[item.status]}
-                      </span>
+                      </Badge>
                       <span>{item.name}</span>
                       {due && <span className="text-muted-foreground">{due}</span>}
                     </li>
@@ -170,7 +170,7 @@ function AppointmentsSection({
   return (
     <Section title="Upcoming appointments" href="/appointments" linkLabel="All appointments">
       {appointments.length === 0 ? (
-        <Empty>No upcoming appointments.</Empty>
+        <EmptyState>No upcoming appointments.</EmptyState>
       ) : (
         <ul aria-label="Upcoming appointments" className="flex flex-col divide-y">
           {appointments.map((appointment) => {
@@ -195,11 +195,11 @@ function RemindersSection({ reminders, timeZone }: { reminders: Dashboard["remin
   return (
     <Section title="Unread reminders" href="/reminders" linkLabel="All reminders">
       {reminders.unreadCount === 0 ? (
-        <Empty>You&rsquo;re all caught up.</Empty>
+        <EmptyState>You&rsquo;re all caught up.</EmptyState>
       ) : (
         <>
           <UnreadReminders reminders={reminders.unread} timeZone={timeZone} />
-          {more > 0 && <Empty>And {more} more unread.</Empty>}
+          {more > 0 && <p className="text-sm text-muted-foreground">And {more} more unread.</p>}
         </>
       )}
     </Section>

@@ -1,7 +1,6 @@
 import { getBudget, getBudgetMonth, getMonthlySummary, isFailure, listBudgetMonths, listCategories } from "@adulting/api";
 import { formatMonth } from "@adulting/shared";
 import { budgetMonthViewSchema, monthSchema } from "@adulting/validation";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -38,22 +37,7 @@ export default async function BudgetMonthPage({
 
   return (
     <PageContent width="wide">
-      <PageHeader
-        title={formatMonth(budgetMonth.month)}
-        actions={
-          <>
-            <Link href="/finance/transactions" className="text-sm underline-offset-4 hover:underline">
-              Transactions
-            </Link>
-            <Link href="/finance/transfers" className="text-sm underline-offset-4 hover:underline">
-              Transfers
-            </Link>
-            <Link href="/finance/categories" className="text-sm underline-offset-4 hover:underline">
-              Categories
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title={formatMonth(budgetMonth.month)} />
       <p className="text-sm text-muted-foreground">
         This month&rsquo;s plan is its own: changing it leaves every other month as it is. Viewing one collection
         narrows the summary and actual amounts to its accounts; planned amounts are for the whole budget.

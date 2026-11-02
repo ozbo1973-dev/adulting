@@ -1,7 +1,6 @@
 import { getBudget, getPreferences, listTransfers } from "@adulting/api";
 import { calendarDateIn, monthOf } from "@adulting/shared";
 import { transferFilterSchema } from "@adulting/validation";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -31,19 +30,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
 
   return (
     <PageContent>
-      <PageHeader
-        title="Transfers"
-        actions={
-          <>
-            <Link href="/finance/transactions" className="text-sm underline-offset-4 hover:underline">
-              Transactions
-            </Link>
-            <Link href="/finance/budget" className="text-sm underline-offset-4 hover:underline">
-              Budget
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title="Transfers" />
       <p className="text-sm text-muted-foreground">
         Record money moved from a checking, savings or cash account to another of your accounts, such as savings, a
         loan or an investment. Transfers are never income or expenses, and balances still come from the balances you

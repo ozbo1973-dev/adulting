@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { EmptyState } from "@/components/empty-state";
 import { BaselinePrompt } from "@/components/finance/baseline-prompt";
 import { YearTotalsView, type YearOption } from "@/components/finance/year-totals-view";
 import { getDb } from "@/server/db";
@@ -31,12 +32,12 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
   let content;
   if (fallback === undefined) {
     content = (
-      <p className="text-sm">
+      <EmptyState>
         Year totals start with your first budget month.{" "}
         <Link href="/finance/budget" className="underline underline-offset-4">
           Start your budget
         </Link>
-      </p>
+      </EmptyState>
     );
   } else {
     const view = yearTotalsViewSchema.safeParse({ year: year || fallback });
@@ -54,9 +55,6 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
           <>
             <Link href="/finance/baseline" className="text-sm underline-offset-4 hover:underline">
               {baseline ? "Edit your Baseline" : "Baseline"}
-            </Link>
-            <Link href="/finance/budget" className="text-sm underline-offset-4 hover:underline">
-              Budget
             </Link>
           </>
         }

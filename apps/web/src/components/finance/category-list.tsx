@@ -5,7 +5,9 @@ import { CATEGORY_TYPES, byStanding, formatMonth, type CategoryType } from "@adu
 import { FINANCE_NAME_MAX_LENGTH, categoryCreateSchema, categoryRenameSchema } from "@adulting/validation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
@@ -24,31 +26,39 @@ export function CategoryList({ categories }: { categories: ListedCategory[] }) {
       {CATEGORY_TYPES.map((type) => {
         const ofType = active[type];
         return (
-          <section key={type} className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-            <h2 className="text-lg font-semibold">{categoryTypeHeadings[type]}</h2>
-            {ofType.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No {type} categories yet.</p>
-            ) : (
-              <ul className="flex flex-col divide-y">
-                {ofType.map((category) => (
-                  <CategoryRow key={category.id} category={category} />
-                ))}
-              </ul>
-            )}
-            <NewCategoryForm type={type} />
-          </section>
+          <Card key={type}>
+            <CardHeader>
+              <h2 className="text-lg font-semibold">{categoryTypeHeadings[type]}</h2>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {ofType.length === 0 ? (
+                <EmptyState>No {type} categories yet.</EmptyState>
+              ) : (
+                <ul className="flex flex-col divide-y">
+                  {ofType.map((category) => (
+                    <CategoryRow key={category.id} category={category} />
+                  ))}
+                </ul>
+              )}
+              <NewCategoryForm type={type} />
+            </CardContent>
+          </Card>
         );
       })}
       {archived.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Archived</h2>
-          <p className="text-sm text-muted-foreground">{ARCHIVED_NOTE}</p>
-          <ul aria-label="Archived categories" className="flex flex-col divide-y">
-            {archived.map((category) => (
-              <CategoryRow key={category.id} category={category} />
-            ))}
-          </ul>
-        </section>
+        <Card>
+          <CardHeader>
+            <h2 className="text-lg font-semibold">Archived</h2>
+            <CardDescription>{ARCHIVED_NOTE}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul aria-label="Archived categories" className="flex flex-col divide-y">
+              {archived.map((category) => (
+                <CategoryRow key={category.id} category={category} />
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

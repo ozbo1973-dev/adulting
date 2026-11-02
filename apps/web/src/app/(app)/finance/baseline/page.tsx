@@ -23,19 +23,7 @@ export default async function BaselinePage() {
 
   return (
     <PageContent>
-      <PageHeader
-        title="Baseline"
-        actions={
-          <>
-            <Link href="/finance/year-totals" className="text-sm underline-offset-4 hover:underline">
-              Year totals
-            </Link>
-            <Link href="/finance/budget" className="text-sm underline-offset-4 hover:underline">
-              Budget
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title="Baseline" />
       <div className="flex flex-col gap-2 text-sm">
         <p>
           Optional. Your Baseline is the year before you started your budget: each account&rsquo;s balance on Dec 31,

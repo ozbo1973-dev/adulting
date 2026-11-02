@@ -12,7 +12,9 @@ import {
 import { DUE_DATE_TITLE_MAX_LENGTH, dueDateCreateSchema, dueDateUpdateSchema } from "@adulting/validation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -112,18 +114,22 @@ export function DueDateList({ dueDates, collections, today }: Collections & { du
   return (
     <div className="flex flex-col gap-6">
       <NewDueDateForm collections={collections} today={today} />
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">{dueDates.length === 1 ? "1 due date" : `${dueDates.length} due dates`}</h2>
-        {dueDates.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No due dates yet.</p>
-        ) : (
-          <ul aria-label="Due dates" className="flex flex-col divide-y">
-            {dueDates.map((dueDate) => (
-              <DueDateRow key={dueDate.id} dueDate={dueDate} collections={collections} today={today} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <Card>
+        <CardHeader>
+          <h2 className="text-lg font-semibold">{dueDates.length === 1 ? "1 due date" : `${dueDates.length} due dates`}</h2>
+        </CardHeader>
+        <CardContent>
+          {dueDates.length === 0 ? (
+            <EmptyState>No due dates yet.</EmptyState>
+          ) : (
+            <ul aria-label="Due dates" className="flex flex-col divide-y">
+              {dueDates.map((dueDate) => (
+                <DueDateRow key={dueDate.id} dueDate={dueDate} collections={collections} today={today} />
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -143,16 +149,22 @@ function NewDueDateForm({ collections, today }: Collections & { today: string })
   }
 
   return (
-    <form onSubmit={onSubmit} aria-label="Add a due date" className="flex flex-col gap-3 rounded-lg border border-dashed p-4">
-      <span className="text-sm font-medium">Add a due date</span>
-      <DueDateFields idPrefix="new-due-date" collections={collections} today={today} />
-      <div>
-        <Button type="submit" disabled={pending}>
-          Add
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    <Card>
+      <CardHeader>
+        <CardTitle>Add a due date</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} aria-label="Add a due date" className="flex flex-col gap-3">
+          <DueDateFields idPrefix="new-due-date" collections={collections} today={today} />
+          <div>
+            <Button type="submit" disabled={pending}>
+              Add
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

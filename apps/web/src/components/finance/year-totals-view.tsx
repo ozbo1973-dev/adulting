@@ -12,6 +12,9 @@ import {
   type YearTotals,
 } from "@adulting/shared";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { CategoryName } from "./archived-mark";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
@@ -63,94 +66,91 @@ function ComparedCashFlow({ label, cashFlow, comparison }: { label: string; cash
     ["Saved", (each) => formatCents(each.savingsCents)],
   ];
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="text-left align-bottom">
-          <th scope="col" className="sr-only">
-            Figure
-          </th>
-          <th scope="col" className="py-1 text-right font-medium">
+    <Table>
+      <TableHeader>
+        <TableRow className="align-bottom">
+          <TableHead scope="col">
+            <span className="sr-only">Figure</span>
+          </TableHead>
+          <TableHead scope="col" className="text-right">
             {label}
-          </th>
-          <th scope="col" className="py-1 text-right font-medium">
-            <span className="flex flex-col items-end gap-0.5">
+          </TableHead>
+          <TableHead scope="col" className="text-right">
+            <span className="flex flex-col items-end gap-0.5 py-1">
               {comparison.label}
               <BaselineMark />
             </span>
-          </th>
-        </tr>
-      </thead>
-      <tbody className="divide-y">
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map(([name, figure]) => (
-          <tr key={name}>
-            <th scope="row" className="py-1 text-left font-normal text-muted-foreground">
+          <TableRow key={name}>
+            <TableHead scope="row" className="font-normal text-muted-foreground">
               {name}
-            </th>
-            <td className="py-1 text-right tabular-nums">{figure(cashFlow)}</td>
-            <td className="py-1 text-right tabular-nums text-muted-foreground">{figure(comparison.cashFlow)}</td>
-          </tr>
+            </TableHead>
+            <TableCell className="text-right tabular-nums">{figure(cashFlow)}</TableCell>
+            <TableCell className="text-right tabular-nums text-muted-foreground">{figure(comparison.cashFlow)}</TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 
 function CategoryRow({ line }: { line: ComparedLine }) {
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm">
-      <span className="font-medium">
+    <TableRow>
+      <TableCell className="font-medium">
         <CategoryName category={line} />
-      </span>
-      <dl className="flex flex-wrap gap-x-4 tabular-nums">
-        <div className="flex gap-1">
-          <dt className="text-muted-foreground">Planned</dt>
-          <dd>{formatCents(line.plannedCents)}</dd>
-        </div>
-        <div className="flex gap-1">
-          <dt className="text-muted-foreground">Actual</dt>
-          <dd>{formatCents(line.actualCents)}</dd>
-        </div>
-        <div className="flex gap-1">
-          <dt className="sr-only">Difference</dt>
-          <dd className={differenceTone(line.type, line.differenceCents)}>
-            {line.planned ? differenceText(line.type, line.differenceCents) : "Not planned this year"}
-          </dd>
-        </div>
-      </dl>
-    </li>
+      </TableCell>
+      <TableCell className="text-right tabular-nums">{formatCents(line.plannedCents)}</TableCell>
+      <TableCell className="text-right tabular-nums">{formatCents(line.actualCents)}</TableCell>
+      <TableCell className={differenceTone(line.type, line.differenceCents)}>
+        {line.planned ? differenceText(line.type, line.differenceCents) : "Not planned this year"}
+      </TableCell>
+    </TableRow>
   );
 }
 
 function AccountRow({ year, line }: { year: string; line: NetWorthLine }) {
   return (
-    <li className="flex items-center justify-between gap-4 py-3">
-      <div className="flex flex-col">
+    <TableRow>
+      <TableCell>
         <Link href={`/finance/accounts/${line.id}`} className="font-medium underline-offset-4 hover:underline">
           {line.name}
         </Link>
-        <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+      </TableCell>
+      <TableCell>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
           {accountTypeLabel(line.type)}
           {line.date && ` · as of ${formatCalendarDate(line.date)}`}
           {line.baseline && <BaselineMark />}
         </span>
-      </div>
+      </TableCell>
       {line.balanceCents === null || line.changeCents === null || line.sinceDate === null ? (
-        <Link href={`/finance/accounts/${line.id}`} className="text-sm underline underline-offset-4">
-          Add a snapshot for {line.name}
-        </Link>
+        <TableCell colSpan={2} className="text-right">
+          <Link href={`/finance/accounts/${line.id}`} className="text-sm underline underline-offset-4">
+            Add a snapshot for {line.name}
+          </Link>
+        </TableCell>
       ) : (
-        <div className="flex flex-col items-end">
-          <span className="tabular-nums">{formatCents(line.balanceCents)}</span>
-          <Change kind={accountKind(line.type)} changeCents={line.changeCents} />
-          <span className="flex flex-wrap items-center justify-end gap-1 text-xs text-muted-foreground">
-            {line.sinceDate.startsWith(year)
-              ? `from its first snapshot, ${formatCalendarDate(line.sinceDate)}`
-              : `since ${formatCalendarDate(line.sinceDate)}`}
-            {line.sinceBaseline && <BaselineMark />}
-          </span>
-        </div>
+        <>
+          <TableCell className="text-right tabular-nums">{formatCents(line.balanceCents)}</TableCell>
+          <TableCell className="text-right">
+            <span className="flex flex-col items-end">
+              <Change kind={accountKind(line.type)} changeCents={line.changeCents} />
+              <span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
+                {line.sinceDate.startsWith(year)
+                  ? `from its first snapshot, ${formatCalendarDate(line.sinceDate)}`
+                  : `since ${formatCalendarDate(line.sinceDate)}`}
+                {line.sinceBaseline && <BaselineMark />}
+              </span>
+            </span>
+          </TableCell>
+        </>
       )}
-    </li>
+    </TableRow>
   );
 }
 
@@ -171,143 +171,172 @@ export function YearTotalsView({ totals, years }: { totals: YearTotals; years: Y
   return (
     <div className="flex flex-col gap-6">
       <YearNav year={totals.year} years={years} />
-      <section aria-labelledby="year-cash-flow" className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-        <h2 id="year-cash-flow" className="text-lg font-semibold">
-          Cash flow
-        </h2>
-        {comparison ? (
-          <ComparedCashFlow label={totals.label} cashFlow={cashFlow} comparison={comparison} />
-        ) : (
-          <dl className="flex flex-col divide-y text-sm">
-            <Figure label="Income" value={formatCents(cashFlow.incomeCents)} />
-            <Figure label="Expenses" value={formatCents(cashFlow.expenseCents)} />
-            <Figure
-              label={saved ? "Saved" : "Spent more than earned"}
-              value={formatCents(Math.abs(cashFlow.savingsCents))}
-              strong
-              tone={saved ? undefined : "text-destructive"}
-            />
-          </dl>
-        )}
-        {CATEGORY_TYPES.map((type) => {
-          const { lines, plannedCents, actualCents, differenceCents } = totals.categories[type];
-          return (
-            <section key={type} aria-labelledby={`year-${type}`} className="flex flex-col gap-1">
-              <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h3 id={`year-${type}`} className="font-semibold">
-                  {categoryTypeHeadings[type]} by category
-                </h3>
-                <dl className="flex flex-wrap gap-x-4 text-sm tabular-nums">
-                  <div className="flex gap-1">
-                    <dt className="text-muted-foreground">Planned</dt>
-                    <dd className="font-semibold">{formatCents(plannedCents)}</dd>
-                  </div>
-                  <div className="flex gap-1">
-                    <dt className="text-muted-foreground">Actual</dt>
-                    <dd className="font-semibold">{formatCents(actualCents)}</dd>
-                  </div>
-                  <div className="flex gap-1">
-                    <dt className="sr-only">Difference</dt>
-                    <dd className={differenceTone(type, differenceCents)}>{differenceText(type, differenceCents)}</dd>
-                  </div>
-                </dl>
-              </header>
-              {lines.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nothing planned or recorded for {type} this year.</p>
-              ) : (
-                <ul className="flex flex-col divide-y">
-                  {lines.map((line) => (
-                    <CategoryRow key={line.id} line={line} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })}
-        <p className="text-xs text-muted-foreground">
-          From your transactions dated in {covered}, the months your budget covers this year; planned amounts are summed
-          over its budget months. Transfers and account balances aren&rsquo;t part of cash flow.
-          {comparison && " The Baseline's income and expenses are one total each for your whole budget."}
-        </p>
-        {comparison && <BaselineNote />}
-      </section>
-      <section
-        aria-labelledby="year-balance-movements"
-        className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground"
-      >
-        <h2 id="year-balance-movements" className="text-lg font-semibold">
-          Balance movements
-        </h2>
-        <dl className="flex flex-col divide-y text-sm">
-          <div className="flex items-baseline justify-between gap-4 py-2">
-            <dt className="font-medium">Assets</dt>
-            <dd className="flex flex-col items-end">
-              <span className="font-semibold tabular-nums">{formatCents(balances.assetsCents)}</span>
-              <Change kind="asset" changeCents={balances.change.assetsCents} />
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4 py-2">
-            <dt className="font-medium">Debt</dt>
-            <dd className="flex flex-col items-end">
-              <span className="font-semibold tabular-nums">{formatCents(balances.debtCents)}</span>
-              <Change kind="liability" changeCents={balances.change.debtCents} />
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4 py-2">
-            <dt className="font-medium">Estimated net worth</dt>
-            <dd className="flex flex-col items-end">
-              <span className="font-semibold tabular-nums">{formatCents(balances.netWorthCents)}</span>
-              <Change kind="asset" changeCents={balances.change.netWorthCents} />
-            </dd>
-          </div>
-        </dl>
-        {balances.accounts.length === 0 ? (
-          <p className="text-sm">
-            There are no accounts yet.{" "}
-            <Link href="/finance/accounts" className="underline underline-offset-4">
-              Add an account
-            </Link>
-          </p>
-        ) : (
-          <>
-            <section aria-labelledby="year-by-type" className="flex flex-col gap-1">
-              <h3 id="year-by-type" className="font-semibold">
-                By type
-              </h3>
+      <section aria-labelledby="year-cash-flow">
+        <Card>
+          <CardHeader>
+            <h2 id="year-cash-flow" className="text-lg font-semibold">
+              Cash flow
+            </h2>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {comparison ? (
+              <ComparedCashFlow label={totals.label} cashFlow={cashFlow} comparison={comparison} />
+            ) : (
               <dl className="flex flex-col divide-y text-sm">
-                {balances.types.map((each) => (
-                  <div key={each.type} className="flex items-baseline justify-between gap-4 py-2">
-                    <dt>{accountTypeLabel(each.type)}</dt>
-                    <dd className="flex flex-col items-end">
-                      <span className="tabular-nums">{formatCents(each.balanceCents)}</span>
-                      {each.changeCents === null ? (
-                        <span className="text-xs text-muted-foreground">No snapshot yet</span>
-                      ) : (
-                        <Change kind={accountKind(each.type)} changeCents={each.changeCents} />
-                      )}
-                    </dd>
-                  </div>
-                ))}
+                <Figure label="Income" value={formatCents(cashFlow.incomeCents)} />
+                <Figure label="Expenses" value={formatCents(cashFlow.expenseCents)} />
+                <Figure
+                  label={saved ? "Saved" : "Spent more than earned"}
+                  value={formatCents(Math.abs(cashFlow.savingsCents))}
+                  strong
+                  tone={saved ? undefined : "text-destructive"}
+                />
               </dl>
-            </section>
-            <section aria-labelledby="year-by-account" className="flex flex-col gap-1">
-              <h3 id="year-by-account" className="font-semibold">
-                By account
-              </h3>
-              <ul className="flex flex-col divide-y">
-                {balances.accounts.map((line) => (
-                  <AccountRow key={line.id} year={totals.year} line={line} />
-                ))}
-              </ul>
-            </section>
-          </>
-        )}
-        <p className="text-xs text-muted-foreground">
-          From the balances you enter for each account, not from transactions. Each balance is the account&rsquo;s
-          latest snapshot on or before {yearEnd}; its change is from its last snapshot before {totals.year} or, with
-          none, from its first snapshot in {totals.year}.
-        </p>
-        {fromBaseline && <BaselineNote />}
+            )}
+            {CATEGORY_TYPES.map((type) => {
+              const { lines, plannedCents, actualCents, differenceCents } = totals.categories[type];
+              return (
+                <section key={type} aria-labelledby={`year-${type}`} className="flex flex-col gap-1">
+                  <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <h3 id={`year-${type}`} className="font-semibold">
+                      {categoryTypeHeadings[type]} by category
+                    </h3>
+                    <dl className="flex flex-wrap gap-x-4 text-sm tabular-nums">
+                      <div className="flex gap-1">
+                        <dt className="text-muted-foreground">Planned</dt>
+                        <dd className="font-semibold">{formatCents(plannedCents)}</dd>
+                      </div>
+                      <div className="flex gap-1">
+                        <dt className="text-muted-foreground">Actual</dt>
+                        <dd className="font-semibold">{formatCents(actualCents)}</dd>
+                      </div>
+                      <div className="flex gap-1">
+                        <dt className="sr-only">Difference</dt>
+                        <dd className={differenceTone(type, differenceCents)}>{differenceText(type, differenceCents)}</dd>
+                      </div>
+                    </dl>
+                  </header>
+                  {lines.length === 0 ? (
+                    <EmptyState>Nothing planned or recorded for {type} this year.</EmptyState>
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Category</TableHead>
+                          <TableHead className="text-right">Planned</TableHead>
+                          <TableHead className="text-right">Actual</TableHead>
+                          <TableHead>Difference</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {lines.map((line) => (
+                          <CategoryRow key={line.id} line={line} />
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </section>
+              );
+            })}
+            <p className="text-xs text-muted-foreground">
+              From your transactions dated in {covered}, the months your budget covers this year; planned amounts are summed
+              over its budget months. Transfers and account balances aren&rsquo;t part of cash flow.
+              {comparison && " The Baseline's income and expenses are one total each for your whole budget."}
+            </p>
+            {comparison && <BaselineNote />}
+          </CardContent>
+        </Card>
+      </section>
+      <section aria-labelledby="year-balance-movements">
+        <Card>
+          <CardHeader>
+            <h2 id="year-balance-movements" className="text-lg font-semibold">
+              Balance movements
+            </h2>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <dl className="flex flex-col divide-y text-sm">
+              <div className="flex items-baseline justify-between gap-4 py-2">
+                <dt className="font-medium">Assets</dt>
+                <dd className="flex flex-col items-end">
+                  <span className="font-semibold tabular-nums">{formatCents(balances.assetsCents)}</span>
+                  <Change kind="asset" changeCents={balances.change.assetsCents} />
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-2">
+                <dt className="font-medium">Debt</dt>
+                <dd className="flex flex-col items-end">
+                  <span className="font-semibold tabular-nums">{formatCents(balances.debtCents)}</span>
+                  <Change kind="liability" changeCents={balances.change.debtCents} />
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-2">
+                <dt className="font-medium">Estimated net worth</dt>
+                <dd className="flex flex-col items-end">
+                  <span className="font-semibold tabular-nums">{formatCents(balances.netWorthCents)}</span>
+                  <Change kind="asset" changeCents={balances.change.netWorthCents} />
+                </dd>
+              </div>
+            </dl>
+            {balances.accounts.length === 0 ? (
+              <EmptyState>
+                There are no accounts yet.{" "}
+                <Link href="/finance/accounts" className="underline underline-offset-4">
+                  Add an account
+                </Link>
+              </EmptyState>
+            ) : (
+              <>
+                <section aria-labelledby="year-by-type" className="flex flex-col gap-1">
+                  <h3 id="year-by-type" className="font-semibold">
+                    By type
+                  </h3>
+                  <dl className="flex flex-col divide-y text-sm">
+                    {balances.types.map((each) => (
+                      <div key={each.type} className="flex items-baseline justify-between gap-4 py-2">
+                        <dt>{accountTypeLabel(each.type)}</dt>
+                        <dd className="flex flex-col items-end">
+                          <span className="tabular-nums">{formatCents(each.balanceCents)}</span>
+                          {each.changeCents === null ? (
+                            <span className="text-xs text-muted-foreground">No snapshot yet</span>
+                          ) : (
+                            <Change kind={accountKind(each.type)} changeCents={each.changeCents} />
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+                <section aria-labelledby="year-by-account" className="flex flex-col gap-1">
+                  <h3 id="year-by-account" className="font-semibold">
+                    By account
+                  </h3>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Account</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead className="text-right">Balance</TableHead>
+                        <TableHead className="text-right">Change</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {balances.accounts.map((line) => (
+                        <AccountRow key={line.id} year={totals.year} line={line} />
+                      ))}
+                    </TableBody>
+                  </Table>
+                </section>
+              </>
+            )}
+            <p className="text-xs text-muted-foreground">
+              From the balances you enter for each account, not from transactions. Each balance is the account&rsquo;s
+              latest snapshot on or before {yearEnd}; its change is from its last snapshot before {totals.year} or, with
+              none, from its first snapshot in {totals.year}.
+            </p>
+            {fromBaseline && <BaselineNote />}
+          </CardContent>
+        </Card>
       </section>
     </div>
   );
