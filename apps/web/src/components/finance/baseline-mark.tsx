@@ -1,11 +1,12 @@
 import { BASELINE_LABEL, BASELINE_NOTE } from "@adulting/shared";
+import { Badge } from "@/components/ui/badge";
 
 /** Marks a figure the user entered as their Baseline, wherever it appears. */
 export function BaselineMark() {
   return (
-    <span title={BASELINE_NOTE} className="rounded-sm bg-muted px-1 text-xs text-muted-foreground">
+    <Badge variant="secondary" title={BASELINE_NOTE} className="font-normal">
       {BASELINE_LABEL}
-    </span>
+    </Badge>
   );
 }
 

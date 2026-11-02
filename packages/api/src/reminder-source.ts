@@ -1,7 +1,7 @@
 // What the Reminder sweep needs of each Reminder Source: an Appointment, a Maintenance Item or a Due Date.
 
-import type { schema } from "@adulting/database";
-import type { ReminderText } from "@adulting/shared";
+import type { Database, schema } from "@adulting/database";
+import type { MaintenanceReminderKind, ReminderText } from "@adulting/shared";
 import type { Writer } from "./writer";
 
 /** A user's preferences row, or null before they've saved any. */
@@ -27,4 +27,9 @@ export type ReminderSource = {
   emailsOn: (preferences: ReminderPreferences) => boolean;
   /** Runs in the sweep's transaction after its sends are claimed, for each user's records among them. */
   afterSent?: (tx: Writer, userId: string, ids: string[]) => Promise<void>;
+  /**
+   * For a source whose records fall Due Soon and then Overdue: which of the user's records with these ids are one of
+   * those now, as their Reminders show it; one that's neither, or deleted, is left out.
+   */
+  dueStatuses?: (db: Database, userId: string, ids: string[]) => Promise<Map<string, MaintenanceReminderKind>>;
 };

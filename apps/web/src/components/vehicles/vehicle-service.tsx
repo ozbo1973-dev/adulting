@@ -14,8 +14,11 @@ import { FormMessage } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/finance/delete-button";
 import { useApiAction } from "@/components/finance/use-api-action";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { formatMileage, serviceRecordFields, type ServiceRecordDraft } from "./vehicle-text";
 
@@ -39,21 +42,44 @@ export function VehicleService({
   draft?: ServiceRecordDraft;
 }) {
   return (
-    <section aria-labelledby="service-history" className="flex flex-col gap-3">
-      <h2 id="service-history" className="text-lg font-semibold">
-        Service history
-      </h2>
-      {records.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No service records yet. Log one below.</p>
-      ) : (
-        <ul aria-label="Service records" className="flex flex-col divide-y">
-          {records.map((record) => (
-            <RecordRow key={record.id} record={record} items={items} today={today} />
-          ))}
-        </ul>
-      )}
-      <NewRecordForm vehicleId={vehicleId} items={items} today={today} draft={draft} />
-    </section>
+    <Card role="region" aria-labelledby="service-history">
+      <CardHeader>
+        <CardTitle>
+          <h2 id="service-history" className="text-lg">
+            Service history
+          </h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {records.length === 0 ? (
+          <EmptyState>
+            No service records yet. Log one below.
+          </EmptyState>
+        ) : (
+          <Table aria-label="Service records">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead className="text-right">Mileage</TableHead>
+                <TableHead className="text-right">Cost</TableHead>
+                <TableHead>Items completed</TableHead>
+                <TableHead>Shop</TableHead>
+                <TableHead>Notes</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {records.map((record) => (
+                <RecordRow key={record.id} record={record} items={items} today={today} />
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        <NewRecordForm vehicleId={vehicleId} items={items} today={today} draft={draft} />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -75,10 +101,12 @@ function RecordRow({ record, items, today }: { record: ServiceRecord; items: Ite
     }
   }
 
-  return (
-    <li aria-label={label} className="flex flex-col gap-2 py-3">
-      {editing ? (
-        <form onSubmit={onSave} className="flex flex-col gap-3 rounded-lg border p-4">
+  const message = error && <FormMessage tone="error">{error}</FormMessage>;
+
+  return editing ? (
+    <TableRow aria-label={label}>
+      <TableCell colSpan={7} className="whitespace-normal">
+        <form onSubmit={onSave} className="flex flex-col gap-3 py-2">
           <RecordInputs idPrefix={`edit-${record.id}`} record={record} items={items} today={today} />
           <p className="text-sm text-muted-foreground">
             Ticking an item completes it. Unticking one leaves it as it is.
@@ -92,36 +120,37 @@ function RecordRow({ record, items, today }: { record: ServiceRecord; items: Ite
             </Button>
           </div>
         </form>
-      ) : (
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <span className="font-medium">{formatCalendarDate(record.date)}</span>
-              <span className="text-sm text-muted-foreground tabular-nums">{formatMileage(record.mileage)}</span>
-              {record.costCents !== null && <span className="text-sm tabular-nums">{formatCents(record.costCents)}</span>}
-            </div>
-            <span className="text-sm">
-              {record.maintenanceItems.length === 0
-                ? "No maintenance items completed"
-                : record.maintenanceItems.map((item) => item.name).join(", ")}
-            </span>
-            {record.shop && <span className="text-sm text-muted-foreground">{record.shop}</span>}
-            {record.notes && <span className="text-sm text-muted-foreground">{record.notes}</span>}
-          </div>
-          <div className="flex gap-1">
-            <Button variant="ghost" size="sm" aria-label={`Edit ${label}`} onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-            <DeleteButton
-              confirmation={`Delete the service on ${formatCalendarDate(record.date)}? The items it completed stay as they are.`}
-              disabled={pending}
-              onConfirm={() => run(() => getApiClient().api.v1["service-records"][":id"].$delete({ param }))}
-            />
-          </div>
+        {message}
+      </TableCell>
+    </TableRow>
+  ) : (
+    <TableRow aria-label={label}>
+      <TableCell className="font-medium">{formatCalendarDate(record.date)}</TableCell>
+      <TableCell className="text-right text-muted-foreground tabular-nums">{formatMileage(record.mileage)}</TableCell>
+      <TableCell className="text-right tabular-nums">
+        {record.costCents !== null && formatCents(record.costCents)}
+      </TableCell>
+      <TableCell className="whitespace-normal">
+        {record.maintenanceItems.length === 0
+          ? "No maintenance items completed"
+          : record.maintenanceItems.map((item) => item.name).join(", ")}
+      </TableCell>
+      <TableCell className="whitespace-normal text-muted-foreground">{record.shop}</TableCell>
+      <TableCell className="whitespace-normal text-muted-foreground">{record.notes}</TableCell>
+      <TableCell className="text-right">
+        <div className="flex justify-end gap-1">
+          <Button variant="ghost" size="sm" aria-label={`Edit ${label}`} onClick={() => setEditing(true)}>
+            Edit
+          </Button>
+          <DeleteButton
+            confirmation={`Delete the service on ${formatCalendarDate(record.date)}? The items it completed stay as they are.`}
+            disabled={pending}
+            onConfirm={() => run(() => getApiClient().api.v1["service-records"][":id"].$delete({ param }))}
+          />
         </div>
-      )}
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </li>
+        {message}
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -154,26 +183,30 @@ function NewRecordForm({
   }
 
   return (
-    <form
-      key={draft ? "draft" : "blank"}
-      id="log-service"
-      onSubmit={onSubmit}
-      aria-label="Log a service record"
-      className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
-    >
-      <span className="text-sm font-medium">Log a service record</span>
-      {draft && <p className="text-sm text-muted-foreground">For your appointment, {draft.from}. Check it and add the mileage.</p>}
-      <RecordInputs idPrefix="new-record" items={items} today={today} draft={draft} />
-      <p className="text-sm text-muted-foreground">
-        Each item ticked is next due from this service. Log a renewal here too, with the fee as the cost.
-      </p>
-      <div>
-        <Button type="submit" disabled={pending}>
-          Log service record
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    <Card className="border-dashed py-4 shadow-none">
+      <CardContent className="px-4">
+        <form
+          key={draft ? "draft" : "blank"}
+          id="log-service"
+          onSubmit={onSubmit}
+          aria-label="Log a service record"
+          className="flex flex-col gap-3"
+        >
+          <span className="text-sm font-medium">Log a service record</span>
+          {draft && <p className="text-sm text-muted-foreground">For your appointment, {draft.from}. Check it and add the mileage.</p>}
+          <RecordInputs idPrefix="new-record" items={items} today={today} draft={draft} />
+          <p className="text-sm text-muted-foreground">
+            Each item ticked is next due from this service. Log a renewal here too, with the fee as the cost.
+          </p>
+          <div>
+            <Button type="submit" disabled={pending}>
+              Log service record
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

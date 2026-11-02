@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Wordmark } from "@/components/wordmark";
 
 export const metadata: Metadata = { title: "Privacy policy · Adulting" };
 
@@ -17,14 +18,18 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function PrivacyPage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Privacy policy</h1>
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <Link href="/" className="text-sm underline-offset-4 hover:underline">
-            Back to Adulting
-          </Link>
+      <header className="flex flex-col gap-6">
+        <div className="flex items-center justify-between gap-4">
+          {/* "Back to Adulting" already links home, so the Wordmark here is just the brand. */}
+          <Wordmark className="text-2xl" />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link href="/" className="text-sm underline-offset-4 hover:underline">
+              Back to Adulting
+            </Link>
+          </div>
         </div>
+        <h1 className="text-2xl font-semibold tracking-tight">Privacy policy</h1>
       </header>
       <div className="flex flex-col gap-6 text-sm leading-relaxed [&_p]:text-muted-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-muted-foreground">
         <p>

@@ -121,6 +121,7 @@ describe("Maintenance Item Reminders", () => {
         body: "Blue Civic: due Dec 10, 2026",
         sentAt: "2026-11-10T15:05:00.000Z",
         read: false,
+        dueStatus: "due_soon",
       },
     ]);
 
@@ -130,9 +131,50 @@ describe("Maintenance Item Reminders", () => {
     at("2027-01-11T15:05:00Z");
     expect(await sweep()).toMatchObject({ sent: 0 });
     expect(await reminders(avery)).toMatchObject([
-      { title: "Registration is overdue", body: "Blue Civic: was due Dec 10, 2026" },
+      { title: "Registration is overdue", body: "Blue Civic: was due Dec 10, 2026", dueStatus: "overdue" },
       { title: "Registration is due soon" },
     ]);
+  });
+
+  it("show whether their item is Due Soon or Overdue now, not when they were sent", async () => {
+    const { app, signUp, signIn, reminders, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    const vehicle = await addVehicle(app, cookie);
+    const item = await addItem(app, cookie, { vehicleId: vehicle.id, ...registration });
+
+    at("2026-11-10T15:05:00Z");
+    await sweep();
+    at("2026-12-11T15:05:00Z");
+    await sweep();
+    expect(await reminders(avery)).toMatchObject([
+      { title: "Registration is overdue", dueStatus: "overdue" },
+      { title: "Registration is due soon", dueStatus: "overdue" },
+    ]);
+
+    // Renewed: due next on 2027-12-10, so neither is due.
+    await send(app, "PATCH", `/api/v1/maintenance-items/${item.id}`, await signIn(avery), { dueDate: "2027-12-10" });
+    expect(await reminders(avery)).toMatchObject([
+      { title: "Registration is overdue", dueStatus: null },
+      { title: "Registration is due soon", dueStatus: null },
+    ]);
+  });
+
+  it("show no status once their Vehicle is archived or their item deleted", async () => {
+    const { app, signUp, signIn, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    const vehicle = await addVehicle(app, cookie);
+    const item = await addItem(app, cookie, { vehicleId: vehicle.id, ...registration });
+    at("2026-11-10T15:05:00Z");
+    await sweep();
+
+    const fresh = await signIn(avery);
+    const reminders = async () => (await app.request("/api/v1/reminders", { headers: { cookie: fresh } })).json();
+    await send(app, "PATCH", `/api/v1/vehicles/${vehicle.id}`, fresh, { archived: true });
+    expect(await reminders()).toMatchObject([{ title: "Registration is due soon", dueStatus: null }]);
+    await send(app, "PATCH", `/api/v1/vehicles/${vehicle.id}`, fresh, { archived: false });
+    expect(await reminders()).toMatchObject([{ title: "Registration is due soon", dueStatus: "due_soon" }]);
+    await send(app, "DELETE", `/api/v1/maintenance-items/${item.id}`, fresh);
+    expect(await reminders()).toMatchObject([{ title: "Registration is due soon", dueStatus: null }]);
   });
 
   it("are sent once however often the item is saved", async () => {

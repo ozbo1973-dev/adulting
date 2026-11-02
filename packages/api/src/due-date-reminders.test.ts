@@ -107,6 +107,7 @@ describe("Due Date Reminders", () => {
         body: "Due Nov 1, 2026 · $1,850.00",
         sentAt: "2026-10-29T14:05:00.000Z",
         read: false,
+        dueStatus: null,
       },
     ]);
 

@@ -16,12 +16,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
 import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
 import { budgetMonthHref } from "./month-summary";
@@ -51,22 +53,26 @@ export function StartFirstMonth({ thisMonth }: { thisMonth: string }) {
   const { start, error, pending } = useStartMonth();
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void start(new FormData(event.currentTarget).get("month"));
-      }}
-      className="flex flex-col gap-2 rounded-lg border border-dashed p-4"
-    >
-      <Label htmlFor="first-month">Start your first month</Label>
-      <div className="flex gap-2">
-        <Input id="first-month" name="month" type="month" defaultValue={thisMonth} className="sm:w-48" />
-        <Button type="submit" disabled={pending}>
-          Start month
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    <Card>
+      <CardContent>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void start(new FormData(event.currentTarget).get("month"));
+          }}
+          className="flex flex-col gap-2"
+        >
+          <Label htmlFor="first-month">Start your first month</Label>
+          <div className="flex gap-2">
+            <Input id="first-month" name="month" type="month" defaultValue={thisMonth} className="sm:w-48" />
+            <Button type="submit" disabled={pending}>
+              Start month
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -105,8 +111,8 @@ export function BudgetMonthPlan({
       {CATEGORY_TYPES.map((type) => {
         const { lines, plannedCents, actualCents, differenceCents } = compared[type];
         return (
-          <section key={type} className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-            <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <Card key={type}>
+            <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h2 className="text-lg font-semibold">{categoryTypeHeadings[type]}</h2>
               <dl className="flex flex-wrap gap-x-4 text-sm tabular-nums">
                 <div className="flex gap-1">
@@ -122,36 +128,66 @@ export function BudgetMonthPlan({
                   <dd className={differenceTone(type, differenceCents)}>{differenceText(type, differenceCents)}</dd>
                 </div>
               </dl>
-            </header>
-            {lines.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nothing planned for {type} this month.</p>
-            ) : (
-              <ul className="flex flex-col divide-y">
-                {lines.map((line) => (
-                  <ComparedRow key={line.id} month={budgetMonth.month} line={line} />
-                ))}
-              </ul>
-            )}
-          </section>
+            </CardHeader>
+            <CardContent>
+              {lines.length === 0 ? (
+                <EmptyState>Nothing planned for {type} this month.</EmptyState>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Category</TableHead>
+                      <TableHead className="text-right">Planned</TableHead>
+                      <TableHead className="text-right">Actual</TableHead>
+                      <TableHead>Difference</TableHead>
+                      <TableHead>
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lines.map((line) => (
+                      <ComparedRow key={line.id} month={budgetMonth.month} line={line} />
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         );
       })}
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Not planned this month</h2>
-        {unplanned.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Every category is in this month&rsquo;s plan.{" "}
-            <Link href="/finance/categories" className="underline-offset-4 hover:underline">
-              Manage categories
-            </Link>
-          </p>
-        ) : (
-          <ul className="flex flex-col divide-y">
-            {unplanned.map((category) => (
-              <UnplannedRow key={category.id} month={budgetMonth.month} category={category} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <Card>
+        <CardHeader>
+          <h2 className="text-lg font-semibold">Not planned this month</h2>
+        </CardHeader>
+        <CardContent>
+          {unplanned.length === 0 ? (
+            <EmptyState>
+              Every category is in this month&rsquo;s plan.{" "}
+              <Link href="/finance/categories" className="underline-offset-4 hover:underline">
+                Manage categories
+              </Link>
+            </EmptyState>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {unplanned.map((category) => (
+                  <UnplannedRow key={category.id} month={budgetMonth.month} category={category} />
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -225,83 +261,79 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
     if (await run(() => plannedRoute().$put({ param, json: parsed.data }))) setEditing(false);
   }
 
-  return (
-    <li className="flex flex-col gap-2 py-3">
-      {editing ? (
-        <form onSubmit={onSave} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-          <span className="flex-1 font-medium">
-            <CategoryName category={line} />
-          </span>
-          <Input
-            name="amount"
-            aria-label={`Planned for ${line.name}`}
-            inputMode="decimal"
-            defaultValue={textFromCents(line.plannedCents)}
-            className="sm:w-36"
-            autoFocus
-          />
-          <Button type="submit" size="sm" disabled={pending}>
-            Save
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
-        </form>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex flex-col">
-            <span className="font-medium">
-              <CategoryName category={line} />
-            </span>
-            <span className={cn("text-sm", differenceTone(line.type, line.differenceCents))}>
-              {line.planned ? differenceText(line.type, line.differenceCents) : "Not in this month’s plan"}
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <dl className="flex gap-4 text-sm tabular-nums">
-              <div className="flex flex-col items-end">
-                <dt className="text-muted-foreground">Planned</dt>
-                <dd>{formatCents(line.plannedCents)}</dd>
-              </div>
-              <div className="flex flex-col items-end">
-                <dt className="text-muted-foreground">Actual</dt>
-                <dd>{formatCents(line.actualCents)}</dd>
-              </div>
-            </dl>
-            <div className="flex gap-1">
-              {line.planned ? (
-                <>
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => void run(() => plannedRoute().$delete({ param }))}
-                  >
-                    Remove
-                  </Button>
-                </>
-              ) : (
-                // An archived Category can't be planned in a month that doesn't already plan it.
-                !line.archived && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => void run(() => plannedRoute().$put({ param, json: { plannedCents: 0 } }))}
-                  >
-                    Add to this month
-                  </Button>
-                )
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+  const name = (
+    <TableCell className="font-medium">
+      <CategoryName category={line} />
       {error && <FormMessage tone="error">{error}</FormMessage>}
-    </li>
+    </TableCell>
+  );
+
+  if (editing) {
+    return (
+      <TableRow>
+        {name}
+        <TableCell colSpan={4}>
+          <form onSubmit={onSave} className="flex items-center justify-end gap-2">
+            <Input
+              name="amount"
+              aria-label={`Planned for ${line.name}`}
+              inputMode="decimal"
+              defaultValue={textFromCents(line.plannedCents)}
+              className="w-32 text-right tabular-nums"
+              autoFocus
+            />
+            <Button type="submit" size="sm" disabled={pending}>
+              Save
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </form>
+        </TableCell>
+      </TableRow>
+    );
+  }
+
+  return (
+    <TableRow>
+      {name}
+      <TableCell className="text-right tabular-nums">{formatCents(line.plannedCents)}</TableCell>
+      <TableCell className="text-right tabular-nums">{formatCents(line.actualCents)}</TableCell>
+      <TableCell className={differenceTone(line.type, line.differenceCents)}>
+        {line.planned ? differenceText(line.type, line.differenceCents) : "Not in this month’s plan"}
+      </TableCell>
+      <TableCell>
+        <div className="flex justify-end gap-1">
+          {line.planned ? (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={pending}
+                onClick={() => void run(() => plannedRoute().$delete({ param }))}
+              >
+                Remove
+              </Button>
+            </>
+          ) : (
+            // An archived Category can't be planned in a month that doesn't already plan it.
+            !line.archived && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => void run(() => plannedRoute().$put({ param, json: { plannedCents: 0 } }))}
+              >
+                Add to this month
+              </Button>
+            )
+          )}
+        </div>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -310,22 +342,24 @@ function UnplannedRow({ month, category }: { month: string; category: Category }
   const param = { month, categoryId: category.id };
 
   return (
-    <li className="flex flex-col gap-2 py-3">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex flex-col">
-          <span className="font-medium">{category.name}</span>
-          <span className="text-sm text-muted-foreground">{categoryTypeHeadings[category.type]}</span>
+    <TableRow>
+      <TableCell className="font-medium">
+        {category.name}
+        {error && <FormMessage tone="error">{error}</FormMessage>}
+      </TableCell>
+      <TableCell className="text-muted-foreground">{categoryTypeHeadings[category.type]}</TableCell>
+      <TableCell>
+        <div className="flex justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pending}
+            onClick={() => void run(() => plannedRoute().$put({ param, json: { plannedCents: 0 } }))}
+          >
+            Add to this month
+          </Button>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={pending}
-          onClick={() => void run(() => plannedRoute().$put({ param, json: { plannedCents: 0 } }))}
-        >
-          Add to this month
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </li>
+      </TableCell>
+    </TableRow>
   );
 }

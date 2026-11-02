@@ -70,7 +70,7 @@ test("adds a category to this month, plans an amount and removes it", async ({ p
   await expect(page.getByRole("listitem").filter({ hasText: "Gym" })).toBeVisible();
 
   await page.goto("/finance/budget");
-  const row = page.getByRole("listitem").filter({ hasText: "Gym" });
+  const row = page.getByRole("row").filter({ hasText: "Gym" });
   await row.getByRole("button", { name: "Add to this month" }).click();
   await expect(row.getByRole("button", { name: "Edit" })).toBeVisible();
 
@@ -90,7 +90,7 @@ test("deletes a category only planned at $0, and offers no Delete on one with hi
   await expect(page.getByRole("listitem").filter({ hasText: "Hobbies" })).toBeVisible();
 
   await page.goto("/finance/budget");
-  const planned = page.getByRole("listitem").filter({ hasText: "Hobbies" });
+  const planned = page.getByRole("row").filter({ hasText: "Hobbies" });
   await planned.getByRole("button", { name: "Add to this month" }).click();
   await expect(planned.getByRole("button", { name: "Edit" })).toBeVisible();
   await expect(planned).toContainText("$0.00");
@@ -192,7 +192,7 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await form.getByLabel("Account").selectOption({ label: "Wells Fargo Joint" });
   await form.getByRole("button", { name: "Add" }).click();
 
-  const row = page.getByRole("listitem").filter({ hasText: "E2E coffee" });
+  const row = page.getByRole("row").filter({ hasText: "E2E coffee" });
   await expect(row).toContainText("$12.34");
   await row.getByRole("button", { name: "Edit" }).click();
   const edit = page.getByRole("form", { name: "Edit E2E coffee" });
@@ -218,7 +218,7 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await form.getByLabel("Description (optional)").fill("E2E rainy day");
   await form.getByRole("button", { name: "Add" }).click();
 
-  const row = page.getByRole("listitem").filter({ hasText: "E2E rainy day" });
+  const row = page.getByRole("row").filter({ hasText: "E2E rainy day" });
   await expect(row).toContainText("$250.00");
   await expect(row).toContainText("Wells Fargo Joint (Personal) → Ally Savings (Personal)");
   await row.getByRole("button", { name: "Edit" }).click();
@@ -239,7 +239,7 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
 test("adds, edits and deletes a due date, listing its next occurrences", async ({ page }) => {
   await page.goto("/finance/due-dates");
   // The seed's Due Dates, soonest first.
-  await expect(page.getByRole("list", { name: "Upcoming due dates" })).toContainText("Joint Citi Card payment");
+  await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("Joint Citi Card payment");
 
   const form = page.getByRole("form", { name: "Add a due date" });
   const dueDates = page.getByRole("list", { name: "Due dates" });
@@ -256,7 +256,7 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
   await expect(row).toContainText("$45.00");
   await expect(row).toContainText("Wells Fargo Joint");
   await expect(row).toContainText("reminds 3 days before");
-  await expect(page.getByRole("list", { name: "Upcoming due dates" })).toContainText("E2E water bill");
+  await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("E2E water bill");
 
   await row.getByRole("button", { name: "Edit" }).click();
   const edit = page.getByRole("form", { name: "Edit E2E water bill" });
@@ -272,12 +272,13 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
 
 test("shows a month's planned and actual amounts", async ({ page }) => {
   await page.goto("/finance/budget");
-  const salary = page.getByRole("listitem").filter({ hasText: "Salary" });
-  await expect(salary).toContainText("Planned");
-  await expect(salary).toContainText("Actual");
+  const income = page.getByRole("table").filter({ hasText: "Salary" });
+  await expect(income.getByRole("columnheader", { name: "Planned" })).toBeVisible();
+  await expect(income.getByRole("columnheader", { name: "Actual" })).toBeVisible();
+  await expect(income.getByRole("row").filter({ hasText: "Salary" })).toContainText("$");
 
   await page.getByRole("link", { name: "View this month’s transactions" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Payroll deposit" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Payroll deposit" })).toBeVisible();
 });
 
 test("summarizes a month for the whole budget or one collection, prompting for a missing snapshot", async ({ page }) => {
@@ -329,12 +330,12 @@ test("shows assets, debt and net worth, with debt paid down, for the whole budge
   await expect(totals).toContainText("Estimated net worth");
   // The seed pays the card down by $482 every month.
   const debt = page.getByRole("region", { name: "Debt" });
-  const card = debt.getByRole("listitem").filter({ hasText: "Joint Citi Card" });
+  const card = debt.getByRole("row").filter({ hasText: "Joint Citi Card" });
   await expect(card).toContainText("Paid down $482.00");
   // Its Website is a click away, to read the balance off; an Account without one shows none.
   await expect(websiteOf(card, "card.example.com")).toHaveAttribute("href", "https://card.example.com");
   await expect(websiteOf(card, "card.example.com")).toHaveAttribute("target", "_blank");
-  const mortgage = debt.getByRole("listitem").filter({ hasText: "Home Mortgage" });
+  const mortgage = debt.getByRole("row").filter({ hasText: "Home Mortgage" });
   await expect(mortgage).toBeVisible();
   await expect(mortgage.getByRole("link", { name: /Open the website/ })).toHaveCount(0);
 
@@ -353,13 +354,13 @@ test("shows assets, debt and net worth, with debt paid down, for the whole budge
 
 test("shows investment, retirement and insurance balances as entered, totalled by type, with their changes", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Retirement and investments" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Investments" }).click();
   await expect(page).toHaveURL(/\/finance\/investments$/);
   await expect(page.getByText(/aren.t live market prices/)).toBeVisible();
 
   // The seed adds $1,283.10 to the 401(k) every month.
   const retirement = page.getByRole("region", { name: "Retirement", exact: true });
-  const fidelity = retirement.getByRole("listitem").filter({ hasText: "Fidelity 401(k)" });
+  const fidelity = retirement.getByRole("row").filter({ hasText: "Fidelity 401(k)" });
   await expect(fidelity).toContainText("Up $1,283.10");
   await expect(fidelity).toContainText(/Entered as of/);
   await expect(page.getByRole("region", { name: "Investment", exact: true })).toContainText("Vanguard Brokerage");
@@ -377,7 +378,7 @@ test("shows investment, retirement and insurance balances as entered, totalled b
 
 test("shows a year's cash flow and balance movements apart, compared with the Baseline", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Year totals" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Year Totals" }).click();
   await expect(page).toHaveURL(/\/finance\/year-totals$/);
 
   // The seed's three months are a partial year, labelled with the months covered.
@@ -388,9 +389,10 @@ test("shows a year's cash flow and balance movements apart, compared with the Ba
   const cashFlow = page.getByRole("region", { name: "Cash flow" });
   await expect(cashFlow).toContainText("Income");
   await expect(cashFlow).toContainText("Expenses");
-  const salary = cashFlow.getByRole("region", { name: "Income by category" }).getByRole("listitem").filter({ hasText: "Salary" });
-  await expect(salary).toContainText("Planned");
-  await expect(salary).toContainText("Actual");
+  const income = cashFlow.getByRole("region", { name: "Income by category" });
+  await expect(income.getByRole("columnheader", { name: "Planned" })).toBeVisible();
+  await expect(income.getByRole("columnheader", { name: "Actual" })).toBeVisible();
+  await expect(income.getByRole("row").filter({ hasText: "Salary" })).toContainText("$");
   await expect(cashFlow).not.toContainText("Net worth");
 
   const balances = page.getByRole("region", { name: "Balance movements" });
@@ -398,14 +400,14 @@ test("shows a year's cash flow and balance movements apart, compared with the Ba
   await expect(balances.getByRole("region", { name: "By type" })).toContainText("Credit Card");
   // The seed pays the card down every month.
   await expect(
-    balances.getByRole("region", { name: "By account" }).getByRole("listitem").filter({ hasText: "Joint Citi Card" }),
+    balances.getByRole("region", { name: "By account" }).getByRole("row").filter({ hasText: "Joint Citi Card" }),
   ).toContainText("Paid down");
 
   // The seed's Baseline is the year before its first month: compared with, and changed from.
   await openFirstYear(page);
   await expect(cashFlow.getByRole("columnheader").filter({ hasText: "Baseline (entered by you)" })).toBeVisible();
   await expect(
-    balances.getByRole("region", { name: "By account" }).getByRole("listitem").filter({ hasText: "Wells Fargo Joint" }),
+    balances.getByRole("region", { name: "By account" }).getByRole("row").filter({ hasText: "Wells Fargo Joint" }),
   ).toContainText("Baseline (entered by you)");
   await expect(page.getByRole("region", { name: "Add a Baseline" })).toHaveCount(0);
 });
@@ -436,7 +438,7 @@ test("edits, removes and adds the Baseline, and remembers dismissing the prompt 
   await expect(page.getByRole("region", { name: "Cash flow" })).toBeVisible();
   await expect(prompt).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Baseline", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Baseline", exact: true }).click();
   await page.getByLabel("Income for the period").fill("90,000");
   await page.getByLabel("Expenses for the period").fill("80,000");
   await page.getByLabel("Wells Fargo Joint").fill("4,000");
@@ -451,21 +453,55 @@ test("marks the archived category in past months, its transactions and year tota
   // The seed plans it in the months before this one.
   await page.goto("/finance/budget");
   await page.getByRole("link", { name: /^← / }).click();
-  await expect(mark(page.getByRole("listitem").filter({ hasText: archived }))).toBeVisible();
+  await expect(mark(page.getByRole("row").filter({ hasText: archived }))).toBeVisible();
 
   // Still offered by the filter, marked, to find its Transactions.
   await page.goto("/finance/transactions?month=");
   await page.locator("#filter-category").selectOption({ label: `${archived} (archived)` });
   await page.getByRole("button", { name: "Filter" }).click();
   await expect(page).toHaveURL(/categoryId=/);
-  const used = page.getByRole("listitem").filter({ hasText: "The Atlantic" });
+  const used = page.getByRole("row").filter({ hasText: "The Atlantic" });
   await expect(used.first()).toBeVisible();
   await expect(mark(used.first())).toBeVisible();
 
   // Its first month is always in the Budget's first year.
   await openFirstYear(page);
   const expenses = page.getByRole("region", { name: "Expenses by category" });
-  await expect(mark(expenses.getByRole("listitem").filter({ hasText: archived }))).toBeVisible();
+  await expect(mark(expenses.getByRole("row").filter({ hasText: archived }))).toBeVisible();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("fits the dashboard and every finance page to the screen, scrolling wide tables inside their card", async ({
+    page,
+  }) => {
+    // `pnpm dev` compiles each page on its first visit, which can outlast the default wait.
+    test.slow();
+    await page.goto("/finance/accounts");
+    const account = page.getByRole("main").getByRole("link", { name: "Wells Fargo Joint" }).first();
+    const accountPath = await account.getAttribute("href", { timeout: 20_000 });
+
+    for (const path of [
+      "/",
+      "/finance/budget",
+      "/finance/transactions?month=",
+      "/finance/transfers?month=",
+      "/finance/accounts",
+      accountPath!,
+      "/finance/categories",
+      "/finance/due-dates",
+      "/finance/net-worth",
+      "/finance/investments",
+      "/finance/year-totals",
+      "/finance/baseline",
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `${path} is wider than the screen`).toBeLessThanOrEqual(0);
+    }
+  });
 });
 
 // Last in the file: it starts next month's budget, which the flows above don't expect.
@@ -473,7 +509,8 @@ test("archives a category, leaves it out of a new month, names the later months 
   page,
 }) => {
   const archivedList = page.getByRole("list", { name: "Archived categories" });
-  const row = (name: string) => page.getByRole("listitem").filter({ hasText: name });
+  // A Category's row: an item on the Categories page, a table row on a Budget Month.
+  const row = (name: string) => page.getByRole("listitem").or(page.getByRole("row")).filter({ hasText: name });
 
   await page.goto("/finance/categories");
   await clickUntil(row("Dining out").getByRole("button", { name: "Archive" }), () =>

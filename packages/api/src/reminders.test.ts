@@ -111,6 +111,7 @@ describe("Appointment Reminders", () => {
         body: "Thu, Oct 22, 2026, 9:30 AM at Elm Street Dental",
         sentAt: "2026-10-21T15:40:00.000Z",
         read: false,
+        dueStatus: null,
       },
     ]);
 

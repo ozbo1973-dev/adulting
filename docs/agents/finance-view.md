@@ -8,13 +8,15 @@ A finance view (Net worth, Investments, Monthly Summary, Year Totals) runs throu
 | Query contract | `netWorthViewSchema` in `packages/validation/src/finance.ts` | `packages/validation/src/index.ts` |
 | Loader | `packages/api/src/net-worth.ts` (+ `.test.ts`, through the Hono app) | `packages/api/src/index.ts` |
 | Route | `packages/api/src/routes/net-worth.ts` | `.route(...)` in `packages/api/src/app.ts` |
-| Page, server | `apps/web/src/app/finance/net-worth/page.tsx` | a link in `apps/web/src/app/page.tsx` |
+| Page, server | `apps/web/src/app/(app)/finance/net-worth/page.tsx` | an item in `financeNav`, `apps/web/src/components/app-shell/nav.ts` |
 | View, server | `apps/web/src/components/finance/net-worth-view.tsx` | |
 | Flow | a `test(...)` in `apps/web/e2e/finance.spec.ts` | |
 
 The page calls the loader directly (`getNetWorth(getDb(), user.id, view)`); only client components go through `getApiClient()`.
 
 ## Gotchas
+
+- **Pages don't set their own outer layout.** The `(app)` route group's layout renders the AppShell (sidebar and `main`); a page returns `<PageContent>` (`width="wide"` for tables and side-by-side figures, narrow otherwise) with a `<PageHeader title actions? />` first. Both are in `apps/web/src/components/app-shell/`.
 
 - **Server components can't call helpers exported from a `"use client"` module.** Typecheck and lint pass; the page fails at render. Shared formatting helpers live in plain modules such as `apps/web/src/components/finance/category-figures.ts`.
 - **Tests pin exact shapes with `toEqual`.** A field added to a result type (a view's line, a snapshot, preferences) fails every `toEqual` on that type by design, in shared and API tests alike: run them and add the field to their expectations.

@@ -1,6 +1,7 @@
 import { schema, type Database } from "@adulting/database";
+import type { MaintenanceReminderKind } from "@adulting/shared";
 import type { ReminderUpdate } from "@adulting/validation";
-import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, type SQL } from "drizzle-orm";
 import { appointmentReminderSource } from "./appointment-reminders";
 import { dueDateReminderSource } from "./due-date-reminders";
 import { isId } from "./id-param";
@@ -17,6 +18,11 @@ export type Reminder = {
   /** ISO 8601, in UTC. */
   sentAt: string;
   read: boolean;
+  /**
+   * Whether the record it's about is Due Soon or Overdue now (as only a Maintenance Item can be), not when it was sent;
+   * null when it's neither, or for any other record.
+   */
+  dueStatus: MaintenanceReminderKind | null;
 };
 
 const delivery = schema.reminderDelivery;
@@ -234,8 +240,45 @@ const reminderColumns = {
   readAt: schema.reminder.readAt,
 };
 
-function toReminder({ createdAt, readAt, ...row }: { id: string; title: string; body: string; createdAt: Date; readAt: Date | null }): Reminder {
-  return { ...row, sentAt: createdAt.toISOString(), read: readAt !== null };
+type ReminderRow = { id: string; title: string; body: string; createdAt: Date; readAt: Date | null } & SourcedSend;
+
+/**
+ * The user's Reminders matching `where`, the latest sent first, each with the record it's about (none when its
+ * record, and so its delivery, has been deleted).
+ */
+function reminderRows(db: Database, userId: string, where?: SQL, limit?: number): Promise<ReminderRow[]> {
+  const query = db
+    .select({ ...reminderColumns, ...sourceColumns })
+    .from(schema.reminder)
+    .leftJoin(delivery, eq(delivery.deliveryKey, schema.reminder.deliveryKey))
+    .where(and(eq(schema.reminder.userId, userId), where))
+    .orderBy(desc(schema.reminder.seq));
+  return limit === undefined ? query : query.limit(limit);
+}
+
+/** The Reminders of `rows`, each with whether its record is Due Soon or Overdue now (see `ReminderSource`). */
+async function toReminders(db: Database, userId: string, rows: ReminderRow[]): Promise<Reminder[]> {
+  const statuses = await Promise.all(
+    REMINDER_SOURCES.map(async (source) => {
+      const ids = [...new Set(rows.flatMap((row) => row[source.column] ?? []))];
+      const byId =
+        ids.length === 0 || !source.dueStatuses
+          ? new Map<string, MaintenanceReminderKind>()
+          : await source.dueStatuses(db, userId, ids);
+      return { column: source.column, byId };
+    }),
+  );
+  return rows.map(({ createdAt, readAt, ...row }) => {
+    const status = statuses.find(({ column }) => row[column] !== null);
+    return {
+      id: row.id,
+      title: row.title,
+      body: row.body,
+      sentAt: createdAt.toISOString(),
+      read: readAt !== null,
+      dueStatus: (status && status.byId.get(row[status.column]!)) ?? null,
+    };
+  });
 }
 
 function ownReminder(userId: string, id: string) {
@@ -244,23 +287,12 @@ function ownReminder(userId: string, id: string) {
 
 /** The user's Reminders, the latest sent first. */
 export async function listReminders(db: Database, userId: string): Promise<Reminder[]> {
-  const rows = await db
-    .select(reminderColumns)
-    .from(schema.reminder)
-    .where(eq(schema.reminder.userId, userId))
-    .orderBy(desc(schema.reminder.seq));
-  return rows.map(toReminder);
+  return toReminders(db, userId, await reminderRows(db, userId));
 }
 
 /** The latest `limit` of the user's Reminders they haven't read, the latest sent first. */
 export async function listUnreadReminders(db: Database, userId: string, limit: number): Promise<Reminder[]> {
-  const rows = await db
-    .select(reminderColumns)
-    .from(schema.reminder)
-    .where(and(eq(schema.reminder.userId, userId), isNull(schema.reminder.readAt)))
-    .orderBy(desc(schema.reminder.seq))
-    .limit(limit);
-  return rows.map(toReminder);
+  return toReminders(db, userId, await reminderRows(db, userId, isNull(schema.reminder.readAt), limit));
 }
 
 /** How many of the user's Reminders they haven't read. */
@@ -284,8 +316,9 @@ export async function updateReminder(
   if (!current) return undefined;
   // Read stays as when it was first read.
   const readAt = read ? (current.readAt ?? new Date()) : null;
-  const [row] = await db.update(schema.reminder).set({ readAt }).where(ownReminder(userId, id)).returning(reminderColumns);
-  return row && toReminder(row);
+  await db.update(schema.reminder).set({ readAt }).where(ownReminder(userId, id));
+  const [reminder] = await toReminders(db, userId, await reminderRows(db, userId, eq(schema.reminder.id, id)));
+  return reminder;
 }
 
 /** Marks every one of the user's unread Reminders read. */

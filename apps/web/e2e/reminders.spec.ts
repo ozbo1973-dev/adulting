@@ -27,7 +27,7 @@ async function openReminders(page: Page) {
   await expect(page.getByRole("heading", { name: "Reminders", level: 1 })).toBeVisible({ timeout: 20_000 });
 }
 
-test("the dashboard links to the Reminders inbox with its unread count", async ({ page }) => {
+test("the sidebar links to the Reminders inbox with its unread count", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Reminders (1 unread)" }).click({ timeout: 20_000 });
 
@@ -36,6 +36,19 @@ test("the dashboard links to the Reminders inbox with its unread count", async (
   await expect(inbox.getByRole("listitem", { name: "Eye exam" })).toContainText("Unread");
   await expect(inbox.getByRole("listitem", { name: "Eye exam" })).toContainText("at Clear View Optometry");
   await expect(inbox.getByRole("listitem", { name: "Brake inspection" })).not.toContainText("Unread");
+});
+
+test("shows a Maintenance Item's Reminder as Due Soon or Overdue, with the Vehicle page's Badges", async ({ page }) => {
+  await openReminders(page);
+  const inbox = page.getByRole("list", { name: "Reminders" });
+
+  await expect(
+    inbox.getByRole("listitem", { name: "Registration renewal is overdue" }).getByText("Overdue", { exact: true }),
+  ).toHaveAttribute("data-variant", "destructive");
+  await expect(
+    inbox.getByRole("listitem", { name: "Cabin air filter is due soon" }).getByText("Due soon", { exact: true }),
+  ).toHaveAttribute("data-variant", "warning");
+  await expect(inbox.getByRole("listitem", { name: "Eye exam" }).getByText(/^(Overdue|Due soon)$/)).toHaveCount(0);
 });
 
 test("marks a Reminder read and unread, then marks them all read", async ({ page }) => {
@@ -52,7 +65,7 @@ test("marks a Reminder read and unread, then marks them all read", async ({ page
   await clickUntil(brakes.getByRole("button", { name: "Mark unread" }), () =>
     expect(brakes).toContainText("Unread", { timeout: TRY_TIMEOUT }),
   );
-  await expect(page.getByText("1 unread")).toBeVisible();
+  await expect(page.getByRole("main").getByText("1 unread")).toBeVisible();
 
   await clickUntil(page.getByRole("button", { name: "Mark all read" }), () =>
     expect(page.getByText("All read.")).toBeVisible({ timeout: TRY_TIMEOUT }),

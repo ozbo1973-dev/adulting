@@ -21,10 +21,13 @@ import Form from "next/form";
 import Link from "next/link";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
@@ -78,61 +81,64 @@ function CategoryOptions({ categories }: { categories: Category[] }) {
   );
 }
 
+/** The Transactions table's column count, which a row being edited spans. */
+const COLUMNS = 6;
+
 const isLiability = (account: Account) => accountKind(account.type) === "liability";
 
 /** Narrows the list by month, Category, Account and Collection, and searches descriptions; the filters live in the URL. */
 export function TransactionFilters({ filters, collections, categories }: BudgetParts & { filters: TransactionFilter }) {
   return (
-    // Remounted per filter set, so the fields show the filters in the URL after each navigation.
-    <Form
-      key={JSON.stringify(filters)}
-      action="/finance/transactions"
-      className="flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground"
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="filter-month">Month (leave blank for all)</Label>
-          <Input id="filter-month" name="month" type="month" defaultValue={filters.month ?? ""} />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="filter-q">Search descriptions</Label>
-          <Input id="filter-q" name="q" type="search" defaultValue={filters.q ?? ""} />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="filter-category">Category</Label>
-          <NativeSelect id="filter-category" name="categoryId" defaultValue={filters.categoryId ?? ""}>
-            <option value="">All categories</option>
-            <CategoryOptions categories={categories} />
-          </NativeSelect>
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="filter-account">Account</Label>
-          <NativeSelect id="filter-account" name="accountId" defaultValue={filters.accountId ?? ""}>
-            <option value="">All accounts</option>
-            <AccountOptions collections={collections} include={(account) => isCashAccount(account.type)} />
-          </NativeSelect>
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="filter-collection">Collection</Label>
-          <NativeSelect id="filter-collection" name="collectionId" defaultValue={filters.collectionId ?? ""}>
-            <option value="">All collections</option>
-            {collections.map((collection) => (
-              <option key={collection.id} value={collection.id}>
-                {collection.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-      </div>
-      <div className="flex items-center gap-3">
-        <Button type="submit" variant="outline">
-          Filter
-        </Button>
-        <Link href="/finance/transactions" className="text-sm underline-offset-4 hover:underline">
-          This month
-        </Link>
-      </div>
-    </Form>
+    <Card>
+      <CardContent>
+        {/* Remounted per filter set, so the fields show the filters in the URL after each navigation. */}
+        <Form key={JSON.stringify(filters)} action="/finance/transactions" className="flex flex-col gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="filter-month">Month (leave blank for all)</Label>
+              <Input id="filter-month" name="month" type="month" defaultValue={filters.month ?? ""} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="filter-q">Search descriptions</Label>
+              <Input id="filter-q" name="q" type="search" defaultValue={filters.q ?? ""} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="filter-category">Category</Label>
+              <NativeSelect id="filter-category" name="categoryId" defaultValue={filters.categoryId ?? ""}>
+                <option value="">All categories</option>
+                <CategoryOptions categories={categories} />
+              </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="filter-account">Account</Label>
+              <NativeSelect id="filter-account" name="accountId" defaultValue={filters.accountId ?? ""}>
+                <option value="">All accounts</option>
+                <AccountOptions collections={collections} include={(account) => isCashAccount(account.type)} />
+              </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="filter-collection">Collection</Label>
+              <NativeSelect id="filter-collection" name="collectionId" defaultValue={filters.collectionId ?? ""}>
+                <option value="">All collections</option>
+                {collections.map((collection) => (
+                  <option key={collection.id} value={collection.id}>
+                    {collection.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Button type="submit" variant="outline">
+              Filter
+            </Button>
+            <Link href="/finance/transactions" className="text-sm underline-offset-4 hover:underline">
+              This month
+            </Link>
+          </div>
+        </Form>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -235,7 +241,7 @@ export function TransactionList({
       {hasCashAccount && categories.some((category) => !category.archived) ? (
         <NewTransactionForm collections={collections} categories={categories} today={today} />
       ) : (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+        <EmptyState>
           To record transactions, first add a checking, savings or cash{" "}
           <Link href="/finance/accounts" className="underline underline-offset-4">
             account
@@ -245,10 +251,10 @@ export function TransactionList({
             categories
           </Link>
           .
-        </p>
+        </EmptyState>
       )}
-      <section className="flex flex-col gap-2">
-        <header className="flex flex-wrap items-baseline justify-between gap-x-4">
+      <Card>
+        <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4">
           <h2 className="text-lg font-semibold">
             {transactions.length === 1 ? "1 transaction" : `${transactions.length} transactions`}
           </h2>
@@ -262,23 +268,39 @@ export function TransactionList({
               <dd className="font-semibold">{formatCents(total("expense"))}</dd>
             </div>
           </dl>
-        </header>
-        {transactions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No transactions match.</p>
-        ) : (
-          <ul className="flex flex-col divide-y">
-            {transactions.map((transaction) => (
-              <TransactionRow
-                key={transaction.id}
-                transaction={transaction}
-                collections={collections}
-                categories={categories}
-                today={today}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
+        </CardHeader>
+        <CardContent>
+          {transactions.length === 0 ? (
+            <EmptyState>No transactions match.</EmptyState>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Account</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {transactions.map((transaction) => (
+                  <TransactionRow
+                    key={transaction.id}
+                    transaction={transaction}
+                    collections={collections}
+                    categories={categories}
+                    today={today}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -298,16 +320,22 @@ function NewTransactionForm({ collections, categories, today }: BudgetParts & { 
   }
 
   return (
-    <form onSubmit={onSubmit} aria-label="Record a transaction" className="flex flex-col gap-3 rounded-lg border border-dashed p-4">
-      <span className="text-sm font-medium">Record a transaction</span>
-      <TransactionFields idPrefix="new-transaction" collections={collections} categories={categories} today={today} />
-      <div>
-        <Button type="submit" disabled={pending}>
-          Add
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    <Card>
+      <CardHeader>
+        <CardTitle>Record a transaction</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} aria-label="Record a transaction" className="flex flex-col gap-3">
+          <TransactionFields idPrefix="new-transaction" collections={collections} categories={categories} today={today} />
+          <div>
+            <Button type="submit" disabled={pending}>
+              Add
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -339,55 +367,62 @@ function TransactionRow({
     }
   }
 
-  return (
-    <li className="flex flex-col gap-2 py-3">
-      {editing ? (
-        <form onSubmit={onSave} aria-label={`Edit ${transaction.description}`} className="flex flex-col gap-3">
-          <TransactionFields
-            idPrefix={`transaction-${transaction.id}`}
-            transaction={transaction}
-            collections={collections}
-            categories={categories}
-            today={today}
-          />
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <div className="flex flex-col">
-            <span className="font-medium">{transaction.description}</span>
-            <span className="text-sm text-muted-foreground">
-              {formatCalendarDate(transaction.date)} · {category && <CategoryName category={category} />} · {account?.name}
-              {collection ? ` (${collection.name})` : null}
-              {paid ? ` · Paid ${paid.name}` : null}
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="font-medium tabular-nums">
-              {sign}
-              {formatCents(transaction.amountCents)}
-            </span>
-            <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                Edit
+  if (editing) {
+    return (
+      <TableRow>
+        <TableCell colSpan={COLUMNS} className="whitespace-normal">
+          <form onSubmit={onSave} aria-label={`Edit ${transaction.description}`} className="flex flex-col gap-3 py-2">
+            <TransactionFields
+              idPrefix={`transaction-${transaction.id}`}
+              transaction={transaction}
+              collections={collections}
+              categories={categories}
+              today={today}
+            />
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={pending}>
+                Save
               </Button>
-              <DeleteButton
-                confirmation={`Delete "${transaction.description}" from ${formatCalendarDate(transaction.date)}?`}
-                disabled={pending}
-                onConfirm={() => run(() => getApiClient().api.v1.transactions[":id"].$delete({ param }))}
-              />
+              <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
             </div>
-          </div>
+            {error && <FormMessage tone="error">{error}</FormMessage>}
+          </form>
+        </TableCell>
+      </TableRow>
+    );
+  }
+
+  return (
+    <TableRow>
+      <TableCell className="text-muted-foreground">{formatCalendarDate(transaction.date)}</TableCell>
+      <TableCell className="font-medium">
+        {transaction.description}
+        {error && <FormMessage tone="error">{error}</FormMessage>}
+      </TableCell>
+      <TableCell>{category && <CategoryName category={category} />}</TableCell>
+      <TableCell>
+        {account?.name}
+        {collection ? ` (${collection.name})` : null}
+        {paid && <span className="block text-xs text-muted-foreground">Paid {paid.name}</span>}
+      </TableCell>
+      <TableCell className="text-right font-medium tabular-nums">
+        {sign}
+        {formatCents(transaction.amountCents)}
+      </TableCell>
+      <TableCell>
+        <div className="flex justify-end gap-1">
+          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+            Edit
+          </Button>
+          <DeleteButton
+            confirmation={`Delete "${transaction.description}" from ${formatCalendarDate(transaction.date)}?`}
+            disabled={pending}
+            onConfirm={() => run(() => getApiClient().api.v1.transactions[":id"].$delete({ param }))}
+          />
         </div>
-      )}
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </li>
+      </TableCell>
+    </TableRow>
   );
 }

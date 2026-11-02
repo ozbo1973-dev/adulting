@@ -7,6 +7,8 @@ import {
   type MaintenanceSuggestion,
 } from "@adulting/shared";
 import type { StartingItem } from "@adulting/validation";
+import type { VariantProps } from "class-variance-authority";
+import type { badgeVariants } from "@/components/ui/badge";
 
 // Formatting and form parsing for Vehicles, in a plain module so server components can call it too.
 
@@ -87,6 +89,24 @@ export const dueStatusLabels: Record<DueStatus, string> = {
   unscheduled: "No due point yet",
   done: "Done",
 };
+
+/**
+ * The Badge variant each status shows as, on a Vehicle's page and on Reminders alike: Due Soon is always a warning
+ * and Overdue always destructive.
+ */
+export function dueStatusBadgeVariant(status: DueStatus): VariantProps<typeof badgeVariants>["variant"] {
+  switch (status) {
+    case "due_soon":
+      return "warning";
+    case "overdue":
+      return "destructive";
+    case "not_due":
+      return "secondary";
+    case "unscheduled":
+    case "done":
+      return "outline";
+  }
+}
 
 /** How often an item comes round, e.g. "Every 6 months or 5,000 mi, from when last done". */
 export function scheduleDescription(item: Pick<MaintenanceItem, "repeat" | "intervalMonths" | "intervalMiles">) {

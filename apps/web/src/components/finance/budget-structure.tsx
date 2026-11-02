@@ -12,7 +12,9 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -27,9 +29,9 @@ export function BudgetStructure({ budget }: { budget: Budget }) {
   return (
     <div className="flex flex-col gap-6">
       {budget.collections.length === 0 && (
-        <p className="text-sm text-muted-foreground">
+        <EmptyState>
           No collections yet. Start with one, such as &ldquo;Personal&rdquo;, then add your accounts to it.
-        </p>
+        </EmptyState>
       )}
       {budget.collections.map((collection) => (
         <CollectionCard key={collection.id} collection={collection} collections={budget.collections} />
@@ -54,16 +56,20 @@ function NewCollectionForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-2 rounded-lg border border-dashed p-4">
-      <Label htmlFor="new-collection">New collection</Label>
-      <div className="flex gap-2">
-        <Input id="new-collection" name="name" placeholder="e.g. Rental property" maxLength={FINANCE_NAME_MAX_LENGTH} />
-        <Button type="submit" disabled={pending}>
-          Add collection
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    <Card>
+      <CardContent>
+        <form onSubmit={onSubmit} className="flex flex-col gap-2">
+          <Label htmlFor="new-collection">New collection</Label>
+          <div className="flex gap-2">
+            <Input id="new-collection" name="name" placeholder="e.g. Rental property" maxLength={FINANCE_NAME_MAX_LENGTH} />
+            <Button type="submit" disabled={pending}>
+              Add collection
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -85,49 +91,55 @@ function CollectionCard({ collection, collections }: { collection: Collection; c
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-      {renaming ? (
-        <form onSubmit={onRename} className="flex gap-2">
-          <Input
-            name="name"
-            aria-label="Collection name"
-            defaultValue={collection.name}
-            maxLength={FINANCE_NAME_MAX_LENGTH}
-            autoFocus
-          />
-          <Button type="submit" disabled={pending}>
-            Save
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>
-            Cancel
-          </Button>
-        </form>
-      ) : (
-        <header className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">{collection.name}</h2>
-          <div className="flex gap-1">
-            <Button variant="ghost" size="sm" onClick={() => setRenaming(true)}>
-              Rename
-            </Button>
-            <DeleteButton
-              confirmation={`Delete the collection "${collection.name}"?`}
-              disabled={pending}
-              onConfirm={() => run(() => getApiClient().api.v1.collections[":id"].$delete({ param }))}
-            />
-          </div>
-        </header>
-      )}
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-      {collection.accounts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No accounts in this collection yet.</p>
-      ) : (
-        <ul className="flex flex-col divide-y">
-          {collection.accounts.map((account) => (
-            <AccountRow key={account.id} account={account} collections={collections} />
-          ))}
-        </ul>
-      )}
-      <NewAccountForm collectionId={collection.id} />
+    <section>
+      <Card>
+        <CardHeader>
+          {renaming ? (
+            <form onSubmit={onRename} className="flex gap-2">
+              <Input
+                name="name"
+                aria-label="Collection name"
+                defaultValue={collection.name}
+                maxLength={FINANCE_NAME_MAX_LENGTH}
+                autoFocus
+              />
+              <Button type="submit" disabled={pending}>
+                Save
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>
+                Cancel
+              </Button>
+            </form>
+          ) : (
+            <header className="flex items-center justify-between gap-4">
+              <h2 className="text-lg font-semibold">{collection.name}</h2>
+              <div className="flex gap-1">
+                <Button variant="ghost" size="sm" onClick={() => setRenaming(true)}>
+                  Rename
+                </Button>
+                <DeleteButton
+                  confirmation={`Delete the collection "${collection.name}"?`}
+                  disabled={pending}
+                  onConfirm={() => run(() => getApiClient().api.v1.collections[":id"].$delete({ param }))}
+                />
+              </div>
+            </header>
+          )}
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {collection.accounts.length === 0 ? (
+            <EmptyState>No accounts in this collection yet.</EmptyState>
+          ) : (
+            <ul className="flex flex-col divide-y">
+              {collection.accounts.map((account) => (
+                <AccountRow key={account.id} account={account} collections={collections} />
+              ))}
+            </ul>
+          )}
+          <NewAccountForm collectionId={collection.id} />
+        </CardContent>
+      </Card>
     </section>
   );
 }

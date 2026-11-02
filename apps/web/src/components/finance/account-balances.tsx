@@ -15,9 +15,12 @@ import { balanceSnapshotCreateSchema, balanceSnapshotUpdateSchema } from "@adult
 import Link from "next/link";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { DeleteButton } from "./delete-button";
@@ -43,40 +46,64 @@ export function AccountBalances({ account, today }: { account: AccountWithSnapsh
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-1 rounded-lg border bg-card p-6 text-card-foreground">
-        <h2 className="text-sm font-medium text-muted-foreground">{balanceLabel(account)}</h2>
-        {latest ? (
-          <>
-            <p className="text-3xl font-semibold tabular-nums">{formatCents(latest.amountCents)}</p>
-            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              As of {formatCalendarDate(latest.date)}
-              {latest.baseline && <BaselineMark />}
-            </p>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">No balance yet. Add one below.</p>
-        )}
-      </section>
+      <Card className="gap-1">
+        <CardHeader>
+          <h2 className="text-sm font-medium text-muted-foreground">{balanceLabel(account)}</h2>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-1">
+          {latest ? (
+            <>
+              <p className="text-3xl font-semibold tabular-nums">{formatCents(latest.amountCents)}</p>
+              <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                As of {formatCalendarDate(latest.date)}
+                {latest.baseline && <BaselineMark />}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">No balance yet. Add one below.</p>
+          )}
+        </CardContent>
+      </Card>
       <NewSnapshotForm account={account} today={today} />
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">History</h2>
-        {account.snapshots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No balances recorded for this account yet.</p>
-        ) : (
-          <ul className="flex flex-col divide-y">
-            {account.snapshots.map((snapshot, index) => (
-              <SnapshotRow
-                key={snapshot.id}
-                snapshot={snapshot}
-                previous={account.snapshots[index + 1]}
-                kind={accountKind(account.type)}
-                label={balanceLabel(account)}
-              />
-            ))}
-          </ul>
+      <Card>
+        <CardHeader>
+          <h2 className="text-lg font-semibold">History</h2>
+        </CardHeader>
+        <CardContent>
+          {account.snapshots.length === 0 ? (
+            <EmptyState>No balances recorded for this account yet.</EmptyState>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead className="text-right">{balanceLabel(account)}</TableHead>
+                  <TableHead className="text-right">Change</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {account.snapshots.map((snapshot, index) => (
+                  <SnapshotRow
+                    key={snapshot.id}
+                    snapshot={snapshot}
+                    previous={account.snapshots[index + 1]}
+                    kind={accountKind(account.type)}
+                    label={balanceLabel(account)}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+        {account.snapshots.some((snapshot) => snapshot.baseline) && (
+          <CardFooter>
+            <BaselineNote />
+          </CardFooter>
         )}
-        {account.snapshots.some((snapshot) => snapshot.baseline) && <BaselineNote />}
-      </section>
+      </Card>
     </div>
   );
 }
@@ -96,23 +123,29 @@ function NewSnapshotForm({ account, today }: { account: AccountWithSnapshots; to
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-2 rounded-lg border border-dashed p-4">
-      <span className="text-sm font-medium">Record a balance</span>
-      <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="new-snapshot-date">Date</Label>
-          <Input id="new-snapshot-date" name="date" type="date" defaultValue={today} className="sm:w-44" />
-        </div>
-        <div className="flex flex-1 flex-col gap-1">
-          <Label htmlFor="new-snapshot-amount">{balanceLabel(account)}</Label>
-          <Input id="new-snapshot-amount" name="amount" inputMode="decimal" placeholder="e.g. 1,234.56" />
-        </div>
-        <Button type="submit" disabled={pending}>
-          Add
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    <Card>
+      <CardHeader>
+        <CardTitle>Record a balance</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="new-snapshot-date">Date</Label>
+              <Input id="new-snapshot-date" name="date" type="date" defaultValue={today} className="sm:w-44" />
+            </div>
+            <div className="flex flex-1 flex-col gap-1">
+              <Label htmlFor="new-snapshot-amount">{balanceLabel(account)}</Label>
+              <Input id="new-snapshot-amount" name="amount" inputMode="decimal" placeholder="e.g. 1,234.56" />
+            </div>
+            <Button type="submit" disabled={pending}>
+              Add
+            </Button>
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -144,61 +177,64 @@ function SnapshotRow({
     }
   }
 
+  if (editing) {
+    return (
+      <TableRow>
+        <TableCell colSpan={4} className="whitespace-normal">
+          <form onSubmit={onSave} className="flex flex-wrap gap-2 py-1 sm:flex-nowrap">
+            <Input name="date" type="date" aria-label="Date" defaultValue={snapshot.date} className="sm:w-44" />
+            <Input
+              name="amount"
+              aria-label={label}
+              inputMode="decimal"
+              defaultValue={textFromCents(snapshot.amountCents)}
+              autoFocus
+            />
+            <Button type="submit" size="sm" disabled={pending}>
+              Save
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </form>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+        </TableCell>
+      </TableRow>
+    );
+  }
+
   return (
-    <li className="flex flex-col gap-2 py-3">
-      {editing ? (
-        <form onSubmit={onSave} className="flex flex-wrap gap-2 sm:flex-nowrap">
-          <Input name="date" type="date" aria-label="Date" defaultValue={snapshot.date} className="sm:w-44" />
-          <Input
-            name="amount"
-            aria-label={label}
-            inputMode="decimal"
-            defaultValue={textFromCents(snapshot.amountCents)}
-            autoFocus
-          />
-          <Button type="submit" size="sm" disabled={pending}>
-            Save
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
-        </form>
-      ) : (
-        <div className="flex items-center justify-between gap-4">
-          <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {formatCalendarDate(snapshot.date)}
-            {snapshot.baseline && <BaselineMark />}
-          </span>
-          <div className="flex items-center gap-3">
-            <div className="flex flex-col items-end">
-              <span className="font-medium tabular-nums">{formatCents(snapshot.amountCents)}</span>
-              {previous && (
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {changeLabel(kind, snapshot.amountCents - previous.amountCents)}
-                </span>
-              )}
-            </div>
-            {snapshot.baseline ? (
-              // A Baseline balance changes only with the Baseline.
-              <Link href="/finance/baseline" className="text-sm underline underline-offset-4">
-                Edit Baseline
-              </Link>
-            ) : (
-              <div className="flex gap-1">
-                <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                  Edit
-                </Button>
-                <DeleteButton
-                  confirmation={`Delete the balance for ${formatCalendarDate(snapshot.date)}?`}
-                  disabled={pending}
-                  onConfirm={() => run(() => getApiClient().api.v1["balance-snapshots"][":id"].$delete({ param }))}
-                />
-              </div>
-            )}
+    <TableRow>
+      <TableCell className="text-muted-foreground">
+        <span className="flex items-center gap-2">
+          {formatCalendarDate(snapshot.date)}
+          {snapshot.baseline && <BaselineMark />}
+        </span>
+        {error && <FormMessage tone="error">{error}</FormMessage>}
+      </TableCell>
+      <TableCell className="text-right font-medium tabular-nums">{formatCents(snapshot.amountCents)}</TableCell>
+      <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
+        {previous && changeLabel(kind, snapshot.amountCents - previous.amountCents)}
+      </TableCell>
+      <TableCell>
+        {snapshot.baseline ? (
+          // A Baseline balance changes only with the Baseline.
+          <Link href="/finance/baseline" className="text-sm underline underline-offset-4">
+            Edit Baseline
+          </Link>
+        ) : (
+          <div className="flex justify-end gap-1">
+            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+            <DeleteButton
+              confirmation={`Delete the balance for ${formatCalendarDate(snapshot.date)}?`}
+              disabled={pending}
+              onConfirm={() => run(() => getApiClient().api.v1["balance-snapshots"][":id"].$delete({ param }))}
+            />
           </div>
-        </div>
-      )}
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </li>
+        )}
+      </TableCell>
+    </TableRow>
   );
 }
