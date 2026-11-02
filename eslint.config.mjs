@@ -11,7 +11,14 @@ const rawColour = String.raw`/(\b[a-z]+-(${palette})-\d{2,3}\b|\b[a-z]+-(white|b
 const rawColourMessage = "Use semantic theme token utilities (e.g. bg-primary), not raw palette values.";
 
 export default defineConfig([
-  globalIgnores(["**/node_modules/**", "**/.next/**", "**/dist/**", "**/next-env.d.ts"]),
+  globalIgnores([
+    "**/node_modules/**",
+    "**/.next/**",
+    "**/dist/**",
+    "**/next-env.d.ts",
+    // Agent worktrees: full repo copies, linted in their own checkout.
+    ".claude/worktrees/**",
+  ]),
   ...nextVitals.map((config) => ({ ...config, files: config.files ?? webFiles })),
   ...nextTs,
   {
