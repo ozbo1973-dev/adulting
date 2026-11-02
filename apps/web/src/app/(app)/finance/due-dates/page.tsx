@@ -1,9 +1,11 @@
 import { getBudget, getPreferences, listDueDates, listUpcomingDueDates } from "@adulting/api";
 import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/shared";
-import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { EmptyState } from "@/components/empty-state";
 import { DueDateList } from "@/components/finance/due-date-list";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
@@ -20,45 +22,45 @@ export default async function DueDatesPage() {
 
   return (
     <PageContent>
-      <PageHeader
-        title="Due dates"
-        actions={
-          <>
-            <Link href="/finance/transactions" className="text-sm underline-offset-4 hover:underline">
-              Transactions
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title="Due dates" />
       <p className="text-sm text-muted-foreground">
         Add bills, tax payments and other dates to be reminded of. Each time one falls due you get one reminder, in the
         app and by email, the days you choose before it. A due date never records a transaction: record the payment
         when you make it.
       </p>
-      <section className="flex flex-col gap-2 rounded-lg border bg-card p-4 text-card-foreground">
-        <h2 className="text-lg font-semibold">Next 60 days</h2>
-        {upcoming.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing due in the next 60 days.</p>
-        ) : (
-          <ul aria-label="Upcoming due dates" className="flex flex-col divide-y">
-            {upcoming.map((occurrence) => (
-              <li
-                key={`${occurrence.dueDateId}-${occurrence.date}`}
-                className="flex flex-wrap items-baseline justify-between gap-x-4 py-2 text-sm"
-              >
-                <span>
-                  <span className="font-medium">{occurrence.title}</span>
-                  {occurrence.account && <span className="text-muted-foreground"> · {occurrence.account.name}</span>}
-                </span>
-                <span className="flex gap-3 tabular-nums">
-                  {occurrence.amountCents !== null && <span>{formatCents(occurrence.amountCents)}</span>}
-                  <span className="text-muted-foreground">{formatCalendarDate(occurrence.date)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Card>
+        <CardHeader>
+          <h2 className="text-lg font-semibold">Next 60 days</h2>
+        </CardHeader>
+        <CardContent>
+          {upcoming.length === 0 ? (
+            <EmptyState>Nothing due in the next 60 days.</EmptyState>
+          ) : (
+            <Table aria-label="Upcoming due dates">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Due date</TableHead>
+                  <TableHead>Account</TableHead>
+                  <TableHead>Due on</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {upcoming.map((occurrence) => (
+                  <TableRow key={`${occurrence.dueDateId}-${occurrence.date}`}>
+                    <TableCell className="font-medium">{occurrence.title}</TableCell>
+                    <TableCell className="text-muted-foreground">{occurrence.account?.name}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatCalendarDate(occurrence.date)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {occurrence.amountCents !== null && formatCents(occurrence.amountCents)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
       <DueDateList dueDates={dueDates} collections={budget.collections} today={today} />
     </PageContent>
   );

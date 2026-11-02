@@ -1,7 +1,6 @@
 import { getBudget, getNetWorth, getPreferences } from "@adulting/api";
 import { monthIn } from "@adulting/shared";
 import { netWorthViewSchema } from "@adulting/validation";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -35,16 +34,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
 
   return (
     <PageContent width="wide">
-      <PageHeader
-        title="Net worth"
-        actions={
-          <>
-            <Link href="/finance/accounts" className="text-sm underline-offset-4 hover:underline">
-              Accounts
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title="Net worth" />
       <p className="text-sm text-muted-foreground">
         Estimated from the balances you enter for each account: what you own, less what you owe. Nothing here is
         calculated from transactions or live prices.

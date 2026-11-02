@@ -9,6 +9,7 @@ import { DeleteButton } from "@/components/finance/delete-button";
 import { useApiAction } from "@/components/finance/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -63,9 +64,9 @@ export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReading
               <p className="text-sm text-muted-foreground">As of {formatCalendarDate(latest.date)}</p>
             </div>
           ) : (
-            <p className="rounded-lg border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">
+            <EmptyState>
               No mileage yet. Add a reading below.
-            </p>
+            </EmptyState>
           )}
           {staleDays !== undefined && <StaleMileagePrompt vehicleId={vehicle.id} days={staleDays} today={today} />}
           <NewReadingForm vehicleId={vehicle.id} today={today} />
@@ -79,9 +80,9 @@ export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReading
         </CardHeader>
         <CardContent>
           {vehicle.readings.length === 0 ? (
-            <p className="rounded-lg border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">
+            <EmptyState>
               No mileage recorded for this vehicle yet.
-            </p>
+            </EmptyState>
           ) : (
             <Table aria-label="Mileage readings">
               <TableHeader>

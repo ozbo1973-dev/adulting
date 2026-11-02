@@ -1,6 +1,7 @@
 import { getPreferences, listReminders } from "@adulting/api";
 import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { ReminderInbox } from "@/components/reminders/reminder-inbox";
 import { getDb } from "@/server/db";
@@ -23,7 +24,7 @@ export default async function RemindersPage() {
         .
       </p>
       {reminders.length === 0 ? (
-        <p className="rounded-xl border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">No reminders yet.</p>
+        <EmptyState>No reminders yet.</EmptyState>
       ) : (
         <ReminderInbox reminders={reminders} timeZone={timeZone} />
       )}

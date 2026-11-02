@@ -14,6 +14,7 @@ import { DeleteButton } from "@/components/finance/delete-button";
 import { useApiAction } from "@/components/finance/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -39,9 +40,9 @@ export function VehicleMaintenance({ vehicleId, items }: { vehicleId: string; it
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {items.length === 0 ? (
-          <p className="rounded-lg border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">
+          <EmptyState>
             Nothing to keep up with yet. Add an item below.
-          </p>
+          </EmptyState>
         ) : (
           <ul aria-label="Maintenance items" className="flex flex-col divide-y">
             {items.map((item) => (

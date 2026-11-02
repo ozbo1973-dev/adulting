@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/app-shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArchiveButton, NewVehicleForm } from "@/components/vehicles/vehicle-form";
+import { EmptyState } from "@/components/empty-state";
 import { formatMileage, vehicleDescription } from "@/components/vehicles/vehicle-text";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -22,9 +23,9 @@ export default async function VehiclesPage() {
     <PageContent>
       <PageHeader title="Vehicles" />
       {active.length === 0 ? (
-        <p className="rounded-xl border border-dashed bg-muted/50 p-4 text-sm text-muted-foreground">
+        <EmptyState>
           No vehicles yet. Add your car, truck or motorcycle below.
-        </p>
+        </EmptyState>
       ) : (
         <Card className="py-0">
           <ul aria-label="Active vehicles" className="flex flex-col divide-y">

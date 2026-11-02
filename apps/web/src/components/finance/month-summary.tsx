@@ -2,6 +2,7 @@
 
 import { formatCalendarDate, formatCents, type MonthlySummary } from "@adulting/shared";
 import Link from "next/link";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { withCollection } from "./collection-href";
@@ -36,65 +37,71 @@ export function MonthSummary({ month, summary }: { month: string; summary: Month
   const saved = summary.savingsCents >= 0;
 
   return (
-    <section aria-labelledby="month-summary" className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
-      <h2 id="month-summary" className="text-lg font-semibold">
-        Summary
-      </h2>
-      <dl className="flex flex-col divide-y text-sm">
-        <Figure label={`Starting balance (${first})`} value={known(summary.startingCents)} strong />
-        <Figure label="Income" value={formatCents(summary.incomeCents)} />
-        <Figure label="Expenses" value={formatCents(summary.expenseCents)} />
-        <Figure label="Transfers in" value={formatCents(summary.transfersInCents)} />
-        <Figure label="Transfers out" value={formatCents(summary.transfersOutCents)} />
-        <Figure label="Net transfers" value={formatCents(summary.netTransfersCents)} />
-        <Figure label="Ending balance" value={known(summary.endingCents)} strong />
-        <Figure
-          label={saved ? "Saved this month" : "Spent more than earned"}
-          value={formatCents(Math.abs(summary.savingsCents))}
-          tone={saved ? undefined : "text-destructive"}
-        />
-      </dl>
-      <p className="text-xs text-muted-foreground">
-        The starting balance comes from each cash account&rsquo;s balance snapshot on or before {first}, or from last
-        month&rsquo;s ending balance when that snapshot is older.
-      </p>
-      {fromBaseline.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <BaselineMark />
-            The starting balance carries forward the Dec 31 Baseline balance of{" "}
-            {fromBaseline.map((account) => account.name).join(", ")}.
+    <section aria-labelledby="month-summary">
+      <Card>
+        <CardHeader>
+          <h2 id="month-summary" className="text-lg font-semibold">
+            Summary
+          </h2>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <dl className="flex flex-col divide-y text-sm">
+            <Figure label={`Starting balance (${first})`} value={known(summary.startingCents)} strong />
+            <Figure label="Income" value={formatCents(summary.incomeCents)} />
+            <Figure label="Expenses" value={formatCents(summary.expenseCents)} />
+            <Figure label="Transfers in" value={formatCents(summary.transfersInCents)} />
+            <Figure label="Transfers out" value={formatCents(summary.transfersOutCents)} />
+            <Figure label="Net transfers" value={formatCents(summary.netTransfersCents)} />
+            <Figure label="Ending balance" value={known(summary.endingCents)} strong />
+            <Figure
+              label={saved ? "Saved this month" : "Spent more than earned"}
+              value={formatCents(Math.abs(summary.savingsCents))}
+              tone={saved ? undefined : "text-destructive"}
+            />
+          </dl>
+          <p className="text-xs text-muted-foreground">
+            The starting balance comes from each cash account&rsquo;s balance snapshot on or before {first}, or from last
+            month&rsquo;s ending balance when that snapshot is older.
           </p>
-          <BaselineNote />
-        </div>
-      )}
-      {summary.accounts.length === 0 ? (
-        <p className="text-sm">
-          There are no checking, savings or cash accounts here yet.{" "}
-          <Link href="/finance/accounts" className="underline underline-offset-4">
-            Add an account
-          </Link>
-        </p>
-      ) : (
-        missing.length > 0 && (
-          <div className="flex flex-col gap-1 rounded-md border border-dashed p-3 text-sm">
-            <p>
-              {missing.length === summary.accounts.length
-                ? "Add a balance snapshot to see this month's starting and ending balances."
-                : `These accounts have no balance on or before ${first}, so they aren't in the starting balance:`}
+          {fromBaseline.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <BaselineMark />
+                The starting balance carries forward the Dec 31 Baseline balance of{" "}
+                {fromBaseline.map((account) => account.name).join(", ")}.
+              </p>
+              <BaselineNote />
+            </div>
+          )}
+          {summary.accounts.length === 0 ? (
+            <p className="text-sm">
+              There are no checking, savings or cash accounts here yet.{" "}
+              <Link href="/finance/accounts" className="underline underline-offset-4">
+                Add an account
+              </Link>
             </p>
-            <ul className="flex flex-col gap-1">
-              {missing.map((account) => (
-                <li key={account.id}>
-                  <Link href={`/finance/accounts/${account.id}`} className="underline underline-offset-4">
-                    Add a snapshot for {account.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )
-      )}
+          ) : (
+            missing.length > 0 && (
+              <div className="flex flex-col gap-1 rounded-md bg-muted/50 p-3 text-sm">
+                <p>
+                  {missing.length === summary.accounts.length
+                    ? "Add a balance snapshot to see this month's starting and ending balances."
+                    : `These accounts have no balance on or before ${first}, so they aren't in the starting balance:`}
+                </p>
+                <ul className="flex flex-col gap-1">
+                  {missing.map((account) => (
+                    <li key={account.id}>
+                      <Link href={`/finance/accounts/${account.id}`} className="underline underline-offset-4">
+                        Add a snapshot for {account.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }

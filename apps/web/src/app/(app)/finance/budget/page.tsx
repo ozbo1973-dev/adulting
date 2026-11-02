@@ -6,6 +6,7 @@ import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { BaselineMark } from "@/components/finance/baseline-mark";
 import { StartFirstMonth } from "@/components/finance/budget-month-plan";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
@@ -46,31 +47,37 @@ export default async function BudgetPage() {
           </>
         )}
       </p>
-      <section aria-labelledby="baseline-step" className="flex flex-col gap-2 rounded-lg border border-dashed p-4 text-sm">
-        <h2 id="baseline-step" className="font-medium">
-          Optional: add a Baseline
-        </h2>
-        {baseline ? (
-          <p className="flex flex-wrap items-center gap-2">
-            Your Baseline covers {baseline.label}. <BaselineMark />
-            <Link href="/finance/baseline" className="underline underline-offset-4">
-              Edit your Baseline
-            </Link>
-          </p>
-        ) : (
-          <>
-            <p className="text-muted-foreground">
-              Enter each account&rsquo;s balance on Dec 31 of the year before you start, and that year&rsquo;s income
-              and expenses, so your first year has something to compare with. Skip it and start your first month
-              below; you can add one later from Year totals.
-            </p>
-            <p>
-              <Link href="/finance/baseline" className="underline underline-offset-4">
-                Add a Baseline
-              </Link>
-            </p>
-          </>
-        )}
+      <section aria-labelledby="baseline-step">
+        <Card className="gap-2 text-sm">
+          <CardHeader>
+            <h2 id="baseline-step" className="font-medium">
+              Optional: add a Baseline
+            </h2>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {baseline ? (
+              <p className="flex flex-wrap items-center gap-2">
+                Your Baseline covers {baseline.label}. <BaselineMark />
+                <Link href="/finance/baseline" className="underline underline-offset-4">
+                  Edit your Baseline
+                </Link>
+              </p>
+            ) : (
+              <>
+                <p className="text-muted-foreground">
+                  Enter each account&rsquo;s balance on Dec 31 of the year before you start, and that year&rsquo;s income
+                  and expenses, so your first year has something to compare with. Skip it and start your first month
+                  below; you can add one later from Year totals.
+                </p>
+                <p>
+                  <Link href="/finance/baseline" className="underline underline-offset-4">
+                    Add a Baseline
+                  </Link>
+                </p>
+              </>
+            )}
+          </CardContent>
+        </Card>
       </section>
       <StartFirstMonth thisMonth={thisMonth} />
     </PageContent>

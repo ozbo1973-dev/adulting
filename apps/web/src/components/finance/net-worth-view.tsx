@@ -12,6 +12,9 @@ import {
   type NetWorthLine,
 } from "@adulting/shared";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { AccountWebsite } from "./account-website";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
@@ -51,32 +54,40 @@ export type AccountWebsites = ReadonlyMap<string, string | null>;
 
 function AccountRow({ line, website }: { line: NetWorthLine; website: string | null }) {
   return (
-    <li className="flex items-center justify-between gap-4 py-3">
-      <div className="flex flex-col">
+    <TableRow>
+      <TableCell>
         <div className="flex flex-wrap items-baseline gap-x-3">
           <Link href={`/finance/accounts/${line.id}`} className="font-medium underline-offset-4 hover:underline">
             {line.name}
           </Link>
           <AccountWebsite website={website} />
         </div>
-        <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+      </TableCell>
+      <TableCell>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
           {accountTypeLabel(line.type)}
           {line.date && ` · as of ${formatCalendarDate(line.date)}`}
           {line.baseline && <BaselineMark />}
         </span>
-      </div>
+      </TableCell>
       {line.balanceCents === null || line.changeCents === null ? (
-        <Link href={`/finance/accounts/${line.id}`} className="text-sm underline underline-offset-4">
-          Add a snapshot for {line.name}
-        </Link>
+        <TableCell colSpan={2} className="text-right">
+          <Link href={`/finance/accounts/${line.id}`} className="text-sm underline underline-offset-4">
+            Add a snapshot for {line.name}
+          </Link>
+        </TableCell>
       ) : (
-        <div className="flex flex-col items-end">
-          <span className="tabular-nums">{formatCents(line.balanceCents)}</span>
-          <Change kind={accountKind(line.type)} changeCents={line.changeCents} />
-          {line.sinceBaseline && <BaselineMark />}
-        </div>
+        <>
+          <TableCell className="text-right tabular-nums">{formatCents(line.balanceCents)}</TableCell>
+          <TableCell className="text-right">
+            <span className="flex items-center justify-end gap-1">
+              <Change kind={accountKind(line.type)} changeCents={line.changeCents} />
+              {line.sinceBaseline && <BaselineMark />}
+            </span>
+          </TableCell>
+        </>
       )}
-    </li>
+    </TableRow>
   );
 }
 
@@ -92,19 +103,35 @@ function Breakdown({
   websites: AccountWebsites;
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="text-lg font-semibold">
-        {title}
-      </h2>
-      {lines.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None here.</p>
-      ) : (
-        <ul className="flex flex-col divide-y">
-          {lines.map((line) => (
-            <AccountRow key={line.id} line={line} website={websites.get(line.id) ?? null} />
-          ))}
-        </ul>
-      )}
+    <section aria-labelledby={id}>
+      <Card>
+        <CardHeader>
+          <h2 id={id} className="text-lg font-semibold">
+            {title}
+          </h2>
+        </CardHeader>
+        <CardContent>
+          {lines.length === 0 ? (
+            <EmptyState>None here.</EmptyState>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Account</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead className="text-right">Balance</TableHead>
+                  <TableHead className="text-right">Change</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {lines.map((line) => (
+                  <AccountRow key={line.id} line={line} website={websites.get(line.id) ?? null} />
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }
@@ -142,34 +169,40 @@ export function NetWorthView({
           {formatMonth(next)} →
         </Link>
       </nav>
-      <section aria-labelledby="net-worth-totals" className="flex flex-col gap-2 rounded-lg border bg-card p-6 text-card-foreground">
-        <h2 id="net-worth-totals" className="text-lg font-semibold">
-          Totals on {end}
-        </h2>
-        <dl className="flex flex-col divide-y text-sm">
-          <Total label="Assets" cents={netWorth.assetsCents} kind="asset" changeCents={netWorth.change.assetsCents} />
-          <Total label="Debt" cents={netWorth.debtCents} kind="liability" changeCents={netWorth.change.debtCents} />
-          <Total
-            label="Estimated net worth"
-            cents={netWorth.netWorthCents}
-            kind="asset"
-            changeCents={netWorth.change.netWorthCents}
-          />
-        </dl>
-        <p className="text-xs text-muted-foreground">
-          Each balance is the account&rsquo;s latest snapshot on or before {end}; changes are since{" "}
-          {formatCalendarDate(lastDayOf(previous))}. An account with no new snapshot carries its last one forward,
-          unchanged, and one first recorded this month changes from its first snapshot.
-        </p>
-        {netWorth.accounts.some((line) => line.baseline || line.sinceBaseline) && <BaselineNote />}
+      <section aria-labelledby="net-worth-totals">
+        <Card>
+          <CardHeader>
+            <h2 id="net-worth-totals" className="text-lg font-semibold">
+              Totals on {end}
+            </h2>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            <dl className="flex flex-col divide-y text-sm">
+              <Total label="Assets" cents={netWorth.assetsCents} kind="asset" changeCents={netWorth.change.assetsCents} />
+              <Total label="Debt" cents={netWorth.debtCents} kind="liability" changeCents={netWorth.change.debtCents} />
+              <Total
+                label="Estimated net worth"
+                cents={netWorth.netWorthCents}
+                kind="asset"
+                changeCents={netWorth.change.netWorthCents}
+              />
+            </dl>
+            <p className="text-xs text-muted-foreground">
+              Each balance is the account&rsquo;s latest snapshot on or before {end}; changes are since{" "}
+              {formatCalendarDate(lastDayOf(previous))}. An account with no new snapshot carries its last one forward,
+              unchanged, and one first recorded this month changes from its first snapshot.
+            </p>
+            {netWorth.accounts.some((line) => line.baseline || line.sinceBaseline) && <BaselineNote />}
+          </CardContent>
+        </Card>
       </section>
       {netWorth.accounts.length === 0 ? (
-        <p className="text-sm">
+        <EmptyState>
           There are no accounts here yet.{" "}
           <Link href="/finance/accounts" className="underline underline-offset-4">
             Add an account
           </Link>
-        </p>
+        </EmptyState>
       ) : (
         <>
           <Breakdown id="net-worth-assets" title="Assets" lines={assets} websites={websites} />
