@@ -1,5 +1,4 @@
 import { listCategoriesWithUse } from "@adulting/api";
-import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { ARCHIVED_NOTE } from "@/components/finance/archived-mark";
@@ -13,16 +12,7 @@ export default async function CategoriesPage() {
 
   return (
     <PageContent>
-      <PageHeader
-        title="Categories"
-        actions={
-          <>
-            <Link href="/finance/budget" className="text-sm underline-offset-4 hover:underline">
-              Back to budget
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title="Categories" />
       <p className="text-sm text-muted-foreground">
         Name the kinds of income and expenses you plan for. Renaming a category changes it in every month; to drop one
         from a single month, remove it from that month&rsquo;s plan. Archive a category you no longer use.{" "}

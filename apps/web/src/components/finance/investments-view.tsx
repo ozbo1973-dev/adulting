@@ -7,6 +7,9 @@ import {
   type Investments,
 } from "@adulting/shared";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
 
@@ -33,39 +36,45 @@ function Total({ label, cents, changeCents }: { label: string; cents: number; ch
 
 function AccountRow({ line }: { line: InvestmentLine }) {
   return (
-    <li className="flex items-center justify-between gap-4 py-3">
-      <div className="flex flex-col">
-        <Link href={`/finance/accounts/${line.id}`} className="font-medium underline-offset-4 hover:underline">
-          {line.name}
-        </Link>
-        {line.date && (
-          <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-            Entered as of {formatCalendarDate(line.date)}
-            {line.baseline && <BaselineMark />}
-          </span>
-        )}
-      </div>
-      {line.balanceCents === null ? (
-        <Link href={`/finance/accounts/${line.id}`} className="text-sm underline underline-offset-4">
-          Add a snapshot for {line.name}
-        </Link>
-      ) : (
-        <div className="flex flex-col items-end">
-          <span className="tabular-nums">{formatCents(line.balanceCents)}</span>
-          {line.changeCents === null || line.previousDate === null ? (
-            <span className="text-xs text-muted-foreground">First snapshot</span>
-          ) : (
-            <span className="flex flex-col items-end">
-              <Change changeCents={line.changeCents} />
-              <span className="flex flex-wrap items-center justify-end gap-1 text-xs text-muted-foreground">
-                since {formatCalendarDate(line.previousDate)}
-                {line.previousBaseline && <BaselineMark />}
-              </span>
+    <TableRow>
+      <TableCell>
+        <div className="flex flex-col">
+          <Link href={`/finance/accounts/${line.id}`} className="font-medium underline-offset-4 hover:underline">
+            {line.name}
+          </Link>
+          {line.date && (
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              Entered as of {formatCalendarDate(line.date)}
+              {line.baseline && <BaselineMark />}
             </span>
           )}
         </div>
+      </TableCell>
+      {line.balanceCents === null ? (
+        <TableCell colSpan={2} className="text-right">
+          <Link href={`/finance/accounts/${line.id}`} className="text-sm underline underline-offset-4">
+            Add a snapshot for {line.name}
+          </Link>
+        </TableCell>
+      ) : (
+        <>
+          <TableCell className="text-right tabular-nums">{formatCents(line.balanceCents)}</TableCell>
+          <TableCell className="text-right">
+            {line.changeCents === null || line.previousDate === null ? (
+              <span className="text-xs text-muted-foreground">First snapshot</span>
+            ) : (
+              <span className="flex flex-col items-end">
+                <Change changeCents={line.changeCents} />
+                <span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
+                  since {formatCalendarDate(line.previousDate)}
+                  {line.previousBaseline && <BaselineMark />}
+                </span>
+              </span>
+            )}
+          </TableCell>
+        </>
       )}
-    </li>
+    </TableRow>
   );
 }
 
@@ -79,46 +88,67 @@ export function InvestmentsView({ investments }: { investments: Investments }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-labelledby="investments-totals" className="flex flex-col gap-2 rounded-lg border bg-card p-6 text-card-foreground">
-        <h2 id="investments-totals" className="text-lg font-semibold">
-          Totals
-        </h2>
-        <dl className="flex flex-col divide-y text-sm">
-          {investments.types.map((each) => (
-            <Total key={each.type} label={accountTypeLabel(each.type)} cents={each.totalCents} changeCents={each.changeCents} />
-          ))}
-          <Total label="Total" cents={investments.totalCents} changeCents={investments.changeCents} />
-        </dl>
-        <p className="text-xs text-muted-foreground">
-          Each balance is the latest snapshot you entered for the account; its change is from the snapshot you
-          entered before it, so accounts can change over different dates.
-        </p>
-        {investments.types.some((each) => each.accounts.some((line) => line.baseline || line.previousBaseline)) && (
-          <BaselineNote />
-        )}
+      <section aria-labelledby="investments-totals">
+        <Card>
+          <CardHeader>
+            <h2 id="investments-totals" className="text-lg font-semibold">
+              Totals
+            </h2>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            <dl className="flex flex-col divide-y text-sm">
+              {investments.types.map((each) => (
+                <Total key={each.type} label={accountTypeLabel(each.type)} cents={each.totalCents} changeCents={each.changeCents} />
+              ))}
+              <Total label="Total" cents={investments.totalCents} changeCents={investments.changeCents} />
+            </dl>
+            <p className="text-xs text-muted-foreground">
+              Each balance is the latest snapshot you entered for the account; its change is from the snapshot you
+              entered before it, so accounts can change over different dates.
+            </p>
+            {investments.types.some((each) => each.accounts.some((line) => line.baseline || line.previousBaseline)) && (
+              <BaselineNote />
+            )}
+          </CardContent>
+        </Card>
       </section>
       {empty ? (
-        <p className="text-sm">
+        <EmptyState>
           You have no investment, retirement or insurance accounts yet.{" "}
           <Link href="/finance/accounts" className="underline underline-offset-4">
             Add an account
           </Link>
-        </p>
+        </EmptyState>
       ) : (
         investments.types.map((each) => (
-          <section key={each.type} aria-labelledby={`investments-${each.type}`} className="flex flex-col gap-2">
-            <h2 id={`investments-${each.type}`} className="text-lg font-semibold">
-              {accountTypeLabel(each.type)}
-            </h2>
-            {each.accounts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">None here.</p>
-            ) : (
-              <ul className="flex flex-col divide-y">
-                {each.accounts.map((line) => (
-                  <AccountRow key={line.id} line={line} />
-                ))}
-              </ul>
-            )}
+          <section key={each.type} aria-labelledby={`investments-${each.type}`}>
+            <Card>
+              <CardHeader>
+                <h2 id={`investments-${each.type}`} className="text-lg font-semibold">
+                  {accountTypeLabel(each.type)}
+                </h2>
+              </CardHeader>
+              <CardContent>
+                {each.accounts.length === 0 ? (
+                  <EmptyState>None here.</EmptyState>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Account</TableHead>
+                        <TableHead className="text-right">Balance</TableHead>
+                        <TableHead className="text-right">Change</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {each.accounts.map((line) => (
+                        <AccountRow key={line.id} line={line} />
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
           </section>
         ))
       )}

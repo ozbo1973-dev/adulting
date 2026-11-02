@@ -1,6 +1,5 @@
 import { getInvestments, getPreferences } from "@adulting/api";
 import { calendarDateIn } from "@adulting/shared";
-import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { InvestmentsView } from "@/components/finance/investments-view";
@@ -17,16 +16,7 @@ export default async function InvestmentsPage() {
 
   return (
     <PageContent>
-      <PageHeader
-        title="Retirement and investments"
-        actions={
-          <>
-            <Link href="/finance/accounts" className="text-sm underline-offset-4 hover:underline">
-              Accounts
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title="Retirement and investments" />
       <p className="text-sm text-muted-foreground">
         These are the balances you entered for your investment, retirement and insurance accounts, as of the dates
         you entered them. They aren&rsquo;t live market prices, and nothing here is connected to a brokerage or

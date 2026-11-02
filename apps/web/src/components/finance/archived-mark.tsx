@@ -1,3 +1,5 @@
+import { Badge } from "@/components/ui/badge";
+
 /** What archiving a Category means, wherever it's explained: it keeps its past, but takes nothing new (ADR 0004). */
 export const ARCHIVED_NOTE =
   "An archived category keeps its planned amounts and transactions, but can't be planned or used for new transactions.";
@@ -5,9 +7,9 @@ export const ARCHIVED_NOTE =
 /** Marks an archived Category wherever its history shows. */
 export function ArchivedMark() {
   return (
-    <span title={ARCHIVED_NOTE} className="rounded-sm bg-muted px-1 text-xs font-normal text-muted-foreground">
+    <Badge variant="secondary" title={ARCHIVED_NOTE} className="font-normal">
       archived
-    </span>
+    </Badge>
   );
 }
 

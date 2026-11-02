@@ -1,7 +1,6 @@
 import { getBudget, getPreferences, listCategories, listTransactions } from "@adulting/api";
 import { calendarDateIn, monthOf } from "@adulting/shared";
 import { transactionFilterSchema } from "@adulting/validation";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -35,19 +34,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
 
   return (
     <PageContent width="wide">
-      <PageHeader
-        title="Transactions"
-        actions={
-          <>
-            <Link href="/finance/transfers" className="text-sm underline-offset-4 hover:underline">
-              Transfers
-            </Link>
-            <Link href="/finance/budget" className="text-sm underline-offset-4 hover:underline">
-              Budget
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title="Transactions" />
       <p className="text-sm text-muted-foreground">
         Record money as it comes into or goes out of a checking, savings or cash account. Paying a card or loan is an
         expense; card purchases themselves aren&rsquo;t recorded.

@@ -140,7 +140,7 @@ test.describe("signed in", () => {
       await page.getByLabel("Date").fill(`${month}-01`);
       await page.getByLabel(/Balance/).fill("1,000");
       await page.getByRole("button", { name: "Add" }).click();
-      await expect(page.getByRole("listitem").filter({ hasText: "$1,000.00" })).toBeVisible({ timeout: TRY_TIMEOUT });
+      await expect(page.getByRole("row").filter({ hasText: "$1,000.00" })).toBeVisible({ timeout: TRY_TIMEOUT });
     }).toPass();
 
     await page.goto("/finance/transactions");
@@ -155,7 +155,7 @@ test.describe("signed in", () => {
         await record.getByLabel("Category").selectOption({ label: category });
         await record.getByLabel("Account").selectOption({ label: "Joint Checking" });
         await record.getByRole("button", { name: "Add" }).click();
-        await expect(page.getByRole("listitem").filter({ hasText: description })).toBeVisible({ timeout: TRY_TIMEOUT });
+        await expect(page.getByRole("row").filter({ hasText: description })).toBeVisible({ timeout: TRY_TIMEOUT });
       }).toPass();
     }
 
