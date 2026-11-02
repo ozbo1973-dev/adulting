@@ -49,7 +49,7 @@ export function VehicleMaintenance({ vehicleId, items }: { vehicleId: string; it
 
 const statusStyles: Record<DueStatus, string> = {
   overdue: "bg-destructive text-destructive-foreground",
-  due_soon: "border border-destructive text-destructive",
+  due_soon: "bg-warning text-warning-foreground",
   not_due: "bg-secondary text-secondary-foreground",
   unscheduled: "bg-muted text-muted-foreground",
   done: "bg-muted text-muted-foreground",
