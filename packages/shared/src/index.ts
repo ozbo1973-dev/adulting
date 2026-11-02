@@ -38,9 +38,9 @@ export {
   baselineLabel,
   baselineYear,
 } from "./baseline";
-export { addMonths, formatMonth, lastDayOf, monthOf, yearLabel } from "./budget-month";
+export { addMonths, formatMonth, lastDayOf, monthIn, monthOf, yearLabel } from "./budget-month";
 export { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
-export { CATEGORY_TYPES, type CategoryType } from "./category-types";
+export { CATEGORY_TYPES, byStanding, type CategoryType } from "./category-types";
 export {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   DEFAULT_DUE_DATE_REMINDER_EMAILS,

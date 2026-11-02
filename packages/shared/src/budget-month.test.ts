@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, formatMonth, lastDayOf, monthOf } from "./budget-month";
+import { addMonths, formatMonth, lastDayOf, monthIn, monthOf } from "./budget-month";
 
 describe("budget months", () => {
   it("is the month a calendar date falls in", () => {
     expect(monthOf("2026-10-16")).toBe("2026-10");
+  });
+
+  it("is the month it is now in the user's time zone, or in UTC when they have none", () => {
+    const instant = new Date("2026-11-01T03:00:00Z");
+    expect(monthIn("America/Denver", instant)).toBe("2026-10");
+    expect(monthIn("Asia/Tokyo", instant)).toBe("2026-11");
+    expect(monthIn(null, instant)).toBe("2026-11");
   });
 
   it("counts months forwards and backwards across years", () => {

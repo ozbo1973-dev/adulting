@@ -1,11 +1,21 @@
 import type { Context } from "hono";
 import type { BudgetFailure } from "../budget";
+import type { CategoryUse } from "../categories";
 
 type Refusal = { status: 400 | 404 | 409; message?: string };
 
 /** `count` of `noun`, e.g. "1 transaction" or "3 transfers". */
 function counted(count: number, noun: string) {
   return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
+}
+
+/** What a Category in use has: its Transactions, its planned amounts, or both. */
+function categoryUse({ transactions, plannedMonths }: CategoryUse) {
+  const uses = [
+    ...(transactions > 0 ? [`has ${counted(transactions, "transaction")}`] : []),
+    ...(plannedMonths > 0 ? [`is planned in ${counted(plannedMonths, "budget month")}`] : []),
+  ];
+  return uses.join(" and ");
 }
 
 /** How each failure is answered; a "not found" carries no message, as if the thing didn't exist. */
@@ -31,8 +41,10 @@ function refusalFor(failure: BudgetFailure): Refusal {
       return { status: 409, message: "Payments are linked to this account, so it must stay a liability." };
     case "account_has_transactions":
       return { status: 409, message: `Delete or move this account's ${counted(failure.transactions, "transaction")} before deleting it.` };
-    case "category_has_transactions":
-      return { status: 409, message: `Delete or recategorize this category's ${counted(failure.transactions, "transaction")} before deleting it.` };
+    case "category_in_use":
+      return { status: 409, message: `This category ${categoryUse(failure)}, so it can't be deleted. Archive it instead.` };
+    case "category_archived":
+      return { status: 409, message: "This category is archived. Restore it before using it again." };
     case "transfer_not_from_cash":
       return { status: 400, message: "Transfer from a cash account: checking, savings or cash." };
     case "transfer_to_same_account":

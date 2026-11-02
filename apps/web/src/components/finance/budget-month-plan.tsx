@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
 import { budgetMonthHref } from "./month-summary";
 import { useApiAction } from "./use-api-action";
@@ -45,7 +46,7 @@ function useStartMonth(collectionId?: string) {
   return { ...action, start };
 }
 
-/** The form for the first Budget Month, which plans for every Category. */
+/** The form for the first Budget Month, which plans for every active Category. */
 export function StartFirstMonth({ thisMonth }: { thisMonth: string }) {
   const { start, error, pending } = useStartMonth();
 
@@ -89,7 +90,8 @@ export function BudgetMonthPlan({
 }) {
   const compared = planVsActual({ categories, plan: budgetMonth.categories, actuals: budgetMonth.actuals });
   const shown = new Set(CATEGORY_TYPES.flatMap((type) => compared[type].lines.map((line) => line.id)));
-  const unplanned = categories.filter((category) => !shown.has(category.id));
+  // An archived Category can't be added to a plan, so it isn't offered.
+  const unplanned = categories.filter((category) => !shown.has(category.id) && !category.archived);
 
   return (
     <div className="flex flex-col gap-6">
@@ -227,7 +229,9 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
     <li className="flex flex-col gap-2 py-3">
       {editing ? (
         <form onSubmit={onSave} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-          <span className="flex-1 font-medium">{line.name}</span>
+          <span className="flex-1 font-medium">
+            <CategoryName category={line} />
+          </span>
           <Input
             name="amount"
             aria-label={`Planned for ${line.name}`}
@@ -246,7 +250,9 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex flex-col">
-            <span className="font-medium">{line.name}</span>
+            <span className="font-medium">
+              <CategoryName category={line} />
+            </span>
             <span className={cn("text-sm", differenceTone(line.type, line.differenceCents))}>
               {line.planned ? differenceText(line.type, line.differenceCents) : "Not in this month’s plan"}
             </span>
@@ -278,14 +284,17 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
                   </Button>
                 </>
               ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => void run(() => plannedRoute().$put({ param, json: { plannedCents: 0 } }))}
-                >
-                  Add to this month
-                </Button>
+                // An archived Category can't be planned in a month that doesn't already plan it.
+                !line.archived && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => void run(() => plannedRoute().$put({ param, json: { plannedCents: 0 } }))}
+                  >
+                    Add to this month
+                  </Button>
+                )
               )}
             </div>
           </div>

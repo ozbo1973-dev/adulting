@@ -83,14 +83,14 @@ describe("the first Budget Month", () => {
       id: expect.any(String),
       month: "2026-08",
       categories: [
-        { id: salary.id, name: "Salary", type: "income", plannedCents: 0 },
-        { id: rent.id, name: "Rent", type: "expense", plannedCents: 0 },
-        { id: groceries.id, name: "Groceries", type: "expense", plannedCents: 0 },
+        { id: salary.id, name: "Salary", type: "income", archived: false, plannedCents: 0 },
+        { id: rent.id, name: "Rent", type: "expense", archived: false, plannedCents: 0 },
+        { id: groceries.id, name: "Groceries", type: "expense", archived: false, plannedCents: 0 },
       ],
       actuals: [],
     });
     expect(planned.status).toBe(200);
-    expect(await planned.json()).toEqual({ id: salary.id, name: "Salary", type: "income", plannedCents: 500_000 });
+    expect(await planned.json()).toEqual({ id: salary.id, name: "Salary", type: "income", archived: false, plannedCents: 500_000 });
     expect(await monthOf(app, cookie, "2026-08")).toMatchObject({
       categories: [{ plannedCents: 500_000 }, { plannedCents: 180_000 }, { plannedCents: 0 }],
     });
@@ -115,8 +115,8 @@ describe("a new Budget Month", () => {
       id: expect.any(String),
       month: "2026-10",
       categories: [
-        { id: salary.id, name: "Salary", type: "income", plannedCents: 500_000 },
-        { id: rent.id, name: "Rent", type: "expense", plannedCents: 185_000 },
+        { id: salary.id, name: "Salary", type: "income", archived: false, plannedCents: 500_000 },
+        { id: rent.id, name: "Rent", type: "expense", archived: false, plannedCents: 185_000 },
       ],
       actuals: [],
     });
@@ -164,9 +164,9 @@ describe("editing a Budget Month", () => {
       id: expect.any(String),
       month: "2026-08",
       categories: [
-        { id: salary.id, name: "Salary", type: "income", plannedCents: 0 },
-        { id: rent.id, name: "Rent", type: "expense", plannedCents: 175_000 },
-        { id: gifts.id, name: "Gifts", type: "expense", plannedCents: 5_000 },
+        { id: salary.id, name: "Salary", type: "income", archived: false, plannedCents: 0 },
+        { id: rent.id, name: "Rent", type: "expense", archived: false, plannedCents: 175_000 },
+        { id: gifts.id, name: "Gifts", type: "expense", archived: false, plannedCents: 5_000 },
       ],
       actuals: [],
     });
@@ -382,5 +382,85 @@ describe("invalid months", () => {
     expect((await send(app, "GET", "/api/v1/budget-months/october", cookie)).status).toBe(404);
     expect((await plan(app, cookie, "2026-10", "not-an-id", 1)).status).toBe(404);
     expect((await plan(app, cookie, "2026-1", rent.id, 1)).status).toBe(404);
+  });
+});
+
+describe("an archived Category", () => {
+  function archive(app: App, cookie: string, categoryId: string, archived = true) {
+    return send(app, "PATCH", `/api/v1/categories/${categoryId}`, cookie, { archived });
+  }
+
+  it("leaves every Budget Month's plan as it was, archived and restored", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, rent, groceries } = await withCategories("Avery", "avery@example.com", context);
+    await startMonth(app, cookie, "2026-08");
+    await plan(app, cookie, "2026-08", groceries.id, 60_000);
+    await startMonth(app, cookie, "2026-09");
+    await send(app, "DELETE", `/api/v1/budget-months/2026-09/categories/${rent.id}`, cookie);
+    const august = await monthOf(app, cookie, "2026-08");
+    const september = await monthOf(app, cookie, "2026-09");
+
+    await archive(app, cookie, groceries.id);
+    const archivedAugust = await monthOf(app, cookie, "2026-08");
+    const archivedSeptember = await monthOf(app, cookie, "2026-09");
+    await archive(app, cookie, groceries.id, false);
+
+    expect(archivedAugust).toMatchObject({ categories: [{}, {}, { id: groceries.id, plannedCents: 60_000 }] });
+    expect(archivedSeptember).toMatchObject({ categories: [{}, { id: groceries.id, plannedCents: 60_000 }] });
+    expect(await monthOf(app, cookie, "2026-08")).toEqual(august);
+    expect(await monthOf(app, cookie, "2026-09")).toEqual(september);
+  });
+
+  it("isn't copied into a new Budget Month", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, salary, rent, groceries } = await withCategories("Avery", "avery@example.com", context);
+    await startMonth(app, cookie, "2026-08");
+    await plan(app, cookie, "2026-08", groceries.id, 60_000);
+    await archive(app, cookie, groceries.id);
+
+    const september = await startMonth(app, cookie, "2026-09");
+
+    expect(await september.json()).toMatchObject({
+      categories: [{ id: salary.id }, { id: rent.id }],
+    });
+    expect(((await monthOf(app, cookie, "2026-09")) as { categories: unknown[] }).categories).toHaveLength(2);
+  });
+
+  it("isn't planned in the first Budget Month", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, salary, rent, groceries } = await withCategories("Avery", "avery@example.com", context);
+    await archive(app, cookie, groceries.id);
+
+    const august = await startMonth(app, cookie, "2026-08");
+
+    const { categories } = (await august.json()) as { categories: { id: string }[] };
+    expect(categories.map((category) => category.id)).toEqual([salary.id, rent.id]);
+  });
+
+  it("can't be added to a month's plan, but the plan lines it has can still change or go", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, groceries } = await withCategories("Avery", "avery@example.com", context);
+    await startMonth(app, cookie, "2026-08");
+    await startMonth(app, cookie, "2026-09");
+    await send(app, "DELETE", `/api/v1/budget-months/2026-09/categories/${groceries.id}`, cookie);
+    await archive(app, cookie, groceries.id);
+
+    const added = await plan(app, cookie, "2026-09", groceries.id, 5_000);
+    const changed = await plan(app, cookie, "2026-08", groceries.id, 40_000);
+    const unplanned = await send(app, "DELETE", `/api/v1/budget-months/2026-08/categories/${groceries.id}`, cookie);
+
+    expect(added.status).toBe(409);
+    expect(await added.json()).toEqual({
+      error: "category_archived",
+      message: "This category is archived. Restore it before using it again.",
+    });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({ id: groceries.id, plannedCents: 40_000 });
+    expect(unplanned.status).toBe(204);
+    expect(await monthOf(app, cookie, "2026-09")).toMatchObject({ categories: [{}, {}] });
   });
 });

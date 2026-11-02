@@ -1,7 +1,7 @@
 "use client";
 
-import type { Category } from "@adulting/api";
-import { CATEGORY_TYPES, type CategoryType } from "@adulting/shared";
+import type { ListedCategory } from "@adulting/api";
+import { CATEGORY_TYPES, byStanding, formatMonth, type CategoryType } from "@adulting/shared";
 import { FINANCE_NAME_MAX_LENGTH, categoryCreateSchema, categoryRenameSchema } from "@adulting/validation";
 import { useState } from "react";
 import { FormMessage } from "@/components/auth/form-parts";
@@ -9,18 +9,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
+import { ARCHIVED_NOTE } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
 import { DeleteButton } from "./delete-button";
 import { useApiAction } from "./use-api-action";
 
 const placeholders: Record<CategoryType, string> = { income: "e.g. Salary", expense: "e.g. Groceries" };
 
-/** The Budget's income and expense Categories, with every change to them made in place. */
-export function CategoryList({ categories }: { categories: Category[] }) {
+/** The Budget's income and expense Categories, archived ones apart, with every change to them made in place. */
+export function CategoryList({ categories }: { categories: ListedCategory[] }) {
+  const { active, archived } = byStanding(categories);
   return (
     <div className="flex flex-col gap-6">
       {CATEGORY_TYPES.map((type) => {
-        const ofType = categories.filter((category) => category.type === type);
+        const ofType = active[type];
         return (
           <section key={type} className="flex flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
             <h2 className="text-lg font-semibold">{categoryTypeHeadings[type]}</h2>
@@ -37,8 +39,27 @@ export function CategoryList({ categories }: { categories: Category[] }) {
           </section>
         );
       })}
+      {archived.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">Archived</h2>
+          <p className="text-sm text-muted-foreground">{ARCHIVED_NOTE}</p>
+          <ul aria-label="Archived categories" className="flex flex-col divide-y">
+            {archived.map((category) => (
+              <CategoryRow key={category.id} category={category} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
+}
+
+/** What the user confirms before archiving `category`, naming the later months that still plan it. */
+function archiveConfirmation({ name, plannedLater }: ListedCategory) {
+  const archiving = `Archive the category "${name}"? ${ARCHIVED_NOTE}`;
+  if (plannedLater.length === 0) return archiving;
+  const months = plannedLater.map(formatMonth).join(", ");
+  return `${archiving}\n\nIt's still planned in ${months}. Remove it from ${plannedLater.length === 1 ? "that month's plan" : "those months' plans"} if you no longer need it there.`;
 }
 
 function NewCategoryForm({ type }: { type: CategoryType }) {
@@ -70,10 +91,14 @@ function NewCategoryForm({ type }: { type: CategoryType }) {
   );
 }
 
-function CategoryRow({ category }: { category: Category }) {
+function CategoryRow({ category }: { category: ListedCategory }) {
   const { run, error, setError, pending } = useApiAction();
   const [renaming, setRenaming] = useState(false);
   const param = { id: category.id };
+
+  function setArchived(archived: boolean) {
+    return run(() => getApiClient().api.v1.categories[":id"].$patch({ param, json: { archived } }));
+  }
 
   async function onRename(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -112,11 +137,29 @@ function CategoryRow({ category }: { category: Category }) {
             <Button variant="ghost" size="sm" onClick={() => setRenaming(true)}>
               Rename
             </Button>
-            <DeleteButton
-              confirmation={`Delete the category "${category.name}"? It's taken out of every month's plan.`}
-              disabled={pending}
-              onConfirm={() => run(() => getApiClient().api.v1.categories[":id"].$delete({ param }))}
-            />
+            {category.archived ? (
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setArchived(false)}>
+                Restore
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={pending}
+                onClick={() => {
+                  if (confirm(archiveConfirmation(category))) void setArchived(true);
+                }}
+              >
+                Archive
+              </Button>
+            )}
+            {category.deletable && (
+              <DeleteButton
+                confirmation={`Delete the category "${category.name}"? It has never been planned or used, so nothing else changes.`}
+                disabled={pending}
+                onConfirm={() => run(() => getApiClient().api.v1.categories[":id"].$delete({ param }))}
+              />
+            )}
           </div>
         </div>
       )}

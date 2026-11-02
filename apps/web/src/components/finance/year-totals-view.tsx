@@ -13,6 +13,7 @@ import {
 } from "@adulting/shared";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { CategoryName } from "./archived-mark";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
 import { Change } from "./net-worth-view";
@@ -97,7 +98,9 @@ function ComparedCashFlow({ label, cashFlow, comparison }: { label: string; cash
 function CategoryRow({ line }: { line: ComparedLine }) {
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm">
-      <span className="font-medium">{line.name}</span>
+      <span className="font-medium">
+        <CategoryName category={line} />
+      </span>
       <dl className="flex flex-wrap gap-x-4 tabular-nums">
         <div className="flex gap-1">
           <dt className="text-muted-foreground">Planned</dt>

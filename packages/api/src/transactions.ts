@@ -112,11 +112,15 @@ export async function transactionsUsingAccount(db: Database, userId: string, acc
   return row ?? { inAccount: 0, paying: 0 };
 }
 
-/** Why a Transaction with these Accounts and Category can't be recorded for the user, if it can't. */
+/**
+ * Why a Transaction with these Accounts and Category can't be recorded for the user, if it can't. An archived
+ * Category takes no new Transactions, but a Transaction already in it (its `currentCategoryId`) can stay there.
+ */
 async function refusal(
   db: Database,
   userId: string,
   { accountId, categoryId, liabilityAccountId }: Pick<Transaction, "accountId" | "categoryId" | "liabilityAccountId">,
+  currentCategoryId?: string,
 ): Promise<BudgetFailure | undefined> {
   const accountIds = liabilityAccountId === null ? [accountId] : [accountId, liabilityAccountId];
   const accounts = await db
@@ -125,13 +129,14 @@ async function refusal(
     .where(and(inArray(schema.account.id, accountIds), eq(schema.account.userId, userId)));
   const typeOf = (id: string) => accounts.find((account) => account.id === id)?.type;
   const [category] = await db
-    .select({ type: schema.category.type })
+    .select({ type: schema.category.type, archivedAt: schema.category.archivedAt })
     .from(schema.category)
     .where(and(eq(schema.category.id, categoryId), eq(schema.category.userId, userId)));
 
   const accountType = typeOf(accountId);
   if (!accountType) return { error: "account_not_found" };
   if (!category) return { error: "category_not_found" };
+  if (category.archivedAt !== null && categoryId !== currentCategoryId) return { error: "category_archived" };
   if (!isCashAccount(accountType)) return { error: "not_cash_account" };
   if (liabilityAccountId !== null) {
     const liabilityType = typeOf(liabilityAccountId);
@@ -171,7 +176,7 @@ export async function updateTransaction(
   // Sending null unlinks a payment; leaving it out keeps the link.
   const liabilityAccountId = update.liabilityAccountId === undefined ? current.liabilityAccountId : update.liabilityAccountId;
   const changed = { ...current, ...update, liabilityAccountId };
-  const refused = await refusal(db, userId, changed);
+  const refused = await refusal(db, userId, changed, current.categoryId);
   if (refused) return refused;
   const [row] = await db
     .update(schema.transaction)

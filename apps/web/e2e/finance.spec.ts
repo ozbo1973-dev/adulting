@@ -83,6 +83,32 @@ test("adds a category to this month, plans an amount and removes it", async ({ p
   await expect(row.getByRole("button", { name: "Add to this month" })).toBeVisible();
 });
 
+test("deletes a category only planned at $0, and offers no Delete on one with history", async ({ page }) => {
+  await page.goto("/finance/categories");
+  await formWith(page, "Add an expense category").getByLabel("Add an expense category").fill("Hobbies");
+  await formWith(page, "Add an expense category").getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Hobbies" })).toBeVisible();
+
+  await page.goto("/finance/budget");
+  const planned = page.getByRole("listitem").filter({ hasText: "Hobbies" });
+  await planned.getByRole("button", { name: "Add to this month" }).click();
+  await expect(planned.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(planned).toContainText("$0.00");
+
+  await page.goto("/finance/categories");
+  const hobbies = page.getByRole("listitem").filter({ hasText: "Hobbies" });
+  await hobbies.getByRole("button", { name: "Delete" }).click();
+  await expect(hobbies).toHaveCount(0);
+
+  // The seeded archived Category has planned amounts and Transactions, so it can only be restored.
+  const magazine = page
+    .getByRole("list", { name: "Archived categories" })
+    .getByRole("listitem")
+    .filter({ hasText: "Magazine subscription" });
+  await expect(magazine.getByRole("button", { name: "Restore" })).toBeVisible();
+  await expect(magazine.getByRole("button", { name: "Delete" })).toHaveCount(0);
+});
+
 test("adds a collection with an account, renames the account, then deletes both", async ({ page }) => {
   await page.goto("/finance/accounts");
   await page.getByLabel("New collection").fill("Holiday fund");
@@ -416,4 +442,71 @@ test("edits, removes and adds the Baseline, and remembers dismissing the prompt 
   await page.getByLabel("Wells Fargo Joint").fill("4,000");
   await saveBaseline(page);
   await expect(page.getByText(/Your Baseline covers \d{4}/)).toBeVisible();
+});
+
+test("marks the archived category in past months, its transactions and year totals", async ({ page }) => {
+  const archived = "Magazine subscription";
+  const mark = (row: Locator) => row.getByText("archived", { exact: true });
+
+  // The seed plans it in the months before this one.
+  await page.goto("/finance/budget");
+  await page.getByRole("link", { name: /^← / }).click();
+  await expect(mark(page.getByRole("listitem").filter({ hasText: archived }))).toBeVisible();
+
+  // Still offered by the filter, marked, to find its Transactions.
+  await page.goto("/finance/transactions?month=");
+  await page.locator("#filter-category").selectOption({ label: `${archived} (archived)` });
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(/categoryId=/);
+  const used = page.getByRole("listitem").filter({ hasText: "The Atlantic" });
+  await expect(used.first()).toBeVisible();
+  await expect(mark(used.first())).toBeVisible();
+
+  // Its first month is always in the Budget's first year.
+  await openFirstYear(page);
+  const expenses = page.getByRole("region", { name: "Expenses by category" });
+  await expect(mark(expenses.getByRole("listitem").filter({ hasText: archived }))).toBeVisible();
+});
+
+// Last in the file: it starts next month's budget, which the flows above don't expect.
+test("archives a category, leaves it out of a new month, names the later months planning one, and restores them", async ({
+  page,
+}) => {
+  const archivedList = page.getByRole("list", { name: "Archived categories" });
+  const row = (name: string) => page.getByRole("listitem").filter({ hasText: name });
+
+  await page.goto("/finance/categories");
+  await clickUntil(row("Dining out").getByRole("button", { name: "Archive" }), () =>
+    expect(archivedList).toContainText("Dining out", { timeout: TRY_TIMEOUT }),
+  );
+
+  await page.goto("/finance/budget");
+  const start = page.getByRole("button", { name: /^Start / });
+  const nextMonth = (await start.textContent())!.replace("Start ", "");
+  await clickUntil(page.getByRole("button", { name: `Start ${nextMonth}` }), () =>
+    expect(page.getByLabel("Month").locator("option:checked")).toHaveText(nextMonth, { timeout: TRY_TIMEOUT }),
+  );
+  await expect(row("Fuel")).toBeVisible();
+  // Neither in the new month's plan nor offered for it.
+  await expect(row("Dining out")).toHaveCount(0);
+
+  await page.goto("/finance/categories");
+  const restore = archivedList.getByRole("listitem").filter({ hasText: "Dining out" }).getByRole("button", { name: "Restore" });
+  await clickUntil(restore, () => expect(archivedList).not.toContainText("Dining out", { timeout: TRY_TIMEOUT }));
+
+  // Restoring changes no month's plan: the new month still leaves it out, but offers it again.
+  await page.goto("/finance/budget");
+  await page.getByLabel("Month").selectOption({ label: nextMonth });
+  await expect(page.getByLabel("Month").locator("option:checked")).toHaveText(nextMonth);
+  await expect(row("Dining out").getByRole("button", { name: "Add to this month" })).toBeVisible();
+  await expect(row("Dining out").getByRole("button", { name: "Edit" })).toHaveCount(0);
+
+  // Fuel is in the month just started, which comes after this one.
+  await page.goto("/finance/categories");
+  const confirmation = page.waitForEvent("dialog").then((dialog) => dialog.message());
+  await row("Fuel").getByRole("button", { name: "Archive" }).click();
+  expect(await confirmation).toContain(`still planned in ${nextMonth}`);
+  await expect(archivedList).toContainText("Fuel");
+  await archivedList.getByRole("listitem").filter({ hasText: "Fuel" }).getByRole("button", { name: "Restore" }).click();
+  await expect(archivedList).not.toContainText("Fuel");
 });

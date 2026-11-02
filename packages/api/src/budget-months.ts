@@ -1,7 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import { baselineBlocksMonth, baselineYear, type ActualLine } from "@adulting/shared";
 import type { BudgetMonthCreate, BudgetMonthView, PlannedAmount } from "@adulting/validation";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { budgetIdFor, isFailure, unlessTaken, type BudgetFailure } from "./budget";
 import { categoryColumns, type Category } from "./categories";
 import { actualsForMonth } from "./transactions";
@@ -89,9 +89,9 @@ export async function getBudgetMonth(
 }
 
 /**
- * Starts a Budget Month as a copy of the latest one's Categories and planned amounts. The first month
- * plans for every Category, at zero. From then on each month's plan is its own. While the user has a
- * Baseline, no month in or before its year can be started.
+ * Starts a Budget Month as a copy of the latest one's Categories and planned amounts, leaving out archived ones.
+ * The first month plans for every active Category, at zero. From then on each month's plan is its own. While the
+ * user has a Baseline, no month in or before its year can be started.
  */
 export async function createBudgetMonth(
   db: Database,
@@ -121,12 +121,13 @@ export async function createBudgetMonth(
               plannedCents: schema.budgetMonthCategory.plannedCents,
             })
             .from(schema.budgetMonthCategory)
-            .where(eq(schema.budgetMonthCategory.budgetMonthId, latest.id))
+            .innerJoin(schema.category, eq(schema.category.id, schema.budgetMonthCategory.categoryId))
+            .where(and(eq(schema.budgetMonthCategory.budgetMonthId, latest.id), isNull(schema.category.archivedAt)))
         : (
             await tx
               .select({ categoryId: schema.category.id })
               .from(schema.category)
-              .where(eq(schema.category.userId, userId))
+              .where(and(eq(schema.category.userId, userId), isNull(schema.category.archivedAt)))
           ).map(({ categoryId }) => ({ categoryId, plannedCents: 0 }));
       const [row] = await tx
         .insert(schema.budgetMonth)
@@ -155,10 +156,14 @@ export async function planCategory(
   const budgetMonth = await findMonth(db, userId, month);
   if (!budgetMonth) return { error: "not_found" };
   const [category] = await db
-    .select({ id: schema.category.id })
+    .select({ archived: categoryColumns.archived })
     .from(schema.category)
     .where(and(eq(schema.category.id, categoryId), eq(schema.category.userId, userId)));
   if (!category) return { error: "category_not_found" };
+  // An archived Category's existing plan lines stay editable, but it joins no plan it isn't already in.
+  if (category.archived && (await plannedCategories(db, budgetMonth.id, categoryId)).length === 0) {
+    return { error: "category_archived" };
+  }
   await db
     .insert(schema.budgetMonthCategory)
     .values({ userId, budgetMonthId: budgetMonth.id, categoryId, plannedCents: input.plannedCents })
