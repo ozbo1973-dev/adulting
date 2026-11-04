@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { z } from "zod";
 import type { AppDeps } from "../app";
-import { isFailure } from "../budget";
+import { isFailure } from "../failure";
 import { createBudgetMonth, getBudgetMonth, listBudgetMonths, planCategory, unplanCategory } from "../budget-months";
 import { routeParams } from "../id-param";
 import { jsonBody } from "../json-body";

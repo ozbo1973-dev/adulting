@@ -1,4 +1,5 @@
-import { getBudget, isFailure } from "../budget";
+import { getBudget } from "../budget";
+import { isFailure } from "../failure";
 import { createDueDate } from "../due-dates";
 import { daysBefore } from "./dates";
 import type { SeedPart } from ".";

@@ -101,7 +101,7 @@ export async function listDueDates(db: Database, userId: string): Promise<DueDat
 }
 
 /** One of the user's Due Dates, or undefined if they have no such Due Date. */
-export async function getDueDate(db: Database, userId: string, id: string): Promise<DueDate | undefined> {
+async function getDueDate(db: Database, userId: string, id: string): Promise<DueDate | undefined> {
   if (!isId(id)) return undefined;
   const [dueDate] = await dueDatesWhere(db, userId, eq(schema.dueDate.id, id));
   return dueDate && { ...dueDate, nextDate: nextDueDateOccurrence(dueDate, await todayFor(db, userId)) ?? null };

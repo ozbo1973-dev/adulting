@@ -2,7 +2,7 @@ import { categoryCreateSchema, categoryFilterSchema, categoryUpdateSchema } from
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import type { AppDeps } from "../app";
-import { isFailure } from "../budget";
+import { isFailure } from "../failure";
 import { createCategory, deleteCategory, listCategoriesWithUse, updateCategory } from "../categories";
 import { idParam } from "../id-param";
 import { jsonBody } from "../json-body";

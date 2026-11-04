@@ -17,7 +17,7 @@ import { listUnreadReminders, unreadReminderCount, type Reminder } from "./remin
 import { listVehicles } from "./vehicles";
 
 /** How many upcoming Appointments, and unread Reminders, the dashboard shows; the rest are a link away. */
-export const DASHBOARD_LIST_MAX = 5;
+const DASHBOARD_LIST_MAX = 5;
 
 /** The statuses the dashboard calls out, in the order it lists them: Overdue first. */
 const CALLED_OUT = ["overdue", "due_soon"] as const satisfies readonly DueStatus[];

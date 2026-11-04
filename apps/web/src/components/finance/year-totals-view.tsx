@@ -25,7 +25,7 @@ import { Change } from "./net-worth-view";
 export type YearOption = { year: string; label: string };
 
 /** The Year Totals page for `year`, "YYYY". */
-export function yearTotalsHref(year: string) {
+function yearTotalsHref(year: string) {
   return `/finance/year-totals?year=${year}`;
 }
 

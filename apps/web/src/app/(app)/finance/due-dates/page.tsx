@@ -1,4 +1,4 @@
-import { getBudget, getPreferences, listDueDates, listUpcomingDueDates } from "@adulting/api";
+import { getBudget, getPreferences, listDueDates, listUpcomingDueDates, UPCOMING_DUE_DATE_DAYS } from "@adulting/api";
 import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/shared";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -30,11 +30,11 @@ export default async function DueDatesPage() {
       </p>
       <Card>
         <CardHeader>
-          <h2 className="text-lg font-semibold">Next 60 days</h2>
+          <h2 className="text-lg font-semibold">Next {UPCOMING_DUE_DATE_DAYS} days</h2>
         </CardHeader>
         <CardContent>
           {upcoming.length === 0 ? (
-            <EmptyState>Nothing due in the next 60 days.</EmptyState>
+            <EmptyState>Nothing due in the next {UPCOMING_DUE_DATE_DAYS} days.</EmptyState>
           ) : (
             <Table aria-label="Upcoming due dates">
               <TableHeader>

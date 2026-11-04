@@ -1,5 +1,6 @@
 import { addMonths } from "@adulting/shared";
-import { getBudget, isFailure } from "../budget";
+import { getBudget } from "../budget";
+import { isFailure } from "../failure";
 import { listCategories } from "../categories";
 import { createTransaction } from "../transactions";
 import { ARCHIVED_CATEGORY } from "./budget-months";

@@ -2,7 +2,7 @@ import { yearTotalsViewSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import type { AppDeps } from "../app";
-import { isFailure } from "../budget";
+import { isFailure } from "../failure";
 import type { SessionEnv } from "../middleware/require-session";
 import { getYearTotals } from "../year-totals";
 import { failureResponse } from "./budget-failure";

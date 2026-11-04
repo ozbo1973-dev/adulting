@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm";
 import { latestMileages } from "./mileages";
 
 /** A Maintenance Item as its status needs it: its schedule, its Vehicle, and whether that's archived. */
-export type StatusItem = MaintenanceSchedule & { vehicleId: string; archived: boolean };
+type StatusItem = MaintenanceSchedule & { vehicleId: string; archived: boolean };
 
 /**
  * How to tell where any of the user's Maintenance Items on `vehicleIds` stands today, in their time zone and Due

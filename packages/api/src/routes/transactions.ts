@@ -2,7 +2,7 @@ import { transactionCreateSchema, transactionFilterSchema, transactionUpdateSche
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import type { AppDeps } from "../app";
-import { isFailure } from "../budget";
+import { isFailure } from "../failure";
 import { idParam } from "../id-param";
 import { jsonBody } from "../json-body";
 import type { SessionEnv } from "../middleware/require-session";

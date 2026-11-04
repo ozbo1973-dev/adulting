@@ -7,24 +7,14 @@ import { PageHeader } from "@/components/app-shell/page-header";
 import { TransactionFilters, TransactionList } from "@/components/finance/transaction-list";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
-
-type SearchParams = { [key: string]: string | string[] | undefined };
-
-/** The filters in the URL. With no `month` the page shows this month; an empty one shows every month. */
-function filtersFrom(params: SearchParams, thisMonth: string) {
-  const given = Object.fromEntries(
-    Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== ""),
-  );
-  if (params.month === undefined) given.month = thisMonth;
-  return transactionFilterSchema.safeParse(given);
-}
+import { filtersFrom, type SearchParams } from "@/lib/url-filters";
 
 export default async function TransactionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { user } = await requireSession();
   const db = getDb();
   const { timeZone } = await getPreferences(db, user.id);
   const today = calendarDateIn(timeZone ?? "UTC");
-  const filters = filtersFrom(await searchParams, monthOf(today));
+  const filters = filtersFrom(transactionFilterSchema, await searchParams, monthOf(today));
   if (!filters.success) notFound();
   const [transactions, budget, categories] = await Promise.all([
     listTransactions(db, user.id, filters.data),

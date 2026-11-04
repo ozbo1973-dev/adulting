@@ -94,7 +94,7 @@ export const maintenanceReminderSource: ReminderSource = {
 };
 
 /** Which of the user's Maintenance Items to work out again: some of them, one Vehicle's, or every one. */
-export type ItemSelection = { itemIds: string[] } | { vehicleId: string } | "all";
+type ItemSelection = { itemIds: string[] } | { vehicleId: string } | "all";
 
 /**
  * Works out the sends of some of the user's Maintenance Items again, after they, their Vehicle, its mileage or the

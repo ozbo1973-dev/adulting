@@ -1,7 +1,8 @@
 import { addMonths, monthOf } from "@adulting/shared";
 import { getAccount } from "../balance-snapshots";
 import { saveBaseline } from "../baseline";
-import { getBudget, isFailure } from "../budget";
+import { getBudget } from "../budget";
+import { isFailure } from "../failure";
 import { listBudgetMonths } from "../budget-months";
 import type { SeedPart } from ".";
 

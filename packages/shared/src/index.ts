@@ -57,7 +57,6 @@ export {
   type RemindedDueDate,
 } from "./due-dates";
 export {
-  INVESTMENT_TYPES,
   investments,
   isInvestmentType,
   type InvestmentAccount,
@@ -81,7 +80,6 @@ export {
 export {
   DEFAULT_MAINTENANCE_REMINDER_EMAILS,
   DEFAULT_REMINDER_SEND_TIME,
-  MAINTENANCE_REMINDER_KINDS,
   maintenanceReminder,
   maintenanceReminderCycle,
   maintenanceReminderKind,

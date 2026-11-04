@@ -25,7 +25,7 @@ function canonicalTimeZone(value: string) {
   }
 }
 
-export const timeZoneSchema = z.string().transform((value, ctx) => {
+const timeZoneSchema = z.string().transform((value, ctx) => {
   const canonical = canonicalTimeZone(value);
   if (canonical === undefined) {
     ctx.addIssue({ code: "custom", message: "Choose a valid time zone" });

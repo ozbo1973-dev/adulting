@@ -1,7 +1,8 @@
 import { collectionInputSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import type { AppDeps } from "../app";
-import { createCollection, deleteCollection, isFailure, renameCollection } from "../budget";
+import { createCollection, deleteCollection, renameCollection } from "../budget";
+import { isFailure } from "../failure";
 import { idParam } from "../id-param";
 import { jsonBody } from "../json-body";
 import type { SessionEnv } from "../middleware/require-session";
