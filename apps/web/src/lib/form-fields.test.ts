@@ -80,3 +80,16 @@ describe("optionalWhole", () => {
     expect(fields({ miles: "5k" }).optionalWhole("miles")).toBeNaN();
   });
 });
+
+describe("list", () => {
+  it("is every value given for the field, in order", () => {
+    const data = new FormData();
+    data.append("maintenanceItemIds", "i1");
+    data.append("maintenanceItemIds", "i2");
+    expect(formFields(data).list("maintenanceItemIds")).toEqual(["i1", "i2"]);
+  });
+
+  it("is empty when none is given", () => {
+    expect(fields({}).list("maintenanceItemIds")).toEqual([]);
+  });
+});

@@ -31,11 +31,10 @@ const repeatLabels = { monthly: "Monthly", yearly: "Yearly" } as const;
 
 /** A Due Date form's fields, as the API takes them; a blank amount, Account or repeat is none. */
 function dueDateFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  const { optionalText, cents, whole } = formFields(data);
+  const { text, optionalText, cents, whole } = formFields(form);
   return {
-    title: data.get("title"),
-    date: data.get("date"),
+    title: text("title"),
+    date: text("date"),
     repeat: optionalText("repeat"),
     amountCents: cents("amount"),
     accountId: optionalText("accountId"),

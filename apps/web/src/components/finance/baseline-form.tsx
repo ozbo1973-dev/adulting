@@ -33,15 +33,14 @@ export function BaselineForm({
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const { cents } = formFields(data);
+    const { text, cents } = formFields(event.currentTarget);
     const balances = accounts.flatMap((account) => {
       const amountCents = cents(`balance-${account.id}`);
       return amountCents === null ? [] : [{ accountId: account.id, amountCents }];
     });
     // A blank total is left out, so the contract asks for it.
     const input = {
-      startMonth: data.get("startMonth"),
+      startMonth: text("startMonth"),
       incomeCents: cents("income") ?? undefined,
       expenseCents: cents("expenses") ?? undefined,
       balances,

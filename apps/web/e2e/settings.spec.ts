@@ -35,6 +35,28 @@ test("saves the due-soon window, the reminder settings and whether reminders are
   await expect(page.getByLabel("Email due date reminders too")).not.toBeChecked();
 });
 
+// The form checks its input before sending it, so to reach the API's own check the PATCH is rewritten on its way
+// out with a time zone Intl doesn't know. The API refuses the whole update, so nothing is saved, and the form
+// shows the API's message rather than a generic one.
+test("shows the API's message when it refuses a preferences update", async ({ page }) => {
+  await page.route(/\/api\/v1\/preferences\/?$/, async (route) => {
+    const request = route.request();
+    if (request.method() !== "PATCH") return route.continue();
+    const body = request.postDataJSON() as Record<string, unknown>;
+    await route.continue({ postData: JSON.stringify({ ...body, timeZone: "Not/A_Time_Zone" }) });
+  });
+
+  await page.goto("/settings");
+  await expect(page.getByLabel("Days before the due date")).toBeVisible({ timeout: 20_000 });
+
+  // A save before hydration reloads the page instead, so it's retried until it reports.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Save preferences" }).click();
+    await expect(page.getByText("Choose a valid time zone")).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await expect(page.getByText("Preferences saved.")).toBeHidden();
+});
+
 /**
  * The Calendars section of Settings, and its Connect button for `provider`; null when that provider's calendars are
  * switched off, after checking Settings says calendars are coming soon if every provider's are.

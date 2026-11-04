@@ -1,3 +1,4 @@
+import type { EffectivePreferences } from "@adulting/shared";
 import { z } from "zod";
 import { reminderMinutesSchema } from "./reminders";
 
@@ -34,7 +35,11 @@ const timeZoneSchema = z.string().transform((value, ctx) => {
   return canonical;
 });
 
-/** Each preference and the values it takes. A new preference is a new key here and a new column on `user_preferences`. */
+/**
+ * Each preference and the values it takes. A new preference is a new key here, a new column on
+ * `user_preferences`, and a new key on `EffectivePreferences` with its default in `withDefaults`
+ * (@adulting/shared); the `satisfies` below fails to compile until the two lists match.
+ */
 const preferenceSchemas = {
   timeZone: timeZoneSchema,
   /** Whether the user dismissed Year Totals' prompt to add a Baseline. */
@@ -56,7 +61,7 @@ const preferenceSchemas = {
   maintenanceReminderEmails: z.boolean(),
   /** Whether Due Date Reminders are emailed as well as shown in the app; DEFAULT_DUE_DATE_REMINDER_EMAILS until set. */
   dueDateReminderEmails: z.boolean(),
-};
+} satisfies { [K in keyof EffectivePreferences]: z.ZodType<EffectivePreferences[K]> };
 
 /**
  * Every preference, as the API returns it. Null means the user hasn't set it; the time zone is set from

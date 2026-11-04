@@ -31,17 +31,17 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const { whole } = formFields(form);
+    const form = event.currentTarget;
+    const { text, whole } = formFields(form);
     const input = {
-      timeZone: form.get("timeZone"),
+      timeZone: text("timeZone"),
       dueSoonDays: whole("dueSoonDays"),
       dueSoonMiles: whole("dueSoonMiles"),
       appointmentReminderMinutes: reminderMinutesFrom(form),
-      appointmentReminderEmails: form.get("appointmentReminderEmails") === "on",
-      reminderSendTime: form.get("reminderSendTime"),
-      maintenanceReminderEmails: form.get("maintenanceReminderEmails") === "on",
-      dueDateReminderEmails: form.get("dueDateReminderEmails") === "on",
+      appointmentReminderEmails: text("appointmentReminderEmails") === "on",
+      reminderSendTime: text("reminderSendTime"),
+      maintenanceReminderEmails: text("maintenanceReminderEmails") === "on",
+      dueDateReminderEmails: text("dueDateReminderEmails") === "on",
     };
     await submit(preferencesUpdateSchema, input, (json) => getApiClient().api.v1.preferences.$patch({ json }));
   }

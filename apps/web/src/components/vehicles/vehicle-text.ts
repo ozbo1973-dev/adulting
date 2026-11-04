@@ -3,6 +3,7 @@ import { formatCalendarDate, type DueStatus, type MaintenanceRepeat, type Mainte
 import type { StartingItem } from "@adulting/validation";
 import type { VariantProps } from "class-variance-authority";
 import type { badgeVariants } from "@/components/ui/badge";
+// Relative, not "@/lib/form-fields": Vitest doesn't resolve the "@/" alias, and this module's tests import it.
 import { formFields } from "../../lib/form-fields";
 
 // Formatting and form parsing for Vehicles, in a plain module so server components can call it too.
@@ -21,11 +22,10 @@ export function vehicleDescription(vehicle: Pick<Vehicle, "year" | "make" | "mod
 
 /** A Vehicle form's fields, as the API takes them: blank details are none. */
 export function vehicleFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  const { text, optionalText, cents } = formFields(data);
+  const { text, optionalText, cents } = formFields(form);
   const year = optionalText("year");
   return {
-    name: data.get("name"),
+    name: text("name"),
     year: year === null ? null : Number(year),
     make: text("make"),
     model: text("model"),
@@ -46,8 +46,8 @@ export function suggestionField(index: number, field: string) {
  * add-Vehicle form, at the intervals (and, on a fixed date, the date it next falls due) entered for it.
  */
 export function startingItems(data: FormData, suggestions: readonly MaintenanceSuggestion[]): StartingItem[] {
+  const fields = formFields(data);
   return suggestions.flatMap((suggestion, index): StartingItem[] => {
-    const fields = formFields(data);
     const field = (name: string) => suggestionField(index, name);
     if (fields.text(field("ticked")) === "") return [];
     const { name, repeat } = suggestion;
@@ -125,39 +125,49 @@ export function nextDueDescription(item: Pick<MaintenanceItem, "nextDue">) {
 
 /** A Maintenance Item form's fields, as the API takes them; fields its repeat mode doesn't use are cleared. */
 export function maintenanceItemFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  const { text, optionalText: date, optionalWhole: whole } = formFields(data);
+  const { text, optionalText, optionalWhole } = formFields(form);
   const repeat = text("repeat") as MaintenanceRepeat;
-  const common = { name: data.get("name"), repeat };
+  const common = { name: text("name"), repeat };
   switch (repeat) {
     case "fixed_date":
-      return { ...common, intervalMonths: whole("intervalMonths"), intervalMiles: null, dueDate: date("dueDate"), dueMileage: null };
+      return {
+        ...common,
+        intervalMonths: optionalWhole("intervalMonths"),
+        intervalMiles: null,
+        dueDate: optionalText("dueDate"),
+        dueMileage: null,
+      };
     case "one_time":
-      return { ...common, intervalMonths: null, intervalMiles: null, dueDate: date("dueDate"), dueMileage: whole("dueMileage") };
+      return {
+        ...common,
+        intervalMonths: null,
+        intervalMiles: null,
+        dueDate: optionalText("dueDate"),
+        dueMileage: optionalWhole("dueMileage"),
+      };
     default:
       return {
         ...common,
-        intervalMonths: whole("intervalMonths"),
-        intervalMiles: whole("intervalMiles"),
-        lastDoneDate: date("lastDoneDate"),
-        lastDoneMileage: whole("lastDoneMileage"),
-        dueDate: date("dueDate"),
-        dueMileage: whole("dueMileage"),
+        intervalMonths: optionalWhole("intervalMonths"),
+        intervalMiles: optionalWhole("intervalMiles"),
+        lastDoneDate: optionalText("lastDoneDate"),
+        lastDoneMileage: optionalWhole("lastDoneMileage"),
+        dueDate: optionalText("dueDate"),
+        dueMileage: optionalWhole("dueMileage"),
       };
   }
 }
 
 /** A Service Record form's fields, as the API takes them: blank details are none, and each ticked item is completed. */
 export function serviceRecordFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  const { text, cents, whole } = formFields(data);
+  const { text, cents, whole, list } = formFields(form);
   return {
-    date: data.get("date"),
+    date: text("date"),
     mileage: whole("mileage"),
     costCents: cents("cost"),
     shop: text("shop"),
     notes: text("notes"),
-    maintenanceItemIds: data.getAll("maintenanceItemIds").map(String),
+    maintenanceItemIds: list("maintenanceItemIds"),
   };
 }
 

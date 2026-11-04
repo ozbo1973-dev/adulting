@@ -19,8 +19,8 @@ import { formatMileage } from "./vehicle-text";
 
 /** The date and mileage fields of a reading form, as the API takes them. */
 function readingFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  return { date: data.get("date"), mileage: formFields(data).whole("mileage") };
+  const { text, whole } = formFields(form);
+  return { date: text("date"), mileage: whole("mileage") };
 }
 
 /** Records a reading for `vehicleId`; resets the form once it's saved. */

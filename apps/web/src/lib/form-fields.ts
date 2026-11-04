@@ -25,5 +25,7 @@ export function formFields(source: FormData | HTMLFormElement) {
   const whole = (name: string) => wholeFromText(text(name));
   /** A whole number, commas allowed; null when blank, NaN when not a whole number. */
   const optionalWhole = (name: string) => (text(name) === "" ? null : whole(name));
-  return { text, optionalText, cents, whole, optionalWhole };
+  /** Every value given for a field, e.g. its ticked checkboxes, in order; empty when none is. */
+  const list = (name: string) => data.getAll(name).map(String);
+  return { text, optionalText, cents, whole, optionalWhole, list };
 }

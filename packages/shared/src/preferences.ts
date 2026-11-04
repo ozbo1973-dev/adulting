@@ -4,7 +4,11 @@ import { DEFAULT_DUE_DATE_REMINDER_EMAILS } from "./due-dates";
 import { DEFAULT_DUE_SOON_WINDOW } from "./maintenance";
 import { DEFAULT_MAINTENANCE_REMINDER_EMAILS, DEFAULT_REMINDER_SEND_TIME } from "./maintenance-reminders";
 
-/** Every preference, with the user's value or, until they set one, its default. */
+/**
+ * Every preference, with the user's value or, until they set one, its default. `preferenceSchemas`
+ * (@adulting/validation) must satisfy these keys, so a new preference fails to compile until it is here and
+ * has its default in `withDefaults`.
+ */
 export type EffectivePreferences = {
   timeZone: string;
   baselinePromptDismissed: boolean;

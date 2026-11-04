@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { withDefaults } from "./preferences";
+import { withDefaults, type SavedPreferences } from "./preferences";
 
-const unset = {
-  timeZone: null,
-  baselinePromptDismissed: null,
-  dueSoonDays: null,
-  dueSoonMiles: null,
-  appointmentReminderMinutes: null,
-  appointmentReminderEmails: null,
-  reminderSendTime: null,
-  maintenanceReminderEmails: null,
-  dueDateReminderEmails: null,
-};
+/** Every preference saved as null, keyed off what `withDefaults` returns so a new one is included. */
+const unset = Object.fromEntries(Object.keys(withDefaults(null)).map((key) => [key, null])) as NonNullable<SavedPreferences>;
 
 describe("preferences with defaults", () => {
   it("gives every default when the user has set nothing", () => {
