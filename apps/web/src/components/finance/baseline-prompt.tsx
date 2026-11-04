@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getApiClient } from "@/lib/api-client";
-import { useApiAction } from "./use-api-action";
+import { useApiAction } from "@/components/forms/use-api-action";
 
 /** Year Totals' prompt to add a Baseline, shown until the user dismisses it; the dismissal is a preference. */
 export function BaselinePrompt() {

@@ -1,23 +1,18 @@
 "use client";
 
 import type { Account, Baseline } from "@adulting/api";
-import { accountKind, accountTypeLabel, centsFromText, textFromCents } from "@adulting/shared";
+import { accountKind, accountTypeLabel, textFromCents } from "@adulting/shared";
 import { baselineInputSchema } from "@adulting/validation";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
-import { DeleteButton } from "./delete-button";
-import { useApiAction } from "./use-api-action";
-
-/** A typed amount in cents: undefined when blank, and NaN, which validation refuses, when it isn't an amount. */
-function typedCents(value: FormDataEntryValue | null) {
-  const text = String(value ?? "").trim();
-  return text === "" ? undefined : (centsFromText(text) ?? Number.NaN);
-}
+import { formFields } from "@/lib/form-fields";
+import { DeleteButton } from "@/components/forms/delete-button";
+import { useApiAction } from "@/components/forms/use-api-action";
 
 /**
  * The user's one Baseline, saved whole: the month it starts, its income and expense totals, and each
@@ -33,27 +28,25 @@ export function BaselineForm({
   /** The start month offered for a new Baseline, "YYYY-MM". */
   defaultStartMonth: string;
 }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const balanceOf = new Map(baseline?.balances.map((balance) => [balance.accountId, balance.amountCents]));
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const { cents } = formFields(data);
     const balances = accounts.flatMap((account) => {
-      const amountCents = typedCents(data.get(`balance-${account.id}`));
-      return amountCents === undefined ? [] : [{ accountId: account.id, amountCents }];
+      const amountCents = cents(`balance-${account.id}`);
+      return amountCents === null ? [] : [{ accountId: account.id, amountCents }];
     });
-    const parsed = baselineInputSchema.safeParse({
+    // A blank total is left out, so the contract asks for it.
+    const input = {
       startMonth: data.get("startMonth"),
-      incomeCents: typedCents(data.get("income")),
-      expenseCents: typedCents(data.get("expenses")),
+      incomeCents: cents("income") ?? undefined,
+      expenseCents: cents("expenses") ?? undefined,
       balances,
-    });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    await run(() => getApiClient().api.v1.baseline.$put({ json: parsed.data }));
+    };
+    await submit(baselineInputSchema, input, (json) => getApiClient().api.v1.baseline.$put({ json }));
   }
 
   return (

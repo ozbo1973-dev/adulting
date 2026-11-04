@@ -1,37 +1,20 @@
 "use client";
 
 import type { Profile } from "@adulting/api";
-import { NAME_MAX_LENGTH, nameSchema } from "@adulting/validation";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Field, FormMessage } from "@/components/auth/form-parts";
+import { NAME_MAX_LENGTH, profileUpdateSchema } from "@adulting/validation";
+import { Field } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
 export function ProfileForm({ profile }: { profile: Profile }) {
-  const router = useRouter();
-  const [error, setError] = useState<string>();
-  const [saved, setSaved] = useState(false);
-  const [pending, setPending] = useState(false);
+  const { submit, error, pending, saved } = useApiAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const name = nameSchema.safeParse(new FormData(event.currentTarget).get("name"));
-    if (!name.success) {
-      setError(name.error.issues[0]?.message);
-      return;
-    }
-    setPending(true);
-    setError(undefined);
-    setSaved(false);
-    const res = await getApiClient().api.v1.me.$patch({ json: { name: name.data } });
-    setPending(false);
-    if (!res.ok) {
-      setError("Couldn't save your profile. Try again.");
-      return;
-    }
-    setSaved(true);
-    router.refresh();
+    const input = { name: new FormData(event.currentTarget).get("name") };
+    await submit(profileUpdateSchema, input, (json) => getApiClient().api.v1.me.$patch({ json }));
   }
 
   return (

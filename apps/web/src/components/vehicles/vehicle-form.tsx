@@ -4,8 +4,8 @@ import type { Vehicle } from "@adulting/api";
 import { SUGGESTED_MAINTENANCE_ITEMS, textFromCents, type MaintenanceSuggestion } from "@adulting/shared";
 import { VEHICLE_NAME_MAX_LENGTH, vehicleCreateSchema, vehicleUpdateSchema } from "@adulting/validation";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
-import { useApiAction } from "@/components/finance/use-api-action";
+import { FormMessage } from "@/components/forms/form-message";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -107,6 +107,7 @@ function StartingList() {
 export function NewVehicleForm() {
   const { run, error, setError, pending } = useApiAction();
 
+  // Parsed here rather than with `submit`, to name the item a problem is with.
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -146,18 +147,16 @@ export function NewVehicleForm() {
 
 /** A Vehicle's details, editable in place. */
 export function VehicleDetails({ vehicle, children }: { vehicle: Vehicle; children: React.ReactNode }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = vehicleUpdateSchema.safeParse(vehicleFields(event.currentTarget));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
     const param = { id: vehicle.id };
-    if (await run(() => getApiClient().api.v1.vehicles[":id"].$patch({ param, json: parsed.data }))) setEditing(false);
+    const saved = await submit(vehicleUpdateSchema, vehicleFields(event.currentTarget), (json) =>
+      getApiClient().api.v1.vehicles[":id"].$patch({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   return (

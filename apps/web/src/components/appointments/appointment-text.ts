@@ -1,6 +1,7 @@
 import type { CalendarConnections, MaintenanceItem, Vehicle } from "@adulting/api";
 import type { CalendarChoice, CalendarProviderId } from "@adulting/validation";
 import { appointmentLinkLabel } from "@adulting/shared";
+import { formFields } from "../../lib/form-fields";
 import { reminderMinutesFrom } from "../reminders/reminder-text";
 
 // Formatting and form parsing for Appointments, in a plain module so server components can call it too.
@@ -125,7 +126,7 @@ function calendarField(data: FormData): { calendar?: CalendarChoice | null } {
  */
 export function appointmentFields(form: HTMLFormElement) {
   const data = new FormData(form);
-  const text = (name: string) => String(data.get(name) ?? "").trim();
+  const { text } = formFields(data);
   return {
     title: data.get("title"),
     date: text("date"),

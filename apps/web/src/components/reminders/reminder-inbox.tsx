@@ -1,8 +1,8 @@
 "use client";
 
 import type { Reminder } from "@adulting/api";
-import { FormMessage } from "@/components/auth/form-parts";
-import { useApiAction } from "@/components/finance/use-api-action";
+import { FormMessage } from "@/components/forms/form-message";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

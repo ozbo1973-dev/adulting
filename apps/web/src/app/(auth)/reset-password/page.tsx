@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
 export default async function ResetPasswordPage({ searchParams }: PageProps<"/reset-password">) {

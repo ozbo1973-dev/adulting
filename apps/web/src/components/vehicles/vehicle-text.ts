@@ -1,14 +1,9 @@
 import type { Appointment, MaintenanceItem, Vehicle } from "@adulting/api";
-import {
-  centsFromText,
-  formatCalendarDate,
-  type DueStatus,
-  type MaintenanceRepeat,
-  type MaintenanceSuggestion,
-} from "@adulting/shared";
+import { formatCalendarDate, type DueStatus, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
 import type { StartingItem } from "@adulting/validation";
 import type { VariantProps } from "class-variance-authority";
 import type { badgeVariants } from "@/components/ui/badge";
+import { formFields } from "../../lib/form-fields";
 
 // Formatting and form parsing for Vehicles, in a plain module so server components can call it too.
 
@@ -19,12 +14,6 @@ export function formatMileage(mileage: number) {
   return `${miles.format(mileage)} mi`;
 }
 
-/** A mileage someone typed ("43,760"), or NaN, which the contract refuses, if it isn't whole miles. */
-export function mileageFromText(text: string) {
-  const digits = text.trim().replace(/[,\s]/g, "");
-  return /^\d+$/.test(digits) ? Number(digits) : Number.NaN;
-}
-
 /** What identifies a Vehicle beyond its name, e.g. "2019 Honda Civic"; empty when none is known. */
 export function vehicleDescription(vehicle: Pick<Vehicle, "year" | "make" | "model">) {
   return [vehicle.year, vehicle.make, vehicle.model].filter((part) => part !== null).join(" ");
@@ -33,20 +22,17 @@ export function vehicleDescription(vehicle: Pick<Vehicle, "year" | "make" | "mod
 /** A Vehicle form's fields, as the API takes them: blank details are none. */
 export function vehicleFields(form: HTMLFormElement) {
   const data = new FormData(form);
-  const text = (name: string) => String(data.get(name) ?? "").trim();
-  const year = text("year");
-  const purchaseDate = text("purchaseDate");
-  const price = text("purchasePrice");
+  const { text, optionalText, cents } = formFields(data);
+  const year = optionalText("year");
   return {
     name: data.get("name"),
-    year: year === "" ? null : Number(year),
+    year: year === null ? null : Number(year),
     make: text("make"),
     model: text("model"),
     vin: text("vin"),
     licensePlate: text("licensePlate"),
-    purchaseDate: purchaseDate === "" ? null : purchaseDate,
-    // NaN for an amount that isn't one, which the contract refuses.
-    purchasePriceCents: price === "" ? null : (centsFromText(price) ?? Number.NaN),
+    purchaseDate: optionalText("purchaseDate"),
+    purchasePriceCents: cents("purchasePrice"),
   };
 }
 
@@ -61,15 +47,16 @@ export function suggestionField(index: number, field: string) {
  */
 export function startingItems(data: FormData, suggestions: readonly MaintenanceSuggestion[]): StartingItem[] {
   return suggestions.flatMap((suggestion, index): StartingItem[] => {
-    const text = (field: string) => String(data.get(suggestionField(index, field)) ?? "").trim();
-    const whole = (field: string) => (text(field) === "" ? null : mileageFromText(text(field)));
-    if (text("ticked") === "") return [];
+    const fields = formFields(data);
+    const field = (name: string) => suggestionField(index, name);
+    if (fields.text(field("ticked")) === "") return [];
     const { name, repeat } = suggestion;
+    const intervalMonths = fields.optionalWhole(field("intervalMonths"));
     switch (repeat) {
       case "from_completion":
-        return [{ name, repeat, intervalMonths: whole("intervalMonths"), intervalMiles: whole("intervalMiles") }];
+        return [{ name, repeat, intervalMonths, intervalMiles: fields.optionalWhole(field("intervalMiles")) }];
       case "fixed_date":
-        return [{ name, repeat, intervalMonths: whole("intervalMonths"), dueDate: text("dueDate") || null }];
+        return [{ name, repeat, intervalMonths, dueDate: fields.optionalText(field("dueDate")) }];
     }
   });
 }
@@ -139,9 +126,7 @@ export function nextDueDescription(item: Pick<MaintenanceItem, "nextDue">) {
 /** A Maintenance Item form's fields, as the API takes them; fields its repeat mode doesn't use are cleared. */
 export function maintenanceItemFields(form: HTMLFormElement) {
   const data = new FormData(form);
-  const text = (name: string) => String(data.get(name) ?? "").trim();
-  const whole = (name: string) => (text(name) === "" ? null : mileageFromText(text(name)));
-  const date = (name: string) => (text(name) === "" ? null : text(name));
+  const { text, optionalText: date, optionalWhole: whole } = formFields(data);
   const repeat = text("repeat") as MaintenanceRepeat;
   const common = { name: data.get("name"), repeat };
   switch (repeat) {
@@ -165,13 +150,11 @@ export function maintenanceItemFields(form: HTMLFormElement) {
 /** A Service Record form's fields, as the API takes them: blank details are none, and each ticked item is completed. */
 export function serviceRecordFields(form: HTMLFormElement) {
   const data = new FormData(form);
-  const text = (name: string) => String(data.get(name) ?? "").trim();
-  const cost = text("cost");
+  const { text, cents, whole } = formFields(data);
   return {
     date: data.get("date"),
-    mileage: mileageFromText(text("mileage")),
-    // NaN for an amount that isn't one, which the contract refuses.
-    costCents: cost === "" ? null : (centsFromText(cost) ?? Number.NaN),
+    mileage: whole("mileage"),
+    costCents: cents("cost"),
     shop: text("shop"),
     notes: text("notes"),
     maintenanceItemIds: data.getAll("maintenanceItemIds").map(String),

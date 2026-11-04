@@ -245,7 +245,10 @@ describe("owned calendars", () => {
     const otherAccount = await setDefault(app, session, { accountId: "someone-elses-account", calendarId: personal.id });
 
     expect(notOwned.status).toBe(400);
-    expect(await notOwned.json()).toEqual({ error: "calendar_not_owned" });
+    expect(await notOwned.json()).toEqual({
+      error: "calendar_not_owned",
+      message: "Couldn't save that calendar. Choose one you own and try again.",
+    });
     expect(otherAccount.status).toBe(400);
     expect((await calendarConnections(app, session)).defaultCalendar).toBeNull();
   });

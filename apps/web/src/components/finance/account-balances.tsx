@@ -14,7 +14,7 @@ import {
 import { balanceSnapshotCreateSchema, balanceSnapshotUpdateSchema } from "@adulting/validation";
 import Link from "next/link";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,8 +23,8 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
-import { DeleteButton } from "./delete-button";
-import { useApiAction } from "./use-api-action";
+import { DeleteButton } from "@/components/forms/delete-button";
+import { useApiAction } from "@/components/forms/use-api-action";
 
 /** What a balance is called: a liability's is the positive amount owed. */
 function balanceLabel(account: AccountWithSnapshots) {
@@ -109,17 +109,15 @@ export function AccountBalances({ account, today }: { account: AccountWithSnapsh
 }
 
 function NewSnapshotForm({ account, today }: { account: AccountWithSnapshots; today: string }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = balanceSnapshotCreateSchema.safeParse({ accountId: account.id, ...snapshotFields(form) });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1["balance-snapshots"].$post({ json: parsed.data }))) form.reset();
+    const saved = await submit(balanceSnapshotCreateSchema, { accountId: account.id, ...snapshotFields(form) }, (json) =>
+      getApiClient().api.v1["balance-snapshots"].$post({ json }),
+    );
+    if (saved) form.reset();
   }
 
   return (
@@ -161,20 +159,16 @@ function SnapshotRow({
   kind: AccountKind;
   label: string;
 }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: snapshot.id };
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = balanceSnapshotUpdateSchema.safeParse(snapshotFields(event.currentTarget));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1["balance-snapshots"][":id"].$patch({ param, json: parsed.data }))) {
-      setEditing(false);
-    }
+    const saved = await submit(balanceSnapshotUpdateSchema, snapshotFields(event.currentTarget), (json) =>
+      getApiClient().api.v1["balance-snapshots"][":id"].$patch({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   if (editing) {

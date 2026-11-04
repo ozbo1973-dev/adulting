@@ -2,9 +2,9 @@
 
 import type { CalendarConnection, CalendarConnections } from "@adulting/api";
 import { CALENDAR_SCOPES, defaultCalendarSchema, type CalendarProviderId, type CalendarScope } from "@adulting/validation";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -46,10 +46,9 @@ export function CalendarSettings({
   /** Back from a provider's consent screen, so an account without calendar access is worth explaining. */
   justConnected: boolean;
 }) {
-  const router = useRouter();
-  const [error, setError] = useState<string>();
-  const [saved, setSaved] = useState(false);
-  const [pending, setPending] = useState<CalendarProviderId | "save">();
+  const { submit, error, setError, pending: saving, saved } = useApiAction();
+  const [connecting, setConnecting] = useState<CalendarProviderId>();
+  const pending = saving || connecting !== undefined;
   const usable = connections.accounts.filter((account) => account.calendars !== null);
   // Every calendar that can be the default; each select option's value is its index here.
   const choices = usable.flatMap((account) =>
@@ -61,7 +60,7 @@ export function CalendarSettings({
   const defaultIndex = defaultCalendar ? indexOf(defaultCalendar.accountId, defaultCalendar.calendarId) : -1;
 
   async function connect(provider: CalendarProviderId) {
-    setPending(provider);
+    setConnecting(provider);
     setError(undefined);
     // Navigates away to the provider; a failure comes back to /settings as ?error=, shown under Sign-in.
     const { error } = await authClient.linkSocial({
@@ -71,7 +70,7 @@ export function CalendarSettings({
       errorCallbackURL: "/settings",
     });
     if (error) {
-      setPending(undefined);
+      setConnecting(undefined);
       setError(error.message ?? `Couldn't connect ${providerWords[provider].calendar}. Try again.`);
     }
   }
@@ -79,22 +78,8 @@ export function CalendarSettings({
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const index = String(new FormData(event.currentTarget).get("defaultCalendar") ?? "");
-    const parsed = defaultCalendarSchema.safeParse(choices[Number(index)] ?? { accountId: "", calendarId: "" });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    setPending("save");
-    setError(undefined);
-    setSaved(false);
-    const res = await getApiClient().api.v1.calendars.default.$put({ json: parsed.data });
-    setPending(undefined);
-    if (!res.ok) {
-      setError("Couldn't save that calendar. Choose one you own and try again.");
-      return;
-    }
-    setSaved(true);
-    router.refresh();
+    const choice = choices[Number(index)] ?? { accountId: "", calendarId: "" };
+    await submit(defaultCalendarSchema, choice, (json) => getApiClient().api.v1.calendars.default.$put({ json }));
   }
 
   return (
@@ -149,8 +134,8 @@ export function CalendarSettings({
                 </optgroup>
               ))}
             </NativeSelect>
-            <Button type="submit" disabled={pending !== undefined}>
-              {pending === "save" ? "Saving…" : "Save calendar"}
+            <Button type="submit" disabled={pending}>
+              {saving ? "Saving…" : "Save calendar"}
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">
@@ -161,8 +146,8 @@ export function CalendarSettings({
 
       <div className="flex flex-wrap gap-2">
         {providers.map((provider) => (
-          <Button key={provider} variant="outline" disabled={pending !== undefined} onClick={() => connect(provider)}>
-            {pending === provider
+          <Button key={provider} variant="outline" disabled={pending} onClick={() => connect(provider)}>
+            {connecting === provider
               ? "Redirecting…"
               : connections.accounts.some((account) => account.provider === provider)
                 ? `Connect another ${providerWords[provider].calendar}`
