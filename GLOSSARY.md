@@ -50,6 +50,10 @@ _Avoid_: Move, internal transaction
 A user-defined finance date to be reminded about (e.g. a bill or tax payment), optionally with an amount, an account and a monthly or yearly repeat; it never creates a transaction.
 _Avoid_: Bill, payment, deadline
 
+**Autopay**:
+Whether a Due Date is paid automatically, so it is never Overdue; one without Autopay is handled by the user. Off unless the user turns it on.
+_Avoid_: Automatic payment, auto-debit, recurring payment
+
 ### Vehicles
 
 **Vehicle**:
@@ -68,9 +72,15 @@ _Avoid_: Maintenance log, job, repair
 An odometer reading for a vehicle as of a date; the mileage on a Service Record also counts as one.
 _Avoid_: Odometer, current mileage
 
+### Due status
+
 **Due Soon**:
-A Maintenance Item within the user's due-soon window (by default 30 days or 500 miles) of its next due point; once either due point passes it is **Overdue**.
+A Maintenance Item within the user's due-soon window (by default 30 days or 500 miles) of its next due point, or a Due Date within its Reminder lead time of its next date not yet marked paid.
 _Avoid_: Upcoming, pending, late
+
+**Overdue**:
+A Maintenance Item past either of its due points, or a date of a Due Date without Autopay that has passed without the user marking it paid. Only dates since the Due Date was created, or Autopay last turned off, can be Overdue.
+_Avoid_: Late, missed, past due
 
 ### Sign-in
 
