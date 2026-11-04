@@ -38,7 +38,8 @@ function dueDateFields(form: HTMLFormElement) {
     title: data.get("title"),
     date: data.get("date"),
     repeat: text("repeat") || null,
-    amountCents: text("amount") === "" ? null : centsFromText(text("amount")),
+    // NaN for an amount that can't be read, which the contract refuses.
+    amountCents: text("amount") === "" ? null : (centsFromText(text("amount")) ?? Number.NaN),
     accountId: text("accountId") || null,
     // NaN for a figure that isn't whole, which the contract refuses.
     reminderDays: /^\d+$/.test(days) ? Number(days) : Number.NaN,
