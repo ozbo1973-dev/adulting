@@ -1,17 +1,16 @@
 import { schema } from "@adulting/database";
 import {
-  DEFAULT_DUE_SOON_WINDOW,
-  DEFAULT_MAINTENANCE_REMINDER_EMAILS,
-  DEFAULT_REMINDER_SEND_TIME,
   maintenanceReminder,
   maintenanceReminderCycle,
   maintenanceReminderKind,
   maintenanceReminderSends,
   nextDue,
+  withDefaults,
   type MaintenanceSchedule,
   type ReminderText,
 } from "@adulting/shared";
 import { and, eq, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { effectivePreferences } from "./effective-preferences";
 import { maintenanceStatusOf } from "./maintenance-status";
 import { latestMileages } from "./mileages";
 import type { ReminderSource } from "./reminder-source";
@@ -62,7 +61,7 @@ function itemReminderText(item: RemindedItem, deliveryKey: string): ReminderText
 export const maintenanceReminderSource: ReminderSource = {
   column: "maintenanceItemId",
   kind: "Maintenance item",
-  emailsOn: (preferences) => preferences?.maintenanceReminderEmails ?? DEFAULT_MAINTENANCE_REMINDER_EMAILS,
+  emailsOn: (preferences) => withDefaults(preferences).maintenanceReminderEmails,
   load: async (db, ids) =>
     new Map(
       (await remindedItems(db, inArray(schema.maintenanceItem.id, ids))).map((item) => [
@@ -94,7 +93,7 @@ export const maintenanceReminderSource: ReminderSource = {
 };
 
 /** Which of the user's Maintenance Items to work out again: some of them, one Vehicle's, or every one. */
-export type ItemSelection = { itemIds: string[] } | { vehicleId: string } | "all";
+type ItemSelection = { itemIds: string[] } | { vehicleId: string } | "all";
 
 /**
  * Works out the sends of some of the user's Maintenance Items again, after they, their Vehicle, its mileage or the
@@ -126,27 +125,16 @@ export async function scheduleMaintenanceReminders(
   if (items.length === 0) return;
   const active = items.filter((item) => !item.archived);
 
-  const [preferences] = await db
-    .select({
-      timeZone: schema.userPreferences.timeZone,
-      dueSoonDays: schema.userPreferences.dueSoonDays,
-      dueSoonMiles: schema.userPreferences.dueSoonMiles,
-      reminderSendTime: schema.userPreferences.reminderSendTime,
-    })
-    .from(schema.userPreferences)
-    .where(eq(schema.userPreferences.userId, userId));
+  const preferences = await effectivePreferences(db, userId);
   const mileages = reading
     ? await latestMileages(db, [...new Set(active.map((item) => item.vehicleId))])
     : new Map<string, number | null>();
   const now = new Date();
   const options = {
     now,
-    timeZone: preferences?.timeZone ?? "UTC",
-    sendTime: preferences?.reminderSendTime ?? DEFAULT_REMINDER_SEND_TIME,
-    window: {
-      days: preferences?.dueSoonDays ?? DEFAULT_DUE_SOON_WINDOW.days,
-      miles: preferences?.dueSoonMiles ?? DEFAULT_DUE_SOON_WINDOW.miles,
-    },
+    timeZone: preferences.timeZone,
+    sendTime: preferences.reminderSendTime,
+    window: { days: preferences.dueSoonDays, miles: preferences.dueSoonMiles },
   };
   const sends = active.flatMap((item) =>
     maintenanceReminderSends(item, { ...options, mileage: mileages.get(item.vehicleId) ?? null }).map(

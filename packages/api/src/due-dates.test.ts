@@ -215,6 +215,22 @@ describe("/api/v1/due-dates authorization", () => {
     const linked = await send(app, "PATCH", `/api/v1/due-dates/${own.id}`, blake, { accountId: avery.checking.id });
 
     expect(added.status).toBe(404);
+    expect(await added.json()).toEqual({ error: "account_not_found" });
     expect(linked.status).toBe(404);
+    expect(await linked.json()).toEqual({ error: "account_not_found" });
+  });
+
+  it("answers a missing Due Date with 404 and no message", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const missing = "00000000-0000-4000-8000-000000000000";
+
+    const edited = await send(app, "PATCH", `/api/v1/due-dates/${missing}`, cookie, { title: "Rent" });
+    const deleted = await send(app, "DELETE", `/api/v1/due-dates/${missing}`, cookie);
+
+    expect(edited.status).toBe(404);
+    expect(await edited.json()).toEqual({ error: "not_found" });
+    expect(deleted.status).toBe(404);
+    expect(await deleted.json()).toEqual({ error: "not_found" });
   });
 });

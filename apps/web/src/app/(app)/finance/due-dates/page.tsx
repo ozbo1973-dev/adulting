@@ -1,5 +1,5 @@
-import { getBudget, getPreferences, listDueDates, listUpcomingDueDates } from "@adulting/api";
-import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/shared";
+import { effectivePreferences, getBudget, listDueDates, listUpcomingDueDates, UPCOMING_DUE_DATE_DAYS } from "@adulting/api";
+import { formatCalendarDate, formatCents } from "@adulting/shared";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/empty-state";
@@ -12,13 +12,12 @@ import { requireSession } from "@/server/session";
 export default async function DueDatesPage() {
   const { user } = await requireSession();
   const db = getDb();
-  const [{ timeZone }, dueDates, upcoming, budget] = await Promise.all([
-    getPreferences(db, user.id),
+  const [{ today }, dueDates, upcoming, budget] = await Promise.all([
+    effectivePreferences(db, user.id),
     listDueDates(db, user.id),
     listUpcomingDueDates(db, user.id),
     getBudget(db, user.id),
   ]);
-  const today = calendarDateIn(timeZone ?? "UTC");
 
   return (
     <PageContent>
@@ -30,11 +29,11 @@ export default async function DueDatesPage() {
       </p>
       <Card>
         <CardHeader>
-          <h2 className="text-lg font-semibold">Next 60 days</h2>
+          <h2 className="text-lg font-semibold">Next {UPCOMING_DUE_DATE_DAYS} days</h2>
         </CardHeader>
         <CardContent>
           {upcoming.length === 0 ? (
-            <EmptyState>Nothing due in the next 60 days.</EmptyState>
+            <EmptyState>Nothing due in the next {UPCOMING_DUE_DATE_DAYS} days.</EmptyState>
           ) : (
             <Table aria-label="Upcoming due dates">
               <TableHeader>

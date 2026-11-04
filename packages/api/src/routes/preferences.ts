@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { AppDeps } from "../app";
 import type { SessionEnv } from "../middleware/require-session";
 import { getPreferences, updatePreferences } from "../preferences";
-import { jsonBody } from "../json-body";
+import { jsonBody } from "../contract-params";
 
 /** The signed-in user's own preferences; there is no way to address another user's. */
 export function preferencesRoutes({ getDb }: AppDeps) {

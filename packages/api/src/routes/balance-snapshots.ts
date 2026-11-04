@@ -2,9 +2,9 @@ import { balanceSnapshotCreateSchema, balanceSnapshotUpdateSchema } from "@adult
 import { Hono } from "hono";
 import type { AppDeps } from "../app";
 import { createBalanceSnapshot, deleteBalanceSnapshot, updateBalanceSnapshot } from "../balance-snapshots";
-import { isFailure } from "../budget";
+import { isFailure } from "../failure";
 import { idParam } from "../id-param";
-import { jsonBody } from "../json-body";
+import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse } from "./budget-failure";
 

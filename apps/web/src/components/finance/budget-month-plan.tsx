@@ -15,7 +15,7 @@ import { budgetMonthCreateSchema, plannedAmountSchema } from "@adulting/validati
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -27,7 +27,7 @@ import { getApiClient } from "@/lib/api-client";
 import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
 import { budgetMonthHref } from "./month-summary";
-import { useApiAction } from "./use-api-action";
+import { useApiAction } from "@/components/forms/use-api-action";
 
 /** Starts the Budget Month `month` (a copy of the latest one), then shows it, in the Collection viewed if any. */
 function useStartMonth(collectionId?: string) {
@@ -35,14 +35,12 @@ function useStartMonth(collectionId?: string) {
   const action = useApiAction();
 
   async function start(month: unknown) {
-    const parsed = budgetMonthCreateSchema.safeParse({ month });
-    if (!parsed.success) {
-      action.setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await action.run(() => getApiClient().api.v1["budget-months"].$post({ json: parsed.data }))) {
-      router.push(budgetMonthHref(parsed.data.month, collectionId));
-    }
+    let started: string | undefined;
+    const saved = await action.submit(budgetMonthCreateSchema, { month }, (json) => {
+      started = json.month;
+      return getApiClient().api.v1["budget-months"].$post({ json });
+    });
+    if (saved && started) router.push(budgetMonthHref(started, collectionId));
   }
 
   return { ...action, start };
@@ -246,19 +244,17 @@ function plannedRoute() {
  * month can be added to the plan.
  */
 function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { month, categoryId: line.id };
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = String(new FormData(event.currentTarget).get("amount") ?? "");
-    const parsed = plannedAmountSchema.safeParse({ plannedCents: centsFromText(amount) });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => plannedRoute().$put({ param, json: parsed.data }))) setEditing(false);
+    const saved = await submit(plannedAmountSchema, { plannedCents: centsFromText(amount) }, (json) =>
+      plannedRoute().$put({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   const name = (

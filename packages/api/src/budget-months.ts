@@ -2,7 +2,8 @@ import { schema, type Database } from "@adulting/database";
 import { baselineBlocksMonth, baselineYear, type ActualLine } from "@adulting/shared";
 import type { BudgetMonthCreate, BudgetMonthView, PlannedAmount } from "@adulting/validation";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
-import { budgetIdFor, isFailure, unlessTaken, type BudgetFailure } from "./budget";
+import { budgetIdFor, unlessTaken, type BudgetFailure } from "./budget";
+import { isFailure } from "./failure";
 import { categoryColumns, type Category } from "./categories";
 import { actualsForMonth } from "./transactions";
 

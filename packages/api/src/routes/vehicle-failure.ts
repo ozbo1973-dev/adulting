@@ -1,7 +1,5 @@
-import type { Context } from "hono";
 import type { VehicleFailure } from "../vehicles";
-
-type Refusal = { status: 400 | 404 | 409; message?: string };
+import { refuseWith, type Refusal } from "./refusal";
 
 /** How each failure is answered; a "not found" carries no message, as if the thing didn't exist. */
 function refusalFor(failure: VehicleFailure): Refusal {
@@ -23,7 +21,4 @@ function refusalFor(failure: VehicleFailure): Refusal {
 }
 
 /** The response for a change to a Vehicle, its readings, Maintenance Items or Service Records that didn't happen. */
-export function vehicleFailureResponse(c: Context, failure: VehicleFailure) {
-  const { status, message } = refusalFor(failure);
-  return c.json(message === undefined ? { error: failure.error } : { error: failure.error, message }, status);
-}
+export const vehicleFailureResponse = refuseWith(refusalFor);

@@ -4,7 +4,7 @@ import { z } from "zod";
 // The contract for /api/v1/reminders, and the Reminder offsets Appointments and preferences take.
 
 /** The most Reminders one Appointment can send. */
-export const APPOINTMENT_REMINDERS_MAX = 10;
+const APPOINTMENT_REMINDERS_MAX = 10;
 
 /**
  * When an Appointment's Reminders are sent, in minutes before it starts, longest first; empty for none. Each is at

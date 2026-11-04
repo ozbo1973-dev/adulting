@@ -4,7 +4,7 @@ import type { AccountType } from "./account-types";
 import { balanceAsOf, type DatedBalance } from "./balance-as-of";
 
 /** The Account types in view, in the order shown. */
-export const INVESTMENT_TYPES = ["investment", "retirement", "insurance"] as const satisfies readonly AccountType[];
+const INVESTMENT_TYPES = ["investment", "retirement", "insurance"] as const satisfies readonly AccountType[];
 
 export type InvestmentType = (typeof INVESTMENT_TYPES)[number];
 

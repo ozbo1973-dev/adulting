@@ -163,7 +163,7 @@ function AppointmentsSection({
   timeZone,
 }: {
   appointments: Dashboard["appointments"];
-  timeZone: string | null;
+  timeZone: string;
 }) {
   return (
     <Section title="Upcoming appointments" href="/appointments" linkLabel="All appointments">
@@ -188,7 +188,7 @@ function AppointmentsSection({
   );
 }
 
-function RemindersSection({ reminders, timeZone }: { reminders: Dashboard["reminders"]; timeZone: string | null }) {
+function RemindersSection({ reminders, timeZone }: { reminders: Dashboard["reminders"]; timeZone: string }) {
   const more = reminders.unreadCount - reminders.unread.length;
   return (
     <Section title="Unread reminders" href="/reminders" linkLabel="All reminders">

@@ -4,11 +4,10 @@ import {
   maintenanceItemUpdateSchema,
 } from "@adulting/validation";
 import { Hono } from "hono";
-import { validator } from "hono/validator";
 import type { AppDeps } from "../app";
 import { isFailure } from "../failure";
 import { idParam } from "../id-param";
-import { jsonBody } from "../json-body";
+import { jsonBody, queryParams } from "../contract-params";
 import {
   createMaintenanceItem,
   deleteMaintenanceItem,
@@ -18,19 +17,10 @@ import {
 import type { SessionEnv } from "../middleware/require-session";
 import { vehicleFailureResponse } from "./vehicle-failure";
 
-/** Which items to list, from the query string; anything else is a 400 with Zod's issues. */
-function filterQuery() {
-  return validator("query", (value, c) => {
-    const result = maintenanceItemFilterSchema.safeParse(value);
-    if (!result.success) return c.json({ error: "invalid_query", issues: result.error.issues } as const, 400);
-    return result.data;
-  });
-}
-
 /** The signed-in user's Maintenance Items; another user's answer 404, as if they didn't exist. */
 export function maintenanceItemsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
-    .get("/", filterQuery(), async (c) => {
+    .get("/", queryParams(maintenanceItemFilterSchema), async (c) => {
       return c.json(await listMaintenanceItems(getDb(), c.get("user").id, c.req.valid("query")), 200);
     })
     .post("/", jsonBody(maintenanceItemCreateSchema), async (c) => {

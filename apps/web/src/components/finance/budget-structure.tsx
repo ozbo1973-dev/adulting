@@ -11,7 +11,7 @@ import {
 } from "@adulting/validation";
 import Link from "next/link";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -21,8 +21,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { AccountTypeSelect } from "./account-type-select";
 import { AccountWebsite } from "./account-website";
-import { DeleteButton } from "./delete-button";
-import { useApiAction } from "./use-api-action";
+import { DeleteButton } from "@/components/forms/delete-button";
+import { useApiAction } from "@/components/forms/use-api-action";
 
 /** The Budget's Collections and their Accounts, with every change to them made in place. */
 export function BudgetStructure({ budget }: { budget: Budget }) {
@@ -42,17 +42,15 @@ export function BudgetStructure({ budget }: { budget: Budget }) {
 }
 
 function NewCollectionForm() {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = collectionInputSchema.safeParse({ name: new FormData(form).get("name") });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.collections.$post({ json: parsed.data }))) form.reset();
+    const saved = await submit(collectionInputSchema, { name: new FormData(form).get("name") }, (json) =>
+      getApiClient().api.v1.collections.$post({ json }),
+    );
+    if (saved) form.reset();
   }
 
   return (
@@ -74,20 +72,16 @@ function NewCollectionForm() {
 }
 
 function CollectionCard({ collection, collections }: { collection: Collection; collections: Collection[] }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [renaming, setRenaming] = useState(false);
   const param = { id: collection.id };
 
   async function onRename(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = collectionInputSchema.safeParse({ name: new FormData(event.currentTarget).get("name") });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.collections[":id"].$patch({ param, json: parsed.data }))) {
-      setRenaming(false);
-    }
+    const saved = await submit(collectionInputSchema, { name: new FormData(event.currentTarget).get("name") }, (json) =>
+      getApiClient().api.v1.collections[":id"].$patch({ param, json }),
+    );
+    if (saved) setRenaming(false);
   }
 
   return (
@@ -145,24 +139,16 @@ function CollectionCard({ collection, collections }: { collection: Collection; c
 }
 
 function NewAccountForm({ collectionId }: { collectionId: string }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
   const nameId = `new-account-${collectionId}`;
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const parsed = accountCreateSchema.safeParse({
-      name: data.get("name"),
-      type: data.get("type"),
-      collectionId,
-      website: data.get("website"),
-    });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.accounts.$post({ json: parsed.data }))) form.reset();
+    const input = { name: data.get("name"), type: data.get("type"), collectionId, website: data.get("website") };
+    const saved = await submit(accountCreateSchema, input, (json) => getApiClient().api.v1.accounts.$post({ json }));
+    if (saved) form.reset();
   }
 
   return (
@@ -182,26 +168,23 @@ function NewAccountForm({ collectionId }: { collectionId: string }) {
 }
 
 function AccountRow({ account, collections }: { account: Account; collections: Collection[] }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: account.id };
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const parsed = accountUpdateSchema.safeParse({
+    const input = {
       name: data.get("name"),
       type: data.get("type"),
       collectionId: data.get("collectionId"),
       website: data.get("website"),
-    });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.accounts[":id"].$patch({ param, json: parsed.data }))) {
-      setEditing(false);
-    }
+    };
+    const saved = await submit(accountUpdateSchema, input, (json) =>
+      getApiClient().api.v1.accounts[":id"].$patch({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   return (

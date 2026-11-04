@@ -1,8 +1,6 @@
-import type { Context } from "hono";
 import type { BudgetFailure } from "../budget";
 import type { CategoryUse } from "../categories";
-
-type Refusal = { status: 400 | 404 | 409; message?: string };
+import { refuseWith, type Refusal } from "./refusal";
 
 /** `count` of `noun`, e.g. "1 transaction" or "3 transfers". */
 function counted(count: number, noun: string) {
@@ -74,7 +72,4 @@ function refusalFor(failure: BudgetFailure): Refusal {
 }
 
 /** The response for a change to the Budget that didn't happen. */
-export function failureResponse(c: Context, failure: BudgetFailure) {
-  const { status, message } = refusalFor(failure);
-  return c.json(message === undefined ? { error: failure.error } : { error: failure.error, message }, status);
-}
+export const failureResponse = refuseWith(refusalFor);

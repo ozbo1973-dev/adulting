@@ -17,7 +17,7 @@ export const collectionInputSchema = z.strictObject({ name: financeNameSchema("E
 
 export type CollectionInput = z.infer<typeof collectionInputSchema>;
 
-export const accountTypeSchema = z.enum(ACCOUNT_TYPES, "Choose an account type");
+const accountTypeSchema = z.enum(ACCOUNT_TYPES, "Choose an account type");
 
 export const ACCOUNT_WEBSITE_MAX_LENGTH = 2048;
 
@@ -102,7 +102,7 @@ export type BalanceSnapshotUpdate = z.infer<typeof balanceSnapshotUpdateSchema>;
 
 // The contract for /api/v1/categories and /budget-months.
 
-export const categoryTypeSchema = z.enum(CATEGORY_TYPES, "Choose income or expense");
+const categoryTypeSchema = z.enum(CATEGORY_TYPES, "Choose income or expense");
 
 export const categoryCreateSchema = z.strictObject({
   name: financeNameSchema("Enter a category name"),

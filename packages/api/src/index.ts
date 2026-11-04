@@ -11,7 +11,7 @@ export { getAppointment, listAppointments, type Appointment } from "./appointmen
 export type { AppointmentCalendar } from "./calendar-sync";
 export { getAccount, type AccountWithSnapshots, type BalanceSnapshot } from "./balance-snapshots";
 export { getBaseline, type Baseline } from "./baseline";
-export { getBudget, isFailure, type Account, type Budget, type Collection } from "./budget";
+export { getBudget, type Account, type Budget, type Collection } from "./budget";
 export {
   getBudgetMonth,
   listBudgetMonths,
@@ -27,14 +27,19 @@ export {
   type SignInMethods,
 } from "./connected-accounts";
 export {
-  DASHBOARD_LIST_MAX,
   getDashboard,
   type Dashboard,
   type DashboardItem,
   type DashboardVehicle,
   type StaleMileage,
 } from "./dashboard";
-export { listDueDates, listUpcomingDueDates, type DueDate, type UpcomingDueDate } from "./due-dates";
+export {
+  listDueDates,
+  listUpcomingDueDates,
+  UPCOMING_DUE_DATE_DAYS,
+  type DueDate,
+  type UpcomingDueDate,
+} from "./due-dates";
 export { createEmailSender, type Email, type SendEmail, type SendEmailOptions } from "./email";
 export {
   enabledCalendarProviders,
@@ -44,14 +49,16 @@ export {
   type CalendarSwitches,
 } from "./calendar-connections";
 export type { OwnedCalendar } from "./calendar-access";
+export { isFailure } from "./failure";
 export { getInvestments } from "./investments";
 export { listMaintenanceItems, type MaintenanceItem } from "./maintenance-items";
 export { getMonthlySummary } from "./monthly-summary";
 export { getNetWorth } from "./net-worth";
-export { getPreferences, updatePreferences } from "./preferences";
-export { updateProfile, type Profile } from "./profile";
+export { effectivePreferences, type EffectivePreferencesToday } from "./effective-preferences";
+export { getPreferences } from "./preferences";
+export type { Profile } from "./profile";
 export { createReminderMailer, type ReminderMailer } from "./reminder-email";
-export { listReminders, sweepReminders, unreadReminderCount, type Reminder } from "./reminders";
+export { listReminders, unreadReminderCount, type Reminder } from "./reminders";
 export type { QStashSigningKeys } from "./routes/reminder-sweep";
 export { listServiceRecords, type ServiceRecord } from "./service-records";
 export { listTransactions, type Transaction } from "./transactions";

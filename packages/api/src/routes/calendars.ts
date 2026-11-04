@@ -2,7 +2,7 @@ import { defaultCalendarSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import type { AppDeps } from "../app";
 import { calendarSwitchesOf, enabledCalendarProviders, listCalendarConnections, setDefaultCalendar } from "../calendar-connections";
-import { jsonBody } from "../json-body";
+import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 
 /**
@@ -23,7 +23,13 @@ export function calendarsRoutes(deps: AppDeps) {
     .put("/default", jsonBody(defaultCalendarSchema), async (c) => {
       const choice = c.req.valid("json");
       if (!(await setDefaultCalendar(getDb(), getAuth(), c.get("user").id, choice, calendarSwitchesOf(deps)))) {
-        return c.json({ error: "calendar_not_owned" } as const, 400);
+        return c.json(
+          {
+            error: "calendar_not_owned",
+            message: "Couldn't save that calendar. Choose one you own and try again.",
+          } as const,
+          400,
+        );
       }
       return c.json(choice, 200);
     });

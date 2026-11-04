@@ -4,14 +4,13 @@ import type { Collection, DueDate } from "@adulting/api";
 import {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   DUE_DATE_REMINDER_MAX_DAYS,
-  centsFromText,
   formatCalendarDate,
   formatCents,
   textFromCents,
 } from "@adulting/shared";
 import { DUE_DATE_TITLE_MAX_LENGTH, dueDateCreateSchema, dueDateUpdateSchema } from "@adulting/validation";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,9 +18,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
-import { DeleteButton } from "./delete-button";
+import { formFields } from "@/lib/form-fields";
+import { DeleteButton } from "@/components/forms/delete-button";
 import { AccountOptions } from "./transaction-list";
-import { useApiAction } from "./use-api-action";
+import { useApiAction } from "@/components/forms/use-api-action";
 
 type Collections = { collections: Collection[] };
 
@@ -31,17 +31,14 @@ const repeatLabels = { monthly: "Monthly", yearly: "Yearly" } as const;
 
 /** A Due Date form's fields, as the API takes them; a blank amount, Account or repeat is none. */
 function dueDateFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  const text = (name: string) => String(data.get(name) ?? "").trim();
-  const days = text("reminderDays");
+  const { text, optionalText, cents, whole } = formFields(form);
   return {
-    title: data.get("title"),
-    date: data.get("date"),
-    repeat: text("repeat") || null,
-    amountCents: text("amount") === "" ? null : centsFromText(text("amount")),
-    accountId: text("accountId") || null,
-    // NaN for a figure that isn't whole, which the contract refuses.
-    reminderDays: /^\d+$/.test(days) ? Number(days) : Number.NaN,
+    title: text("title"),
+    date: text("date"),
+    repeat: optionalText("repeat"),
+    amountCents: cents("amount"),
+    accountId: optionalText("accountId"),
+    reminderDays: whole("reminderDays"),
   };
 }
 
@@ -135,17 +132,15 @@ export function DueDateList({ dueDates, collections, today }: Collections & { du
 }
 
 function NewDueDateForm({ collections, today }: Collections & { today: string }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = dueDateCreateSchema.safeParse(dueDateFields(form));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1["due-dates"].$post({ json: parsed.data }))) form.reset();
+    const saved = await submit(dueDateCreateSchema, dueDateFields(form), (json) =>
+      getApiClient().api.v1["due-dates"].$post({ json }),
+    );
+    if (saved) form.reset();
   }
 
   return (
@@ -177,7 +172,7 @@ function schedule(dueDate: DueDate) {
 }
 
 function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: DueDate; today: string }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: dueDate.id };
   const details = [
@@ -188,14 +183,10 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = dueDateUpdateSchema.safeParse(dueDateFields(event.currentTarget));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1["due-dates"][":id"].$patch({ param, json: parsed.data }))) {
-      setEditing(false);
-    }
+    const saved = await submit(dueDateUpdateSchema, dueDateFields(event.currentTarget), (json) =>
+      getApiClient().api.v1["due-dates"][":id"].$patch({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   return (

@@ -9,9 +9,9 @@ import {
 } from "@adulting/validation";
 import Link from "next/link";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
-import { DeleteButton } from "@/components/finance/delete-button";
-import { useApiAction } from "@/components/finance/use-api-action";
+import { FormMessage } from "@/components/forms/form-message";
+import { DeleteButton } from "@/components/forms/delete-button";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
@@ -57,21 +57,17 @@ export function VehicleMaintenance({ vehicleId, items }: { vehicleId: string; it
 }
 
 function ItemRow({ item }: { item: MaintenanceItem }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: item.id };
   const due = nextDueDescription(item);
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = maintenanceItemUpdateSchema.safeParse(maintenanceItemFields(event.currentTarget));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1["maintenance-items"][":id"].$patch({ param, json: parsed.data }))) {
-      setEditing(false);
-    }
+    const saved = await submit(maintenanceItemUpdateSchema, maintenanceItemFields(event.currentTarget), (json) =>
+      getApiClient().api.v1["maintenance-items"][":id"].$patch({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   return (
@@ -157,20 +153,18 @@ function ItemRow({ item }: { item: MaintenanceItem }) {
 }
 
 function NewItemForm({ vehicleId }: { vehicleId: string }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
   // Keyed so the inputs, the repeat mode among them, start afresh once an item is added.
   const [formKey, setFormKey] = useState(0);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = maintenanceItemCreateSchema.safeParse({ vehicleId, ...maintenanceItemFields(event.currentTarget) });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1["maintenance-items"].$post({ json: parsed.data }))) {
-      setFormKey((key) => key + 1);
-    }
+    const saved = await submit(
+      maintenanceItemCreateSchema,
+      { vehicleId, ...maintenanceItemFields(event.currentTarget) },
+      (json) => getApiClient().api.v1["maintenance-items"].$post({ json }),
+    );
+    if (saved) setFormKey((key) => key + 1);
   }
 
   return (

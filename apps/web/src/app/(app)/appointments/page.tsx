@@ -1,12 +1,11 @@
 import {
+  effectivePreferences,
   enabledCalendarProviders,
-  getPreferences,
   listAppointments,
   listCalendarConnections,
   listMaintenanceItems,
   listVehicles,
 } from "@adulting/api";
-import { DEFAULT_APPOINTMENT_REMINDER_MINUTES, calendarDateIn } from "@adulting/shared";
 import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -25,8 +24,8 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
   const db = getDb();
   const { googleCalendarEnabled, outlookCalendarEnabled } = getServerEnv();
   const switches = { googleCalendarEnabled, outlookCalendarEnabled };
-  const [{ timeZone, appointmentReminderMinutes }, upcoming, past, vehicles, items, connections] = await Promise.all([
-    getPreferences(db, user.id),
+  const [{ timeZone, today, appointmentReminderMinutes }, upcoming, past, vehicles, items, connections] = await Promise.all([
+    effectivePreferences(db, user.id),
     listAppointments(db, user.id, { when: "upcoming" }),
     listAppointments(db, user.id, { when: "past" }),
     listVehicles(db, user.id, { archived: false }),
@@ -38,7 +37,6 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
   const needsReconnect = [...upcoming, ...past].some((appointment) => appointment.calendar?.status === "reconnect");
   // Active Vehicles only: an archived one has nothing due to book.
   const links = linkGroups(vehicles, items);
-  const today = calendarDateIn(timeZone ?? "UTC");
   // "Schedule" on a Maintenance Item of an active Vehicle starts the form for it.
   const toSchedule = items.find((item) => item.id === schedule && vehicles.some(({ id }) => id === item.vehicleId));
   const draft = toSchedule && scheduledAppointment(toSchedule, today);
@@ -87,7 +85,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
       <NewAppointmentForm
         links={links}
         today={today}
-        defaultReminderMinutes={appointmentReminderMinutes ?? DEFAULT_APPOINTMENT_REMINDER_MINUTES}
+        defaultReminderMinutes={appointmentReminderMinutes}
         draft={draft}
         calendars={calendars}
       />

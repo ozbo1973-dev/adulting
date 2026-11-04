@@ -20,7 +20,7 @@ import {
 import Form from "next/form";
 import Link from "next/link";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,8 +31,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getApiClient } from "@/lib/api-client";
 import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
-import { DeleteButton } from "./delete-button";
-import { useApiAction } from "./use-api-action";
+import { DeleteButton } from "@/components/forms/delete-button";
+import { useApiAction } from "@/components/forms/use-api-action";
 
 /** The Budget's Accounts, Categories and their names, for picking and showing them. */
 type BudgetParts = { collections: Collection[]; categories: Category[] };
@@ -306,17 +306,15 @@ export function TransactionList({
 }
 
 function NewTransactionForm({ collections, categories, today }: BudgetParts & { today: string }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = transactionCreateSchema.safeParse(transactionFields(form));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.transactions.$post({ json: parsed.data }))) form.reset();
+    const saved = await submit(transactionCreateSchema, transactionFields(form), (json) =>
+      getApiClient().api.v1.transactions.$post({ json }),
+    );
+    if (saved) form.reset();
   }
 
   return (
@@ -345,7 +343,7 @@ function TransactionRow({
   categories,
   today,
 }: BudgetParts & { transaction: Transaction; today: string }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: transaction.id };
   const accounts = collections.flatMap((collection) => collection.accounts);
@@ -357,14 +355,10 @@ function TransactionRow({
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = transactionUpdateSchema.safeParse(transactionFields(event.currentTarget));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.transactions[":id"].$patch({ param, json: parsed.data }))) {
-      setEditing(false);
-    }
+    const saved = await submit(transactionUpdateSchema, transactionFields(event.currentTarget), (json) =>
+      getApiClient().api.v1.transactions[":id"].$patch({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   if (editing) {

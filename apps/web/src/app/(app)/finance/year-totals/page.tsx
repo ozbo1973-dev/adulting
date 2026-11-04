@@ -1,5 +1,5 @@
-import { getBaseline, getPreferences, getYearTotals, isFailure, listBudgetMonths } from "@adulting/api";
-import { calendarDateIn, yearLabel } from "@adulting/shared";
+import { effectivePreferences, getBaseline, getYearTotals, isFailure, listBudgetMonths } from "@adulting/api";
+import { yearLabel } from "@adulting/shared";
 import { yearTotalsViewSchema } from "@adulting/validation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,7 +18,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
   const { user } = await requireSession();
   const db = getDb();
   const { year } = await searchParams;
-  const { timeZone, baselinePromptDismissed } = await getPreferences(db, user.id);
+  const { today, baselinePromptDismissed } = await effectivePreferences(db, user.id);
   const months = (await listBudgetMonths(db, user.id)).map(({ month }) => month);
   const baseline = await getBaseline(db, user.id);
   // Months come oldest first, so their years do too.
@@ -26,7 +26,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
     year: each,
     label: yearLabel(each, months.filter((month) => month.startsWith(`${each}-`))),
   }));
-  const thisYear = calendarDateIn(timeZone ?? "UTC").slice(0, 4);
+  const thisYear = today.slice(0, 4);
   const fallback = years.some((each) => each.year === thisYear) ? thisYear : years.at(-1)?.year;
 
   let content;
@@ -59,7 +59,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
           </>
         }
       />
-      {fallback !== undefined && !baseline && baselinePromptDismissed !== true && <BaselinePrompt />}
+      {fallback !== undefined && !baseline && !baselinePromptDismissed && <BaselinePrompt />}
       {content}
     </PageContent>
   );

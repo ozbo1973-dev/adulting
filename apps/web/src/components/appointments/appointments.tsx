@@ -14,10 +14,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { VariantProps } from "class-variance-authority";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
-import { DeleteButton } from "@/components/finance/delete-button";
+import { FormMessage } from "@/components/forms/form-message";
+import { DeleteButton } from "@/components/forms/delete-button";
 import { ReminderChoices } from "@/components/reminders/reminder-choices";
-import { useApiAction } from "@/components/finance/use-api-action";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { Badge, type badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,7 +50,7 @@ export function AppointmentList({
   label: string;
   appointments: Appointment[];
   links: LinkGroup[];
-  userTimeZone: string | null;
+  userTimeZone: string;
   calendars?: CalendarOptions;
 }) {
   return (
@@ -78,10 +78,10 @@ function AppointmentRow({
 }: {
   appointment: Appointment;
   links: LinkGroup[];
-  userTimeZone: string | null;
+  userTimeZone: string;
   calendars?: CalendarOptions;
 }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   // Asks, once it's marked done, whether to log a Service Record; dismissing it logs nothing.
   const [prompting, setPrompting] = useState(false);
@@ -95,14 +95,10 @@ function AppointmentRow({
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = appointmentUpdateSchema.safeParse(appointmentFields(event.currentTarget));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.appointments[":id"].$patch({ param, json: parsed.data }))) {
-      setEditing(false);
-    }
+    const saved = await submit(appointmentUpdateSchema, appointmentFields(event.currentTarget), (json) =>
+      getApiClient().api.v1.appointments[":id"].$patch({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   const setCancelled = (cancelled: boolean) =>
@@ -316,18 +312,16 @@ export function NewAppointmentForm({
   draft?: AppointmentDraft;
   calendars?: CalendarOptions;
 }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
   const router = useRouter();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = appointmentCreateSchema.safeParse(appointmentFields(form));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (!(await run(() => getApiClient().api.v1.appointments.$post({ json: parsed.data })))) return;
+    const saved = await submit(appointmentCreateSchema, appointmentFields(form), (json) =>
+      getApiClient().api.v1.appointments.$post({ json }),
+    );
+    if (!saved) return;
     // A scheduled one is added: the page drops the draft, and the form, keyed by it, starts afresh.
     if (draft) router.replace("/appointments", { scroll: false });
     else form.reset();

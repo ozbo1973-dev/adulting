@@ -4,7 +4,7 @@ import type { ListedCategory } from "@adulting/api";
 import { CATEGORY_TYPES, byStanding, formatMonth, type CategoryType } from "@adulting/shared";
 import { FINANCE_NAME_MAX_LENGTH, categoryCreateSchema, categoryRenameSchema } from "@adulting/validation";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
@@ -13,8 +13,8 @@ import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
 import { ARCHIVED_NOTE } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
-import { DeleteButton } from "./delete-button";
-import { useApiAction } from "./use-api-action";
+import { DeleteButton } from "@/components/forms/delete-button";
+import { useApiAction } from "@/components/forms/use-api-action";
 
 const placeholders: Record<CategoryType, string> = { income: "e.g. Salary", expense: "e.g. Groceries" };
 
@@ -73,18 +73,16 @@ function archiveConfirmation({ name, plannedLater }: ListedCategory) {
 }
 
 function NewCategoryForm({ type }: { type: CategoryType }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
   const nameId = `new-category-${type}`;
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = categoryCreateSchema.safeParse({ name: new FormData(form).get("name"), type });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.categories.$post({ json: parsed.data }))) form.reset();
+    const saved = await submit(categoryCreateSchema, { name: new FormData(form).get("name"), type }, (json) =>
+      getApiClient().api.v1.categories.$post({ json }),
+    );
+    if (saved) form.reset();
   }
 
   return (
@@ -102,7 +100,7 @@ function NewCategoryForm({ type }: { type: CategoryType }) {
 }
 
 function CategoryRow({ category }: { category: ListedCategory }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [renaming, setRenaming] = useState(false);
   const param = { id: category.id };
 
@@ -112,14 +110,10 @@ function CategoryRow({ category }: { category: ListedCategory }) {
 
   async function onRename(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = categoryRenameSchema.safeParse({ name: new FormData(event.currentTarget).get("name") });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.categories[":id"].$patch({ param, json: parsed.data }))) {
-      setRenaming(false);
-    }
+    const saved = await submit(categoryRenameSchema, { name: new FormData(event.currentTarget).get("name") }, (json) =>
+      getApiClient().api.v1.categories[":id"].$patch({ param, json }),
+    );
+    if (saved) setRenaming(false);
   }
 
   return (

@@ -4,9 +4,9 @@ import type { MileageReading, VehicleWithReadings } from "@adulting/api";
 import { formatCalendarDate, staleMileageDays } from "@adulting/shared";
 import { mileageReadingCreateSchema, mileageReadingUpdateSchema } from "@adulting/validation";
 import { useId, useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
-import { DeleteButton } from "@/components/finance/delete-button";
-import { useApiAction } from "@/components/finance/use-api-action";
+import { FormMessage } from "@/components/forms/form-message";
+import { DeleteButton } from "@/components/forms/delete-button";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
@@ -14,12 +14,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
-import { formatMileage, mileageFromText } from "./vehicle-text";
+import { formFields } from "@/lib/form-fields";
+import { formatMileage } from "./vehicle-text";
 
 /** The date and mileage fields of a reading form, as the API takes them. */
 function readingFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  return { date: data.get("date"), mileage: mileageFromText(String(data.get("mileage") ?? "")) };
+  const { text, whole } = formFields(form);
+  return { date: text("date"), mileage: whole("mileage") };
 }
 
 /** Records a reading for `vehicleId`; resets the form once it's saved. */
@@ -29,12 +30,10 @@ function useRecordReading(vehicleId: string) {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = mileageReadingCreateSchema.safeParse({ vehicleId, ...readingFields(form) });
-    if (!parsed.success) {
-      action.setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await action.run(() => getApiClient().api.v1["mileage-readings"].$post({ json: parsed.data }))) form.reset();
+    const saved = await action.submit(mileageReadingCreateSchema, { vehicleId, ...readingFields(form) }, (json) =>
+      getApiClient().api.v1["mileage-readings"].$post({ json }),
+    );
+    if (saved) form.reset();
   }
 
   return { ...action, onSubmit };
@@ -178,20 +177,16 @@ function NewReadingForm({ vehicleId, today }: { vehicleId: string; today: string
 }
 
 function ReadingRow({ reading, today }: { reading: MileageReading; today: string }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: reading.id };
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = mileageReadingUpdateSchema.safeParse(readingFields(event.currentTarget));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1["mileage-readings"][":id"].$patch({ param, json: parsed.data }))) {
-      setEditing(false);
-    }
+    const saved = await submit(mileageReadingUpdateSchema, readingFields(event.currentTarget), (json) =>
+      getApiClient().api.v1["mileage-readings"][":id"].$patch({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   const message = error && <FormMessage tone="error">{error}</FormMessage>;

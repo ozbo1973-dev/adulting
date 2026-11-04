@@ -3,7 +3,7 @@
 import type { ConnectedAccountUse, SignInMethods as Methods, SocialProvider } from "@adulting/api";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";

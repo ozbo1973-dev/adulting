@@ -1,5 +1,6 @@
 import { addMonths } from "@adulting/shared";
-import { getBudget, isFailure } from "../budget";
+import { getBudget } from "../budget";
+import { isFailure } from "../failure";
 import { createTransfer } from "../transfers";
 import type { SeedPart } from ".";
 

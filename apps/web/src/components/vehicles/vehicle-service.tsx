@@ -10,9 +10,9 @@ import {
 } from "@adulting/validation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
-import { DeleteButton } from "@/components/finance/delete-button";
-import { useApiAction } from "@/components/finance/use-api-action";
+import { FormMessage } from "@/components/forms/form-message";
+import { DeleteButton } from "@/components/forms/delete-button";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
@@ -84,21 +84,17 @@ export function VehicleService({
 }
 
 function RecordRow({ record, items, today }: { record: ServiceRecord; items: Items; today: string }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: record.id };
   const label = `Service on ${formatCalendarDate(record.date)}`;
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = serviceRecordUpdateSchema.safeParse(serviceRecordFields(event.currentTarget));
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1["service-records"][":id"].$patch({ param, json: parsed.data }))) {
-      setEditing(false);
-    }
+    const saved = await submit(serviceRecordUpdateSchema, serviceRecordFields(event.currentTarget), (json) =>
+      getApiClient().api.v1["service-records"][":id"].$patch({ param, json }),
+    );
+    if (saved) setEditing(false);
   }
 
   const message = error && <FormMessage tone="error">{error}</FormMessage>;
@@ -165,18 +161,16 @@ function NewRecordForm({
   today: string;
   draft?: ServiceRecordDraft;
 }) {
-  const { run, error, setError, pending } = useApiAction();
+  const { submit, error, pending } = useApiAction();
   const router = useRouter();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = serviceRecordCreateSchema.safeParse({ vehicleId, ...serviceRecordFields(form) });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    if (!(await run(() => getApiClient().api.v1["service-records"].$post({ json: parsed.data })))) return;
+    const saved = await submit(serviceRecordCreateSchema, { vehicleId, ...serviceRecordFields(form) }, (json) =>
+      getApiClient().api.v1["service-records"].$post({ json }),
+    );
+    if (!saved) return;
     // One from an Appointment is logged: the page drops the draft, and the form, keyed by it, starts afresh.
     if (draft) router.replace(`/vehicles/${vehicleId}`, { scroll: false });
     else form.reset();

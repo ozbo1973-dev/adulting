@@ -9,9 +9,9 @@ import {
   DEFAULT_REMINDER_SEND_TIME,
 } from "@adulting/shared";
 import { preferencesUpdateSchema, type Preferences } from "@adulting/validation";
-import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
-import { FormMessage } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { ReminderChoices } from "@/components/reminders/reminder-choices";
 import { reminderMinutesFrom } from "@/components/reminders/reminder-text";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
+import { formFields } from "@/lib/form-fields";
 import { browserTimeZone } from "@/lib/time-zone";
 
 /**
@@ -26,44 +27,23 @@ import { browserTimeZone } from "@/lib/time-zone";
  * the form data read in `onSubmit`; the contract (`preferencesUpdateSchema`) validates them all.
  */
 export function PreferencesForm({ preferences }: { preferences: Preferences }) {
-  const router = useRouter();
-  const [error, setError] = useState<string>();
-  const [saved, setSaved] = useState(false);
-  const [pending, setPending] = useState(false);
+  const { submit, error, pending, saved } = useApiAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const whole = (name: string) => {
-      const text = String(form.get(name) ?? "").trim().replace(/,/g, "");
-      // NaN for a figure that isn't whole, which the contract refuses.
-      return /^\d+$/.test(text) ? Number(text) : Number.NaN;
-    };
-    const parsed = preferencesUpdateSchema.safeParse({
-      timeZone: form.get("timeZone"),
+    const form = event.currentTarget;
+    const { text, whole } = formFields(form);
+    const input = {
+      timeZone: text("timeZone"),
       dueSoonDays: whole("dueSoonDays"),
       dueSoonMiles: whole("dueSoonMiles"),
       appointmentReminderMinutes: reminderMinutesFrom(form),
-      appointmentReminderEmails: form.get("appointmentReminderEmails") === "on",
-      reminderSendTime: form.get("reminderSendTime"),
-      maintenanceReminderEmails: form.get("maintenanceReminderEmails") === "on",
-      dueDateReminderEmails: form.get("dueDateReminderEmails") === "on",
-    });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
-      return;
-    }
-    setPending(true);
-    setError(undefined);
-    setSaved(false);
-    const res = await getApiClient().api.v1.preferences.$patch({ json: parsed.data });
-    setPending(false);
-    if (!res.ok) {
-      setError("Couldn't save your preferences. Try again.");
-      return;
-    }
-    setSaved(true);
-    router.refresh();
+      appointmentReminderEmails: text("appointmentReminderEmails") === "on",
+      reminderSendTime: text("reminderSendTime"),
+      maintenanceReminderEmails: text("maintenanceReminderEmails") === "on",
+      dueDateReminderEmails: text("dueDateReminderEmails") === "on",
+    };
+    await submit(preferencesUpdateSchema, input, (json) => getApiClient().api.v1.preferences.$patch({ json }));
   }
 
   return (

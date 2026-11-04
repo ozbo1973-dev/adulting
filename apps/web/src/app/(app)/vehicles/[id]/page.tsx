@@ -1,12 +1,12 @@
 import {
+  effectivePreferences,
   getAppointment,
-  getPreferences,
   getVehicle,
   listMaintenanceItems,
   listServiceRecords,
   type Vehicle,
 } from "@adulting/api";
-import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/shared";
+import { formatCalendarDate, formatCents } from "@adulting/shared";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -26,13 +26,12 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
   const vehicle = await getVehicle(db, user.id, (await params).id);
   if (!vehicle) notFound();
   const { fromAppointment } = await searchParams;
-  const [{ timeZone }, items, records, appointment] = await Promise.all([
-    getPreferences(db, user.id),
+  const [{ today }, items, records, appointment] = await Promise.all([
+    effectivePreferences(db, user.id),
     listMaintenanceItems(db, user.id, { vehicleId: vehicle.id }),
     listServiceRecords(db, user.id, { vehicleId: vehicle.id }),
     typeof fromAppointment === "string" ? getAppointment(db, user.id, fromAppointment) : undefined,
   ]);
-  const today = calendarDateIn(timeZone ?? "UTC");
   // An Appointment for this Vehicle, marked done, starts the Service Record form; it's logged only when submitted.
   const draft =
     appointment?.vehicle?.id === vehicle.id && appointment.done

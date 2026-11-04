@@ -2,8 +2,8 @@ import { baselineInputSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import type { AppDeps } from "../app";
 import { deleteBaseline, getBaseline, saveBaseline } from "../baseline";
-import { isFailure } from "../budget";
-import { jsonBody } from "../json-body";
+import { isFailure } from "../failure";
+import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse } from "./budget-failure";
 

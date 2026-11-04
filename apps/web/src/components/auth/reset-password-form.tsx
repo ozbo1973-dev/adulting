@@ -3,7 +3,8 @@
 import { PASSWORD_MIN_LENGTH, passwordSchema } from "@adulting/validation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Field, FormMessage } from "@/components/auth/form-parts";
+import { Field } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 

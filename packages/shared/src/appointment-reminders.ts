@@ -64,7 +64,7 @@ export type ReminderText = { title: string; body: string };
  */
 export function appointmentReminder(
   appointment: { title: string; date: string; time: string; timeZone: string; location: string | null },
-  userTimeZone: string | null,
+  userTimeZone: string,
 ): ReminderText {
   const when = appointmentWhen(appointment, userTimeZone);
   return { title: appointment.title, body: appointment.location === null ? when : `${when} at ${appointment.location}` };

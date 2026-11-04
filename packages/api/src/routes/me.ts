@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { AppDeps } from "../app";
 import type { SessionEnv } from "../middleware/require-session";
 import { updateProfile, type Profile } from "../profile";
-import { jsonBody } from "../json-body";
+import { jsonBody } from "../contract-params";
 
 export function meRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()

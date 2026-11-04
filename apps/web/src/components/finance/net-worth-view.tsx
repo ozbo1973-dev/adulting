@@ -50,7 +50,7 @@ function Total({ label, cents, kind, changeCents }: { label: string; cents: numb
 }
 
 /** Each Account's Website by its id; an Account without one maps to null or isn't there. */
-export type AccountWebsites = ReadonlyMap<string, string | null>;
+type AccountWebsites = ReadonlyMap<string, string | null>;
 
 function AccountRow({ line, website }: { line: NetWorthLine; website: string | null }) {
   return (

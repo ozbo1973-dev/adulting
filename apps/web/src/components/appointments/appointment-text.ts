@@ -1,6 +1,8 @@
 import type { CalendarConnections, MaintenanceItem, Vehicle } from "@adulting/api";
 import type { CalendarChoice, CalendarProviderId } from "@adulting/validation";
 import { appointmentLinkLabel } from "@adulting/shared";
+// Relative, not "@/lib/form-fields": Vitest doesn't resolve the "@/" alias, and this module's tests import it.
+import { formFields } from "../../lib/form-fields";
 import { reminderMinutesFrom } from "../reminders/reminder-text";
 
 // Formatting and form parsing for Appointments, in a plain module so server components can call it too.
@@ -113,10 +115,11 @@ export function calendarOptions({ accounts, defaultCalendar }: CalendarConnectio
  * An Appointment form's calendar, as the API takes it: the chosen one while "Add to calendar" is ticked, else null.
  * Nothing when the form offers no calendars, so an Appointment stays where it is.
  */
-function calendarField(data: FormData): { calendar?: CalendarChoice | null } {
-  const value = data.get("calendar");
-  if (typeof value !== "string" || value === "") return {};
-  return { calendar: data.get("addToCalendar") === "on" ? calendarFromValue(value) : null };
+function calendarField(form: HTMLFormElement): { calendar?: CalendarChoice | null } {
+  const { text } = formFields(form);
+  const value = text("calendar");
+  if (value === "") return {};
+  return { calendar: text("addToCalendar") === "on" ? calendarFromValue(value) : null };
 }
 
 /**
@@ -124,16 +127,15 @@ function calendarField(data: FormData): { calendar?: CalendarChoice | null } {
  * an unticked "Add to calendar" takes it off its calendar.
  */
 export function appointmentFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  const text = (name: string) => String(data.get(name) ?? "").trim();
+  const { text } = formFields(form);
   return {
-    title: data.get("title"),
+    title: text("title"),
     date: text("date"),
     time: text("time"),
     location: text("location"),
     notes: text("notes"),
     ...linkFromValue(text("for")),
-    reminderMinutes: reminderMinutesFrom(data),
-    ...calendarField(data),
+    reminderMinutes: reminderMinutesFrom(form),
+    ...calendarField(form),
   };
 }

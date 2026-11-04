@@ -1,5 +1,5 @@
 import { schema, type Database } from "@adulting/database";
-import { calendarDateIn, latestMileage, type DatedMileage } from "@adulting/shared";
+import { latestMileage, type DatedMileage } from "@adulting/shared";
 import {
   scheduleOf,
   type MileageReadingCreate,
@@ -9,11 +9,11 @@ import {
   type VehicleUpdate,
 } from "@adulting/validation";
 import { and, asc, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { effectivePreferences } from "./effective-preferences";
 import { unlessTaken } from "./failure";
 import { isId } from "./id-param";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { mileagesFor } from "./mileages";
-import { getPreferences } from "./preferences";
 
 /** A Vehicle with what's known of its details (null when not given) and its latest mileage, if any. */
 export type Vehicle = {
@@ -91,9 +91,9 @@ function onePerDate<T>(write: () => Promise<T>): Promise<T | VehicleFailure> {
  * a service done, ahead.
  */
 export async function isAfterToday(db: Database, userId: string, date: string) {
-  const { timeZone } = await getPreferences(db, userId);
+  const { today } = await effectivePreferences(db, userId);
   // ISO calendar dates sort as strings.
-  return date > calendarDateIn(timeZone ?? "UTC");
+  return date > today;
 }
 
 /** The user's Vehicles matching `where`, oldest first, each with its latest mileage. */

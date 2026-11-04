@@ -1,6 +1,6 @@
 import { schema } from "@adulting/database";
 import {
-  DEFAULT_APPOINTMENT_REMINDER_EMAILS,
+  withDefaults,
   appointmentReminder,
   appointmentReminderSends,
   type ReminderText,
@@ -82,14 +82,14 @@ function appointmentReminderText(appointment: RemindedAppointment, deliveryKey: 
   if (appointment.cancelledAt !== null || appointment.doneAt !== null) return undefined;
   if (!appointmentReminderSends(appointment).some((send) => send.deliveryKey === deliveryKey)) return undefined;
   // Postgres gives the time as "HH:MM:SS"; Appointments are to the minute.
-  return appointmentReminder({ ...appointment, time: appointment.time.slice(0, 5) }, appointment.userTimeZone);
+  return appointmentReminder({ ...appointment, time: appointment.time.slice(0, 5) }, withDefaults({ timeZone: appointment.userTimeZone }).timeZone);
 }
 
 /** Appointments, as a Reminder Source. */
 export const appointmentReminderSource: ReminderSource = {
   column: "appointmentId",
   kind: "Appointment",
-  emailsOn: (preferences) => preferences?.appointmentReminderEmails ?? DEFAULT_APPOINTMENT_REMINDER_EMAILS,
+  emailsOn: (preferences) => withDefaults(preferences).appointmentReminderEmails,
   load: async (db, ids) =>
     new Map(
       (await remindedAppointments(db, ids)).map((appointment) => [

@@ -1,15 +1,15 @@
 import { schema } from "@adulting/database";
 import {
-  DEFAULT_DUE_DATE_REMINDER_EMAILS,
-  DEFAULT_REMINDER_SEND_TIME,
   dueDateOccurrences,
   dueDateReminder,
   dueDateReminderOccurrence,
   dueDateReminderSends,
+  withDefaults,
   type RemindedDueDate,
   type ReminderText,
 } from "@adulting/shared";
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { effectivePreferences } from "./effective-preferences";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
@@ -52,7 +52,7 @@ function dueDateReminderText(dueDate: DueDateForReminders, deliveryKey: string):
 export const dueDateReminderSource: ReminderSource = {
   column: "dueDateId",
   kind: "Due date",
-  emailsOn: (preferences) => preferences?.dueDateReminderEmails ?? DEFAULT_DUE_DATE_REMINDER_EMAILS,
+  emailsOn: (preferences) => withDefaults(preferences).dueDateReminderEmails,
   load: async (db, ids) =>
     new Map(
       (await remindedDueDates(db, inArray(schema.dueDate.id, ids))).map((dueDate) => [
@@ -83,10 +83,7 @@ export async function scheduleDueDateReminders(db: Writer, userId: string, which
     ),
   );
   if (dueDates.length === 0) return;
-  const [preferences] = await db
-    .select({ timeZone: schema.userPreferences.timeZone, reminderSendTime: schema.userPreferences.reminderSendTime })
-    .from(schema.userPreferences)
-    .where(eq(schema.userPreferences.userId, userId));
+  const preferences = await effectivePreferences(db, userId);
   const existing = await db
     .select({
       id: delivery.id,
@@ -105,8 +102,8 @@ export async function scheduleDueDateReminders(db: Writer, userId: string, which
   const now = new Date();
   const options = {
     now,
-    timeZone: preferences?.timeZone ?? "UTC",
-    sendTime: preferences?.reminderSendTime ?? DEFAULT_REMINDER_SEND_TIME,
+    timeZone: preferences.timeZone,
+    sendTime: preferences.reminderSendTime,
     sent: new Set(existing.flatMap((row) => (row.sentAt === null ? [] : [row.deliveryKey]))),
   };
   const sends = dueDates.flatMap((dueDate) =>

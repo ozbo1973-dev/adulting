@@ -270,6 +270,31 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
   await expect(row).toHaveCount(0);
 });
 
+test("refuses a due date amount it can't read, on adding and editing", async ({ page }) => {
+  await page.goto("/finance/due-dates");
+  const form = page.getByRole("form", { name: "Add a due date" });
+  const dueDates = page.getByRole("list", { name: "Due dates" });
+  // A submit before hydration reloads the page instead, so it's retried until the refusal shows.
+  await expect(async () => {
+    await form.getByLabel("Title").fill("E2E unreadable amount");
+    await form.getByLabel("Amount (optional)").fill("12.3.4");
+    await form.getByRole("button", { name: "Add" }).click();
+    await expect(form.getByRole("alert")).toHaveText("Enter an amount in dollars and cents", { timeout: 2_000 });
+  }).toPass();
+  await expect(dueDates.getByRole("listitem", { name: "E2E unreadable amount" })).toHaveCount(0);
+
+  // The seed's Due Date keeps its amount when an edit's amount can't be read.
+  const row = dueDates.getByRole("listitem", { name: "Joint Citi Card payment" });
+  await expect(row).toContainText("$642.50");
+  await row.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByRole("form", { name: "Edit Joint Citi Card payment" });
+  await edit.getByLabel("Amount (optional)").fill("abc");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(row.getByRole("alert")).toHaveText("Enter an amount in dollars and cents");
+  await edit.getByRole("button", { name: "Cancel" }).click();
+  await expect(row).toContainText("$642.50");
+});
+
 test("shows a month's planned and actual amounts", async ({ page }) => {
   await page.goto("/finance/budget");
   const income = page.getByRole("table").filter({ hasText: "Salary" });

@@ -1,8 +1,8 @@
 "use client";
 
 import type { Reminder } from "@adulting/api";
-import { FormMessage } from "@/components/auth/form-parts";
-import { useApiAction } from "@/components/finance/use-api-action";
+import { FormMessage } from "@/components/forms/form-message";
+import { useApiAction } from "@/components/forms/use-api-action";
 import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,10 @@ import { cn } from "@/lib/utils";
 const sentFormat: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
 
 /** The user's Reminders, the latest first, each marked read or unread in place; `timeZone` is the user's. */
-export function ReminderInbox({ reminders, timeZone }: { reminders: Reminder[]; timeZone: string | null }) {
+export function ReminderInbox({ reminders, timeZone }: { reminders: Reminder[]; timeZone: string }) {
   const { run, error, pending } = useApiAction();
   const unread = reminders.filter((reminder) => !reminder.read).length;
-  const format = new Intl.DateTimeFormat("en-US", { ...sentFormat, timeZone: timeZone ?? "UTC" });
+  const format = new Intl.DateTimeFormat("en-US", { ...sentFormat, timeZone });
 
   return (
     <div className="flex flex-col gap-3">
@@ -47,8 +47,8 @@ export function ReminderInbox({ reminders, timeZone }: { reminders: Reminder[]; 
 }
 
 /** The latest of the user's unread Reminders, as the dashboard shows them, each marked read in place. */
-export function UnreadReminders({ reminders, timeZone }: { reminders: Reminder[]; timeZone: string | null }) {
-  const format = new Intl.DateTimeFormat("en-US", { ...sentFormat, timeZone: timeZone ?? "UTC" });
+export function UnreadReminders({ reminders, timeZone }: { reminders: Reminder[]; timeZone: string }) {
+  const format = new Intl.DateTimeFormat("en-US", { ...sentFormat, timeZone });
 
   return (
     <Card className="overflow-hidden py-0">

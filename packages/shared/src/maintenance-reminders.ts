@@ -12,7 +12,7 @@ export const DEFAULT_REMINDER_SEND_TIME = "08:00";
 export const DEFAULT_MAINTENANCE_REMINDER_EMAILS = true;
 
 /** The two Reminders an item sends for each due point: on becoming Due Soon, and on becoming Overdue. */
-export const MAINTENANCE_REMINDER_KINDS = ["due_soon", "overdue"] as const;
+const MAINTENANCE_REMINDER_KINDS = ["due_soon", "overdue"] as const;
 
 export type MaintenanceReminderKind = (typeof MAINTENANCE_REMINDER_KINDS)[number];
 

@@ -44,7 +44,7 @@ export type BudgetFailure =
   | { error: "month_in_baseline"; baselineYear: string };
 
 // Shared with the other modules' failures; finance code imports them from here.
-export { isFailure, unlessTaken } from "./failure";
+export { unlessTaken } from "./failure";
 
 const collectionColumns = { id: schema.collection.id, name: schema.collection.name };
 
