@@ -4,7 +4,7 @@ import type { AppDeps } from "../app";
 import { createCollection, deleteCollection, renameCollection } from "../budget";
 import { isFailure } from "../failure";
 import { idParam } from "../id-param";
-import { jsonBody } from "../json-body";
+import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse } from "./budget-failure";
 

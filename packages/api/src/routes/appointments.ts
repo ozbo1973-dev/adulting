@@ -1,7 +1,5 @@
 import { appointmentCreateSchema, appointmentFilterSchema, appointmentUpdateSchema } from "@adulting/validation";
-import type { Context } from "hono";
 import { Hono } from "hono";
-import { validator } from "hono/validator";
 import type { AppDeps } from "../app";
 import {
   appointmentCalendarFile,
@@ -18,32 +16,27 @@ import { isFailure } from "../failure";
 import { calendarSwitchesOf, enabledCalendarProviders } from "../calendar-connections";
 import { googleCalendarProvider } from "../google-calendar";
 import { idParam } from "../id-param";
-import { jsonBody } from "../json-body";
+import { jsonBody, queryParams } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { outlookCalendarProvider } from "../outlook-calendar";
+import { refuseWith, type Refusal } from "./refusal";
 
-/** Which Appointments to list, from the query string; anything else is a 400 with Zod's issues. */
-function filterQuery() {
-  return validator("query", (value, c) => {
-    const result = appointmentFilterSchema.safeParse(value);
-    if (!result.success) return c.json({ error: "invalid_query", issues: result.error.issues } as const, 400);
-    return result.data;
-  });
-}
-
-/** The response for a change to an Appointment that didn't happen; "not found" carries no message. */
-function appointmentFailureResponse(c: Context, failure: AppointmentFailure) {
+/** How each failure of a change to an Appointment is answered. */
+function refusalFor(failure: AppointmentFailure): Refusal {
   switch (failure.error) {
     case "not_found":
-      return c.json({ error: failure.error }, 404);
+      return { status: 404 };
     case "link_not_found":
-      return c.json({ error: failure.error, message: "Choose one of your vehicles or maintenance items." }, 400);
+      return { status: 400, message: "Choose one of your vehicles or maintenance items." };
     case "item_not_on_vehicle":
-      return c.json({ error: failure.error, message: "Choose a maintenance item of that vehicle." }, 400);
+      return { status: 400, message: "Choose a maintenance item of that vehicle." };
     case "calendar_not_found":
-      return c.json({ error: failure.error, message: "Choose one of your connected calendars." }, 400);
+      return { status: 400, message: "Choose one of your connected calendars." };
   }
 }
+
+/** The response for a change to an Appointment that didn't happen. */
+const appointmentFailureResponse = refuseWith(refusalFor);
 
 /**
  * The signed-in user's Appointments; another user's answer 404, as if they didn't exist. While connected calendars
@@ -60,7 +53,7 @@ export function appointmentsRoutes(deps: AppDeps) {
   };
 
   return new Hono<SessionEnv>()
-    .get("/", filterQuery(), async (c) => {
+    .get("/", queryParams(appointmentFilterSchema), async (c) => {
       return c.json(await listAppointments(getDb(), c.get("user").id, c.req.valid("query")), 200);
     })
     .get("/:id", idParam(), async (c) => {

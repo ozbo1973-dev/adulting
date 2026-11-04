@@ -2,7 +2,7 @@ import { defaultCalendarSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import type { AppDeps } from "../app";
 import { calendarSwitchesOf, enabledCalendarProviders, listCalendarConnections, setDefaultCalendar } from "../calendar-connections";
-import { jsonBody } from "../json-body";
+import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 
 /**
