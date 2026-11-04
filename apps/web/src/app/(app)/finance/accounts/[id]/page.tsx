@@ -1,5 +1,5 @@
-import { getAccount, getPreferences } from "@adulting/api";
-import { accountTypeLabel, calendarDateIn } from "@adulting/shared";
+import { effectivePreferences, getAccount } from "@adulting/api";
+import { accountTypeLabel } from "@adulting/shared";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -13,7 +13,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   const db = getDb();
   const account = await getAccount(db, user.id, (await params).id);
   if (!account) notFound();
-  const { timeZone } = await getPreferences(db, user.id);
+  const { today } = await effectivePreferences(db, user.id);
 
   return (
     <PageContent>
@@ -26,7 +26,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
           </span>
         }
       />
-      <AccountBalances account={account} today={calendarDateIn(timeZone ?? "UTC")} />
+      <AccountBalances account={account} today={today} />
     </PageContent>
   );
 }

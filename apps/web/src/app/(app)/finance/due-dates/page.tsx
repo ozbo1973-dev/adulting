@@ -1,5 +1,5 @@
-import { getBudget, getPreferences, listDueDates, listUpcomingDueDates, UPCOMING_DUE_DATE_DAYS } from "@adulting/api";
-import { calendarDateIn, formatCalendarDate, formatCents } from "@adulting/shared";
+import { effectivePreferences, getBudget, listDueDates, listUpcomingDueDates, UPCOMING_DUE_DATE_DAYS } from "@adulting/api";
+import { formatCalendarDate, formatCents } from "@adulting/shared";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/empty-state";
@@ -12,13 +12,12 @@ import { requireSession } from "@/server/session";
 export default async function DueDatesPage() {
   const { user } = await requireSession();
   const db = getDb();
-  const [{ timeZone }, dueDates, upcoming, budget] = await Promise.all([
-    getPreferences(db, user.id),
+  const [{ today }, dueDates, upcoming, budget] = await Promise.all([
+    effectivePreferences(db, user.id),
     listDueDates(db, user.id),
     listUpcomingDueDates(db, user.id),
     getBudget(db, user.id),
   ]);
-  const today = calendarDateIn(timeZone ?? "UTC");
 
   return (
     <PageContent>

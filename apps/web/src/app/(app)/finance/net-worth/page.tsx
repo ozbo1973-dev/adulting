@@ -1,5 +1,5 @@
-import { getBudget, getNetWorth, getPreferences } from "@adulting/api";
-import { monthIn } from "@adulting/shared";
+import { effectivePreferences, getBudget, getNetWorth } from "@adulting/api";
+import { monthOf } from "@adulting/shared";
 import { netWorthViewSchema } from "@adulting/validation";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
@@ -16,9 +16,9 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
   const { user } = await requireSession();
   const db = getDb();
   const { month, collectionId } = await searchParams;
-  const { timeZone } = await getPreferences(db, user.id);
+  const { today } = await effectivePreferences(db, user.id);
   const view = netWorthViewSchema.safeParse({
-    month: month || monthIn(timeZone),
+    month: month || monthOf(today),
     collectionId: collectionId || undefined,
   });
   if (!view.success) notFound();

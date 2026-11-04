@@ -1,5 +1,4 @@
-import { getBaseline, getBudget, getPreferences, listBudgetMonths } from "@adulting/api";
-import { calendarDateIn } from "@adulting/shared";
+import { effectivePreferences, getBaseline, getBudget, listBudgetMonths } from "@adulting/api";
 import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -12,14 +11,14 @@ import { requireSession } from "@/server/session";
 export default async function BaselinePage() {
   const { user } = await requireSession();
   const db = getDb();
-  const [baseline, budget, months, { timeZone }] = await Promise.all([
+  const [baseline, budget, months, { today }] = await Promise.all([
     getBaseline(db, user.id),
     getBudget(db, user.id),
     listBudgetMonths(db, user.id),
-    getPreferences(db, user.id),
+    effectivePreferences(db, user.id),
   ]);
   // A new Baseline is offered for the year before the first Budget Month, or before this year with none yet.
-  const firstYear = Number((months[0]?.month ?? calendarDateIn(timeZone ?? "UTC")).slice(0, 4));
+  const firstYear = Number((months[0]?.month ?? today).slice(0, 4));
 
   return (
     <PageContent>

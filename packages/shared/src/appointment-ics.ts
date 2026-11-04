@@ -50,10 +50,10 @@ const whenFormat = new Intl.DateTimeFormat("en-US", {
  * When an Appointment is, on the wall clock it was made in, e.g. "Wed, Oct 28, 2026, 9:30 AM". Its time zone
  * is named when it isn't `userTimeZone`, the user's now.
  */
-export function appointmentWhen(appointment: { date: string; time: string; timeZone: string }, userTimeZone: string | null) {
+export function appointmentWhen(appointment: { date: string; time: string; timeZone: string }, userTimeZone: string) {
   // The wall-clock time as if in UTC, formatted in UTC, so no time zone moves it.
   const when = whenFormat.format(new Date(`${appointment.date}T${appointment.time}:00Z`));
-  return appointment.timeZone === (userTimeZone ?? "UTC") ? when : `${when} (${appointment.timeZone})`;
+  return appointment.timeZone === userTimeZone ? when : `${when} (${appointment.timeZone})`;
 }
 
 /** What an Appointment is for, e.g. "Blue Civic: Oil change"; null when it isn't linked to anything. */

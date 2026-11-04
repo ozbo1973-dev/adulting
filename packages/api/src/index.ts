@@ -54,6 +54,7 @@ export { getInvestments } from "./investments";
 export { listMaintenanceItems, type MaintenanceItem } from "./maintenance-items";
 export { getMonthlySummary } from "./monthly-summary";
 export { getNetWorth } from "./net-worth";
+export { effectivePreferences, type EffectivePreferencesToday } from "./effective-preferences";
 export { getPreferences } from "./preferences";
 export type { Profile } from "./profile";
 export { createReminderMailer, type ReminderMailer } from "./reminder-email";

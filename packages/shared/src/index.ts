@@ -113,6 +113,7 @@ export {
   type ComparedTotals,
   type PlanLine,
 } from "./plan-vs-actual";
+export { withDefaults, type EffectivePreferences, type SavedPreferences } from "./preferences";
 export {
   yearTotals,
   type BaselineCashFlow,

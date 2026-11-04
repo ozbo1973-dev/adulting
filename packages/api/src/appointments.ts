@@ -1,6 +1,5 @@
 import { schema, type Database } from "@adulting/database";
 import {
-  DEFAULT_APPOINTMENT_REMINDER_MINUTES,
   appointmentEventDescription,
   appointmentEventEnd,
   appointmentIcs,
@@ -21,9 +20,9 @@ import {
   type CalendarEventBody,
   type CalendarProviders,
 } from "./calendar-sync";
+import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
 import { isId } from "./id-param";
-import { getPreferences } from "./preferences";
 import { scheduleAppointmentReminders } from "./appointment-reminders";
 
 /** A Vehicle or Maintenance Item an Appointment is for, by name. */
@@ -246,8 +245,7 @@ export async function createAppointment(
   if (isFailure(links)) return links;
   const calendarFailure = await checkedCalendar(db, providers, userId, calendar);
   if (calendarFailure) return calendarFailure;
-  const preferences = await getPreferences(db, userId);
-  const timeZone = preferences.timeZone ?? "UTC";
+  const { timeZone, appointmentReminderMinutes } = await effectivePreferences(db, userId);
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.appointment)
@@ -257,7 +255,7 @@ export async function createAppointment(
         ...links,
         timeZone,
         startsAt: instantIn(timeZone, input.date, input.time),
-        reminderMinutes: reminderMinutes ?? preferences.appointmentReminderMinutes ?? [...DEFAULT_APPOINTMENT_REMINDER_MINUTES],
+        reminderMinutes: reminderMinutes ?? [...appointmentReminderMinutes],
       })
       .returning({ id: schema.appointment.id });
     await scheduleAppointmentReminders(tx, userId, row!.id);

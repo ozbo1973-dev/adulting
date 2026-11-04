@@ -2,7 +2,6 @@ import { schema, type Database } from "@adulting/database";
 import {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   addDays,
-  calendarDateIn,
   dueDateOccurrences,
   nextDueDateOccurrence,
   type DueDateRepeat,
@@ -10,8 +9,8 @@ import {
 import type { DueDateCreate, DueDateUpdate } from "@adulting/validation";
 import { and, asc, eq, type SQL } from "drizzle-orm";
 import { scheduleDueDateReminders } from "./due-date-reminders";
+import { effectivePreferences } from "./effective-preferences";
 import { isId } from "./id-param";
-import { getPreferences } from "./preferences";
 
 /** An Account a Due Date is for, by name. */
 type NamedAccount = { id: string; name: string };
@@ -64,11 +63,6 @@ function ownDueDate(userId: string, id: string) {
   return and(eq(schema.dueDate.id, id), eq(schema.dueDate.userId, userId));
 }
 
-/** Today in the user's time zone (UTC until they save one). */
-async function todayFor(db: Database, userId: string) {
-  return calendarDateIn((await getPreferences(db, userId)).timeZone ?? "UTC");
-}
-
 /** The user's Due Dates matching `where`, in creation order, with their Accounts. */
 async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
   const rows = await db
@@ -88,7 +82,7 @@ async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
  * order they were added within that.
  */
 export async function listDueDates(db: Database, userId: string): Promise<DueDate[]> {
-  const today = await todayFor(db, userId);
+  const { today } = await effectivePreferences(db, userId);
   const dueDates = (await dueDatesWhere(db, userId)).map((dueDate) => ({
     ...dueDate,
     nextDate: nextDueDateOccurrence(dueDate, today) ?? null,
@@ -104,12 +98,12 @@ export async function listDueDates(db: Database, userId: string): Promise<DueDat
 async function getDueDate(db: Database, userId: string, id: string): Promise<DueDate | undefined> {
   if (!isId(id)) return undefined;
   const [dueDate] = await dueDatesWhere(db, userId, eq(schema.dueDate.id, id));
-  return dueDate && { ...dueDate, nextDate: nextDueDateOccurrence(dueDate, await todayFor(db, userId)) ?? null };
+  return dueDate && { ...dueDate, nextDate: nextDueDateOccurrence(dueDate, (await effectivePreferences(db, userId)).today) ?? null };
 }
 
 /** Each occurrence of the user's Due Dates from today to `UPCOMING_DUE_DATE_DAYS` ahead, soonest first. */
 export async function listUpcomingDueDates(db: Database, userId: string): Promise<UpcomingDueDate[]> {
-  const today = await todayFor(db, userId);
+  const { today } = await effectivePreferences(db, userId);
   const until = addDays(today, UPCOMING_DUE_DATE_DAYS);
   const occurrences = (await dueDatesWhere(db, userId)).flatMap((dueDate) =>
     dueDateOccurrences(dueDate, today, until).map((date) => ({

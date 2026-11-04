@@ -1,5 +1,5 @@
-import { getBaseline, getPreferences, listBudgetMonths, listCategories } from "@adulting/api";
-import { monthIn } from "@adulting/shared";
+import { effectivePreferences, getBaseline, listBudgetMonths, listCategories } from "@adulting/api";
+import { monthOf } from "@adulting/shared";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
@@ -18,8 +18,8 @@ export default async function BudgetPage() {
   const { user } = await requireSession();
   const db = getDb();
   const months = (await listBudgetMonths(db, user.id)).map(({ month }) => month);
-  const { timeZone } = await getPreferences(db, user.id);
-  const thisMonth = monthIn(timeZone);
+  const { today } = await effectivePreferences(db, user.id);
+  const thisMonth = monthOf(today);
   if (months.length > 0) redirect(`/finance/budget/${months.includes(thisMonth) ? thisMonth : months.at(-1)}`);
   // The first month plans for every active Category.
   const categories = await listCategories(db, user.id, { archived: false });

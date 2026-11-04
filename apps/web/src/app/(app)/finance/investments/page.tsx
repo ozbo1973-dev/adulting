@@ -1,5 +1,4 @@
-import { getInvestments, getPreferences } from "@adulting/api";
-import { calendarDateIn } from "@adulting/shared";
+import { effectivePreferences, getInvestments } from "@adulting/api";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { InvestmentsView } from "@/components/finance/investments-view";
@@ -10,8 +9,7 @@ import { requireSession } from "@/server/session";
 export default async function InvestmentsPage() {
   const { user } = await requireSession();
   const db = getDb();
-  const { timeZone } = await getPreferences(db, user.id);
-  const today = calendarDateIn(timeZone ?? "UTC");
+  const { today } = await effectivePreferences(db, user.id);
   const investments = await getInvestments(db, user.id, { date: today });
 
   return (

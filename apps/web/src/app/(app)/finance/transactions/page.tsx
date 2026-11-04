@@ -1,5 +1,5 @@
-import { getBudget, getPreferences, listCategories, listTransactions } from "@adulting/api";
-import { calendarDateIn, monthOf } from "@adulting/shared";
+import { effectivePreferences, getBudget, listCategories, listTransactions } from "@adulting/api";
+import { monthOf } from "@adulting/shared";
 import { transactionFilterSchema } from "@adulting/validation";
 import { notFound } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
@@ -12,8 +12,7 @@ import { filtersFrom, type SearchParams } from "@/lib/url-filters";
 export default async function TransactionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { user } = await requireSession();
   const db = getDb();
-  const { timeZone } = await getPreferences(db, user.id);
-  const today = calendarDateIn(timeZone ?? "UTC");
+  const { today } = await effectivePreferences(db, user.id);
   const filters = filtersFrom(transactionFilterSchema, await searchParams, monthOf(today));
   if (!filters.success) notFound();
   const [transactions, budget, categories] = await Promise.all([

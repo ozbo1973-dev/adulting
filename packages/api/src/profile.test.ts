@@ -1,8 +1,9 @@
 import { createTestDb } from "@adulting/database/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
+import { effectivePreferences } from "./effective-preferences";
 import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
 
 async function setup() {
@@ -26,7 +27,7 @@ async function setup() {
     return cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
   }
 
-  return { app, signUp };
+  return { app, db, signUp };
 }
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
@@ -186,6 +187,29 @@ describe("/api/v1/preferences", () => {
 
     expect((await app.request("/api/v1/preferences")).status).toBe(401);
     expect((await patch(app, "/api/v1/preferences", { timeZone: "UTC" }, "")).status).toBe(401);
+  });
+});
+
+describe("effective preferences", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("works out today in the user's saved time zone, and in UTC until they save one", async () => {
+    const { app, db, signUp } = await setup();
+    const avery = await signUp("Avery", "avery@example.com");
+    const { id: averyId } = (await (await get(app, "/api/v1/me", avery)).json()) as { id: string };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-01T03:00:00Z"));
+
+    expect(await effectivePreferences(db, averyId)).toMatchObject({ timeZone: "UTC", today: "2026-11-01" });
+
+    vi.useRealTimers();
+    await patch(app, "/api/v1/preferences", { timeZone: "America/Denver" }, avery);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-01T03:00:00Z"));
+
+    expect(await effectivePreferences(db, averyId)).toMatchObject({ timeZone: "America/Denver", today: "2026-10-31" });
   });
 });
 

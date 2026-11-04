@@ -1,13 +1,6 @@
-import { schema, type Database } from "@adulting/database";
-import {
-  DEFAULT_DUE_SOON_WINDOW,
-  calendarDateIn,
-  dueStatus,
-  nextDue,
-  type DueStatus,
-  type MaintenanceSchedule,
-} from "@adulting/shared";
-import { eq } from "drizzle-orm";
+import type { Database } from "@adulting/database";
+import { dueStatus, nextDue, type DueStatus, type MaintenanceSchedule } from "@adulting/shared";
+import { effectivePreferences } from "./effective-preferences";
 import { latestMileages } from "./mileages";
 
 /** A Maintenance Item as its status needs it: its schedule, its Vehicle, and whether that's archived. */
@@ -22,22 +15,11 @@ export async function maintenanceStatusOf(
   userId: string,
   vehicleIds: string[],
 ): Promise<(item: StatusItem) => DueStatus | null> {
-  const [mileages, [preferences]] = await Promise.all([
+  const [mileages, { today, dueSoonDays, dueSoonMiles }] = await Promise.all([
     latestMileages(db, [...new Set(vehicleIds)]),
-    db
-      .select({
-        timeZone: schema.userPreferences.timeZone,
-        dueSoonDays: schema.userPreferences.dueSoonDays,
-        dueSoonMiles: schema.userPreferences.dueSoonMiles,
-      })
-      .from(schema.userPreferences)
-      .where(eq(schema.userPreferences.userId, userId)),
+    effectivePreferences(db, userId),
   ]);
-  const today = calendarDateIn(preferences?.timeZone ?? "UTC");
-  const window = {
-    days: preferences?.dueSoonDays ?? DEFAULT_DUE_SOON_WINDOW.days,
-    miles: preferences?.dueSoonMiles ?? DEFAULT_DUE_SOON_WINDOW.miles,
-  };
+  const window = { days: dueSoonDays, miles: dueSoonMiles };
   return (item) =>
     item.archived ? null : dueStatus(nextDue(item), { today, mileage: mileages.get(item.vehicleId) ?? null, window });
 }

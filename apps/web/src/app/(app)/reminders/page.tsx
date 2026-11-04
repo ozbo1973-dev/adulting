@@ -1,4 +1,4 @@
-import { getPreferences, listReminders } from "@adulting/api";
+import { effectivePreferences, listReminders } from "@adulting/api";
 import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { EmptyState } from "@/components/empty-state";
@@ -10,7 +10,7 @@ import { requireSession } from "@/server/session";
 export default async function RemindersPage() {
   const { user } = await requireSession();
   const db = getDb();
-  const [{ timeZone }, reminders] = await Promise.all([getPreferences(db, user.id), listReminders(db, user.id)]);
+  const [{ timeZone }, reminders] = await Promise.all([effectivePreferences(db, user.id), listReminders(db, user.id)]);
 
   return (
     <PageContent>

@@ -3,7 +3,7 @@ import { monthIn, type CategoryType } from "@adulting/shared";
 import type { CategoryCreate, CategoryFilter, CategoryUpdate } from "@adulting/validation";
 import { and, asc, count, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { budgetIdFor, type BudgetFailure } from "./budget";
-import { getPreferences } from "./preferences";
+import { effectivePreferences } from "./effective-preferences";
 
 /** A budget-level income or expense label. An archived one keeps what it has but takes nothing new (ADR 0004). */
 export type Category = { id: string; name: string; type: CategoryType; archived: boolean };
@@ -30,7 +30,7 @@ function ownCategory(userId: string, id: string) {
 async function plannedLaterFor(db: Database, userId: string, categoryIds: string[]): Promise<Map<string, string[]>> {
   const later = new Map<string, string[]>();
   if (categoryIds.length === 0) return later;
-  const { timeZone } = await getPreferences(db, userId);
+  const { timeZone } = await effectivePreferences(db, userId);
   const rows = await db
     .select({ categoryId: schema.budgetMonthCategory.categoryId, month: schema.budgetMonth.month })
     .from(schema.budgetMonthCategory)

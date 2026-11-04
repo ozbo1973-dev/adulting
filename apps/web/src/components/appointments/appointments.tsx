@@ -50,7 +50,7 @@ export function AppointmentList({
   label: string;
   appointments: Appointment[];
   links: LinkGroup[];
-  userTimeZone: string | null;
+  userTimeZone: string;
   calendars?: CalendarOptions;
 }) {
   return (
@@ -78,7 +78,7 @@ function AppointmentRow({
 }: {
   appointment: Appointment;
   links: LinkGroup[];
-  userTimeZone: string | null;
+  userTimeZone: string;
   calendars?: CalendarOptions;
 }) {
   const { run, error, setError, pending } = useApiAction();

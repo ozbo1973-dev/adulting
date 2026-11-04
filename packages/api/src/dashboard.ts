@@ -1,6 +1,5 @@
 import type { Database } from "@adulting/database";
 import {
-  calendarDateIn,
   monthOf,
   staleMileageDays,
   type DatedMileage,
@@ -8,11 +7,11 @@ import {
   type NextDue,
 } from "@adulting/shared";
 import { listNextAppointments, type Appointment } from "./appointments";
+import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
 import { listMaintenanceItems } from "./maintenance-items";
 import { getMonthlySummary } from "./monthly-summary";
 import { getNetWorth } from "./net-worth";
-import { getPreferences } from "./preferences";
 import { listUnreadReminders, unreadReminderCount, type Reminder } from "./reminders";
 import { listVehicles } from "./vehicles";
 
@@ -35,8 +34,8 @@ export type StaleMileage = { vehicleId: string; name: string; latestMileage: Dat
 export type Dashboard = {
   /** The user's calendar date ("YYYY-MM-DD"), in their time zone (UTC until they save one). */
   today: string;
-  /** The user's time zone, or null until they save one. */
-  timeZone: string | null;
+  /** The user's time zone (UTC until they save one). */
+  timeZone: string;
   finance: {
     /** This month ("YYYY-MM"). */
     month: string;
@@ -110,8 +109,7 @@ async function vehiclesOf(db: Database, userId: string, today: string): Promise<
 
 /** The user's dashboard, as of now in their time zone. */
 export async function getDashboard(db: Database, userId: string): Promise<Dashboard> {
-  const { timeZone } = await getPreferences(db, userId);
-  const today = calendarDateIn(timeZone ?? "UTC");
+  const { timeZone, today } = await effectivePreferences(db, userId);
   const [finance, vehicles, appointments, unreadCount, unread] = await Promise.all([
     financeOf(db, userId, monthOf(today)),
     vehiclesOf(db, userId, today),
