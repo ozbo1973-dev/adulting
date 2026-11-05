@@ -7,7 +7,7 @@ import type { SeedPart } from ".";
 
 /**
  * The demo user's Reminders: one for each of their past Appointments, and those of their Maintenance Items already
- * Due Soon or Overdue and their Due Dates within their days, scheduled as the seed added them; all but the latest
+ * Due Soon or Overdue and their Due Dates within their days or Overdue, scheduled as the seed added them; all but the latest
  * Appointment's read. The Appointments'
  * sends had passed by the time the seed added them, so none was scheduled; they're added here as if they had been,
  * and the sweep sends them, as it would catch up on sends missed. The emails go nowhere: the demo user's address

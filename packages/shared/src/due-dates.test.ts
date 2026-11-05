@@ -3,7 +3,10 @@ import {
   dueDateOccurrenceStatus,
   dueDateOccurrences,
   dueDateOverdueDates,
+  dueDateOverdueReminder,
+  dueDateOverdueReminderSends,
   dueDateReminder,
+  dueDateReminderKey,
   dueDateReminderSends,
   dueDateStatus,
 } from "./due-dates";
@@ -247,6 +250,76 @@ describe("dueDateReminder", () => {
     });
     expect(dueDateReminder({ title: "Property tax", amountCents: null, accountName: null }, "2027-04-15")).toEqual({
       title: "Property tax is due",
+      body: "Due Apr 15, 2027",
+    });
+  });
+});
+
+describe("dueDateOverdueReminderSends", () => {
+  // Now is 2026-10-20 06:00 in Denver (12:00 UTC). 08:00 in Denver is 14:00 UTC until 2026-11-01, 15:00 UTC after.
+  const options = { now: new Date("2026-10-20T12:00:00Z"), timeZone: "America/Denver", sendTime: "08:00", sent: new Set<string>() };
+  const rent = {
+    id: "rent",
+    date: "2026-01-01",
+    repeat: "monthly" as const,
+    reminderDays: 3,
+    paidDates: [],
+    autopay: false,
+    trackedSince: "2026-10-20",
+  };
+
+  it("sends one Overdue Reminder the day after the next date, at the send time in the user's time zone", () => {
+    expect(dueDateOverdueReminderSends(rent, options)).toEqual([
+      { deliveryKey: "due-date-overdue:rent:2026-11-01", occurrence: "2026-11-01", sendAt: new Date("2026-11-02T15:00:00Z") },
+    ]);
+  });
+
+  it("sends one for yesterday's unpaid date later today, and catches up one whose time has passed", () => {
+    const bill = { ...rent, id: "bill", date: "2026-09-19", trackedSince: "2026-09-01" };
+
+    expect(dueDateOverdueReminderSends(bill, options)).toEqual([
+      { deliveryKey: "due-date-overdue:bill:2026-09-19", occurrence: "2026-09-19", sendAt: options.now },
+      { deliveryKey: "due-date-overdue:bill:2026-10-19", occurrence: "2026-10-19", sendAt: new Date("2026-10-20T14:00:00Z") },
+    ]);
+  });
+
+  it("passes over dates marked paid or already reminded of, to schedule the one after", () => {
+    expect(dueDateOverdueReminderSends({ ...rent, paidDates: ["2026-11-01"] }, options)).toEqual([
+      { deliveryKey: "due-date-overdue:rent:2026-12-01", occurrence: "2026-12-01", sendAt: new Date("2026-12-02T15:00:00Z") },
+    ]);
+    expect(dueDateOverdueReminderSends(rent, { ...options, sent: new Set(["due-date-overdue:rent:2026-11-01"]) })).toEqual([
+      { deliveryKey: "due-date-overdue:rent:2026-12-01", occurrence: "2026-12-01", sendAt: new Date("2026-12-02T15:00:00Z") },
+    ]);
+  });
+
+  it("sends none with Autopay, nor for dates before it's tracked from", () => {
+    expect(dueDateOverdueReminderSends({ ...rent, autopay: true }, options)).toEqual([]);
+    const old = { ...rent, id: "old", date: "2026-10-10", repeat: null, trackedSince: "2026-10-15" };
+    expect(dueDateOverdueReminderSends(old, options)).toEqual([]);
+  });
+
+  it("sends none once a one-time Due Date's date has been reminded of", () => {
+    const once = { ...rent, id: "once", date: "2026-10-25", repeat: null };
+    expect(dueDateOverdueReminderSends(once, { ...options, sent: new Set(["due-date-overdue:once:2026-10-25"]) })).toEqual([]);
+  });
+});
+
+describe("dueDateReminderKey", () => {
+  it("tells the date a Reminder is about, and whether it's the Overdue one, from its delivery key", () => {
+    expect(dueDateReminderKey("due-date:rent:2026-11-01")).toEqual({ occurrence: "2026-11-01", overdue: false });
+    expect(dueDateReminderKey("due-date-overdue:rent:2026-11-01")).toEqual({ occurrence: "2026-11-01", overdue: true });
+    expect(dueDateReminderKey("appointment:abc:2026-11-01")).toBeUndefined();
+  });
+});
+
+describe("dueDateOverdueReminder", () => {
+  it("says the Due Date is overdue, naming the date, with its amount and Account when it has them", () => {
+    expect(dueDateOverdueReminder({ title: "Rent", amountCents: 185_000, accountName: "Wells Fargo Joint" }, "2026-11-01")).toEqual({
+      title: "Rent is overdue",
+      body: "Due Nov 1, 2026 · $1,850.00 · Wells Fargo Joint",
+    });
+    expect(dueDateOverdueReminder({ title: "Property tax", amountCents: null, accountName: null }, "2027-04-15")).toEqual({
+      title: "Property tax is overdue",
       body: "Due Apr 15, 2027",
     });
   });

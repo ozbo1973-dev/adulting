@@ -47,6 +47,14 @@ test("shows a Due Date's Reminder as Due Soon, with the Due Dates page's Badge",
   ).toHaveAttribute("data-variant", "warning");
 });
 
+test("shows a Due Date's Overdue Reminder for the date it passed unpaid", async ({ page }) => {
+  await openReminders(page);
+  const inbox = page.getByRole("list", { name: "Reminders" });
+
+  // Its Badge isn't asserted: finance.spec.ts marks the seed's Water bill date paid earlier in the run.
+  await expect(inbox.getByRole("listitem", { name: "Water bill is overdue" })).toContainText(/Due \w+ \d+, \d{4} · \$68\.00/);
+});
+
 test("shows a Maintenance Item's Reminder as Due Soon or Overdue, with the Vehicle page's Badges", async ({ page }) => {
   await openReminders(page);
   const inbox = page.getByRole("list", { name: "Reminders" });

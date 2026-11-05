@@ -235,7 +235,8 @@ export async function deleteDueDate(db: Database, userId: string, id: string): P
 
 /**
  * Marks one date of one of the user's Due Dates paid, or with `paid` false undoes that: today's, a future one or a
- * past one, as long as the Due Date falls on it. It never creates a Transaction, and its schedule and Reminders stay.
+ * past one, as long as the Due Date falls on it. It never creates a Transaction, and its schedule stays; its Overdue
+ * Reminders are scheduled again, so a date marked paid isn't sent one and one undone is.
  */
 export async function setDueDatePaid(
   db: Database,
@@ -247,12 +248,15 @@ export async function setDueDatePaid(
   const current = await getDueDate(db, userId, id);
   if (!current) return { error: "not_found" };
   if (dueDateOccurrences(current, date, date).length === 0) return { error: "not_due_on_date" };
-  if (paid) {
-    await db.insert(schema.dueDatePaidDate).values({ dueDateId: id, date }).onConflictDoNothing();
-  } else {
-    await db
-      .delete(schema.dueDatePaidDate)
-      .where(and(eq(schema.dueDatePaidDate.dueDateId, id), eq(schema.dueDatePaidDate.date, date)));
-  }
+  await db.transaction(async (tx) => {
+    if (paid) {
+      await tx.insert(schema.dueDatePaidDate).values({ dueDateId: id, date }).onConflictDoNothing();
+    } else {
+      await tx
+        .delete(schema.dueDatePaidDate)
+        .where(and(eq(schema.dueDatePaidDate.dueDateId, id), eq(schema.dueDatePaidDate.date, date)));
+    }
+    await scheduleDueDateReminders(tx, userId, { dueDateIds: [id] });
+  });
   return (await getDueDate(db, userId, id)) ?? { error: "not_found" };
 }

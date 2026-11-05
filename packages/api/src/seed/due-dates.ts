@@ -2,6 +2,7 @@ import { schema } from "@adulting/database";
 import { and, eq } from "drizzle-orm";
 import { getBudget } from "../budget";
 import { isFailure } from "../failure";
+import { scheduleDueDateReminders } from "../due-date-reminders";
 import { createDueDate } from "../due-dates";
 import { daysBefore } from "./dates";
 import type { SeedPart } from ".";
@@ -9,7 +10,8 @@ import type { SeedPart } from ".";
 /**
  * The demo user's Due Dates: monthly bills, yearly premiums and taxes, and a one-off payment. The card payment and the
  * insurance premium fall due within their Reminder's 3 days, so they're Due Soon and the seed's sweep reminds of them.
- * The water bill has a date passed unpaid, so it's Overdue; the streaming subscription is on Autopay.
+ * The water bill has a date passed unpaid, so it's Overdue and the sweep sends its Overdue Reminder; the streaming
+ * subscription is on Autopay, so it has none.
  */
 export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) => {
   const accounts = (await getBudget(db, userId)).collections.flatMap((collection) => collection.accounts);
@@ -41,9 +43,11 @@ export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) =
     const result = await createDueDate(db, userId, dueDate);
     if (isFailure(result)) throw new Error(`couldn't seed "${dueDate.title}": ${result.error}`);
   }
-  // As if added 35 days ago and left unpaid since.
-  await db
+  // As if added 35 days ago and left unpaid since; scheduled again, so the seed's sweep sends its Overdue Reminder.
+  const water = await db
     .update(schema.dueDate)
     .set({ trackedSince: daysBefore(today, 35) })
-    .where(and(eq(schema.dueDate.userId, userId), eq(schema.dueDate.title, "Water bill")));
+    .where(and(eq(schema.dueDate.userId, userId), eq(schema.dueDate.title, "Water bill")))
+    .returning({ id: schema.dueDate.id });
+  await scheduleDueDateReminders(db, userId, { dueDateIds: water.map((row) => row.id) });
 };

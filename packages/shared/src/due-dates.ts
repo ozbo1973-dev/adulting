@@ -125,9 +125,18 @@ function dueDateDeliveryKey(id: string, occurrence: string) {
   return `due-date:${id}:${occurrence}`;
 }
 
-/** The occurrence a delivery key reminds of, or undefined for a key that isn't a Due Date's. */
-export function dueDateReminderOccurrence(deliveryKey: string): string | undefined {
-  return /^due-date:[^:]+:(\d{4}-\d{2}-\d{2})$/.exec(deliveryKey)?.[1];
+/** The delivery key of a Due Date's Overdue Reminder for one occurrence: one per occurrence, however often it's saved. */
+function dueDateOverdueDeliveryKey(id: string, occurrence: string) {
+  return `due-date-overdue:${id}:${occurrence}`;
+}
+
+/**
+ * The occurrence a delivery key reminds of, and whether it's the Overdue Reminder sent after it rather than the one
+ * before; undefined for a key that isn't a Due Date's.
+ */
+export function dueDateReminderKey(deliveryKey: string): { occurrence: string; overdue: boolean } | undefined {
+  const match = /^due-date(-overdue)?:[^:]+:(\d{4}-\d{2}-\d{2})$/.exec(deliveryKey);
+  return match ? { occurrence: match[2]!, overdue: match[1] !== undefined } : undefined;
 }
 
 /**
@@ -171,4 +180,47 @@ export function dueDateReminder(
 ): ReminderText {
   const parts = [`Due ${formatCalendarDate(occurrence)}`, amountCents === null ? null : formatCents(amountCents), accountName];
   return { title: `${title} is due`, body: parts.filter((part) => part !== null).join(" · ") };
+}
+
+/** What a Due Date's Overdue Reminders are worked out from: its Reminders' and its Due status's. */
+export type OverdueRemindedDueDate = RemindedDueDate & StatusedDueDate;
+
+/**
+ * The Overdue Reminders a Due Date sends now, one per date that can be Overdue (from `trackedSince` on, none with
+ * Autopay): each the day after its date, at `sendTime` in `timeZone`. Dates marked paid, and those whose Overdue
+ * Reminder is `sent` (by delivery key), are passed over. They run up to the first whose send is yet to come, so there's
+ * always one ahead; one whose time has passed is sent at `now`, as its date is Overdue and it hasn't been reminded of.
+ */
+export function dueDateOverdueReminderSends(
+  dueDate: OverdueRemindedDueDate,
+  { now, timeZone, sendTime, sent }: { now: Date; timeZone: string; sendTime: string; sent: ReadonlySet<string> },
+): DueDateReminderSend[] {
+  if (dueDate.autopay) return [];
+  const sends: DueDateReminderSend[] = [];
+  // A window at a time, from the first date if that's later, each long enough to hold a date however it repeats.
+  let from = dueDate.date > dueDate.trackedSince ? dueDate.date : dueDate.trackedSince;
+  for (;;) {
+    const until = addDays(from, 366);
+    const occurrences = dueDateOccurrences(dueDate, from, until);
+    if (occurrences.length === 0) return sends;
+    for (const occurrence of occurrences) {
+      const deliveryKey = dueDateOverdueDeliveryKey(dueDate.id, occurrence);
+      if (dueDate.paidDates.includes(occurrence) || sent.has(deliveryKey)) continue;
+      const sendAt = instantIn(timeZone, addDays(occurrence, 1), sendTime);
+      sends.push({ deliveryKey, occurrence, sendAt: sendAt < now ? now : sendAt });
+      if (sendAt > now) return sends;
+    }
+    from = addDays(until, 1);
+  }
+}
+
+/**
+ * The Overdue Reminder of a Due Date's date, e.g. "Rent is overdue" with "Due Nov 1, 2026 · $1,850.00 · Wells Fargo
+ * Joint". It names the date, not how long ago it was, as it may be read long after it's sent.
+ */
+export function dueDateOverdueReminder(
+  dueDate: { title: string; amountCents: number | null; accountName: string | null },
+  occurrence: string,
+): ReminderText {
+  return { ...dueDateReminder(dueDate, occurrence), title: `${dueDate.title} is overdue` };
 }

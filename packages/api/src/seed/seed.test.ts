@@ -388,6 +388,7 @@ describe("db:seed", () => {
       "Joint Citi Card payment is due",
       "Oil change is due soon",
       "Registration renewal is overdue",
+      "Water bill is overdue",
     ]);
     expect(reminders.filter((reminder) => !reminder.read)).toMatchObject([{ title: "Eye exam" }]);
     expect(await get("/api/v1/reminders/unread-count")).toEqual({ count: 1 });
