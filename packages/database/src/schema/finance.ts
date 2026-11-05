@@ -395,3 +395,20 @@ export const dueDate = pgTable(
     }).onDelete("set null"),
   ],
 );
+
+/**
+ * A date of a Due Date the user marked paid. It's owned through its Due Date's user, never creates a Transaction, and
+ * goes when the Due Date does. A mark on a date the Due Date no longer falls on, after its schedule changed, is kept
+ * but never used.
+ */
+export const dueDatePaidDate = pgTable(
+  "due_date_paid_date",
+  {
+    dueDateId: uuid("due_date_id")
+      .notNull()
+      .references(() => dueDate.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.dueDateId, table.date] })],
+);

@@ -284,6 +284,33 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
   await expect(row).toHaveCount(0);
 });
 
+test("marks a due date's next date paid, clearing its Due Soon, and undoes it", async ({ page }) => {
+  await page.goto("/finance/due-dates");
+  const form = page.getByRole("form", { name: "Add a due date" });
+  const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E phone bill" });
+  const upcoming = page.getByRole("table", { name: "Upcoming due dates" }).getByRole("row", { name: /E2E phone bill/ });
+  // Due today, the form's date unless changed: Due Soon.
+  await expect(async () => {
+    await form.getByLabel("Title").fill("E2E phone bill");
+    await form.getByRole("button", { name: "Add" }).click();
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await expect(row.getByText("Due soon", { exact: true })).toBeVisible();
+  await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
+
+  await row.getByRole("button", { name: /^Mark .* paid$/ }).click();
+  await expect(row.getByText("Due soon", { exact: true })).toHaveCount(0);
+  await expect(upcoming.getByText("Due soon", { exact: true })).toHaveCount(0);
+  await expect(upcoming.getByRole("button", { name: /^Undo .* paid$/ })).toBeVisible();
+
+  await row.getByRole("button", { name: /^Undo .* paid$/ }).click();
+  await expect(row.getByText("Due soon", { exact: true })).toBeVisible();
+  await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
+
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test("refuses a due date amount it can't read, on adding and editing", async ({ page }) => {
   await page.goto("/finance/due-dates");
   const form = page.getByRole("form", { name: "Add a due date" });

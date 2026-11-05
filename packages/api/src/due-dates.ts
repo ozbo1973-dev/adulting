@@ -11,6 +11,7 @@ import {
 } from "@adulting/shared";
 import type { DueDateCreate, DueDateUpdate } from "@adulting/validation";
 import { and, asc, eq, type SQL } from "drizzle-orm";
+import { paidDatesOf } from "./due-date-paid-dates";
 import { scheduleDueDateReminders } from "./due-date-reminders";
 import { effectivePreferences } from "./effective-preferences";
 import { isId } from "./id-param";
@@ -34,7 +35,12 @@ export type DueDate = {
   reminderDays: number;
   /** Its next occurrence, today or later in the user's time zone; null once it has none still to come. */
   nextDate: string | null;
-  /** Its Due status today, in the user's time zone: Due Soon within `reminderDays` of `nextDate`; null when neither. */
+  /** Whether the user marked `nextDate` paid; false when there's no `nextDate`. */
+  nextDatePaid: boolean;
+  /**
+   * Its Due status today, in the user's time zone, by its next date not marked paid (`nextDate`, unless that's paid):
+   * Due Soon within `reminderDays` of it; null when neither.
+   */
   status: DueSoonOrOverdue | null;
 };
 
@@ -45,12 +51,14 @@ export type UpcomingDueDate = {
   date: string;
   amountCents: number | null;
   account: NamedAccount | null;
-  /** This date's own Due status today; null when it's neither Due Soon nor Overdue. */
+  /** Whether the user marked this date paid. */
+  paid: boolean;
+  /** This date's own Due status today; null when it's neither Due Soon nor Overdue, as when it's marked paid. */
   status: DueSoonOrOverdue | null;
 };
 
 /** Why a change to a Due Date didn't happen. Another user's Due Dates and Accounts are "not found". */
-export type DueDateFailure = { error: "not_found" } | { error: "account_not_found" };
+export type DueDateFailure = { error: "not_found" } | { error: "account_not_found" } | { error: "not_due_on_date" };
 
 /** How far ahead the upcoming occurrences run, in days from today. */
 export const UPCOMING_DUE_DATE_DAYS = 60;
@@ -70,7 +78,7 @@ function ownDueDate(userId: string, id: string) {
   return and(eq(schema.dueDate.id, id), eq(schema.dueDate.userId, userId));
 }
 
-/** The user's Due Dates matching `where`, in creation order, with their Accounts. */
+/** The user's Due Dates matching `where`, in creation order, with their Accounts and the dates marked paid. */
 async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
   const rows = await db
     .select(dueDateColumns)
@@ -78,15 +86,29 @@ async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
     .leftJoin(schema.account, eq(schema.account.id, schema.dueDate.accountId))
     .where(and(eq(schema.dueDate.userId, userId), where))
     .orderBy(asc(schema.dueDate.seq));
+  const paid = await paidDatesOf(
+    db,
+    rows.map((row) => row.id),
+  );
   return rows.map(({ accountId, accountName, ...row }) => ({
     ...row,
     account: accountId === null || accountName === null ? null : { id: accountId, name: accountName },
+    paidDates: paid.get(row.id) ?? [],
   }));
 }
 
-/** A Due Date as the API gives it: with its next date and Due status on `today`. */
-function onToday(dueDate: Omit<DueDate, "nextDate" | "status">, today: string): DueDate {
-  return { ...dueDate, nextDate: nextDueDateOccurrence(dueDate, today) ?? null, status: dueDateStatus(dueDate, today) };
+/** A Due Date as loaded, before it's given on a day. */
+type LoadedDueDate = Awaited<ReturnType<typeof dueDatesWhere>>[number];
+
+/** A Due Date as the API gives it: with its next date, whether that's marked paid, and its Due status on `today`. */
+function onToday({ paidDates, ...dueDate }: LoadedDueDate, today: string): DueDate {
+  const nextDate = nextDueDateOccurrence(dueDate, today) ?? null;
+  return {
+    ...dueDate,
+    nextDate,
+    nextDatePaid: nextDate !== null && paidDates.includes(nextDate),
+    status: dueDateStatus({ ...dueDate, paidDates }, today),
+  };
 }
 
 /**
@@ -121,6 +143,7 @@ export async function listUpcomingDueDates(db: Database, userId: string): Promis
       date,
       amountCents: dueDate.amountCents,
       account: dueDate.account,
+      paid: dueDate.paidDates.includes(date),
       status: dueDateOccurrenceStatus(dueDate, date, today),
     })),
   );
@@ -182,4 +205,28 @@ export async function updateDueDate(
 export async function deleteDueDate(db: Database, userId: string, id: string): Promise<{ deleted: true } | DueDateFailure> {
   const deleted = await db.delete(schema.dueDate).where(ownDueDate(userId, id)).returning({ id: schema.dueDate.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
+}
+
+/**
+ * Marks one date of one of the user's Due Dates paid, or with `paid` false undoes that: today's, a future one or a
+ * past one, as long as the Due Date falls on it. It never creates a Transaction, and its schedule and Reminders stay.
+ */
+export async function setDueDatePaid(
+  db: Database,
+  userId: string,
+  id: string,
+  date: string,
+  paid: boolean,
+): Promise<DueDate | DueDateFailure> {
+  const current = await getDueDate(db, userId, id);
+  if (!current) return { error: "not_found" };
+  if (dueDateOccurrences(current, date, date).length === 0) return { error: "not_due_on_date" };
+  if (paid) {
+    await db.insert(schema.dueDatePaidDate).values({ dueDateId: id, date }).onConflictDoNothing();
+  } else {
+    await db
+      .delete(schema.dueDatePaidDate)
+      .where(and(eq(schema.dueDatePaidDate.dueDateId, id), eq(schema.dueDatePaidDate.date, date)));
+  }
+  return (await getDueDate(db, userId, id)) ?? { error: "not_found" };
 }

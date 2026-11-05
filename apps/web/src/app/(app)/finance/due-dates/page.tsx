@@ -4,6 +4,7 @@ import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { DueDateList } from "@/components/finance/due-date-list";
+import { DueDatePaidButton } from "@/components/finance/due-date-paid-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -25,8 +26,8 @@ export default async function DueDatesPage() {
       <PageHeader title="Due dates" />
       <p className="text-sm text-muted-foreground">
         Add bills, tax payments and other dates to be reminded of. Each time one falls due you get one reminder, in the
-        app and by email, the days you choose before it. A due date never records a transaction: record the payment
-        when you make it.
+        app and by email, the days you choose before it. Mark a date paid once you&apos;ve paid it. A due date never
+        records a transaction, even when marked paid: record the payment when you make it.
       </p>
       <Card>
         <CardHeader>
@@ -43,6 +44,9 @@ export default async function DueDatesPage() {
                   <TableHead>Account</TableHead>
                   <TableHead>Due on</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Paid</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -58,6 +62,9 @@ export default async function DueDatesPage() {
                     <TableCell className="text-muted-foreground">{formatCalendarDate(occurrence.date)}</TableCell>
                     <TableCell className="text-right tabular-nums">
                       {occurrence.amountCents !== null && formatCents(occurrence.amountCents)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DueDatePaidButton dueDateId={occurrence.dueDateId} date={occurrence.date} paid={occurrence.paid} />
                     </TableCell>
                   </TableRow>
                 ))}

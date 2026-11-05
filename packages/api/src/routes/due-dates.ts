@@ -1,5 +1,6 @@
 import { dueDateCreateSchema, dueDateUpdateSchema } from "@adulting/validation";
 import { Hono } from "hono";
+import { z } from "zod";
 import type { AppDeps } from "../app";
 import { jsonBody } from "../contract-params";
 import {
@@ -7,11 +8,12 @@ import {
   deleteDueDate,
   listDueDates,
   listUpcomingDueDates,
+  setDueDatePaid,
   updateDueDate,
   type DueDateFailure,
 } from "../due-dates";
 import { isFailure } from "../failure";
-import { idParam } from "../id-param";
+import { idParam, routeParams } from "../id-param";
 import type { SessionEnv } from "../middleware/require-session";
 import { refuseWith, type Refusal } from "./refusal";
 
@@ -21,8 +23,13 @@ function refusalFor(failure: DueDateFailure): Refusal {
     case "not_found":
     case "account_not_found":
       return { status: 404 };
+    case "not_due_on_date":
+      return { status: 400, message: "Choose a date this is due on." };
   }
 }
+
+/** One date of a Due Date: a date that isn't one names nothing. */
+const paidDateParamSchema = z.object({ id: z.uuid(), date: z.iso.date() });
 
 /** The response for a change to a Due Date that didn't happen. */
 const failureResponse = refuseWith(refusalFor);
@@ -50,5 +57,19 @@ export function dueDatesRoutes({ getDb }: AppDeps) {
       const result = await deleteDueDate(getDb(), c.get("user").id, c.req.valid("param").id);
       if (isFailure(result)) return failureResponse(c, result);
       return c.body(null, 204);
+    })
+    // Marks one of its dates paid; marking it again changes nothing.
+    .put("/:id/paid/:date", routeParams(paidDateParamSchema), async (c) => {
+      const { id, date } = c.req.valid("param");
+      const result = await setDueDatePaid(getDb(), c.get("user").id, id, date, true);
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.json(result, 200);
+    })
+    // Undoes marking one of its dates paid.
+    .delete("/:id/paid/:date", routeParams(paidDateParamSchema), async (c) => {
+      const { id, date } = c.req.valid("param");
+      const result = await setDueDatePaid(getDb(), c.get("user").id, id, date, false);
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.json(result, 200);
     });
 }

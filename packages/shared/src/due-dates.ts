@@ -45,25 +45,40 @@ export function nextDueDateOccurrence(schedule: DueDateSchedule, today: string):
   return dueDateOccurrences(schedule, from, addDays(from, 366))[0];
 }
 
-/** What a Due Date's Due status is worked out from: its schedule and its Reminder lead time, in days. */
-export type StatusedDueDate = DueDateSchedule & { reminderDays: number };
+/**
+ * What a Due Date's Due status is worked out from: its schedule, its Reminder lead time in days, and the dates the user
+ * has marked paid ("YYYY-MM-DD"). A mark on a date it doesn't fall on is never used.
+ */
+export type StatusedDueDate = DueDateSchedule & { reminderDays: number; paidDates: readonly string[] };
 
 /**
- * The Due status of one of a Due Date's dates on `today`: Due Soon from its Reminder lead time before the date up to
- * and including the date itself; otherwise none.
+ * The Due status of one of a Due Date's dates on `today`: none once it's marked paid; otherwise Due Soon from its
+ * Reminder lead time before the date up to and including the date itself, and none outside that.
  */
 export function dueDateOccurrenceStatus(
-  { reminderDays }: StatusedDueDate,
+  { reminderDays, paidDates }: StatusedDueDate,
   occurrence: string,
   today: string,
 ): DueSoonOrOverdue | null {
+  if (paidDates.includes(occurrence)) return null;
   const daysLeft = daysBetween(today, occurrence);
   return daysLeft >= 0 && daysLeft <= reminderDays ? "due_soon" : null;
 }
 
-/** A Due Date's Due status on `today`, by its next date; none once it has no date still to come. */
+/** A Due Date's first date on or after `today` not marked paid, or undefined once it has none still to come. */
+function nextUnpaidOccurrence(dueDate: StatusedDueDate, today: string): string | undefined {
+  // Each date passed over is a paid one, so this ends.
+  let from = today;
+  for (;;) {
+    const next = nextDueDateOccurrence(dueDate, from);
+    if (next === undefined || !dueDate.paidDates.includes(next)) return next;
+    from = addDays(next, 1);
+  }
+}
+
+/** A Due Date's Due status on `today`, by its next date not marked paid; none once it has no such date still to come. */
 export function dueDateStatus(dueDate: StatusedDueDate, today: string): DueSoonOrOverdue | null {
-  const next = nextDueDateOccurrence(dueDate, today);
+  const next = nextUnpaidOccurrence(dueDate, today);
   return next === undefined ? null : dueDateOccurrenceStatus(dueDate, next, today);
 }
 
@@ -77,7 +92,7 @@ export const DUE_DATE_REMINDER_MAX_DAYS = 90;
 export const DEFAULT_DUE_DATE_REMINDER_EMAILS = true;
 
 /** What a Due Date's Reminders are worked out from. */
-export type RemindedDueDate = StatusedDueDate & { id: string };
+export type RemindedDueDate = DueDateSchedule & { reminderDays: number; id: string };
 
 /** One intended send of a Due Date's Reminder, for one of its occurrences. */
 export type DueDateReminderSend = ReminderSend & { occurrence: string };

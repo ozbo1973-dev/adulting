@@ -162,6 +162,21 @@ describe("Due Date Reminders", () => {
     expect(await statuses()).toMatchObject([{ title: "Rent is due", dueStatus: null }]);
   });
 
+  it("don't show Due Soon once their Due Date's date is marked paid, and do again once that's undone", async () => {
+    const { app, signUp, signIn, sweep } = await setup();
+    const dueDate = await addDueDate(app, await signUp("Avery", avery), rent);
+    at("2026-10-29T14:05:00Z");
+    await sweep();
+    const cookie = await signIn(avery);
+    const statuses = async () => (await app.request("/api/v1/reminders", { headers: { cookie } })).json();
+
+    await send(app, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, cookie);
+    expect(await statuses()).toMatchObject([{ title: "Rent is due", dueStatus: null }]);
+
+    await send(app, "DELETE", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, cookie);
+    expect(await statuses()).toMatchObject([{ title: "Rent is due", dueStatus: "due_soon" }]);
+  });
+
   it("are sent at the next sweep for an occurrence within its days, and not for one already past", async () => {
     const { app, signUp, reminders, sweep } = await setup();
     const cookie = await signUp("Avery", avery);

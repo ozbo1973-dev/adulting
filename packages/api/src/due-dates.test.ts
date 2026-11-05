@@ -99,6 +99,7 @@ describe("/api/v1/due-dates", () => {
         account: null,
         reminderDays: 7,
         nextDate: "2026-10-27",
+        nextDatePaid: false,
         // Exactly its 7 days away.
         status: "due_soon",
       },
@@ -111,6 +112,7 @@ describe("/api/v1/due-dates", () => {
         account: { id: checking.id, name: "Checking" },
         reminderDays: 3,
         nextDate: "2026-11-01",
+        nextDatePaid: false,
         status: null,
       },
       // More than a year ahead.
@@ -165,9 +167,9 @@ describe("/api/v1/due-dates", () => {
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-11-30", amountCents: 4_500 }));
 
     expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toEqual([
-      { dueDateId: expect.any(String), title: "Card", date: "2026-10-31", amountCents: null, account: null, status: null },
-      { dueDateId: expect.any(String), title: "Card", date: "2026-11-30", amountCents: null, account: null, status: null },
-      { dueDateId: expect.any(String), title: "Water", date: "2026-11-30", amountCents: 4_500, account: null, status: null },
+      { dueDateId: expect.any(String), title: "Card", date: "2026-10-31", amountCents: null, account: null, paid: false, status: null },
+      { dueDateId: expect.any(String), title: "Card", date: "2026-11-30", amountCents: null, account: null, paid: false, status: null },
+      { dueDateId: expect.any(String), title: "Water", date: "2026-11-30", amountCents: 4_500, account: null, paid: false, status: null },
     ]);
   });
 
@@ -181,6 +183,102 @@ describe("/api/v1/due-dates", () => {
       { title: "Phone", date: "2026-11-22", status: null },
     ]);
     expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Phone", status: "due_soon" }]);
+  });
+
+  it("marks a date paid, clearing its Due Soon, and undoes it, bringing it back", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const phone = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Phone", date: "2026-09-22", repeat: "monthly" }),
+    );
+
+    const marked = await send(app, "PUT", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie);
+    expect(marked.status).toBe(200);
+    expect(await marked.json()).toMatchObject({ nextDate: "2026-10-22", nextDatePaid: true, status: null });
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([
+      { date: "2026-10-22", paid: true, status: null },
+      { date: "2026-11-22", paid: false, status: null },
+    ]);
+
+    // Marking it again changes nothing.
+    expect((await send(app, "PUT", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie)).status).toBe(200);
+
+    const undone = await send(app, "DELETE", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie);
+    expect(undone.status).toBe(200);
+    expect(await undone.json()).toMatchObject({ nextDatePaid: false, status: "due_soon" });
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([
+      { date: "2026-10-22", paid: false, status: "due_soon" },
+      { date: "2026-11-22", paid: false, status: null },
+    ]);
+  });
+
+  it("marks a future or past date paid, and moves the status on to the next date not marked paid", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const card = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Card", date: "2026-09-21", repeat: "monthly", reminderDays: 32 }),
+    );
+
+    expect((await send(app, "PUT", `/api/v1/due-dates/${card.id}/paid/2026-09-21`, cookie)).status).toBe(200);
+    expect((await send(app, "PUT", `/api/v1/due-dates/${card.id}/paid/2026-10-21`, cookie)).status).toBe(200);
+    // Nov 21 is 32 days away.
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ nextDate: "2026-10-21", nextDatePaid: true, status: "due_soon" }]);
+
+    expect((await send(app, "PUT", `/api/v1/due-dates/${card.id}/paid/2026-11-21`, cookie)).status).toBe(200);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ status: null }]);
+  });
+
+  it("never creates or changes a Transaction when a date is marked paid or undone", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, checking } = await withAccount(app, signUp, "avery@example.com");
+    const rent = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, {
+        title: "Rent",
+        date: "2026-10-21",
+        amountCents: 185_000,
+        accountId: checking.id,
+      }),
+    );
+
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-21`, cookie);
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+    await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-10-21`, cookie);
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+  });
+
+  it("refuses to mark paid a date the Due Date doesn't fall on", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const rent = await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Rent", date: "2026-01-01", repeat: "monthly" }));
+
+    const offDay = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-11-02`, cookie);
+    const beforeFirst = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2025-12-01`, cookie);
+    const notADate = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-13-01`, cookie);
+
+    expect(offDay.status).toBe(400);
+    expect(await offDay.json()).toEqual({ error: "not_due_on_date", message: "Choose a date this is due on." });
+    expect(beforeFirst.status).toBe(400);
+    expect(notADate.status).toBe(404);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ nextDatePaid: false }]);
+  });
+
+  it("forgets a Due Date's paid dates when it's deleted, and doesn't use those its schedule no longer falls on", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const phone = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Phone", date: "2026-09-22", repeat: "monthly" }),
+    );
+    await send(app, "PUT", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie);
+
+    // Moved to the 21st, then back: the mark on the 22nd is kept for when it falls there again.
+    const moved = await send(app, "PATCH", `/api/v1/due-dates/${phone.id}`, cookie, { date: "2026-09-21" });
+    expect(await moved.json()).toMatchObject({ nextDate: "2026-10-21", nextDatePaid: false, status: "due_soon" });
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([{ date: "2026-10-21", paid: false }, {}]);
+    const back = await send(app, "PATCH", `/api/v1/due-dates/${phone.id}`, cookie, { date: "2026-09-22" });
+    expect(await back.json()).toMatchObject({ nextDate: "2026-10-22", nextDatePaid: true, status: null });
+
+    expect((await send(app, "DELETE", `/api/v1/due-dates/${phone.id}`, cookie)).status).toBe(204);
+    expect((await send(app, "DELETE", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie)).status).toBe(404);
   });
 
   it("keeps a Due Date when its Account is deleted, dropping only the link", async () => {
@@ -213,7 +311,12 @@ describe("/api/v1/due-dates authorization", () => {
     expect((await send(app, "PATCH", `/api/v1/due-dates/${rent.id}`, blake, { title: "Mine" })).status).toBe(404);
     expect((await send(app, "DELETE", `/api/v1/due-dates/${rent.id}`, blake)).status).toBe(404);
     expect((await send(app, "PATCH", "/api/v1/due-dates/not-an-id", blake, { title: "Mine" })).status).toBe(404);
-    expect(await get(app, avery.cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Rent" }]);
+    expect((await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-11-01`, blake)).status).toBe(404);
+    expect((await send(app, "PUT", "/api/v1/due-dates/not-an-id/paid/2026-11-01", blake)).status).toBe(404);
+    expect(await get(app, avery.cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Rent", nextDatePaid: false }]);
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-11-01`, avery.cookie);
+    expect((await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-11-01`, blake)).status).toBe(404);
+    expect(await get(app, avery.cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Rent", nextDatePaid: true }]);
   });
 
   it("refuses another user's Account", async () => {

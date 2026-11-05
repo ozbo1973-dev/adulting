@@ -21,6 +21,7 @@ import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
+import { DueDatePaidButton } from "./due-date-paid-button";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -216,6 +217,9 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
           <div className="flex items-center gap-3">
             {dueDate.amountCents !== null && <span className="font-medium tabular-nums">{formatCents(dueDate.amountCents)}</span>}
             <div className="flex gap-1">
+              {dueDate.nextDate !== null && (
+                <DueDatePaidButton dueDateId={dueDate.id} date={dueDate.nextDate} paid={dueDate.nextDatePaid} />
+              )}
               <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
                 Edit
               </Button>

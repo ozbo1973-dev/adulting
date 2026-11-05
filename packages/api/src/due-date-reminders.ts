@@ -10,6 +10,7 @@ import {
   type ReminderText,
 } from "@adulting/shared";
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { paidDatesOf } from "./due-date-paid-dates";
 import { effectivePreferences } from "./effective-preferences";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
@@ -69,9 +70,13 @@ export const dueDateReminderSource: ReminderSource = {
     const dueDates = await remindedDueDates(db, and(eq(schema.dueDate.userId, userId), inArray(schema.dueDate.id, ids)));
     if (dueDates.length === 0) return new Map();
     const { today } = await effectivePreferences(db, userId);
+    const paid = await paidDatesOf(
+      db,
+      dueDates.map((dueDate) => dueDate.id),
+    );
     return new Map(
       dueDates.flatMap((dueDate) => {
-        const status = dueDateStatus(dueDate, today);
+        const status = dueDateStatus({ ...dueDate, paidDates: paid.get(dueDate.id) ?? [] }, today);
         return status === null ? [] : [[dueDate.id, status] as const];
       }),
     );
