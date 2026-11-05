@@ -240,6 +240,20 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
   await page.goto("/finance/due-dates");
   // The seed's Due Dates, soonest first.
   await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("Joint Citi Card payment");
+  // Due in 2 days, within its 3: Due Soon, on its row and on its next date, as a warning Badge as on Reminders.
+  await expect(
+    page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Joint Citi Card payment" }).getByText("Due soon", { exact: true }),
+  ).toHaveAttribute("data-variant", "warning");
+  await expect(
+    page
+      .getByRole("table", { name: "Upcoming due dates" })
+      .getByRole("row", { name: /Joint Citi Card payment/ })
+      .first()
+      .getByText("Due soon", { exact: true }),
+  ).toHaveAttribute("data-variant", "warning");
+  await expect(
+    page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Estimated tax payment" }).getByText("Due soon"),
+  ).toHaveCount(0);
 
   const form = page.getByRole("form", { name: "Add a due date" });
   const dueDates = page.getByRole("list", { name: "Due dates" });

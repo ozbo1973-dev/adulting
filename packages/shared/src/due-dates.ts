@@ -2,8 +2,8 @@
 
 import { instantIn } from "./appointment-ics";
 import type { ReminderSend, ReminderText } from "./appointment-reminders";
-import { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
-import { addMonthsToDate } from "./maintenance";
+import { addDays, calendarDateIn, daysBetween, formatCalendarDate } from "./calendar-date";
+import { addMonthsToDate, type DueSoonOrOverdue } from "./maintenance";
 import { formatCents } from "./money";
 
 /** How a Due Date repeats, when it does: on the same day each month, or each year. */
@@ -45,6 +45,28 @@ export function nextDueDateOccurrence(schedule: DueDateSchedule, today: string):
   return dueDateOccurrences(schedule, from, addDays(from, 366))[0];
 }
 
+/** What a Due Date's Due status is worked out from: its schedule and its Reminder lead time, in days. */
+export type StatusedDueDate = DueDateSchedule & { reminderDays: number };
+
+/**
+ * The Due status of one of a Due Date's dates on `today`: Due Soon from its Reminder lead time before the date up to
+ * and including the date itself; otherwise none.
+ */
+export function dueDateOccurrenceStatus(
+  { reminderDays }: StatusedDueDate,
+  occurrence: string,
+  today: string,
+): DueSoonOrOverdue | null {
+  const daysLeft = daysBetween(today, occurrence);
+  return daysLeft >= 0 && daysLeft <= reminderDays ? "due_soon" : null;
+}
+
+/** A Due Date's Due status on `today`, by its next date; none once it has no date still to come. */
+export function dueDateStatus(dueDate: StatusedDueDate, today: string): DueSoonOrOverdue | null {
+  const next = nextDueDateOccurrence(dueDate, today);
+  return next === undefined ? null : dueDateOccurrenceStatus(dueDate, next, today);
+}
+
 /** How many days before each occurrence a Due Date's Reminder is sent until the user chooses: 3. */
 export const DEFAULT_DUE_DATE_REMINDER_DAYS = 3;
 
@@ -55,7 +77,7 @@ export const DUE_DATE_REMINDER_MAX_DAYS = 90;
 export const DEFAULT_DUE_DATE_REMINDER_EMAILS = true;
 
 /** What a Due Date's Reminders are worked out from. */
-export type RemindedDueDate = DueDateSchedule & { id: string; reminderDays: number };
+export type RemindedDueDate = StatusedDueDate & { id: string };
 
 /** One intended send of a Due Date's Reminder, for one of its occurrences. */
 export type DueDateReminderSend = ReminderSend & { occurrence: string };

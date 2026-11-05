@@ -6,7 +6,7 @@ import type { SeedPart } from ".";
 
 /**
  * The demo user's Due Dates: monthly bills, yearly premiums and taxes, and a one-off payment. The card payment and the
- * insurance premium fall due within their Reminder's 3 days, so the seed's sweep reminds of them.
+ * insurance premium fall due within their Reminder's 3 days, so they're Due Soon and the seed's sweep reminds of them.
  */
 export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) => {
   const accounts = (await getBudget(db, userId)).collections.flatMap((collection) => collection.accounts);

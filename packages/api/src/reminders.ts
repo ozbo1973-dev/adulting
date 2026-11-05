@@ -1,5 +1,5 @@
 import { schema, type Database } from "@adulting/database";
-import type { MaintenanceReminderKind } from "@adulting/shared";
+import type { DueSoonOrOverdue } from "@adulting/shared";
 import type { ReminderUpdate } from "@adulting/validation";
 import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, type SQL } from "drizzle-orm";
 import { appointmentReminderSource } from "./appointment-reminders";
@@ -19,10 +19,10 @@ export type Reminder = {
   sentAt: string;
   read: boolean;
   /**
-   * Whether the record it's about is Due Soon or Overdue now (as only a Maintenance Item can be), not when it was sent;
-   * null when it's neither, or for any other record.
+   * Whether the record it's about is Due Soon or Overdue now (as a Maintenance Item or a Due Date can be), not when
+   * it was sent; null when it's neither, or for any other record.
    */
-  dueStatus: MaintenanceReminderKind | null;
+  dueStatus: DueSoonOrOverdue | null;
 };
 
 const delivery = schema.reminderDelivery;
@@ -263,7 +263,7 @@ async function toReminders(db: Database, userId: string, rows: ReminderRow[]): P
       const ids = [...new Set(rows.flatMap((row) => row[source.column] ?? []))];
       const byId =
         ids.length === 0 || !source.dueStatuses
-          ? new Map<string, MaintenanceReminderKind>()
+          ? new Map<string, DueSoonOrOverdue>()
           : await source.dueStatuses(db, userId, ids);
       return { column: source.column, byId };
     }),

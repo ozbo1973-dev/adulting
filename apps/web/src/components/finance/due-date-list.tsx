@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
@@ -206,7 +207,10 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div className="flex flex-col">
-            <span className="font-medium">{dueDate.title}</span>
+            <span className="flex flex-wrap items-center gap-2 font-medium">
+              {dueDate.title}
+              {dueDate.status !== null && <DueStatusBadge status={dueDate.status} />}
+            </span>
             <span className="text-sm text-muted-foreground">{details.join(" · ")}</span>
           </div>
           <div className="flex items-center gap-3">

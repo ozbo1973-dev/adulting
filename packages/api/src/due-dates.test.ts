@@ -85,7 +85,7 @@ describe("/api/v1/due-dates", () => {
         accountId: checking.id,
       }),
     );
-    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Estimated tax", date: "2026-10-28", reminderDays: 7 }));
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Estimated tax", date: "2026-10-27", reminderDays: 7 }));
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Old bill", date: "2026-09-01" }));
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Balloon payment", date: "2028-06-01" }));
 
@@ -93,12 +93,14 @@ describe("/api/v1/due-dates", () => {
       {
         id: expect.any(String),
         title: "Estimated tax",
-        date: "2026-10-28",
+        date: "2026-10-27",
         repeat: null,
         amountCents: null,
         account: null,
         reminderDays: 7,
-        nextDate: "2026-10-28",
+        nextDate: "2026-10-27",
+        // Exactly its 7 days away.
+        status: "due_soon",
       },
       {
         id: rent.id,
@@ -109,11 +111,12 @@ describe("/api/v1/due-dates", () => {
         account: { id: checking.id, name: "Checking" },
         reminderDays: 3,
         nextDate: "2026-11-01",
+        status: null,
       },
       // More than a year ahead.
-      expect.objectContaining({ title: "Balloon payment", nextDate: "2028-06-01" }),
+      expect.objectContaining({ title: "Balloon payment", nextDate: "2028-06-01", status: null }),
       // Past, and not repeating: nothing still to come.
-      expect.objectContaining({ title: "Old bill", nextDate: null }),
+      expect.objectContaining({ title: "Old bill", nextDate: null, status: null }),
     ]);
   });
 
@@ -162,10 +165,22 @@ describe("/api/v1/due-dates", () => {
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-11-30", amountCents: 4_500 }));
 
     expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toEqual([
-      { dueDateId: expect.any(String), title: "Card", date: "2026-10-31", amountCents: null, account: null },
-      { dueDateId: expect.any(String), title: "Card", date: "2026-11-30", amountCents: null, account: null },
-      { dueDateId: expect.any(String), title: "Water", date: "2026-11-30", amountCents: 4_500, account: null },
+      { dueDateId: expect.any(String), title: "Card", date: "2026-10-31", amountCents: null, account: null, status: null },
+      { dueDateId: expect.any(String), title: "Card", date: "2026-11-30", amountCents: null, account: null, status: null },
+      { dueDateId: expect.any(String), title: "Water", date: "2026-11-30", amountCents: 4_500, account: null, status: null },
     ]);
+  });
+
+  it("gives each upcoming date its own Due status, Due Soon within its Due Date's Reminder lead time", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Phone", date: "2026-09-22", repeat: "monthly" }));
+
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([
+      { title: "Phone", date: "2026-10-22", status: "due_soon" },
+      { title: "Phone", date: "2026-11-22", status: null },
+    ]);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Phone", status: "due_soon" }]);
   });
 
   it("keeps a Due Date when its Account is deleted, dropping only the link", async () => {

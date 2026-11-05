@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueDateOccurrences, dueDateReminder, dueDateReminderSends } from "./due-dates";
+import { dueDateOccurrenceStatus, dueDateOccurrences, dueDateReminder, dueDateReminderSends, dueDateStatus } from "./due-dates";
 
 describe("dueDateOccurrences", () => {
   it("gives a Due Date without a repeat its one date, once it's on or after `from`", () => {
@@ -50,6 +50,34 @@ describe("dueDateOccurrences", () => {
       "2026-12-15",
       "2027-01-15",
     ]);
+  });
+});
+
+describe("dueDateStatus", () => {
+  const today = "2026-10-20";
+
+  it("is Due Soon when the next date is within its Reminder lead time, today and exactly that many days away counting", () => {
+    expect(dueDateStatus({ date: "2026-10-20", repeat: null, reminderDays: 3 }, today)).toBe("due_soon");
+    expect(dueDateStatus({ date: "2026-10-23", repeat: null, reminderDays: 3 }, today)).toBe("due_soon");
+    expect(dueDateStatus({ date: "2026-10-24", repeat: null, reminderDays: 3 }, today)).toBeNull();
+  });
+
+  it("goes by the next date of a repeat, with its own lead time", () => {
+    const rent = { date: "2026-01-27", repeat: "monthly" as const };
+
+    expect(dueDateStatus({ ...rent, reminderDays: 7 }, today)).toBe("due_soon");
+    expect(dueDateStatus({ ...rent, reminderDays: 6 }, today)).toBeNull();
+  });
+
+  it("has no status once no date is still to come", () => {
+    expect(dueDateStatus({ date: "2026-10-19", repeat: null, reminderDays: 3 }, today)).toBeNull();
+  });
+
+  it("gives each of a Due Date's dates its own status", () => {
+    const rent = { date: "2026-01-21", repeat: "monthly" as const, reminderDays: 3 };
+
+    expect(dueDateOccurrenceStatus(rent, "2026-10-21", today)).toBe("due_soon");
+    expect(dueDateOccurrenceStatus(rent, "2026-11-21", today)).toBeNull();
   });
 });
 

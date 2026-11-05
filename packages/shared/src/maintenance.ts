@@ -95,6 +95,9 @@ export type DueSoonWindow = typeof DEFAULT_DUE_SOON_WINDOW;
  */
 export type DueStatus = "overdue" | "due_soon" | "not_due" | "unscheduled" | "done";
 
+/** The Due statuses a record is called out for, a Maintenance Item or a Due Date: Due Soon and Overdue. */
+export type DueSoonOrOverdue = Extract<DueStatus, "due_soon" | "overdue">;
+
 /**
  * Where an item `next` due stands on `today` (its Vehicle's latest `mileage`, or null with no reading). Mileage
  * goes by the latest reading alone, with no projection, so without a reading only the date counts.

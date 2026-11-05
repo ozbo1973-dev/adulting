@@ -4,6 +4,7 @@ import {
   dueDateReminder,
   dueDateReminderOccurrence,
   dueDateReminderSends,
+  dueDateStatus,
   withDefaults,
   type RemindedDueDate,
   type ReminderText,
@@ -64,6 +65,17 @@ export const dueDateReminderSource: ReminderSource = {
       ]),
     ),
   afterSent: (tx, userId, ids) => scheduleDueDateReminders(tx, userId, { dueDateIds: ids }),
+  dueStatuses: async (db, userId, ids) => {
+    const dueDates = await remindedDueDates(db, and(eq(schema.dueDate.userId, userId), inArray(schema.dueDate.id, ids)));
+    if (dueDates.length === 0) return new Map();
+    const { today } = await effectivePreferences(db, userId);
+    return new Map(
+      dueDates.flatMap((dueDate) => {
+        const status = dueDateStatus(dueDate, today);
+        return status === null ? [] : [[dueDate.id, status] as const];
+      }),
+    );
+  },
 };
 
 /**

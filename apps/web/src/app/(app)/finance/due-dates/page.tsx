@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { DueDateList } from "@/components/finance/due-date-list";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -47,7 +48,12 @@ export default async function DueDatesPage() {
               <TableBody>
                 {upcoming.map((occurrence) => (
                   <TableRow key={`${occurrence.dueDateId}-${occurrence.date}`}>
-                    <TableCell className="font-medium">{occurrence.title}</TableCell>
+                    <TableCell className="font-medium">
+                      <span className="flex flex-wrap items-center gap-2">
+                        {occurrence.title}
+                        {occurrence.status !== null && <DueStatusBadge status={occurrence.status} />}
+                      </span>
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{occurrence.account?.name}</TableCell>
                     <TableCell className="text-muted-foreground">{formatCalendarDate(occurrence.date)}</TableCell>
                     <TableCell className="text-right tabular-nums">

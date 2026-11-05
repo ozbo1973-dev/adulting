@@ -337,7 +337,7 @@ describe("db:seed", () => {
     expect(upcoming.some((appointment) => appointment.cancelled)).toBe(true);
   });
 
-  it("gives the demo user monthly, yearly and one-off Due Dates, some within their Reminder's days", async () => {
+  it("gives the demo user monthly, yearly and one-off Due Dates, some within their Reminder's days and so Due Soon", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-16T18:00:00Z"));
     const { app, db } = await setup();
@@ -350,6 +350,7 @@ describe("db:seed", () => {
       account: unknown;
       reminderDays: number;
       nextDate: string | null;
+      status: string | null;
     }[];
     vi.useRealTimers();
 
@@ -358,6 +359,7 @@ describe("db:seed", () => {
     const daysAhead = (date: string) => (Date.parse(date) - Date.parse("2026-10-16")) / 86_400_000;
     const within = dueDates.filter((dueDate) => dueDate.nextDate !== null && daysAhead(dueDate.nextDate) <= dueDate.reminderDays);
     expect(within.map((dueDate) => dueDate.repeat).sort()).toEqual(["monthly", "yearly"]);
+    expect(dueDates.filter((dueDate) => dueDate.status === "due_soon")).toEqual(within);
   });
 
   it("gives the demo user Reminders of their past Appointments and their items due, the latest Appointment's unread", async () => {

@@ -2,9 +2,12 @@ import { schema, type Database } from "@adulting/database";
 import {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   addDays,
+  dueDateOccurrenceStatus,
   dueDateOccurrences,
+  dueDateStatus,
   nextDueDateOccurrence,
   type DueDateRepeat,
+  type DueSoonOrOverdue,
 } from "@adulting/shared";
 import type { DueDateCreate, DueDateUpdate } from "@adulting/validation";
 import { and, asc, eq, type SQL } from "drizzle-orm";
@@ -31,6 +34,8 @@ export type DueDate = {
   reminderDays: number;
   /** Its next occurrence, today or later in the user's time zone; null once it has none still to come. */
   nextDate: string | null;
+  /** Its Due status today, in the user's time zone: Due Soon within `reminderDays` of `nextDate`; null when neither. */
+  status: DueSoonOrOverdue | null;
 };
 
 /** One occurrence of a Due Date still to come. */
@@ -40,6 +45,8 @@ export type UpcomingDueDate = {
   date: string;
   amountCents: number | null;
   account: NamedAccount | null;
+  /** This date's own Due status today; null when it's neither Due Soon nor Overdue. */
+  status: DueSoonOrOverdue | null;
 };
 
 /** Why a change to a Due Date didn't happen. Another user's Due Dates and Accounts are "not found". */
@@ -77,16 +84,18 @@ async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
   }));
 }
 
+/** A Due Date as the API gives it: with its next date and Due status on `today`. */
+function onToday(dueDate: Omit<DueDate, "nextDate" | "status">, today: string): DueDate {
+  return { ...dueDate, nextDate: nextDueDateOccurrence(dueDate, today) ?? null, status: dueDateStatus(dueDate, today) };
+}
+
 /**
  * The user's Due Dates, those with an occurrence still to come first, soonest first, then those without; each in the
  * order they were added within that.
  */
 export async function listDueDates(db: Database, userId: string): Promise<DueDate[]> {
   const { today } = await effectivePreferences(db, userId);
-  const dueDates = (await dueDatesWhere(db, userId)).map((dueDate) => ({
-    ...dueDate,
-    nextDate: nextDueDateOccurrence(dueDate, today) ?? null,
-  }));
+  const dueDates = (await dueDatesWhere(db, userId)).map((dueDate) => onToday(dueDate, today));
   // A stable sort, so the creation order breaks ties.
   return dueDates.sort((a, b) => {
     if (a.nextDate === null || b.nextDate === null) return Number(a.nextDate === null) - Number(b.nextDate === null);
@@ -98,7 +107,7 @@ export async function listDueDates(db: Database, userId: string): Promise<DueDat
 async function getDueDate(db: Database, userId: string, id: string): Promise<DueDate | undefined> {
   if (!isId(id)) return undefined;
   const [dueDate] = await dueDatesWhere(db, userId, eq(schema.dueDate.id, id));
-  return dueDate && { ...dueDate, nextDate: nextDueDateOccurrence(dueDate, (await effectivePreferences(db, userId)).today) ?? null };
+  return dueDate && onToday(dueDate, (await effectivePreferences(db, userId)).today);
 }
 
 /** Each occurrence of the user's Due Dates from today to `UPCOMING_DUE_DATE_DAYS` ahead, soonest first. */
@@ -112,6 +121,7 @@ export async function listUpcomingDueDates(db: Database, userId: string): Promis
       date,
       amountCents: dueDate.amountCents,
       account: dueDate.account,
+      status: dueDateOccurrenceStatus(dueDate, date, today),
     })),
   );
   // A stable sort: a Due Date occurs once a day, so those on the same day stay in the order they were added.
