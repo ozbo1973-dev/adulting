@@ -217,7 +217,10 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div className="flex flex-col">
-            <span className="font-medium">{dueDate.title}</span>
+            <span className="flex flex-wrap items-center gap-2 font-medium">
+              {dueDate.title}
+              {dueDate.status !== null && <DueStatusBadge status={dueDate.status} />}
+            </span>
             <span className="text-sm text-muted-foreground">{details.join(" · ")}</span>
           </div>
           <div className="flex items-center gap-3">
@@ -236,15 +239,12 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
         </div>
       )}
       {!editing && dueDate.dates.length > 0 && (
-        // Each date with its own status and button, so it's plain which date each is about.
+        // Each date beside its own button, so it's plain which date each marks; the row's one badge is its status.
         <ul aria-label={`${dueDate.title} dates`} className="flex flex-col gap-1">
           {dueDate.dates.map(({ date, paid, status }) => (
             <li key={date} className="flex items-center justify-between gap-3 text-sm">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
-                  {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
-                </span>
-                {status !== null && <DueStatusBadge status={status} />}
+              <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
+                {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
               </span>
               <DueDatePaidButton dueDateId={dueDate.id} date={date} paid={paid} />
             </li>

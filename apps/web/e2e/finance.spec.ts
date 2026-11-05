@@ -322,8 +322,10 @@ test("lists an Overdue due date first, clears it when its date is marked paid, b
   const waterDates = water.getByRole("list", { name: "Water bill dates" });
   await expect(waterDates.getByRole("listitem")).toHaveCount(2);
   const passed = waterDates.getByRole("listitem").first();
-  await expect(passed.getByText("Overdue", { exact: true })).toHaveAttribute("data-variant", "destructive");
+  // One Overdue badge, the row's own, not one per date.
   await expect(water.getByText("Overdue", { exact: true })).toHaveCount(1);
+  await expect(water.getByText("Overdue", { exact: true })).toHaveAttribute("data-variant", "destructive");
+  await expect(waterDates.getByText("Overdue", { exact: true })).toHaveCount(0);
 
   await expect(async () => {
     await passed.getByRole("button", { name: /^Mark .* paid$/ }).click();
@@ -332,7 +334,7 @@ test("lists an Overdue due date first, clears it when its date is marked paid, b
   // Still listed, paid, so marking it can be undone; undone, it's Overdue again, as the seed left it.
   await expect(passed).toContainText("Was due");
   await passed.getByRole("button", { name: /^Undo .* paid$/ }).click();
-  await expect(passed.getByText("Overdue", { exact: true })).toBeVisible();
+  await expect(water.getByText("Overdue", { exact: true })).toBeVisible();
   await expect(passed.getByRole("button", { name: /^Mark .* paid$/ })).toBeVisible();
 
   // A new one on Autopay, due today: Due Soon, and marked as Autopay.
