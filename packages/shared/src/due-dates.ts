@@ -46,23 +46,42 @@ export function nextDueDateOccurrence(schedule: DueDateSchedule, today: string):
 }
 
 /**
- * What a Due Date's Due status is worked out from: its schedule, its Reminder lead time in days, and the dates the user
- * has marked paid ("YYYY-MM-DD"). A mark on a date it doesn't fall on is never used.
+ * What a Due Date's Due status is worked out from: its schedule, its Reminder lead time in days, the dates the user
+ * has marked paid ("YYYY-MM-DD"), whether it has Autopay, and the date its dates can be Overdue from (`trackedSince`:
+ * when it was created or Autopay was last turned off). A mark on a date it doesn't fall on is never used.
  */
-export type StatusedDueDate = DueDateSchedule & { reminderDays: number; paidDates: readonly string[] };
+export type StatusedDueDate = DueDateSchedule & {
+  reminderDays: number;
+  paidDates: readonly string[];
+  autopay: boolean;
+  trackedSince: string;
+};
 
 /**
- * The Due status of one of a Due Date's dates on `today`: none once it's marked paid; otherwise Due Soon from its
- * Reminder lead time before the date up to and including the date itself, and none outside that.
+ * The Due status of one of a Due Date's dates on `today`: none once it's marked paid, or for a date it doesn't fall
+ * on; Overdue once it has passed, unless it has Autopay or the date is before `trackedSince`; otherwise Due Soon from
+ * its Reminder lead time before the date up to and including the date itself, and none outside that.
  */
 export function dueDateOccurrenceStatus(
-  { reminderDays, paidDates }: StatusedDueDate,
+  dueDate: StatusedDueDate,
   occurrence: string,
   today: string,
 ): DueSoonOrOverdue | null {
-  if (paidDates.includes(occurrence)) return null;
+  if (dueDate.paidDates.includes(occurrence)) return null;
+  if (dueDateOccurrences(dueDate, occurrence, occurrence).length === 0) return null;
   const daysLeft = daysBetween(today, occurrence);
-  return daysLeft >= 0 && daysLeft <= reminderDays ? "due_soon" : null;
+  if (daysLeft < 0) return !dueDate.autopay && occurrence >= dueDate.trackedSince ? "overdue" : null;
+  return daysLeft <= dueDate.reminderDays ? "due_soon" : null;
+}
+
+/**
+ * A Due Date's Overdue dates on `today`, earliest first: each it falls on from `trackedSince` up to yesterday that
+ * isn't marked paid. None with Autopay.
+ */
+export function dueDateOverdueDates(dueDate: StatusedDueDate, today: string): string[] {
+  if (dueDate.autopay) return [];
+  const yesterday = addDays(today, -1);
+  return dueDateOccurrences(dueDate, dueDate.trackedSince, yesterday).filter((date) => !dueDate.paidDates.includes(date));
 }
 
 /** A Due Date's first date on or after `today` not marked paid, or undefined once it has none still to come. */
@@ -76,8 +95,12 @@ function nextUnpaidOccurrence(dueDate: StatusedDueDate, today: string): string |
   }
 }
 
-/** A Due Date's Due status on `today`, by its next date not marked paid; none once it has no such date still to come. */
+/**
+ * A Due Date's Due status on `today`: Overdue while it has any Overdue date (see `dueDateOverdueDates`); otherwise by
+ * its next date not marked paid, none once it has no such date still to come.
+ */
 export function dueDateStatus(dueDate: StatusedDueDate, today: string): DueSoonOrOverdue | null {
+  if (dueDateOverdueDates(dueDate, today).length > 0) return "overdue";
   const next = nextUnpaidOccurrence(dueDate, today);
   return next === undefined ? null : dueDateOccurrenceStatus(dueDate, next, today);
 }

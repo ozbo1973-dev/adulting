@@ -18,17 +18,23 @@ async function setup() {
   });
   const app = createApp({ getDb: () => db, getAuth: () => auth });
 
+  const password = "correct horse battery";
+
+  /** Signs in afresh, as a session doesn't outlast moving the clock on weeks. */
+  async function signIn(email: string) {
+    return cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+  }
+
   /** Signs up and verifies a user in Denver, returning their session cookie. */
   async function signUp(name: string, email: string) {
-    const password = "correct horse battery";
     await post(app, "/api/auth/sign-up/email", { name, email, password });
     await app.request(linkIn(outbox.at(-1)));
-    const cookie = cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+    const cookie = await signIn(email);
     await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
     return cookie;
   }
 
-  return { app, signUp };
+  return { app, signUp, signIn };
 }
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
@@ -98,8 +104,10 @@ describe("/api/v1/due-dates", () => {
         amountCents: null,
         account: null,
         reminderDays: 7,
+        autopay: false,
         nextDate: "2026-10-27",
         nextDatePaid: false,
+        overdueDates: [],
         // Exactly its 7 days away.
         status: "due_soon",
       },
@@ -111,14 +119,16 @@ describe("/api/v1/due-dates", () => {
         amountCents: 185_000,
         account: { id: checking.id, name: "Checking" },
         reminderDays: 3,
+        autopay: false,
         nextDate: "2026-11-01",
         nextDatePaid: false,
+        overdueDates: [],
         status: null,
       },
       // More than a year ahead.
       expect.objectContaining({ title: "Balloon payment", nextDate: "2028-06-01", status: null }),
-      // Past, and not repeating: nothing still to come.
-      expect.objectContaining({ title: "Old bill", nextDate: null, status: null }),
+      // Past, and not repeating: nothing still to come. It passed before it was added, so it isn't Overdue.
+      expect.objectContaining({ title: "Old bill", nextDate: null, overdueDates: [], status: null }),
     ]);
   });
 
@@ -289,6 +299,118 @@ describe("/api/v1/due-dates", () => {
     expect((await send(app, "DELETE", `/api/v1/accounts/${checking.id}`, cookie)).status).toBe(204);
 
     expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Rent", account: null }]);
+  });
+});
+
+describe("Overdue Due Dates", () => {
+  function at(instant: string) {
+    vi.setSystemTime(new Date(instant));
+  }
+
+  it("lists each date passed unpaid since it was added, until each is marked paid", async () => {
+    const { app, signUp, signIn } = await setup();
+    const rent = await created(
+      send(app, "POST", "/api/v1/due-dates", await signUp("Avery", "avery@example.com"), {
+        title: "Rent",
+        date: "2026-10-01",
+        repeat: "monthly",
+      }),
+    );
+
+    // Oct 1 passed before it was added; Nov 1 and Dec 1 since.
+    at("2026-12-10T18:00:00Z");
+    const cookie = await signIn("avery@example.com");
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { title: "Rent", nextDate: "2027-01-01", overdueDates: ["2026-11-01", "2026-12-01"], status: "overdue" },
+    ]);
+
+    const marked = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-11-01`, cookie);
+    expect(await marked.json()).toMatchObject({ overdueDates: ["2026-12-01"], status: "overdue" });
+    const cleared = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-12-01`, cookie);
+    expect(await cleared.json()).toMatchObject({ overdueDates: [], status: null });
+
+    // Undone, it's Overdue again.
+    const undone = await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-12-01`, cookie);
+    expect(await undone.json()).toMatchObject({ overdueDates: ["2026-12-01"], status: "overdue" });
+  });
+
+  it("is never Overdue with Autopay, though still Due Soon", async () => {
+    const { app, signUp, signIn } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const card = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Card", date: "2026-10-22", repeat: "monthly", autopay: true }),
+    );
+    expect(await get(app, cookie, `/api/v1/due-dates/upcoming`)).toMatchObject([{ status: "due_soon" }, { status: null }]);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ id: card.id, autopay: true, status: "due_soon" }]);
+
+    at("2026-11-25T18:00:00Z");
+    expect(await get(app, await signIn("avery@example.com"), "/api/v1/due-dates")).toMatchObject([
+      { autopay: true, overdueDates: [], status: null },
+    ]);
+  });
+
+  it("clears its Overdue dates when Autopay is turned on, and counts only from the day it's turned off again", async () => {
+    const { app, signUp, signIn } = await setup();
+    const rent = await created(
+      send(app, "POST", "/api/v1/due-dates", await signUp("Avery", "avery@example.com"), {
+        title: "Rent",
+        date: "2026-11-01",
+        repeat: "monthly",
+      }),
+    );
+    at("2026-12-10T18:00:00Z");
+    const cookie = await signIn("avery@example.com");
+    const path = `/api/v1/due-dates/${rent.id}`;
+
+    // Saying it's still off changes nothing.
+    const stillOff = await send(app, "PATCH", path, cookie, { autopay: false, title: "Lease" });
+    expect(await stillOff.json()).toMatchObject({ overdueDates: ["2026-11-01", "2026-12-01"], status: "overdue" });
+
+    const on = await send(app, "PATCH", path, cookie, { autopay: true });
+    expect(await on.json()).toMatchObject({ autopay: true, overdueDates: [], status: null });
+    const off = await send(app, "PATCH", path, cookie, { autopay: false });
+    expect(await off.json()).toMatchObject({ autopay: false, overdueDates: [], status: null });
+
+    at("2027-01-05T18:00:00Z");
+    expect(await get(app, await signIn("avery@example.com"), "/api/v1/due-dates")).toMatchObject([
+      { overdueDates: ["2027-01-01"], status: "overdue" },
+    ]);
+  });
+
+  it("lists Overdue Due Dates first, a one-time one once it has passed unpaid", async () => {
+    const { app, signUp, signIn } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Rent", date: "2026-10-25" }));
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-10-21" }));
+    const phone = await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Phone", date: "2026-10-21" }));
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Card", date: "2026-10-21", autopay: true }));
+
+    at("2026-10-23T18:00:00Z");
+    const fresh = await signIn("avery@example.com");
+    await send(app, "PUT", `/api/v1/due-dates/${phone.id}/paid/2026-10-21`, fresh);
+    expect(await get(app, fresh, "/api/v1/due-dates")).toMatchObject([
+      { title: "Water", nextDate: null, overdueDates: ["2026-10-21"], status: "overdue" },
+      { title: "Rent", nextDate: "2026-10-25", status: "due_soon" },
+      // Passed, but paid or on Autopay.
+      { title: "Phone", nextDate: null, overdueDates: [], status: null },
+      { title: "Card", nextDate: null, overdueDates: [], status: null },
+    ]);
+  });
+
+  it("gives an upcoming date today Due Soon, not Overdue", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-10-20" }));
+
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([{ date: "2026-10-20", status: "due_soon" }]);
+  });
+
+  it("refuses an Autopay that isn't yes or no", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+
+    const res = await send(app, "POST", "/api/v1/due-dates", cookie, { title: "Rent", date: "2026-11-01", autopay: "yes" });
+    expect(res.status).toBe(400);
   });
 });
 

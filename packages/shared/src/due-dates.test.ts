@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dueDateOccurrenceStatus, dueDateOccurrences, dueDateReminder, dueDateReminderSends, dueDateStatus } from "./due-dates";
+import {
+  dueDateOccurrenceStatus,
+  dueDateOccurrences,
+  dueDateOverdueDates,
+  dueDateReminder,
+  dueDateReminderSends,
+  dueDateStatus,
+} from "./due-dates";
 
 describe("dueDateOccurrences", () => {
   it("gives a Due Date without a repeat its one date, once it's on or after `from`", () => {
@@ -55,39 +62,41 @@ describe("dueDateOccurrences", () => {
 
 describe("dueDateStatus", () => {
   const today = "2026-10-20";
+  // Tracked from today, so no date before it is Overdue.
+  const tracked = { autopay: false, trackedSince: today };
 
   it("is Due Soon when the next date is within its Reminder lead time, today and exactly that many days away counting", () => {
-    expect(dueDateStatus({ date: "2026-10-20", repeat: null, reminderDays: 3, paidDates: [] }, today)).toBe("due_soon");
-    expect(dueDateStatus({ date: "2026-10-23", repeat: null, reminderDays: 3, paidDates: [] }, today)).toBe("due_soon");
-    expect(dueDateStatus({ date: "2026-10-24", repeat: null, reminderDays: 3, paidDates: [] }, today)).toBeNull();
+    expect(dueDateStatus({ date: "2026-10-20", repeat: null, reminderDays: 3, ...tracked, paidDates: [] }, today)).toBe("due_soon");
+    expect(dueDateStatus({ date: "2026-10-23", repeat: null, reminderDays: 3, ...tracked, paidDates: [] }, today)).toBe("due_soon");
+    expect(dueDateStatus({ date: "2026-10-24", repeat: null, reminderDays: 3, ...tracked, paidDates: [] }, today)).toBeNull();
   });
 
   it("goes by the next date of a repeat, with its own lead time", () => {
-    const rent = { date: "2026-01-27", repeat: "monthly" as const, paidDates: [] };
+    const rent = { date: "2026-01-27", repeat: "monthly" as const, ...tracked, paidDates: [] };
 
     expect(dueDateStatus({ ...rent, reminderDays: 7 }, today)).toBe("due_soon");
     expect(dueDateStatus({ ...rent, reminderDays: 6 }, today)).toBeNull();
   });
 
   it("has no status once no date is still to come", () => {
-    expect(dueDateStatus({ date: "2026-10-19", repeat: null, reminderDays: 3, paidDates: [] }, today)).toBeNull();
+    expect(dueDateStatus({ date: "2026-10-19", repeat: null, reminderDays: 3, ...tracked, paidDates: [] }, today)).toBeNull();
   });
 
   it("gives each of a Due Date's dates its own status", () => {
-    const rent = { date: "2026-01-21", repeat: "monthly" as const, reminderDays: 3, paidDates: [] };
+    const rent = { date: "2026-01-21", repeat: "monthly" as const, reminderDays: 3, ...tracked, paidDates: [] };
 
     expect(dueDateOccurrenceStatus(rent, "2026-10-21", today)).toBe("due_soon");
     expect(dueDateOccurrenceStatus(rent, "2026-11-21", today)).toBeNull();
   });
 
   it("gives a date marked paid no status", () => {
-    const rent = { date: "2026-01-21", repeat: "monthly" as const, reminderDays: 3, paidDates: ["2026-10-21"] };
+    const rent = { date: "2026-01-21", repeat: "monthly" as const, reminderDays: 3, ...tracked, paidDates: ["2026-10-21"] };
 
     expect(dueDateOccurrenceStatus(rent, "2026-10-21", today)).toBeNull();
   });
 
   it("moves on from a next date marked paid to the next one not, Due Soon only within its lead time", () => {
-    const card = { date: "2026-10-21", repeat: "monthly" as const, paidDates: ["2026-10-21"] };
+    const card = { date: "2026-10-21", repeat: "monthly" as const, ...tracked, paidDates: ["2026-10-21"] };
 
     expect(dueDateStatus({ ...card, reminderDays: 3 }, today)).toBeNull();
     // Paid early: the next one, Nov 21, is 32 days away.
@@ -96,13 +105,79 @@ describe("dueDateStatus", () => {
   });
 
   it("ignores paid marks on dates the Due Date doesn't fall on, or that have passed", () => {
-    const rent = { date: "2026-01-21", repeat: "monthly" as const, reminderDays: 3 };
+    const rent = { date: "2026-01-21", repeat: "monthly" as const, reminderDays: 3, ...tracked };
 
     expect(dueDateStatus({ ...rent, paidDates: ["2026-10-22", "2026-09-21"] }, today)).toBe("due_soon");
   });
 
   it("has no status once every date still to come is marked paid", () => {
-    expect(dueDateStatus({ date: "2026-10-21", repeat: null, reminderDays: 90, paidDates: ["2026-10-21"] }, today)).toBeNull();
+    expect(dueDateStatus({ date: "2026-10-21", repeat: null, reminderDays: 90, ...tracked, paidDates: ["2026-10-21"] }, today)).toBeNull();
+  });
+});
+
+describe("Overdue Due Dates", () => {
+  const today = "2026-10-20";
+  /** Rent on the 1st, tracked since Aug 15, so Sep 1 and Oct 1 have passed since then. */
+  const rent = {
+    date: "2026-01-01",
+    repeat: "monthly" as const,
+    reminderDays: 3,
+    autopay: false,
+    trackedSince: "2026-08-15",
+    paidDates: [] as string[],
+  };
+
+  it("lists each date since it was tracked that has passed unpaid, earliest first, and is then Overdue", () => {
+    expect(dueDateOverdueDates(rent, today)).toEqual(["2026-09-01", "2026-10-01"]);
+    expect(dueDateStatus(rent, today)).toBe("overdue");
+    expect(dueDateOccurrenceStatus(rent, "2026-09-01", today)).toBe("overdue");
+  });
+
+  it("counts a date on the day it was tracked from, and none before it", () => {
+    expect(dueDateOverdueDates({ ...rent, trackedSince: "2026-09-01" }, today)).toEqual(["2026-09-01", "2026-10-01"]);
+    expect(dueDateOverdueDates({ ...rent, trackedSince: "2026-09-02" }, today)).toEqual(["2026-10-01"]);
+    expect(dueDateOccurrenceStatus({ ...rent, trackedSince: "2026-09-02" }, "2026-09-01", today)).toBeNull();
+  });
+
+  it("isn't Overdue on its date itself, only once it has passed", () => {
+    const water = { ...rent, date: "2026-10-20", repeat: null, trackedSince: "2026-10-01" };
+
+    expect(dueDateOverdueDates(water, today)).toEqual([]);
+    expect(dueDateStatus(water, today)).toBe("due_soon");
+    expect(dueDateOverdueDates(water, "2026-10-21")).toEqual(["2026-10-20"]);
+    expect(dueDateStatus(water, "2026-10-21")).toBe("overdue");
+  });
+
+  it("drops a date once it's marked paid, and isn't Overdue once none are left", () => {
+    expect(dueDateOverdueDates({ ...rent, paidDates: ["2026-09-01"] }, today)).toEqual(["2026-10-01"]);
+    expect(dueDateStatus({ ...rent, paidDates: ["2026-09-01", "2026-10-01"] }, today)).toBeNull();
+    expect(dueDateOccurrenceStatus({ ...rent, paidDates: ["2026-09-01"] }, "2026-09-01", today)).toBeNull();
+  });
+
+  it("is never Overdue with Autopay, though it's still Due Soon", () => {
+    const autopay = { ...rent, autopay: true };
+
+    expect(dueDateOverdueDates(autopay, today)).toEqual([]);
+    expect(dueDateStatus(autopay, today)).toBeNull();
+    expect(dueDateOccurrenceStatus(autopay, "2026-10-01", today)).toBeNull();
+    expect(dueDateStatus(autopay, "2026-10-30")).toBe("due_soon");
+  });
+
+  it("is Overdue rather than Due Soon when its next date is Due Soon too", () => {
+    expect(dueDateStatus(rent, "2026-10-30")).toBe("overdue");
+    // The next date itself is still Due Soon.
+    expect(dueDateOccurrenceStatus(rent, "2026-11-01", "2026-10-30")).toBe("due_soon");
+  });
+
+  it("gives a date the Due Date doesn't fall on no status", () => {
+    expect(dueDateOccurrenceStatus(rent, "2026-09-02", today)).toBeNull();
+  });
+
+  it("counts a one-time Due Date that has passed unpaid", () => {
+    const tax = { ...rent, date: "2026-09-15", repeat: null };
+
+    expect(dueDateOverdueDates(tax, today)).toEqual(["2026-09-15"]);
+    expect(dueDateStatus(tax, today)).toBe("overdue");
   });
 });
 

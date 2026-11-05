@@ -140,7 +140,7 @@ describe("Due Date Reminders", () => {
     expect(await reminders(avery)).toMatchObject([{ body: "Due Dec 1, 2026 · $1,900.00" }, { body: "Due Nov 1, 2026 · $1,850.00" }]);
   });
 
-  it("show Due Soon while their Due Date is Due Soon, and not once it isn't or is deleted", async () => {
+  it("show the status of the date they're about: Due Soon, then Overdue once it passes unpaid, and none once paid", async () => {
     const { app, signUp, signIn, reminders, sweep } = await setup();
     const cookie = await signUp("Avery", avery);
     const dueDate = await addDueDate(app, cookie, rent);
@@ -148,18 +148,50 @@ describe("Due Date Reminders", () => {
     await sweep();
     expect(await reminders(avery)).toMatchObject([{ title: "Rent is due", dueStatus: "due_soon" }]);
 
-    // Nov 1 has passed; Dec 1 is further off than 3 days.
+    // Nov 1 has passed unpaid.
     at("2026-11-02T15:05:00Z");
     const fresh = await signIn(avery);
     const statuses = async () => (await app.request("/api/v1/reminders", { headers: { cookie: fresh } })).json();
-    expect(await statuses()).toMatchObject([{ title: "Rent is due", dueStatus: null }]);
+    expect(await statuses()).toMatchObject([{ body: "Due Nov 1, 2026 · $1,850.00", dueStatus: "overdue" }]);
 
-    // Due Soon again within a wider lead time.
+    // Dec 1 falling Due Soon within a wider lead time doesn't change Nov 1's.
     await send(app, "PATCH", `/api/v1/due-dates/${dueDate.id}`, fresh, { reminderDays: 30 });
-    expect(await statuses()).toMatchObject([{ title: "Rent is due", dueStatus: "due_soon" }]);
+    expect(await statuses()).toMatchObject([{ body: "Due Nov 1, 2026 · $1,850.00", dueStatus: "overdue" }]);
+
+    await send(app, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, fresh);
+    expect(await statuses()).toMatchObject([{ dueStatus: null }]);
+    await send(app, "DELETE", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, fresh);
+    expect(await statuses()).toMatchObject([{ dueStatus: "overdue" }]);
 
     await send(app, "DELETE", `/api/v1/due-dates/${dueDate.id}`, fresh);
     expect(await statuses()).toMatchObject([{ title: "Rent is due", dueStatus: null }]);
+  });
+
+  it("show a later date's Due Soon on its own Reminder while an earlier one is Overdue on its", async () => {
+    const { app, signUp, reminders, sweep } = await setup();
+    await addDueDate(app, await signUp("Avery", avery), rent);
+    at("2026-10-29T14:05:00Z");
+    await sweep();
+    at("2026-11-28T15:05:00Z");
+    await sweep();
+
+    expect(await reminders(avery)).toMatchObject([
+      { body: "Due Dec 1, 2026 · $1,850.00", dueStatus: "due_soon" },
+      { body: "Due Nov 1, 2026 · $1,850.00", dueStatus: "overdue" },
+    ]);
+  });
+
+  it("aren't Overdue once their Due Date is on Autopay", async () => {
+    const { app, signUp, signIn, sweep } = await setup();
+    const dueDate = await addDueDate(app, await signUp("Avery", avery), rent);
+    at("2026-10-29T14:05:00Z");
+    await sweep();
+    at("2026-11-02T15:05:00Z");
+    const cookie = await signIn(avery);
+    await send(app, "PATCH", `/api/v1/due-dates/${dueDate.id}`, cookie, { autopay: true });
+
+    const statuses = await (await app.request("/api/v1/reminders", { headers: { cookie } })).json();
+    expect(statuses).toMatchObject([{ title: "Rent is due", dueStatus: null }]);
   });
 
   it("don't show Due Soon once their Due Date's date is marked paid, and do again once that's undone", async () => {

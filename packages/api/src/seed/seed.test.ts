@@ -350,6 +350,8 @@ describe("db:seed", () => {
       account: unknown;
       reminderDays: number;
       nextDate: string | null;
+      autopay: boolean;
+      overdueDates: string[];
       status: string | null;
     }[];
     vi.useRealTimers();
@@ -360,6 +362,10 @@ describe("db:seed", () => {
     const within = dueDates.filter((dueDate) => dueDate.nextDate !== null && daysAhead(dueDate.nextDate) <= dueDate.reminderDays);
     expect(within.map((dueDate) => dueDate.repeat).sort()).toEqual(["monthly", "yearly"]);
     expect(dueDates.filter((dueDate) => dueDate.status === "due_soon")).toEqual(within);
+    // One Overdue, listed first, for one date passed unpaid; and one on Autopay, whose passed dates aren't.
+    expect(dueDates[0]).toMatchObject({ status: "overdue", overdueDates: [expect.any(String)], autopay: false });
+    expect(dueDates.filter((dueDate) => dueDate.status === "overdue")).toHaveLength(1);
+    expect(dueDates.filter((dueDate) => dueDate.autopay)).toMatchObject([{ repeat: "monthly", overdueDates: [] }]);
   });
 
   it("gives the demo user Reminders of their past Appointments and their items due, the latest Appointment's unread", async () => {

@@ -7,7 +7,7 @@ import { dueDateReminderSource } from "./due-date-reminders";
 import { isId } from "./id-param";
 import { maintenanceReminderSource } from "./maintenance-reminders";
 import { isTooLateToEmail, reminderEmail, reminderEmailIdempotencyKey, type ReminderMailer } from "./reminder-email";
-import type { RemindedRecord, ReminderPreferences, ReminderSource } from "./reminder-source";
+import type { RemindedRecord, ReminderDueStatus, ReminderPreferences, ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
 /** A Reminder sent to the user in the app. */
@@ -19,8 +19,8 @@ export type Reminder = {
   sentAt: string;
   read: boolean;
   /**
-   * Whether the record it's about is Due Soon or Overdue now (as a Maintenance Item or a Due Date can be), not when
-   * it was sent; null when it's neither, or for any other record.
+   * Whether what it's about is Due Soon or Overdue now, not when it was sent: a Maintenance Item, or the date of a
+   * Due Date it's about; null when it's neither, or for any other record.
    */
   dueStatus: DueSoonOrOverdue | null;
 };
@@ -238,9 +238,19 @@ const reminderColumns = {
   body: schema.reminder.body,
   createdAt: schema.reminder.createdAt,
   readAt: schema.reminder.readAt,
+  deliveryKey: schema.reminder.deliveryKey,
 };
 
-type ReminderRow = { id: string; title: string; body: string; createdAt: Date; readAt: Date | null } & SourcedSend;
+type ReminderRow = {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: Date;
+  readAt: Date | null;
+  deliveryKey: string;
+} & SourcedSend;
+
+const noDueStatus: ReminderDueStatus = () => null;
 
 /**
  * The user's Reminders matching `where`, the latest sent first, each with the record it's about (none when its
@@ -261,14 +271,11 @@ async function toReminders(db: Database, userId: string, rows: ReminderRow[]): P
   const statuses = await Promise.all(
     REMINDER_SOURCES.map(async (source) => {
       const ids = [...new Set(rows.flatMap((row) => row[source.column] ?? []))];
-      const byId =
-        ids.length === 0 || !source.dueStatuses
-          ? new Map<string, DueSoonOrOverdue>()
-          : await source.dueStatuses(db, userId, ids);
-      return { column: source.column, byId };
+      const statusOf = ids.length === 0 || !source.dueStatuses ? noDueStatus : await source.dueStatuses(db, userId, ids);
+      return { column: source.column, statusOf };
     }),
   );
-  return rows.map(({ createdAt, readAt, ...row }) => {
+  return rows.map(({ createdAt, readAt, deliveryKey, ...row }) => {
     const status = statuses.find(({ column }) => row[column] !== null);
     return {
       id: row.id,
@@ -276,7 +283,7 @@ async function toReminders(db: Database, userId: string, rows: ReminderRow[]): P
       body: row.body,
       sentAt: createdAt.toISOString(),
       read: readAt !== null,
-      dueStatus: (status && status.byId.get(row[status.column]!)) ?? null,
+      dueStatus: status ? status.statusOf(row[status.column]!, deliveryKey) : null,
     };
   });
 }

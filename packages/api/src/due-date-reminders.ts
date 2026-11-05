@@ -4,7 +4,7 @@ import {
   dueDateReminder,
   dueDateReminderOccurrence,
   dueDateReminderSends,
-  dueDateStatus,
+  dueDateOccurrenceStatus,
   withDefaults,
   type RemindedDueDate,
   type ReminderText,
@@ -17,8 +17,10 @@ import type { Writer } from "./writer";
 
 const delivery = schema.reminderDelivery;
 
-/** A Due Date as its Reminders need it: its schedule, whose it is, and what they say. */
+/** A Due Date as its Reminders need it: its schedule, whose it is, what they say, and what their status needs. */
 type DueDateForReminders = RemindedDueDate & {
+  autopay: boolean;
+  trackedSince: string;
   userId: string;
   title: string;
   amountCents: number | null;
@@ -36,6 +38,8 @@ function remindedDueDates(db: Writer, where: SQL | undefined): Promise<DueDateFo
       repeat: schema.dueDate.repeat,
       amountCents: schema.dueDate.amountCents,
       reminderDays: schema.dueDate.reminderDays,
+      autopay: schema.dueDate.autopay,
+      trackedSince: schema.dueDate.trackedSince,
       accountName: schema.account.name,
     })
     .from(schema.dueDate)
@@ -66,20 +70,21 @@ export const dueDateReminderSource: ReminderSource = {
       ]),
     ),
   afterSent: (tx, userId, ids) => scheduleDueDateReminders(tx, userId, { dueDateIds: ids }),
+  // A Reminder shows the status of the date it's about, not its Due Date's.
   dueStatuses: async (db, userId, ids) => {
     const dueDates = await remindedDueDates(db, and(eq(schema.dueDate.userId, userId), inArray(schema.dueDate.id, ids)));
-    if (dueDates.length === 0) return new Map();
+    if (dueDates.length === 0) return () => null;
     const { today } = await effectivePreferences(db, userId);
     const paid = await paidDatesOf(
       db,
       dueDates.map((dueDate) => dueDate.id),
     );
-    return new Map(
-      dueDates.flatMap((dueDate) => {
-        const status = dueDateStatus({ ...dueDate, paidDates: paid.get(dueDate.id) ?? [] }, today);
-        return status === null ? [] : [[dueDate.id, status] as const];
-      }),
-    );
+    const byId = new Map(dueDates.map((dueDate) => [dueDate.id, { ...dueDate, paidDates: paid.get(dueDate.id) ?? [] }]));
+    return (id, deliveryKey) => {
+      const dueDate = byId.get(id);
+      const occurrence = dueDateReminderOccurrence(deliveryKey);
+      return dueDate === undefined || occurrence === undefined ? null : dueDateOccurrenceStatus(dueDate, occurrence, today);
+    };
   },
 };
 

@@ -4,6 +4,7 @@ import {
   addDays,
   dueDateOccurrenceStatus,
   dueDateOccurrences,
+  dueDateOverdueDates,
   dueDateStatus,
   nextDueDateOccurrence,
   type DueDateRepeat,
@@ -33,13 +34,20 @@ export type DueDate = {
   account: NamedAccount | null;
   /** How many days before each occurrence its Reminder is sent. */
   reminderDays: number;
+  /** Whether it's paid automatically, so it's never Overdue. */
+  autopay: boolean;
   /** Its next occurrence, today or later in the user's time zone; null once it has none still to come. */
   nextDate: string | null;
   /** Whether the user marked `nextDate` paid; false when there's no `nextDate`. */
   nextDatePaid: boolean;
   /**
-   * Its Due status today, in the user's time zone, by its next date not marked paid (`nextDate`, unless that's paid):
-   * Due Soon within `reminderDays` of it; null when neither.
+   * Its Overdue dates today, earliest first: those passed without being marked paid since it was created or Autopay
+   * was last turned off. None with Autopay.
+   */
+  overdueDates: string[];
+  /**
+   * Its Due status today, in the user's time zone: Overdue while it has `overdueDates`; otherwise by its next date not
+   * marked paid (`nextDate`, unless that's paid), Due Soon within `reminderDays` of it; null when neither.
    */
   status: DueSoonOrOverdue | null;
 };
@@ -70,6 +78,8 @@ const dueDateColumns = {
   repeat: schema.dueDate.repeat,
   amountCents: schema.dueDate.amountCents,
   reminderDays: schema.dueDate.reminderDays,
+  autopay: schema.dueDate.autopay,
+  trackedSince: schema.dueDate.trackedSince,
   accountId: schema.account.id,
   accountName: schema.account.name,
 };
@@ -100,26 +110,33 @@ async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
 /** A Due Date as loaded, before it's given on a day. */
 type LoadedDueDate = Awaited<ReturnType<typeof dueDatesWhere>>[number];
 
-/** A Due Date as the API gives it: with its next date, whether that's marked paid, and its Due status on `today`. */
-function onToday({ paidDates, ...dueDate }: LoadedDueDate, today: string): DueDate {
+/**
+ * A Due Date as the API gives it: with its next date, whether that's marked paid, its Overdue dates and its Due status
+ * on `today`.
+ */
+function onToday({ paidDates, trackedSince, ...dueDate }: LoadedDueDate, today: string): DueDate {
+  const statused = { ...dueDate, paidDates, trackedSince };
   const nextDate = nextDueDateOccurrence(dueDate, today) ?? null;
   return {
     ...dueDate,
     nextDate,
     nextDatePaid: nextDate !== null && paidDates.includes(nextDate),
-    status: dueDateStatus({ ...dueDate, paidDates }, today),
+    overdueDates: dueDateOverdueDates(statused, today),
+    status: dueDateStatus(statused, today),
   };
 }
 
 /**
- * The user's Due Dates, those with an occurrence still to come first, soonest first, then those without; each in the
- * order they were added within that.
+ * The user's Due Dates: the Overdue ones first, then those with an occurrence still to come, soonest first, then
+ * those without; each in the order they were added within that.
  */
 export async function listDueDates(db: Database, userId: string): Promise<DueDate[]> {
   const { today } = await effectivePreferences(db, userId);
   const dueDates = (await dueDatesWhere(db, userId)).map((dueDate) => onToday(dueDate, today));
   // A stable sort, so the creation order breaks ties.
   return dueDates.sort((a, b) => {
+    const overdue = Number(b.status === "overdue") - Number(a.status === "overdue");
+    if (overdue !== 0 || a.status === "overdue") return overdue;
     if (a.nextDate === null || b.nextDate === null) return Number(a.nextDate === null) - Number(b.nextDate === null);
     return a.nextDate.localeCompare(b.nextDate);
   });
@@ -171,10 +188,11 @@ export async function createDueDate(
   { reminderDays = DEFAULT_DUE_DATE_REMINDER_DAYS, ...input }: DueDateCreate,
 ): Promise<DueDate | DueDateFailure> {
   if (!(await ownsAccount(db, userId, input.accountId))) return { error: "account_not_found" };
+  const { today } = await effectivePreferences(db, userId);
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.dueDate)
-      .values({ userId, ...input, reminderDays })
+      .values({ userId, ...input, reminderDays, trackedSince: today })
       .returning({ id: schema.dueDate.id });
     await scheduleDueDateReminders(tx, userId, { dueDateIds: [row!.id] });
     return row!.id;
@@ -182,7 +200,10 @@ export async function createDueDate(
   return (await getDueDate(db, userId, id))!;
 }
 
-/** Saves the changes in `update` to one of the user's Due Dates, and schedules its Reminders again for what it is now. */
+/**
+ * Saves the changes in `update` to one of the user's Due Dates, and schedules its Reminders again for what it is now.
+ * Turning Autopay off tracks its dates from today, so only those from today on can be Overdue.
+ */
 export async function updateDueDate(
   db: Database,
   userId: string,
@@ -193,8 +214,13 @@ export async function updateDueDate(
   if (!current) return { error: "not_found" };
   if (!(await ownsAccount(db, userId, update.accountId))) return { error: "account_not_found" };
   if (Object.keys(update).length > 0) {
+    const autopayOff = current.autopay && update.autopay === false;
+    const trackedSince = autopayOff ? { trackedSince: (await effectivePreferences(db, userId)).today } : {};
     await db.transaction(async (tx) => {
-      await tx.update(schema.dueDate).set(update).where(ownDueDate(userId, id));
+      await tx
+        .update(schema.dueDate)
+        .set({ ...update, ...trackedSince })
+        .where(ownDueDate(userId, id));
       await scheduleDueDateReminders(tx, userId, { dueDateIds: [id] });
     });
   }

@@ -48,6 +48,7 @@ export {
   DUE_DATE_REPEATS,
   dueDateOccurrenceStatus,
   dueDateOccurrences,
+  dueDateOverdueDates,
   dueDateReminder,
   dueDateReminderOccurrence,
   dueDateReminderSends,

@@ -2,6 +2,7 @@ import { ACCOUNT_TYPES, CATEGORY_TYPES, DUE_DATE_REPEATS } from "@adulting/share
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   date,
   foreignKey,
@@ -372,6 +373,13 @@ export const dueDate = pgTable(
     accountId: uuid("account_id"),
     /** How many days before each occurrence its Reminder is sent. */
     reminderDays: integer("reminder_days").notNull(),
+    /** Whether it's paid automatically, so it's never Overdue. */
+    autopay: boolean("autopay").notNull().default(false),
+    /**
+     * The first date that can be Overdue: the user's today when it was created or Autopay was last turned off, and the
+     * day migration 0025 ran for those created before. Always given on insert.
+     */
+    trackedSince: date("tracked_since", { mode: "string" }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Creation order, to list Due Dates on the same day: created_at can tie, and ids are random.
     seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
