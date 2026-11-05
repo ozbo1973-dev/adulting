@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/empty-state";
 import { DueDateList } from "@/components/finance/due-date-list";
 import { DueDatePaidButton } from "@/components/finance/due-date-paid-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
+import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";

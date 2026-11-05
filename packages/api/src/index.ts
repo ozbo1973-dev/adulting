@@ -38,6 +38,7 @@ export {
   listUpcomingDueDates,
   UPCOMING_DUE_DATE_DAYS,
   type DueDate,
+  type DueDateOnDate,
   type UpcomingDueDate,
 } from "./due-dates";
 export { createEmailSender, type Email, type SendEmail, type SendEmailOptions } from "./email";

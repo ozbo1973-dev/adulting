@@ -311,23 +311,29 @@ test("marks a due date's next date paid, clearing its Due Soon, and undoes it", 
   await expect(row).toHaveCount(0);
 });
 
-test("lists an Overdue due date first, clears it when its date is marked paid, and keeps Autopay ones Due Soon", async ({
+test("lists an Overdue due date first, clears it when its date is marked paid, brings it back on undo, and keeps Autopay ones Due Soon", async ({
   page,
 }) => {
   await page.goto("/finance/due-dates");
   const dueDates = page.getByRole("list", { name: "Due dates" });
-  // The seed's Water bill has one date passed unpaid. It stays paid for the rest of the run; the next run reseeds it.
+  // The seed's Water bill has one date passed unpaid, its latest passed: listed first among its dates, then its next.
   const water = dueDates.getByRole("listitem", { name: "Water bill", exact: true });
   await expect(dueDates.getByRole("listitem").first()).toHaveAccessibleName("Water bill");
-  await expect(water.getByText("Overdue", { exact: true })).toHaveAttribute("data-variant", "destructive");
-  const overdueDates = water.getByRole("list", { name: "Water bill overdue dates" });
-  await expect(overdueDates.getByRole("listitem")).toHaveCount(1);
+  const waterDates = water.getByRole("list", { name: "Water bill dates" });
+  await expect(waterDates.getByRole("listitem")).toHaveCount(2);
+  const passed = waterDates.getByRole("listitem").first();
+  await expect(passed.getByText("Overdue", { exact: true })).toHaveAttribute("data-variant", "destructive");
+  await expect(water.getByText("Overdue", { exact: true })).toHaveCount(1);
 
   await expect(async () => {
-    await overdueDates.getByRole("button", { name: /^Mark .* paid$/ }).click();
+    await passed.getByRole("button", { name: /^Mark .* paid$/ }).click();
     await expect(water.getByText("Overdue", { exact: true })).toHaveCount(0, { timeout: 2_000 });
   }).toPass();
-  await expect(overdueDates).toHaveCount(0);
+  // Still listed, paid, so marking it can be undone; undone, it's Overdue again, as the seed left it.
+  await expect(passed).toContainText("Was due");
+  await passed.getByRole("button", { name: /^Undo .* paid$/ }).click();
+  await expect(passed.getByText("Overdue", { exact: true })).toBeVisible();
+  await expect(passed.getByRole("button", { name: /^Mark .* paid$/ })).toBeVisible();
 
   // A new one on Autopay, due today: Due Soon, and marked as Autopay.
   const form = page.getByRole("form", { name: "Add a due date" });

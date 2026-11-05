@@ -5,14 +5,16 @@ import {
   dueDateOccurrenceStatus,
   dueDateOccurrences,
   dueDateOverdueDates,
+  dueDateShownDates,
   dueDateStatus,
+  isDueDatePaid,
   nextDueDateOccurrence,
   type DueDateRepeat,
   type DueSoonOrOverdue,
 } from "@adulting/shared";
 import type { DueDateCreate, DueDateUpdate } from "@adulting/validation";
 import { and, asc, eq, type SQL } from "drizzle-orm";
-import { paidDatesOf } from "./due-date-paid-dates";
+import { withPaidDates } from "./due-date-paid-dates";
 import { scheduleDueDateReminders } from "./due-date-reminders";
 import { effectivePreferences } from "./effective-preferences";
 import { isId } from "./id-param";
@@ -38,8 +40,6 @@ export type DueDate = {
   autopay: boolean;
   /** Its next occurrence, today or later in the user's time zone; null once it has none still to come. */
   nextDate: string | null;
-  /** Whether the user marked `nextDate` paid; false when there's no `nextDate`. */
-  nextDatePaid: boolean;
   /**
    * Its Overdue dates today, earliest first: those passed without being marked paid since it was created or Autopay
    * was last turned off. None with Autopay.
@@ -50,7 +50,15 @@ export type DueDate = {
    * marked paid (`nextDate`, unless that's paid), Due Soon within `reminderDays` of it; null when neither.
    */
   status: DueSoonOrOverdue | null;
+  /**
+   * The dates shown to mark paid or undo, earliest first, each with its own Due status: its Overdue dates, its latest
+   * date passed, and each from today up to and including its next one not marked paid.
+   */
+  dates: DueDateOnDate[];
 };
+
+/** One date of a Due Date: whether the user marked it paid, and its own Due status today. */
+export type DueDateOnDate = { date: string; paid: boolean; status: DueSoonOrOverdue | null };
 
 /** One occurrence of a Due Date still to come. */
 export type UpcomingDueDate = {
@@ -96,33 +104,42 @@ async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
     .leftJoin(schema.account, eq(schema.account.id, schema.dueDate.accountId))
     .where(and(eq(schema.dueDate.userId, userId), where))
     .orderBy(asc(schema.dueDate.seq));
-  const paid = await paidDatesOf(
+  return withPaidDates(
     db,
-    rows.map((row) => row.id),
+    rows.map(({ accountId, accountName, ...row }) => ({
+      ...row,
+      account: accountId === null || accountName === null ? null : { id: accountId, name: accountName },
+    })),
   );
-  return rows.map(({ accountId, accountName, ...row }) => ({
-    ...row,
-    account: accountId === null || accountName === null ? null : { id: accountId, name: accountName },
-    paidDates: paid.get(row.id) ?? [],
-  }));
 }
 
 /** A Due Date as loaded, before it's given on a day. */
 type LoadedDueDate = Awaited<ReturnType<typeof dueDatesWhere>>[number];
 
+/** One date of `dueDate` on `today`: whether it's marked paid, and its own Due status. */
+function onDate(dueDate: LoadedDueDate, date: string, today: string): DueDateOnDate {
+  return { date, paid: isDueDatePaid(dueDate, date), status: dueDateOccurrenceStatus(dueDate, date, today) };
+}
+
 /**
- * A Due Date as the API gives it: with its next date, whether that's marked paid, its Overdue dates and its Due status
- * on `today`.
+ * A Due Date as the API gives it on `today`: with its next date, its Overdue dates, its Due status and the dates shown
+ * to mark paid. What it's tracked from and its paid dates stay inside.
  */
-function onToday({ paidDates, trackedSince, ...dueDate }: LoadedDueDate, today: string): DueDate {
-  const statused = { ...dueDate, paidDates, trackedSince };
-  const nextDate = nextDueDateOccurrence(dueDate, today) ?? null;
+function dueDateAsOf(dueDate: LoadedDueDate, today: string): DueDate {
+  const { id, title, date, repeat, amountCents, account, reminderDays, autopay } = dueDate;
   return {
-    ...dueDate,
-    nextDate,
-    nextDatePaid: nextDate !== null && paidDates.includes(nextDate),
-    overdueDates: dueDateOverdueDates(statused, today),
-    status: dueDateStatus(statused, today),
+    id,
+    title,
+    date,
+    repeat,
+    amountCents,
+    account,
+    reminderDays,
+    autopay,
+    nextDate: nextDueDateOccurrence(dueDate, today) ?? null,
+    overdueDates: dueDateOverdueDates(dueDate, today),
+    status: dueDateStatus(dueDate, today),
+    dates: dueDateShownDates(dueDate, today).map((shown) => onDate(dueDate, shown, today)),
   };
 }
 
@@ -132,7 +149,7 @@ function onToday({ paidDates, trackedSince, ...dueDate }: LoadedDueDate, today: 
  */
 export async function listDueDates(db: Database, userId: string): Promise<DueDate[]> {
   const { today } = await effectivePreferences(db, userId);
-  const dueDates = (await dueDatesWhere(db, userId)).map((dueDate) => onToday(dueDate, today));
+  const dueDates = (await dueDatesWhere(db, userId)).map((dueDate) => dueDateAsOf(dueDate, today));
   // A stable sort, so the creation order breaks ties.
   return dueDates.sort((a, b) => {
     const overdue = Number(b.status === "overdue") - Number(a.status === "overdue");
@@ -146,7 +163,7 @@ export async function listDueDates(db: Database, userId: string): Promise<DueDat
 async function getDueDate(db: Database, userId: string, id: string): Promise<DueDate | undefined> {
   if (!isId(id)) return undefined;
   const [dueDate] = await dueDatesWhere(db, userId, eq(schema.dueDate.id, id));
-  return dueDate && onToday(dueDate, (await effectivePreferences(db, userId)).today);
+  return dueDate && dueDateAsOf(dueDate, (await effectivePreferences(db, userId)).today);
 }
 
 /** Each occurrence of the user's Due Dates from today to `UPCOMING_DUE_DATE_DAYS` ahead, soonest first. */
@@ -157,11 +174,9 @@ export async function listUpcomingDueDates(db: Database, userId: string): Promis
     dueDateOccurrences(dueDate, today, until).map((date) => ({
       dueDateId: dueDate.id,
       title: dueDate.title,
-      date,
       amountCents: dueDate.amountCents,
       account: dueDate.account,
-      paid: dueDate.paidDates.includes(date),
-      status: dueDateOccurrenceStatus(dueDate, date, today),
+      ...onDate(dueDate, date, today),
     })),
   );
   // A stable sort: a Due Date occurs once a day, so those on the same day stay in the order they were added.

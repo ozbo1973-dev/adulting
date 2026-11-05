@@ -8,6 +8,7 @@ import {
   dueDateReminder,
   dueDateReminderKey,
   dueDateReminderSends,
+  dueDateShownDates,
   dueDateStatus,
 } from "./due-dates";
 
@@ -181,6 +182,56 @@ describe("Overdue Due Dates", () => {
 
     expect(dueDateOverdueDates(tax, today)).toEqual(["2026-09-15"]);
     expect(dueDateStatus(tax, today)).toBe("overdue");
+  });
+});
+
+describe("dueDateShownDates", () => {
+  const today = "2026-10-20";
+  /** Rent on the 1st, tracked since Aug 15, so Sep 1 and Oct 1 have passed since then. */
+  const rent = {
+    date: "2026-01-01",
+    repeat: "monthly" as const,
+    reminderDays: 3,
+    autopay: false,
+    trackedSince: "2026-08-15",
+    paidDates: [] as string[],
+  };
+
+  it("shows each Overdue date, then the next date", () => {
+    expect(dueDateShownDates(rent, today)).toEqual(["2026-09-01", "2026-10-01", "2026-11-01"]);
+  });
+
+  it("shows the latest date passed once it's paid, so it can be undone", () => {
+    expect(dueDateShownDates({ ...rent, paidDates: ["2026-09-01", "2026-10-01"] }, today)).toEqual([
+      "2026-10-01",
+      "2026-11-01",
+    ]);
+  });
+
+  it("shows the latest date passed when it can't be Overdue, so it can still be marked paid", () => {
+    expect(dueDateShownDates({ ...rent, autopay: true }, today)).toEqual(["2026-10-01", "2026-11-01"]);
+    expect(dueDateShownDates({ ...rent, trackedSince: today }, today)).toEqual(["2026-10-01", "2026-11-01"]);
+  });
+
+  it("shows each date paid early up to the next one not paid", () => {
+    expect(dueDateShownDates({ ...rent, autopay: true, paidDates: ["2026-11-01", "2026-12-01"] }, today)).toEqual([
+      "2026-10-01",
+      "2026-11-01",
+      "2026-12-01",
+      "2027-01-01",
+    ]);
+  });
+
+  it("shows today's date as the next one", () => {
+    expect(dueDateShownDates({ ...rent, autopay: true }, "2026-11-01")).toEqual(["2026-10-01", "2026-11-01"]);
+  });
+
+  it("shows a one-time Due Date's one date, before and after it passes", () => {
+    const tax = { ...rent, date: "2024-09-15", repeat: null, trackedSince: "2024-09-01" };
+
+    expect(dueDateShownDates(tax, "2024-09-01")).toEqual(["2024-09-15"]);
+    expect(dueDateShownDates(tax, today)).toEqual(["2024-09-15"]);
+    expect(dueDateShownDates({ ...tax, paidDates: ["2024-09-15"] }, today)).toEqual(["2024-09-15"]);
   });
 });
 

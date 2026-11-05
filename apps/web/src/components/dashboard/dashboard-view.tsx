@@ -3,7 +3,7 @@ import { appointmentLinkLabel, appointmentWhen, formatCents } from "@adulting/sh
 import Link from "next/link";
 import { UnreadReminders } from "@/components/reminders/reminder-inbox";
 import { StaleMileagePrompt } from "@/components/vehicles/vehicle-mileage";
-import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
+import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { nextDueDescription } from "@/components/vehicles/vehicle-text";
 import { EmptyState } from "@/components/empty-state";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";

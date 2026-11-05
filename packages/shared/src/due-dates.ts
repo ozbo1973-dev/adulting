@@ -3,7 +3,8 @@
 import { instantIn } from "./appointment-ics";
 import type { ReminderSend, ReminderText } from "./appointment-reminders";
 import { addDays, calendarDateIn, daysBetween, formatCalendarDate } from "./calendar-date";
-import { addMonthsToDate, type DueSoonOrOverdue } from "./maintenance";
+import type { DueSoonOrOverdue } from "./due-status";
+import { addMonthsToDate } from "./maintenance";
 import { formatCents } from "./money";
 
 /** How a Due Date repeats, when it does: on the same day each month, or each year. */
@@ -50,12 +51,17 @@ export function nextDueDateOccurrence(schedule: DueDateSchedule, today: string):
  * has marked paid ("YYYY-MM-DD"), whether it has Autopay, and the date its dates can be Overdue from (`trackedSince`:
  * when it was created or Autopay was last turned off). A mark on a date it doesn't fall on is never used.
  */
-export type StatusedDueDate = DueDateSchedule & {
+export type TrackedDueDate = DueDateSchedule & {
   reminderDays: number;
   paidDates: readonly string[];
   autopay: boolean;
   trackedSince: string;
 };
+
+/** Whether the user marked `date` of a Due Date paid. */
+export function isDueDatePaid(dueDate: Pick<TrackedDueDate, "paidDates">, date: string): boolean {
+  return dueDate.paidDates.includes(date);
+}
 
 /**
  * The Due status of one of a Due Date's dates on `today`: none once it's marked paid, or for a date it doesn't fall
@@ -63,11 +69,11 @@ export type StatusedDueDate = DueDateSchedule & {
  * its Reminder lead time before the date up to and including the date itself, and none outside that.
  */
 export function dueDateOccurrenceStatus(
-  dueDate: StatusedDueDate,
+  dueDate: TrackedDueDate,
   occurrence: string,
   today: string,
 ): DueSoonOrOverdue | null {
-  if (dueDate.paidDates.includes(occurrence)) return null;
+  if (isDueDatePaid(dueDate, occurrence)) return null;
   if (dueDateOccurrences(dueDate, occurrence, occurrence).length === 0) return null;
   const daysLeft = daysBetween(today, occurrence);
   if (daysLeft < 0) return !dueDate.autopay && occurrence >= dueDate.trackedSince ? "overdue" : null;
@@ -78,28 +84,53 @@ export function dueDateOccurrenceStatus(
  * A Due Date's Overdue dates on `today`, earliest first: each it falls on from `trackedSince` up to yesterday that
  * isn't marked paid. None with Autopay.
  */
-export function dueDateOverdueDates(dueDate: StatusedDueDate, today: string): string[] {
+export function dueDateOverdueDates(dueDate: TrackedDueDate, today: string): string[] {
   if (dueDate.autopay) return [];
   const yesterday = addDays(today, -1);
-  return dueDateOccurrences(dueDate, dueDate.trackedSince, yesterday).filter((date) => !dueDate.paidDates.includes(date));
+  return dueDateOccurrences(dueDate, dueDate.trackedSince, yesterday).filter((date) => !isDueDatePaid(dueDate, date));
 }
 
-/** A Due Date's first date on or after `today` not marked paid, or undefined once it has none still to come. */
-function nextUnpaidOccurrence(dueDate: StatusedDueDate, today: string): string | undefined {
+/**
+ * A Due Date's dates from `today` on up to and including its first not marked paid, earliest first, so those before
+ * that one are paid early; all of them, each paid, once it has no unpaid one still to come.
+ */
+function datesToNextUnpaid(dueDate: TrackedDueDate, today: string): string[] {
   // Each date passed over is a paid one, so this ends.
+  const dates: string[] = [];
   let from = today;
   for (;;) {
     const next = nextDueDateOccurrence(dueDate, from);
-    if (next === undefined || !dueDate.paidDates.includes(next)) return next;
+    if (next === undefined) return dates;
+    dates.push(next);
+    if (!isDueDatePaid(dueDate, next)) return dates;
     from = addDays(next, 1);
   }
+}
+
+/** A Due Date's first date on or after `today` not marked paid, or undefined once it has none still to come. */
+function nextUnpaidOccurrence(dueDate: TrackedDueDate, today: string): string | undefined {
+  const last = datesToNextUnpaid(dueDate, today).at(-1);
+  return last === undefined || isDueDatePaid(dueDate, last) ? undefined : last;
+}
+
+/**
+ * The dates of a Due Date the user is shown on `today` to mark paid or undo, earliest first: each Overdue date, its
+ * latest date passed (so one paid can be undone, and one that can't be Overdue still marked paid), and each from today
+ * up to and including its next date not marked paid (so those paid early can be undone).
+ */
+export function dueDateShownDates(dueDate: TrackedDueDate, today: string): string[] {
+  // A repeat falls due within a year of any day after its first date.
+  const latestFrom = dueDate.repeat === null ? dueDate.date : addDays(today, -366);
+  const latestPassed = dueDateOccurrences(dueDate, latestFrom, addDays(today, -1)).slice(-1);
+  const shown = new Set([...dueDateOverdueDates(dueDate, today), ...latestPassed, ...datesToNextUnpaid(dueDate, today)]);
+  return [...shown].sort();
 }
 
 /**
  * A Due Date's Due status on `today`: Overdue while it has any Overdue date (see `dueDateOverdueDates`); otherwise by
  * its next date not marked paid, none once it has no such date still to come.
  */
-export function dueDateStatus(dueDate: StatusedDueDate, today: string): DueSoonOrOverdue | null {
+export function dueDateStatus(dueDate: TrackedDueDate, today: string): DueSoonOrOverdue | null {
   if (dueDateOverdueDates(dueDate, today).length > 0) return "overdue";
   const next = nextUnpaidOccurrence(dueDate, today);
   return next === undefined ? null : dueDateOccurrenceStatus(dueDate, next, today);
@@ -115,10 +146,47 @@ export const DUE_DATE_REMINDER_MAX_DAYS = 90;
 export const DEFAULT_DUE_DATE_REMINDER_EMAILS = true;
 
 /** What a Due Date's Reminders are worked out from. */
-export type RemindedDueDate = DueDateSchedule & { reminderDays: number; id: string };
+export type RemindedDueDate = DueDateSchedule & { id: string; reminderDays: number };
 
 /** One intended send of a Due Date's Reminder, for one of its occurrences. */
 export type DueDateReminderSend = ReminderSend & { occurrence: string };
+
+/** What a Due Date's sends are worked out at: `now`, the user's `timeZone` and `sendTime`, and the keys already `sent`. */
+export type DueDateReminderSendOptions = { now: Date; timeZone: string; sendTime: string; sent: ReadonlySet<string> };
+
+/**
+ * One send per date of a Due Date from `from` on (from its first date if that's later), each `daysAfter` its date
+ * (negative for before) at `sendTime` in `timeZone`, keyed by `deliveryKey`. Dates `skip` passes over, and those
+ * whose send is `sent`, get none. They run up to the first whose send is yet to come, so there's always one ahead; one
+ * whose time has passed is sent at `now`.
+ */
+function sendsFrom(
+  dueDate: DueDateSchedule,
+  from: string,
+  { now, timeZone, sendTime, sent }: DueDateReminderSendOptions,
+  {
+    daysAfter,
+    deliveryKey,
+    skip,
+  }: { daysAfter: number; deliveryKey: (occurrence: string) => string; skip?: (occurrence: string) => boolean },
+): DueDateReminderSend[] {
+  const sends: DueDateReminderSend[] = [];
+  // A window at a time, each long enough to hold a date however it repeats.
+  let start = dueDate.date > from ? dueDate.date : from;
+  for (;;) {
+    const until = addDays(start, 366);
+    const occurrences = dueDateOccurrences(dueDate, start, until);
+    if (occurrences.length === 0) return sends;
+    for (const occurrence of occurrences) {
+      const key = deliveryKey(occurrence);
+      if (skip?.(occurrence) || sent.has(key)) continue;
+      const sendAt = instantIn(timeZone, addDays(occurrence, daysAfter), sendTime);
+      sends.push({ deliveryKey: key, occurrence, sendAt: sendAt < now ? now : sendAt });
+      if (sendAt > now) return sends;
+    }
+    start = addDays(until, 1);
+  }
+}
 
 /** The delivery key of a Due Date's Reminder for one occurrence: one per occurrence, however often it's saved. */
 function dueDateDeliveryKey(id: string, occurrence: string) {
@@ -146,28 +214,11 @@ export function dueDateReminderKey(deliveryKey: string): { occurrence: string; o
  * Reminders are `sent` (by delivery key) are passed over, and one whose time has passed is sent at `now`, as its
  * occurrence is still to come and it hasn't been reminded of.
  */
-export function dueDateReminderSends(
-  dueDate: RemindedDueDate,
-  { now, timeZone, sendTime, sent }: { now: Date; timeZone: string; sendTime: string; sent: ReadonlySet<string> },
-): DueDateReminderSend[] {
-  const sends: DueDateReminderSend[] = [];
-  // A window at a time, from the first date if that's later, each long enough to hold an occurrence whose Reminder
-  // is yet to send however it repeats.
-  const today = calendarDateIn(timeZone, now);
-  let from = dueDate.date > today ? dueDate.date : today;
-  for (;;) {
-    const until = addDays(from, dueDate.reminderDays + 366);
-    const occurrences = dueDateOccurrences(dueDate, from, until);
-    if (occurrences.length === 0) return sends;
-    for (const occurrence of occurrences) {
-      const deliveryKey = dueDateDeliveryKey(dueDate.id, occurrence);
-      if (sent.has(deliveryKey)) continue;
-      const sendAt = instantIn(timeZone, addDays(occurrence, -dueDate.reminderDays), sendTime);
-      sends.push({ deliveryKey, occurrence, sendAt: sendAt < now ? now : sendAt });
-      if (sendAt > now) return sends;
-    }
-    from = addDays(until, 1);
-  }
+export function dueDateReminderSends(dueDate: RemindedDueDate, options: DueDateReminderSendOptions): DueDateReminderSend[] {
+  return sendsFrom(dueDate, calendarDateIn(options.timeZone, options.now), options, {
+    daysAfter: -dueDate.reminderDays,
+    deliveryKey: (occurrence) => dueDateDeliveryKey(dueDate.id, occurrence),
+  });
 }
 
 /**
@@ -183,7 +234,7 @@ export function dueDateReminder(
 }
 
 /** What a Due Date's Overdue Reminders are worked out from: its Reminders' and its Due status's. */
-export type OverdueRemindedDueDate = RemindedDueDate & StatusedDueDate;
+export type TrackedRemindedDueDate = RemindedDueDate & TrackedDueDate;
 
 /**
  * The Overdue Reminders a Due Date sends now, one per date that can be Overdue (from `trackedSince` on, none with
@@ -192,26 +243,15 @@ export type OverdueRemindedDueDate = RemindedDueDate & StatusedDueDate;
  * always one ahead; one whose time has passed is sent at `now`, as its date is Overdue and it hasn't been reminded of.
  */
 export function dueDateOverdueReminderSends(
-  dueDate: OverdueRemindedDueDate,
-  { now, timeZone, sendTime, sent }: { now: Date; timeZone: string; sendTime: string; sent: ReadonlySet<string> },
+  dueDate: TrackedRemindedDueDate,
+  options: DueDateReminderSendOptions,
 ): DueDateReminderSend[] {
   if (dueDate.autopay) return [];
-  const sends: DueDateReminderSend[] = [];
-  // A window at a time, from the first date if that's later, each long enough to hold a date however it repeats.
-  let from = dueDate.date > dueDate.trackedSince ? dueDate.date : dueDate.trackedSince;
-  for (;;) {
-    const until = addDays(from, 366);
-    const occurrences = dueDateOccurrences(dueDate, from, until);
-    if (occurrences.length === 0) return sends;
-    for (const occurrence of occurrences) {
-      const deliveryKey = dueDateOverdueDeliveryKey(dueDate.id, occurrence);
-      if (dueDate.paidDates.includes(occurrence) || sent.has(deliveryKey)) continue;
-      const sendAt = instantIn(timeZone, addDays(occurrence, 1), sendTime);
-      sends.push({ deliveryKey, occurrence, sendAt: sendAt < now ? now : sendAt });
-      if (sendAt > now) return sends;
-    }
-    from = addDays(until, 1);
-  }
+  return sendsFrom(dueDate, dueDate.trackedSince, options, {
+    daysAfter: 1,
+    deliveryKey: (occurrence) => dueDateOverdueDeliveryKey(dueDate.id, occurrence),
+    skip: (occurrence) => isDueDatePaid(dueDate, occurrence),
+  });
 }
 
 /**

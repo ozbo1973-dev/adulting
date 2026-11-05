@@ -1,5 +1,6 @@
 import { dueDateCreateSchema, dueDateUpdateSchema } from "@adulting/validation";
 import { Hono } from "hono";
+import { createFactory } from "hono/factory";
 import { z } from "zod";
 import type { AppDeps } from "../app";
 import { jsonBody } from "../contract-params";
@@ -59,17 +60,17 @@ export function dueDatesRoutes({ getDb }: AppDeps) {
       return c.body(null, 204);
     })
     // Marks one of its dates paid; marking it again changes nothing.
-    .put("/:id/paid/:date", routeParams(paidDateParamSchema), async (c) => {
-      const { id, date } = c.req.valid("param");
-      const result = await setDueDatePaid(getDb(), c.get("user").id, id, date, true);
-      if (isFailure(result)) return failureResponse(c, result);
-      return c.json(result, 200);
-    })
+    .put("/:id/paid/:date", ...setPaidHandlers(getDb, true))
     // Undoes marking one of its dates paid.
-    .delete("/:id/paid/:date", routeParams(paidDateParamSchema), async (c) => {
-      const { id, date } = c.req.valid("param");
-      const result = await setDueDatePaid(getDb(), c.get("user").id, id, date, false);
-      if (isFailure(result)) return failureResponse(c, result);
-      return c.json(result, 200);
-    });
+    .delete("/:id/paid/:date", ...setPaidHandlers(getDb, false));
+}
+
+/** The handlers that mark one date of a Due Date paid, or with `paid` false undo that. */
+function setPaidHandlers(getDb: AppDeps["getDb"], paid: boolean) {
+  return createFactory<SessionEnv>().createHandlers(routeParams(paidDateParamSchema), async (c) => {
+    const { id, date } = c.req.valid("param");
+    const result = await setDueDatePaid(getDb(), c.get("user").id, id, date, paid);
+    if (isFailure(result)) return failureResponse(c, result);
+    return c.json(result, 200);
+  });
 }

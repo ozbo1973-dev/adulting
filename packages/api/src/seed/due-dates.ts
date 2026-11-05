@@ -1,5 +1,5 @@
 import { schema } from "@adulting/database";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getBudget } from "../budget";
 import { isFailure } from "../failure";
 import { scheduleDueDateReminders } from "../due-date-reminders";
@@ -39,15 +39,17 @@ export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) =
     // Tracked from 35 days ago (below), so its date about 40 days ago isn't Overdue, but the one after it is.
     { title: "Water bill", date: daysBefore(today, 40), repeat: "monthly", amountCents: 6_800 },
   ] as const;
+  const ids = new Map<string, string>();
   for (const dueDate of dueDates) {
     const result = await createDueDate(db, userId, dueDate);
     if (isFailure(result)) throw new Error(`couldn't seed "${dueDate.title}": ${result.error}`);
+    ids.set(dueDate.title, result.id);
   }
   // As if added 35 days ago and left unpaid since; scheduled again, so the seed's sweep sends its Overdue Reminder.
-  const water = await db
+  const water = ids.get("Water bill")!;
+  await db
     .update(schema.dueDate)
     .set({ trackedSince: daysBefore(today, 35) })
-    .where(and(eq(schema.dueDate.userId, userId), eq(schema.dueDate.title, "Water bill")))
-    .returning({ id: schema.dueDate.id });
-  await scheduleDueDateReminders(db, userId, { dueDateIds: water.map((row) => row.id) });
+    .where(eq(schema.dueDate.id, water));
+  await scheduleDueDateReminders(db, userId, { dueDateIds: [water] });
 };

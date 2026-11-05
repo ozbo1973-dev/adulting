@@ -9,11 +9,11 @@ import {
   dueDateReminderSends,
   dueDateOccurrenceStatus,
   withDefaults,
-  type OverdueRemindedDueDate,
   type ReminderText,
+  type TrackedRemindedDueDate,
 } from "@adulting/shared";
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
-import { paidDatesOf } from "./due-date-paid-dates";
+import { withPaidDates } from "./due-date-paid-dates";
 import { effectivePreferences } from "./effective-preferences";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
@@ -21,7 +21,7 @@ import type { Writer } from "./writer";
 const delivery = schema.reminderDelivery;
 
 /** A Due Date as its Reminders need it: its schedule, whose it is, what they say, and what their status needs. */
-type DueDateForReminders = OverdueRemindedDueDate & {
+type DueDateForReminders = TrackedRemindedDueDate & {
   userId: string;
   title: string;
   amountCents: number | null;
@@ -46,11 +46,7 @@ async function remindedDueDates(db: Writer, where: SQL | undefined): Promise<Due
     .from(schema.dueDate)
     .leftJoin(schema.account, eq(schema.account.id, schema.dueDate.accountId))
     .where(where);
-  const paid = await paidDatesOf(
-    db,
-    rows.map((row) => row.id),
-  );
-  return rows.map((row) => ({ ...row, paidDates: paid.get(row.id) ?? [] }));
+  return withPaidDates(db, rows);
 }
 
 /**

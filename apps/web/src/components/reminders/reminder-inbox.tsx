@@ -3,7 +3,7 @@
 import type { Reminder } from "@adulting/api";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
-import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
+import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

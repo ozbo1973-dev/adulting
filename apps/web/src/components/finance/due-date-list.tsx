@@ -17,7 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { DueStatusBadge } from "@/components/vehicles/due-status-badge";
+import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
@@ -217,18 +217,12 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div className="flex flex-col">
-            <span className="flex flex-wrap items-center gap-2 font-medium">
-              {dueDate.title}
-              {dueDate.status !== null && <DueStatusBadge status={dueDate.status} />}
-            </span>
+            <span className="font-medium">{dueDate.title}</span>
             <span className="text-sm text-muted-foreground">{details.join(" · ")}</span>
           </div>
           <div className="flex items-center gap-3">
             {dueDate.amountCents !== null && <span className="font-medium tabular-nums">{formatCents(dueDate.amountCents)}</span>}
             <div className="flex gap-1">
-              {dueDate.nextDate !== null && (
-                <DueDatePaidButton dueDateId={dueDate.id} date={dueDate.nextDate} paid={dueDate.nextDatePaid} />
-              )}
               <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
                 Edit
               </Button>
@@ -241,12 +235,18 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
           </div>
         </div>
       )}
-      {!editing && dueDate.overdueDates.length > 0 && (
-        <ul aria-label={`${dueDate.title} overdue dates`} className="flex flex-col gap-1">
-          {dueDate.overdueDates.map((date) => (
+      {!editing && dueDate.dates.length > 0 && (
+        // Each date with its own status and button, so it's plain which date each is about.
+        <ul aria-label={`${dueDate.title} dates`} className="flex flex-col gap-1">
+          {dueDate.dates.map(({ date, paid, status }) => (
             <li key={date} className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-destructive">Was due {formatCalendarDate(date)}</span>
-              <DueDatePaidButton dueDateId={dueDate.id} date={date} paid={false} />
+              <span className="flex flex-wrap items-center gap-2">
+                <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
+                  {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
+                </span>
+                {status !== null && <DueStatusBadge status={status} />}
+              </span>
+              <DueDatePaidButton dueDateId={dueDate.id} date={date} paid={paid} />
             </li>
           ))}
         </ul>
