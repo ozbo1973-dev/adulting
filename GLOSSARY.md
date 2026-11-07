@@ -4,6 +4,20 @@ A personal-management application that helps a user stay organized across areas 
 
 ## Language
 
+### Household
+
+**Household**:
+The people who share one set of Adulting records: its Budget, Vehicles, Appointments, Due Dates and Reminders. Everyone in it sees and changes all of them; each user is in exactly one Household. A Partner who leaves or is removed starts a Household of their own from a copy of its records, separate from then on.
+_Avoid_: Account, team, organization, family, shared account
+
+**Owner**:
+The user who runs a Household: the only one who can change its settings, invite and remove Partners, or hand the role to a Partner. Each Household has exactly one, who can leave only once they've handed it over or have no Partners.
+_Avoid_: Admin, primary user, main user
+
+**Partner**:
+A user who joined a Household by an invite sent to their email; a Household can have any number. Joining deletes the Household and records the user had before, once they confirm.
+_Avoid_: Spouse, guest, collaborator
+
 ### Finance
 
 **Baseline**:
@@ -11,7 +25,7 @@ Optional figures a user enters for the calendar year before their first budget m
 _Avoid_: Opening import, prior-year data, starting totals
 
 **Budget**:
-A user's single financial plan: its categories, budget months, and collections of accounts.
+A Household's single financial plan: its categories, budget months, and collections of accounts.
 _Avoid_: Spreadsheet, ledger
 
 **Collection**:
@@ -91,7 +105,7 @@ _Avoid_: Login, linked account, account (alone)
 ### Reminders
 
 **Reminder**:
-A notice sent to the user, in the app and optionally by email, that something needs attention: a Maintenance Item becoming Due Soon or Overdue, an upcoming Appointment, or a finance due date.
+A notice sent to everyone in the Household, each in the app and optionally by email by their own settings, that something needs attention: a Maintenance Item becoming Due Soon or Overdue, an upcoming Appointment, or a finance due date.
 _Avoid_: Alert, notification (alone), alarm
 
 **Reminder Source**:
@@ -105,5 +119,5 @@ A scheduled time for something the user has to attend, with a title, date, time,
 _Avoid_: Event, booking, meeting
 
 **Calendar Event**:
-An Appointment's copy on the connected calendar it's added to, kept in step one way: editing the Appointment updates it, and cancelling or deleting it deletes it; changes made in the calendar aren't brought back. Each shows as added, failed (with retry) or needing a reconnect. Disconnecting the account leaves its events in place. An `.ics` download is not one: it's a one-off copy.
+An Appointment's copy on the connected calendar it's added to, kept in step one way: editing the Appointment updates it, and cancelling or deleting it deletes it; changes made in the calendar aren't brought back. Each shows as added, failed (with retry) or needing a reconnect. Disconnecting the account leaves its events in place. It belongs to whoever's calendar it's on: someone leaving a Household takes theirs with their copy of its Appointments. An `.ics` download is not one: it's a one-off copy.
 _Avoid_: Entry, Appointment (for the calendar's copy)
