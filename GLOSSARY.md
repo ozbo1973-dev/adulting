@@ -35,7 +35,7 @@ One calendar month of the budget, holding its own copy of categories and planned
 _Avoid_: Period, cycle
 
 **Category**:
-A user-defined income or expense label that transactions are assigned to and that carries a planned amount in each budget month. An archived category keeps its planned amounts and transactions in every month that has them, but takes no new ones; only a category that was never given a planned amount or used can be deleted.
+A user-defined income or expense label that transactions are assigned to and that carries a planned amount in each budget month. An archived category keeps its planned amounts and transactions in every month that has them, but takes no new ones; only a category that was never given a planned amount or used can be deleted. Being set on a Due Date isn't use: deleting the category clears it from the Due Date.
 _Avoid_: Bucket, envelope, hidden category
 
 **Transaction**:
@@ -47,11 +47,11 @@ A movement of money from one of the user's cash accounts to another of their acc
 _Avoid_: Move, internal transaction
 
 **Due Date**:
-A user-defined finance date to be reminded about (e.g. a bill or tax payment), optionally with an amount, an account and a monthly or yearly repeat; it never creates a transaction.
+A user-defined finance date to be reminded about (e.g. a bill or tax payment), optionally with an amount, an account, an expense category and a monthly or yearly repeat. Marking one of its dates paid offers a prefilled transaction, which the user saves or skips; it never records one itself, and one saved stays linked to that date.
 _Avoid_: Bill, payment, deadline
 
 **Autopay**:
-Whether a Due Date is paid automatically, so it is never Overdue; one without Autopay is handled by the user. Off unless the user turns it on.
+Whether a Due Date is paid automatically, so it is never Overdue; one without Autopay is handled by the user. On each of its dates the user is reminded to mark it paid, so its transaction can be recorded; ignoring that leaves it unrecorded, never Overdue. Off unless the user turns it on.
 _Avoid_: Automatic payment, auto-debit, recurring payment
 
 ### Vehicles
