@@ -1,5 +1,6 @@
 // The due rules for Maintenance Items: when each is next due, and whether it's Due Soon or Overdue.
 import { daysBetween } from "./calendar-date";
+import type { DueStatus } from "./due-status";
 import type { DatedMileage } from "./mileage";
 
 /** How a Maintenance Item repeats: from when it was last completed, on a fixed date, or not at all. */
@@ -88,12 +89,6 @@ export function completeMaintenance(schedule: MaintenanceSchedule, done: DatedMi
 export const DEFAULT_DUE_SOON_WINDOW = { days: 30, miles: 500 };
 
 export type DueSoonWindow = typeof DEFAULT_DUE_SOON_WINDOW;
-
-/**
- * Where a Maintenance Item stands: Overdue once either due point passes, Due Soon within the window of
- * either, otherwise not due; unscheduled with no due point, and done once a one-time item is.
- */
-export type DueStatus = "overdue" | "due_soon" | "not_due" | "unscheduled" | "done";
 
 /**
  * Where an item `next` due stands on `today` (its Vehicle's latest `mileage`, or null with no reading). Mileage

@@ -240,6 +240,20 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
   await page.goto("/finance/due-dates");
   // The seed's Due Dates, soonest first.
   await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("Joint Citi Card payment");
+  // Due in 2 days, within its 3: Due Soon, on its row and on its next date, as a warning Badge as on Reminders.
+  await expect(
+    page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Joint Citi Card payment" }).getByText("Due soon", { exact: true }),
+  ).toHaveAttribute("data-variant", "warning");
+  await expect(
+    page
+      .getByRole("table", { name: "Upcoming due dates" })
+      .getByRole("row", { name: /Joint Citi Card payment/ })
+      .first()
+      .getByText("Due soon", { exact: true }),
+  ).toHaveAttribute("data-variant", "warning");
+  await expect(
+    page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Estimated tax payment" }).getByText("Due soon"),
+  ).toHaveCount(0);
 
   const form = page.getByRole("form", { name: "Add a due date" });
   const dueDates = page.getByRole("list", { name: "Due dates" });
@@ -268,6 +282,75 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
 
   await row.getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);
+});
+
+test("marks a due date's next date paid, clearing its Due Soon, and undoes it", async ({ page }) => {
+  await page.goto("/finance/due-dates");
+  const form = page.getByRole("form", { name: "Add a due date" });
+  const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E phone bill" });
+  const upcoming = page.getByRole("table", { name: "Upcoming due dates" }).getByRole("row", { name: /E2E phone bill/ });
+  // Due today, the form's date unless changed: Due Soon.
+  await expect(async () => {
+    await form.getByLabel("Title").fill("E2E phone bill");
+    await form.getByRole("button", { name: "Add" }).click();
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await expect(row.getByText("Due soon", { exact: true })).toBeVisible();
+  await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
+
+  await row.getByRole("button", { name: /^Mark .* paid$/ }).click();
+  await expect(row.getByText("Due soon", { exact: true })).toHaveCount(0);
+  await expect(upcoming.getByText("Due soon", { exact: true })).toHaveCount(0);
+  await expect(upcoming.getByRole("button", { name: /^Undo .* paid$/ })).toBeVisible();
+
+  await row.getByRole("button", { name: /^Undo .* paid$/ }).click();
+  await expect(row.getByText("Due soon", { exact: true })).toBeVisible();
+  await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
+
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("lists an Overdue due date first, clears it when its date is marked paid, brings it back on undo, and keeps Autopay ones Due Soon", async ({
+  page,
+}) => {
+  await page.goto("/finance/due-dates");
+  const dueDates = page.getByRole("list", { name: "Due dates" });
+  // The seed's Water bill has one date passed unpaid, its latest passed: listed first among its dates, then its next.
+  const water = dueDates.getByRole("listitem", { name: "Water bill", exact: true });
+  await expect(dueDates.getByRole("listitem").first()).toHaveAccessibleName("Water bill");
+  const waterDates = water.getByRole("list", { name: "Water bill dates" });
+  await expect(waterDates.getByRole("listitem")).toHaveCount(2);
+  const passed = waterDates.getByRole("listitem").first();
+  // One Overdue badge, the row's own, not one per date.
+  await expect(water.getByText("Overdue", { exact: true })).toHaveCount(1);
+  await expect(water.getByText("Overdue", { exact: true })).toHaveAttribute("data-variant", "destructive");
+  await expect(waterDates.getByText("Overdue", { exact: true })).toHaveCount(0);
+
+  await expect(async () => {
+    await passed.getByRole("button", { name: /^Mark .* paid$/ }).click();
+    await expect(water.getByText("Overdue", { exact: true })).toHaveCount(0, { timeout: 2_000 });
+  }).toPass();
+  // Still listed, paid, so marking it can be undone; undone, it's Overdue again, as the seed left it.
+  await expect(passed).toContainText("Was due");
+  await passed.getByRole("button", { name: /^Undo .* paid$/ }).click();
+  await expect(water.getByText("Overdue", { exact: true })).toBeVisible();
+  await expect(passed.getByRole("button", { name: /^Mark .* paid$/ })).toBeVisible();
+
+  // A new one on Autopay, due today: Due Soon, and marked as Autopay.
+  const form = page.getByRole("form", { name: "Add a due date" });
+  const autopay = dueDates.getByRole("listitem", { name: "E2E autopay bill" });
+  await expect(async () => {
+    await form.getByLabel("Title").fill("E2E autopay bill");
+    await form.getByLabel(/^Autopay/).check();
+    await form.getByRole("button", { name: "Add" }).click();
+    await expect(autopay).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await expect(autopay).toContainText("Autopay");
+  await expect(autopay.getByText("Due soon", { exact: true })).toBeVisible();
+
+  await autopay.getByRole("button", { name: "Delete" }).click();
+  await expect(autopay).toHaveCount(0);
 });
 
 test("refuses a due date amount it can't read, on adding and editing", async ({ page }) => {

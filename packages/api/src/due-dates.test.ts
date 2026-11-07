@@ -18,17 +18,23 @@ async function setup() {
   });
   const app = createApp({ getDb: () => db, getAuth: () => auth });
 
+  const password = "correct horse battery";
+
+  /** Signs in afresh, as a session doesn't outlast moving the clock on weeks. */
+  async function signIn(email: string) {
+    return cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+  }
+
   /** Signs up and verifies a user in Denver, returning their session cookie. */
   async function signUp(name: string, email: string) {
-    const password = "correct horse battery";
     await post(app, "/api/auth/sign-up/email", { name, email, password });
     await app.request(linkIn(outbox.at(-1)));
-    const cookie = cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+    const cookie = await signIn(email);
     await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
     return cookie;
   }
 
-  return { app, signUp };
+  return { app, signUp, signIn };
 }
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
@@ -85,7 +91,7 @@ describe("/api/v1/due-dates", () => {
         accountId: checking.id,
       }),
     );
-    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Estimated tax", date: "2026-10-28", reminderDays: 7 }));
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Estimated tax", date: "2026-10-27", reminderDays: 7 }));
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Old bill", date: "2026-09-01" }));
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Balloon payment", date: "2028-06-01" }));
 
@@ -93,12 +99,17 @@ describe("/api/v1/due-dates", () => {
       {
         id: expect.any(String),
         title: "Estimated tax",
-        date: "2026-10-28",
+        date: "2026-10-27",
         repeat: null,
         amountCents: null,
         account: null,
         reminderDays: 7,
-        nextDate: "2026-10-28",
+        autopay: false,
+        nextDate: "2026-10-27",
+        overdueDates: [],
+        // Exactly its 7 days away.
+        status: "due_soon",
+        dates: [{ date: "2026-10-27", paid: false, status: "due_soon" }],
       },
       {
         id: rent.id,
@@ -108,12 +119,26 @@ describe("/api/v1/due-dates", () => {
         amountCents: 185_000,
         account: { id: checking.id, name: "Checking" },
         reminderDays: 3,
+        autopay: false,
         nextDate: "2026-11-01",
+        overdueDates: [],
+        status: null,
+        // Its latest date passed, before it was added so not Overdue, still to be marked paid; and its next.
+        dates: [
+          { date: "2026-10-01", paid: false, status: null },
+          { date: "2026-11-01", paid: false, status: null },
+        ],
       },
       // More than a year ahead.
-      expect.objectContaining({ title: "Balloon payment", nextDate: "2028-06-01" }),
-      // Past, and not repeating: nothing still to come.
-      expect.objectContaining({ title: "Old bill", nextDate: null }),
+      expect.objectContaining({ title: "Balloon payment", nextDate: "2028-06-01", status: null }),
+      // Past, and not repeating: nothing still to come. It passed before it was added, so it isn't Overdue.
+      expect.objectContaining({
+        title: "Old bill",
+        nextDate: null,
+        overdueDates: [],
+        status: null,
+        dates: [{ date: "2026-09-01", paid: false, status: null }],
+      }),
     ]);
   });
 
@@ -162,10 +187,152 @@ describe("/api/v1/due-dates", () => {
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-11-30", amountCents: 4_500 }));
 
     expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toEqual([
-      { dueDateId: expect.any(String), title: "Card", date: "2026-10-31", amountCents: null, account: null },
-      { dueDateId: expect.any(String), title: "Card", date: "2026-11-30", amountCents: null, account: null },
-      { dueDateId: expect.any(String), title: "Water", date: "2026-11-30", amountCents: 4_500, account: null },
+      { dueDateId: expect.any(String), title: "Card", date: "2026-10-31", amountCents: null, account: null, paid: false, status: null },
+      { dueDateId: expect.any(String), title: "Card", date: "2026-11-30", amountCents: null, account: null, paid: false, status: null },
+      { dueDateId: expect.any(String), title: "Water", date: "2026-11-30", amountCents: 4_500, account: null, paid: false, status: null },
     ]);
+  });
+
+  it("gives each upcoming date its own Due status, Due Soon within its Due Date's Reminder lead time", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Phone", date: "2026-09-22", repeat: "monthly" }));
+
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([
+      { title: "Phone", date: "2026-10-22", status: "due_soon" },
+      { title: "Phone", date: "2026-11-22", status: null },
+    ]);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Phone", status: "due_soon" }]);
+  });
+
+  it("marks a date paid, clearing its Due Soon, and undoes it, bringing it back", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const phone = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Phone", date: "2026-09-22", repeat: "monthly" }),
+    );
+
+    const marked = await send(app, "PUT", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie);
+    expect(marked.status).toBe(200);
+    expect(await marked.json()).toMatchObject({
+      nextDate: "2026-10-22",
+      status: null,
+      dates: [
+        { date: "2026-09-22", paid: false, status: null },
+        { date: "2026-10-22", paid: true, status: null },
+        { date: "2026-11-22", paid: false, status: null },
+      ],
+    });
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([
+      { date: "2026-10-22", paid: true, status: null },
+      { date: "2026-11-22", paid: false, status: null },
+    ]);
+
+    // Marking it again changes nothing.
+    expect((await send(app, "PUT", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie)).status).toBe(200);
+
+    const undone = await send(app, "DELETE", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie);
+    expect(undone.status).toBe(200);
+    expect(await undone.json()).toMatchObject({
+      status: "due_soon",
+      dates: [
+        { date: "2026-09-22", paid: false, status: null },
+        { date: "2026-10-22", paid: false, status: "due_soon" },
+      ],
+    });
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([
+      { date: "2026-10-22", paid: false, status: "due_soon" },
+      { date: "2026-11-22", paid: false, status: null },
+    ]);
+  });
+
+  it("marks a future or past date paid, and moves the status on to the next date not marked paid", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const card = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Card", date: "2026-09-21", repeat: "monthly", reminderDays: 32 }),
+    );
+
+    expect((await send(app, "PUT", `/api/v1/due-dates/${card.id}/paid/2026-09-21`, cookie)).status).toBe(200);
+    expect((await send(app, "PUT", `/api/v1/due-dates/${card.id}/paid/2026-10-21`, cookie)).status).toBe(200);
+    // Nov 21 is 32 days away. Each date shows its own status, so the Due Soon one is Nov 21, not the next.
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      {
+        nextDate: "2026-10-21",
+        status: "due_soon",
+        dates: [
+          { date: "2026-09-21", paid: true, status: null },
+          { date: "2026-10-21", paid: true, status: null },
+          { date: "2026-11-21", paid: false, status: "due_soon" },
+        ],
+      },
+    ]);
+
+    expect((await send(app, "PUT", `/api/v1/due-dates/${card.id}/paid/2026-11-21`, cookie)).status).toBe(200);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ status: null }]);
+  });
+
+  it("never creates or changes a Transaction when a date is marked paid or undone", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, checking } = await withAccount(app, signUp, "avery@example.com");
+    const rent = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, {
+        title: "Rent",
+        date: "2026-10-21",
+        amountCents: 185_000,
+        accountId: checking.id,
+      }),
+    );
+
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-21`, cookie);
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+    await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-10-21`, cookie);
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+  });
+
+  it("refuses to mark paid a date the Due Date doesn't fall on", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const rent = await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Rent", date: "2026-01-01", repeat: "monthly" }));
+
+    const offDay = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-11-02`, cookie);
+    const beforeFirst = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2025-12-01`, cookie);
+    const notADate = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-13-01`, cookie);
+
+    expect(offDay.status).toBe(400);
+    expect(await offDay.json()).toEqual({ error: "not_due_on_date", message: "Choose a date this is due on." });
+    expect(beforeFirst.status).toBe(400);
+    expect(notADate.status).toBe(404);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { dates: [{ date: "2026-10-01", paid: false }, { date: "2026-11-01", paid: false }] },
+    ]);
+  });
+
+  it("forgets a Due Date's paid dates when it's deleted, and doesn't use those its schedule no longer falls on", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const phone = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Phone", date: "2026-09-22", repeat: "monthly" }),
+    );
+    await send(app, "PUT", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie);
+
+    // Moved to the 21st, then back: the mark on the 22nd is kept for when it falls there again.
+    const moved = await send(app, "PATCH", `/api/v1/due-dates/${phone.id}`, cookie, { date: "2026-09-21" });
+    expect(await moved.json()).toMatchObject({
+      nextDate: "2026-10-21",
+      status: "due_soon",
+      dates: [{ date: "2026-09-21" }, { date: "2026-10-21", paid: false }],
+    });
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([{ date: "2026-10-21", paid: false }, {}]);
+    const back = await send(app, "PATCH", `/api/v1/due-dates/${phone.id}`, cookie, { date: "2026-09-22" });
+    expect(await back.json()).toMatchObject({
+      nextDate: "2026-10-22",
+      status: null,
+      dates: [{ date: "2026-09-22" }, { date: "2026-10-22", paid: true }, { date: "2026-11-22", paid: false }],
+    });
+
+    expect((await send(app, "DELETE", `/api/v1/due-dates/${phone.id}`, cookie)).status).toBe(204);
+    expect((await send(app, "DELETE", `/api/v1/due-dates/${phone.id}/paid/2026-10-22`, cookie)).status).toBe(404);
   });
 
   it("keeps a Due Date when its Account is deleted, dropping only the link", async () => {
@@ -176,6 +343,131 @@ describe("/api/v1/due-dates", () => {
     expect((await send(app, "DELETE", `/api/v1/accounts/${checking.id}`, cookie)).status).toBe(204);
 
     expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Rent", account: null }]);
+  });
+});
+
+describe("Overdue Due Dates", () => {
+  function at(instant: string) {
+    vi.setSystemTime(new Date(instant));
+  }
+
+  it("lists each date passed unpaid since it was added, until each is marked paid", async () => {
+    const { app, signUp, signIn } = await setup();
+    const rent = await created(
+      send(app, "POST", "/api/v1/due-dates", await signUp("Avery", "avery@example.com"), {
+        title: "Rent",
+        date: "2026-10-01",
+        repeat: "monthly",
+      }),
+    );
+
+    // Oct 1 passed before it was added; Nov 1 and Dec 1 since.
+    at("2026-12-10T18:00:00Z");
+    const cookie = await signIn("avery@example.com");
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { title: "Rent", nextDate: "2027-01-01", overdueDates: ["2026-11-01", "2026-12-01"], status: "overdue" },
+    ]);
+
+    const marked = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-11-01`, cookie);
+    expect(await marked.json()).toMatchObject({ overdueDates: ["2026-12-01"], status: "overdue" });
+    const cleared = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-12-01`, cookie);
+    // Its latest date passed is still shown, paid, so marking it can be undone.
+    expect(await cleared.json()).toMatchObject({
+      overdueDates: [],
+      status: null,
+      dates: [
+        { date: "2026-12-01", paid: true, status: null },
+        { date: "2027-01-01", paid: false, status: null },
+      ],
+    });
+
+    // Undone, it's Overdue again.
+    const undone = await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-12-01`, cookie);
+    expect(await undone.json()).toMatchObject({
+      overdueDates: ["2026-12-01"],
+      status: "overdue",
+      dates: [{ date: "2026-12-01", paid: false, status: "overdue" }, { date: "2027-01-01" }],
+    });
+  });
+
+  it("is never Overdue with Autopay, though still Due Soon", async () => {
+    const { app, signUp, signIn } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const card = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Card", date: "2026-10-22", repeat: "monthly", autopay: true }),
+    );
+    expect(await get(app, cookie, `/api/v1/due-dates/upcoming`)).toMatchObject([{ status: "due_soon" }, { status: null }]);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ id: card.id, autopay: true, status: "due_soon" }]);
+
+    at("2026-11-25T18:00:00Z");
+    expect(await get(app, await signIn("avery@example.com"), "/api/v1/due-dates")).toMatchObject([
+      // Its date passed isn't Overdue, but can still be marked paid.
+      { autopay: true, overdueDates: [], status: null, dates: [{ date: "2026-11-22", paid: false, status: null }, {}] },
+    ]);
+  });
+
+  it("clears its Overdue dates when Autopay is turned on, and counts only from the day it's turned off again", async () => {
+    const { app, signUp, signIn } = await setup();
+    const rent = await created(
+      send(app, "POST", "/api/v1/due-dates", await signUp("Avery", "avery@example.com"), {
+        title: "Rent",
+        date: "2026-11-01",
+        repeat: "monthly",
+      }),
+    );
+    at("2026-12-10T18:00:00Z");
+    const cookie = await signIn("avery@example.com");
+    const path = `/api/v1/due-dates/${rent.id}`;
+
+    // Saying it's still off changes nothing.
+    const stillOff = await send(app, "PATCH", path, cookie, { autopay: false, title: "Lease" });
+    expect(await stillOff.json()).toMatchObject({ overdueDates: ["2026-11-01", "2026-12-01"], status: "overdue" });
+
+    const on = await send(app, "PATCH", path, cookie, { autopay: true });
+    expect(await on.json()).toMatchObject({ autopay: true, overdueDates: [], status: null });
+    const off = await send(app, "PATCH", path, cookie, { autopay: false });
+    expect(await off.json()).toMatchObject({ autopay: false, overdueDates: [], status: null });
+
+    at("2027-01-05T18:00:00Z");
+    expect(await get(app, await signIn("avery@example.com"), "/api/v1/due-dates")).toMatchObject([
+      { overdueDates: ["2027-01-01"], status: "overdue" },
+    ]);
+  });
+
+  it("lists Overdue Due Dates first, a one-time one once it has passed unpaid", async () => {
+    const { app, signUp, signIn } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Rent", date: "2026-10-25" }));
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-10-21" }));
+    const phone = await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Phone", date: "2026-10-21" }));
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Card", date: "2026-10-21", autopay: true }));
+
+    at("2026-10-23T18:00:00Z");
+    const fresh = await signIn("avery@example.com");
+    await send(app, "PUT", `/api/v1/due-dates/${phone.id}/paid/2026-10-21`, fresh);
+    expect(await get(app, fresh, "/api/v1/due-dates")).toMatchObject([
+      { title: "Water", nextDate: null, overdueDates: ["2026-10-21"], status: "overdue" },
+      { title: "Rent", nextDate: "2026-10-25", status: "due_soon" },
+      // Passed, but paid or on Autopay.
+      { title: "Phone", nextDate: null, overdueDates: [], status: null },
+      { title: "Card", nextDate: null, overdueDates: [], status: null },
+    ]);
+  });
+
+  it("gives an upcoming date today Due Soon, not Overdue", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-10-20" }));
+
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([{ date: "2026-10-20", status: "due_soon" }]);
+  });
+
+  it("refuses an Autopay that isn't yes or no", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+
+    const res = await send(app, "POST", "/api/v1/due-dates", cookie, { title: "Rent", date: "2026-11-01", autopay: "yes" });
+    expect(res.status).toBe(400);
   });
 });
 
@@ -198,7 +490,12 @@ describe("/api/v1/due-dates authorization", () => {
     expect((await send(app, "PATCH", `/api/v1/due-dates/${rent.id}`, blake, { title: "Mine" })).status).toBe(404);
     expect((await send(app, "DELETE", `/api/v1/due-dates/${rent.id}`, blake)).status).toBe(404);
     expect((await send(app, "PATCH", "/api/v1/due-dates/not-an-id", blake, { title: "Mine" })).status).toBe(404);
-    expect(await get(app, avery.cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Rent" }]);
+    expect((await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-11-01`, blake)).status).toBe(404);
+    expect((await send(app, "PUT", "/api/v1/due-dates/not-an-id/paid/2026-11-01", blake)).status).toBe(404);
+    expect(await get(app, avery.cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Rent", dates: [{ paid: false }] }]);
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-11-01`, avery.cookie);
+    expect((await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-11-01`, blake)).status).toBe(404);
+    expect(await get(app, avery.cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Rent", dates: [{ paid: true }] }]);
   });
 
   it("refuses another user's Account", async () => {

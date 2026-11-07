@@ -17,9 +17,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
+import { DueDatePaidButton } from "./due-date-paid-button";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -39,6 +41,7 @@ function dueDateFields(form: HTMLFormElement) {
     amountCents: cents("amount"),
     accountId: optionalText("accountId"),
     reminderDays: whole("reminderDays"),
+    autopay: text("autopay") === "on",
   };
 }
 
@@ -102,6 +105,10 @@ function DueDateFields({
           defaultValue={dueDate?.reminderDays ?? DEFAULT_DUE_DATE_REMINDER_DAYS}
         />
       </div>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="autopay" defaultChecked={dueDate?.autopay ?? false} className="size-4 accent-primary" />
+        Autopay (paid automatically, so it&apos;s never overdue)
+      </label>
     </div>
   );
 }
@@ -163,11 +170,14 @@ function NewDueDateForm({ collections, today }: Collections & { today: string })
   );
 }
 
-/** How a Due Date falls due, e.g. "Monthly from Jan 31, 2026 · next Oct 31, 2026". */
+/**
+ * How a Due Date falls due, e.g. "Monthly from Jan 31, 2026 · next Oct 31, 2026". A passed one-time Due Date reads
+ * "· past", unless it's Overdue: its badge says so instead.
+ */
 function schedule(dueDate: DueDate) {
   const first = formatCalendarDate(dueDate.date);
   const when = dueDate.repeat === null ? `Due ${first}` : `${repeatLabels[dueDate.repeat]} from ${first}`;
-  if (dueDate.nextDate === null) return `${when} · past`;
+  if (dueDate.nextDate === null) return dueDate.status === "overdue" ? when : `${when} · past`;
   return dueDate.repeat === null ? when : `${when} · next ${formatCalendarDate(dueDate.nextDate)}`;
 }
 
@@ -178,6 +188,7 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
   const details = [
     schedule(dueDate),
     dueDate.account?.name,
+    dueDate.autopay ? "Autopay" : undefined,
     `reminds ${dueDate.reminderDays === 1 ? "1 day" : `${dueDate.reminderDays} days`} before`,
   ].filter((detail) => detail !== undefined);
 
@@ -206,7 +217,10 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div className="flex flex-col">
-            <span className="font-medium">{dueDate.title}</span>
+            <span className="flex flex-wrap items-center gap-2 font-medium">
+              {dueDate.title}
+              {dueDate.status !== null && <DueStatusBadge status={dueDate.status} />}
+            </span>
             <span className="text-sm text-muted-foreground">{details.join(" · ")}</span>
           </div>
           <div className="flex items-center gap-3">
@@ -223,6 +237,19 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
             </div>
           </div>
         </div>
+      )}
+      {!editing && dueDate.dates.length > 0 && (
+        // Each date beside its own button, so it's plain which date each marks; the row's one badge is its status.
+        <ul aria-label={`${dueDate.title} dates`} className="flex flex-col gap-1">
+          {dueDate.dates.map(({ date, paid, status }) => (
+            <li key={date} className="flex items-center justify-between gap-3 text-sm">
+              <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
+                {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
+              </span>
+              <DueDatePaidButton dueDateId={dueDate.id} date={date} paid={paid} />
+            </li>
+          ))}
+        </ul>
       )}
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </li>

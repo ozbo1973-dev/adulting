@@ -169,6 +169,20 @@
       "when": 1793557025909,
       "tag": "0023_category_archived",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1793847827217,
+      "tag": "0024_due_date_paid_date",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1793849467696,
+      "tag": "0025_due_date_autopay",
+      "breakpoints": true
     }
   ]
 }

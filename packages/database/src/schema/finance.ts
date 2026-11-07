@@ -2,6 +2,7 @@ import { ACCOUNT_TYPES, CATEGORY_TYPES, DUE_DATE_REPEATS } from "@adulting/share
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   date,
   foreignKey,
@@ -372,6 +373,13 @@ export const dueDate = pgTable(
     accountId: uuid("account_id"),
     /** How many days before each occurrence its Reminder is sent. */
     reminderDays: integer("reminder_days").notNull(),
+    /** Whether it's paid automatically, so it's never Overdue. */
+    autopay: boolean("autopay").notNull().default(false),
+    /**
+     * The first date that can be Overdue: the user's today when it was created or Autopay was last turned off, and the
+     * day migration 0025 ran for those created before. Always given on insert.
+     */
+    trackedSince: date("tracked_since", { mode: "string" }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Creation order, to list Due Dates on the same day: created_at can tie, and ids are random.
     seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
@@ -394,4 +402,21 @@ export const dueDate = pgTable(
       foreignColumns: [account.id, account.userId],
     }).onDelete("set null"),
   ],
+);
+
+/**
+ * A date of a Due Date the user marked paid. It's owned through its Due Date's user, never creates a Transaction, and
+ * goes when the Due Date does. A mark on a date the Due Date no longer falls on, after its schedule changed, is kept
+ * but never used.
+ */
+export const dueDatePaidDate = pgTable(
+  "due_date_paid_date",
+  {
+    dueDateId: uuid("due_date_id")
+      .notNull()
+      .references(() => dueDate.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.dueDateId, table.date] })],
 );

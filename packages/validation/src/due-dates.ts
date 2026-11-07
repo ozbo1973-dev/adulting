@@ -32,6 +32,8 @@ const dueDateFieldSchemas = {
     .min(0, "Enter 0 days or more")
     .max(DUE_DATE_REMINDER_MAX_DAYS, `Enter at most ${DUE_DATE_REMINDER_MAX_DAYS} days`)
     .optional(),
+  /** Whether it's paid automatically, so it's never Overdue; off for a new one left out. */
+  autopay: z.boolean("Choose whether it's on Autopay").optional(),
 };
 
 export const dueDateCreateSchema = z.strictObject(dueDateFieldSchemas);

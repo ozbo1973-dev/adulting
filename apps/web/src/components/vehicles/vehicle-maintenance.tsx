@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
-import { DueStatusBadge } from "./due-status-badge";
+import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import {
   maintenanceItemFields,
   nextDueDescription,

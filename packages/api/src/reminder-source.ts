@@ -1,7 +1,7 @@
 // What the Reminder sweep needs of each Reminder Source: an Appointment, a Maintenance Item or a Due Date.
 
 import type { Database, schema } from "@adulting/database";
-import type { MaintenanceReminderKind, ReminderText } from "@adulting/shared";
+import type { DueSoonOrOverdue, ReminderText } from "@adulting/shared";
 import type { Writer } from "./writer";
 
 /** A user's preferences row, or null before they've saved any. */
@@ -28,8 +28,12 @@ export type ReminderSource = {
   /** Runs in the sweep's transaction after its sends are claimed, for each user's records among them. */
   afterSent?: (tx: Writer, userId: string, ids: string[]) => Promise<void>;
   /**
-   * For a source whose records fall Due Soon and then Overdue: which of the user's records with these ids are one of
-   * those now, as their Reminders show it; one that's neither, or deleted, is left out.
+   * For a source whose records fall Due Soon and then Overdue: loads the user's records with these ids, and returns
+   * the status a Reminder about one of them shows now, by its record's id and its send's delivery key (a Due Date's
+   * goes by the date it's about); null when it's neither, or its record is deleted.
    */
-  dueStatuses?: (db: Database, userId: string, ids: string[]) => Promise<Map<string, MaintenanceReminderKind>>;
+  dueStatuses?: (db: Database, userId: string, ids: string[]) => Promise<ReminderDueStatus>;
 };
+
+/** The status a Reminder shows now, by the id of the record it's about and its send's delivery key. */
+export type ReminderDueStatus = (id: string, deliveryKey: string) => DueSoonOrOverdue | null;

@@ -1,12 +1,17 @@
+import { schema } from "@adulting/database";
+import { eq } from "drizzle-orm";
 import { getBudget } from "../budget";
 import { isFailure } from "../failure";
+import { scheduleDueDateReminders } from "../due-date-reminders";
 import { createDueDate } from "../due-dates";
 import { daysBefore } from "./dates";
 import type { SeedPart } from ".";
 
 /**
  * The demo user's Due Dates: monthly bills, yearly premiums and taxes, and a one-off payment. The card payment and the
- * insurance premium fall due within their Reminder's 3 days, so the seed's sweep reminds of them.
+ * insurance premium fall due within their Reminder's 3 days, so they're Due Soon and the seed's sweep reminds of them.
+ * The water bill has a date passed unpaid, so it's Overdue and the sweep sends its Overdue Reminder; the streaming
+ * subscription is on Autopay, so it has none.
  */
 export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) => {
   const accounts = (await getBudget(db, userId)).collections.flatMap((collection) => collection.accounts);
@@ -29,9 +34,22 @@ export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) =
     { title: "Home insurance premium", date: daysBefore(today, 364), repeat: "yearly", amountCents: 145_000 },
     { title: "Property tax", date: daysBefore(today, 320), repeat: "yearly", amountCents: 412_000, reminderDays: 14 },
     { title: "Estimated tax payment", date: daysBefore(today, -60), amountCents: 120_000, reminderDays: 7 },
+    // Its dates have passed, but it's paid automatically, so they aren't Overdue.
+    { title: "Streaming subscription", date: daysBefore(today, 10), repeat: "monthly", amountCents: 1_599, autopay: true },
+    // Tracked from 35 days ago (below), so its date about 40 days ago isn't Overdue, but the one after it is.
+    { title: "Water bill", date: daysBefore(today, 40), repeat: "monthly", amountCents: 6_800 },
   ] as const;
+  const ids = new Map<string, string>();
   for (const dueDate of dueDates) {
     const result = await createDueDate(db, userId, dueDate);
     if (isFailure(result)) throw new Error(`couldn't seed "${dueDate.title}": ${result.error}`);
+    ids.set(dueDate.title, result.id);
   }
+  // As if added 35 days ago and left unpaid since; scheduled again, so the seed's sweep sends its Overdue Reminder.
+  const water = ids.get("Water bill")!;
+  await db
+    .update(schema.dueDate)
+    .set({ trackedSince: daysBefore(today, 35) })
+    .where(eq(schema.dueDate.id, water));
+  await scheduleDueDateReminders(db, userId, { dueDateIds: [water] });
 };

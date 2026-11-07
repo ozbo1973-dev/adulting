@@ -77,18 +77,19 @@ export const maintenanceReminderSource: ReminderSource = {
       db,
       and(eq(schema.maintenanceItem.userId, userId), inArray(schema.maintenanceItem.id, ids)),
     );
-    if (items.length === 0) return new Map();
+    if (items.length === 0) return () => null;
     const statusOf = await maintenanceStatusOf(
       db,
       userId,
       items.map((item) => item.vehicleId),
     );
-    return new Map(
+    const byId = new Map(
       items.flatMap((item) => {
         const status = statusOf(item);
         return status === "due_soon" || status === "overdue" ? [[item.id, status] as const] : [];
       }),
     );
+    return (id) => byId.get(id) ?? null;
   },
 };
 
