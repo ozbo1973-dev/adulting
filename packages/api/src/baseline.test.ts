@@ -238,7 +238,7 @@ describe("baseline", () => {
     expect((await send(app, "GET", "/api/v1/baseline", blake.cookie)).status).toBe(404);
   });
 
-  it("is deleted with its user", async () => {
+  it("is deleted with its Household", async () => {
     const context = await setup();
     const { app, db } = context;
     const { cookie, checking } = await withAccounts("Avery", "avery@example.com", context);
@@ -249,7 +249,7 @@ describe("baseline", () => {
       balances: [{ accountId: checking.id, amountCents: 450_000 }],
     });
 
-    await db.delete(schema.user);
+    await db.delete(schema.household);
 
     expect(await db.select().from(schema.baseline)).toEqual([]);
     expect(await db.select().from(schema.balanceSnapshot)).toEqual([]);

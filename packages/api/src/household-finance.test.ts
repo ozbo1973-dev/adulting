@@ -23,12 +23,17 @@ async function setup() {
   const app = createApp({ getDb: () => db, getAuth: () => auth });
   const password = "correct horse battery";
 
-  async function signUp(name: string, email: string) {
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
+  /** Signs in afresh, as a test that runs days on outlasts a session. */
+  async function signIn(email: string) {
     const res = await post(app, "/api/auth/sign-in/email", { email, password });
     const { user } = (await res.json()) as { user: { id: string } };
     return { id: user.id, cookie: cookiesFrom(res) };
+  }
+
+  async function signUp(name: string, email: string) {
+    await post(app, "/api/auth/sign-up/email", { name, email, password });
+    await app.request(linkIn(outbox.at(-1)));
+    return signIn(email);
   }
 
   function request(method: string, path: string, cookie: string, body?: unknown) {
@@ -57,7 +62,7 @@ async function setup() {
   }
 
   const mailer = { appUrl: origin, sendEmail: async () => "sent" as const };
-  return { app, db, signUp, request, joinHousehold, sendsOf, sweep: () => sweepReminders(db, mailer) };
+  return { app, db, signUp, signIn, request, joinHousehold, sendsOf, sweep: () => sweepReminders(db, mailer) };
 }
 
 beforeEach(() => {
@@ -109,7 +114,7 @@ describe("the Budget of a Household", () => {
 
 describe("a Household's Due Date Reminders", () => {
   it("are sent to its Owner, whoever added the Due Date", async () => {
-    const { signUp, request, joinHousehold, sendsOf, sweep } = await setup();
+    const { signUp, signIn, request, joinHousehold, sendsOf, sweep } = await setup();
     const owner = await signUp("Owner", "owner@example.com");
     const partner = await signUp("Partner", "partner@example.com");
     await joinHousehold(partner.id, owner.id);
@@ -122,8 +127,10 @@ describe("a Household's Due Date Reminders", () => {
 
     vi.setSystemTime(new Date("2026-10-29T15:00:00Z"));
     expect(await sweep()).toMatchObject({ sent: 1 });
-    expect((await (await request("GET", "/api/v1/reminders", owner.cookie)).json()) as unknown[]).toHaveLength(1);
-    expect((await (await request("GET", "/api/v1/reminders", partner.cookie)).json()) as unknown[]).toHaveLength(0);
+    const { cookie: ownerCookie } = await signIn("owner@example.com");
+    const { cookie: partnerCookie } = await signIn("partner@example.com");
+    expect((await (await request("GET", "/api/v1/reminders", ownerCookie)).json()) as unknown[]).toHaveLength(1);
+    expect((await (await request("GET", "/api/v1/reminders", partnerCookie)).json()) as unknown[]).toHaveLength(0);
   });
 
   it("are all sent again when anyone saves when Reminders are sent, on its Owner's terms", async () => {
