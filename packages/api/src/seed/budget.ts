@@ -30,11 +30,11 @@ const collections: { name: string; accounts: [name: string, type: AccountType, w
  * The demo user's Collections, with cash, liability and asset Accounts, including Investment, Retirement and
  * Insurance. A few Accounts have a Website, always on a reserved example host, never a real institution.
  */
-export const seedBudget: SeedPart = async ({ db, userId }) => {
+export const seedBudget: SeedPart = async ({ db, householdId }) => {
   for (const { name, accounts } of collections) {
-    const collection = await createCollection(db, userId, { name });
+    const collection = await createCollection(db, householdId, { name });
     for (const [accountName, type, website] of accounts) {
-      await createAccount(db, userId, { name: accountName, type, collectionId: collection.id, website });
+      await createAccount(db, householdId, { name: accountName, type, collectionId: collection.id, website });
     }
   }
 };

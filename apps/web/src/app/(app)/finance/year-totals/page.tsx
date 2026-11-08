@@ -15,12 +15,12 @@ type SearchParams = { [key: string]: string | string[] | undefined };
 
 /** One year's totals, `?year=` (this year without one, or the latest year with Budget Months). */
 export default async function YearTotalsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { user } = await requireSession();
+  const { user, household } = await requireSession();
   const db = getDb();
   const { year } = await searchParams;
   const { today, baselinePromptDismissed } = await effectivePreferences(db, user.id);
-  const months = (await listBudgetMonths(db, user.id)).map(({ month }) => month);
-  const baseline = await getBaseline(db, user.id);
+  const months = (await listBudgetMonths(db, household.id)).map(({ month }) => month);
+  const baseline = await getBaseline(db, household.id);
   // Months come oldest first, so their years do too.
   const years = [...new Set(months.map((month) => month.slice(0, 4)))].map((each): YearOption => ({
     year: each,
@@ -42,7 +42,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
   } else {
     const view = yearTotalsViewSchema.safeParse({ year: year || fallback });
     if (!view.success) notFound();
-    const totals = await getYearTotals(db, user.id, view.data);
+    const totals = await getYearTotals(db, household.id, view.data);
     if (isFailure(totals)) notFound();
     content = <YearTotalsView totals={totals} years={years} />;
   }

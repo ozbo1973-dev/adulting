@@ -17,14 +17,14 @@ import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 export default async function DueDatesPage() {
-  const { user } = await requireSession();
+  const { user, household } = await requireSession();
   const db = getDb();
   const [{ today }, dueDates, upcoming, budget, activeCategories] = await Promise.all([
     effectivePreferences(db, user.id),
-    listDueDates(db, user.id),
-    listUpcomingDueDates(db, user.id),
-    getBudget(db, user.id),
-    listCategories(db, user.id, { archived: false }),
+    listDueDates(db, { userId: user.id, householdId: household.id }),
+    listUpcomingDueDates(db, { userId: user.id, householdId: household.id }),
+    getBudget(db, household.id),
+    listCategories(db, household.id, { archived: false }),
   ]);
 
   return (

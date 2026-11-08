@@ -9,12 +9,12 @@ import { requireSession } from "@/server/session";
 
 /** Adds, edits, moves or removes the user's one Baseline. Optional: the budget works without it. */
 export default async function BaselinePage() {
-  const { user } = await requireSession();
+  const { user, household } = await requireSession();
   const db = getDb();
   const [baseline, budget, months, { today }] = await Promise.all([
-    getBaseline(db, user.id),
-    getBudget(db, user.id),
-    listBudgetMonths(db, user.id),
+    getBaseline(db, household.id),
+    getBudget(db, household.id),
+    listBudgetMonths(db, household.id),
     effectivePreferences(db, user.id),
   ]);
   // A new Baseline is offered for the year before the first Budget Month, or before this year with none yet.

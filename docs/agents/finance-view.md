@@ -12,7 +12,7 @@ A finance view (Net worth, Investments, Monthly Summary, Year Totals) runs throu
 | View, server | `apps/web/src/components/finance/net-worth-view.tsx` | |
 | Flow | a `test(...)` in `apps/web/e2e/finance.spec.ts` | |
 
-The page calls the loader directly (`getNetWorth(getDb(), user.id, view)`); only client components go through `getApiClient()`.
+The page calls the loader directly (`getNetWorth(getDb(), household.id, view)`); only client components go through `getApiClient()`.
 
 ## Gotchas
 

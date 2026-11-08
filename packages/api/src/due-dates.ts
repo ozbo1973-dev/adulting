@@ -21,6 +21,7 @@ import { withLinkedTransactions, withPaidDates, type LinkedTransaction } from ".
 import { scheduleDueDateReminders } from "./due-date-reminders";
 import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
+import type { Caller } from "./households";
 import { isId } from "./id-param";
 import { createTransaction, deleteTransaction, type Transaction } from "./transactions";
 
@@ -94,7 +95,7 @@ export type UpcomingDueDate = {
 } & DueDateOnDate;
 
 /**
- * Why a change to a Due Date didn't happen. Another user's Due Dates, Accounts and Categories are "not found"; an
+ * Why a change to a Due Date didn't happen. Another Household's Due Dates, Accounts and Categories are "not found"; an
  * income Category, or an archived one newly set, is refused.
  */
 export type DueDateFailure =
@@ -127,21 +128,21 @@ const dueDateColumns = {
   categoryArchivedAt: schema.category.archivedAt,
 };
 
-function ownDueDate(userId: string, id: string) {
-  return and(eq(schema.dueDate.id, id), eq(schema.dueDate.userId, userId));
+function ownDueDate(householdId: string, id: string) {
+  return and(eq(schema.dueDate.id, id), eq(schema.dueDate.householdId, householdId));
 }
 
 /**
  * The user's Due Dates matching `where`, in creation order, with their Accounts (and their types), Categories, the
  * dates marked paid and the Transactions linked to those.
  */
-async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
+async function dueDatesWhere(db: Database, householdId: string, where?: SQL) {
   const rows = await db
     .select(dueDateColumns)
     .from(schema.dueDate)
     .leftJoin(schema.account, eq(schema.account.id, schema.dueDate.accountId))
     .leftJoin(schema.category, eq(schema.category.id, schema.dueDate.categoryId))
-    .where(and(eq(schema.dueDate.userId, userId), where))
+    .where(and(eq(schema.dueDate.householdId, householdId), where))
     .orderBy(asc(schema.dueDate.seq));
   const dueDates = rows.map(({ accountId, accountName, accountType, categoryId, categoryName, categoryArchivedAt, ...row }) => ({
     ...row,
@@ -206,9 +207,9 @@ function dueDateAsOf(dueDate: LoadedDueDate, today: string): DueDate {
  * The user's Due Dates: the Overdue ones first, then those with an occurrence still to come, soonest first, then
  * those without; each in the order they were added within that.
  */
-export async function listDueDates(db: Database, userId: string): Promise<DueDate[]> {
-  const { today } = await effectivePreferences(db, userId);
-  const dueDates = (await dueDatesWhere(db, userId)).map((dueDate) => dueDateAsOf(dueDate, today));
+export async function listDueDates(db: Database, caller: Caller): Promise<DueDate[]> {
+  const { today } = await effectivePreferences(db, caller.userId);
+  const dueDates = (await dueDatesWhere(db, caller.householdId)).map((dueDate) => dueDateAsOf(dueDate, today));
   // A stable sort, so the creation order breaks ties.
   return dueDates.sort((a, b) => {
     const overdue = Number(b.status === "overdue") - Number(a.status === "overdue");
@@ -219,17 +220,17 @@ export async function listDueDates(db: Database, userId: string): Promise<DueDat
 }
 
 /** One of the user's Due Dates, or undefined if they have no such Due Date. */
-async function getDueDate(db: Database, userId: string, id: string): Promise<DueDate | undefined> {
+async function getDueDate(db: Database, caller: Caller, id: string): Promise<DueDate | undefined> {
   if (!isId(id)) return undefined;
-  const [dueDate] = await dueDatesWhere(db, userId, eq(schema.dueDate.id, id));
-  return dueDate && dueDateAsOf(dueDate, (await effectivePreferences(db, userId)).today);
+  const [dueDate] = await dueDatesWhere(db, caller.householdId, eq(schema.dueDate.id, id));
+  return dueDate && dueDateAsOf(dueDate, (await effectivePreferences(db, caller.userId)).today);
 }
 
 /** Each occurrence of the user's Due Dates from today to `UPCOMING_DUE_DATE_DAYS` ahead, soonest first. */
-export async function listUpcomingDueDates(db: Database, userId: string): Promise<UpcomingDueDate[]> {
-  const { today } = await effectivePreferences(db, userId);
+export async function listUpcomingDueDates(db: Database, caller: Caller): Promise<UpcomingDueDate[]> {
+  const { today } = await effectivePreferences(db, caller.userId);
   const until = addDays(today, UPCOMING_DUE_DATE_DAYS);
-  const occurrences = (await dueDatesWhere(db, userId)).flatMap((dueDate) =>
+  const occurrences = (await dueDatesWhere(db, caller.householdId)).flatMap((dueDate) =>
     dueDateOccurrences(dueDate, today, until).map((date) => ({
       dueDateId: dueDate.id,
       title: dueDate.title,
@@ -244,12 +245,12 @@ export async function listUpcomingDueDates(db: Database, userId: string): Promis
 }
 
 /** Whether `accountId`, if given, is one of the user's Accounts. */
-async function ownsAccount(db: Database, userId: string, accountId: string | null | undefined) {
+async function ownsAccount(db: Database, householdId: string, accountId: string | null | undefined) {
   if (accountId === null || accountId === undefined) return true;
   const [row] = await db
     .select({ id: schema.account.id })
     .from(schema.account)
-    .where(and(eq(schema.account.id, accountId), eq(schema.account.userId, userId)));
+    .where(and(eq(schema.account.id, accountId), eq(schema.account.householdId, householdId)));
   return row !== undefined;
 }
 
@@ -259,7 +260,7 @@ async function ownsAccount(db: Database, userId: string, accountId: string | nul
  */
 async function categoryRefusal(
   db: Database,
-  userId: string,
+  householdId: string,
   categoryId: string | null | undefined,
   currentCategoryId?: string,
 ): Promise<DueDateFailure | undefined> {
@@ -267,7 +268,7 @@ async function categoryRefusal(
   const [category] = await db
     .select({ type: schema.category.type, archivedAt: schema.category.archivedAt })
     .from(schema.category)
-    .where(and(eq(schema.category.id, categoryId), eq(schema.category.userId, userId)));
+    .where(and(eq(schema.category.id, categoryId), eq(schema.category.householdId, householdId)));
   if (!category) return { error: "category_not_found" };
   if (category.type !== "expense") return { error: "category_not_expense" };
   if (category.archivedAt !== null && categoryId !== currentCategoryId) return { error: "category_archived" };
@@ -280,22 +281,22 @@ async function categoryRefusal(
  */
 export async function createDueDate(
   db: Database,
-  userId: string,
+  caller: Caller,
   { reminderDays = DEFAULT_DUE_DATE_REMINDER_DAYS, ...input }: DueDateCreate,
 ): Promise<DueDate | DueDateFailure> {
-  if (!(await ownsAccount(db, userId, input.accountId))) return { error: "account_not_found" };
-  const refused = await categoryRefusal(db, userId, input.categoryId);
+  if (!(await ownsAccount(db, caller.householdId, input.accountId))) return { error: "account_not_found" };
+  const refused = await categoryRefusal(db, caller.householdId, input.categoryId);
   if (refused) return refused;
-  const { today } = await effectivePreferences(db, userId);
+  const { today } = await effectivePreferences(db, caller.userId);
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.dueDate)
-      .values({ userId, ...input, reminderDays, trackedSince: today })
+      .values({ householdId: caller.householdId, ...input, reminderDays, trackedSince: today })
       .returning({ id: schema.dueDate.id });
-    await scheduleDueDateReminders(tx, userId, { dueDateIds: [row!.id] });
+    await scheduleDueDateReminders(tx, caller.householdId, { dueDateIds: [row!.id] });
     return row!.id;
   });
-  return (await getDueDate(db, userId, id))!;
+  return (await getDueDate(db, caller, id))!;
 }
 
 /**
@@ -304,32 +305,32 @@ export async function createDueDate(
  */
 export async function updateDueDate(
   db: Database,
-  userId: string,
+  caller: Caller,
   id: string,
   update: DueDateUpdate,
 ): Promise<DueDate | DueDateFailure> {
-  const current = await getDueDate(db, userId, id);
+  const current = await getDueDate(db, caller, id);
   if (!current) return { error: "not_found" };
-  if (!(await ownsAccount(db, userId, update.accountId))) return { error: "account_not_found" };
-  const refused = await categoryRefusal(db, userId, update.categoryId, current.category?.id);
+  if (!(await ownsAccount(db, caller.householdId, update.accountId))) return { error: "account_not_found" };
+  const refused = await categoryRefusal(db, caller.householdId, update.categoryId, current.category?.id);
   if (refused) return refused;
   if (Object.keys(update).length > 0) {
     const autopayOff = current.autopay && update.autopay === false;
-    const trackedSince = autopayOff ? { trackedSince: (await effectivePreferences(db, userId)).today } : {};
+    const trackedSince = autopayOff ? { trackedSince: (await effectivePreferences(db, caller.userId)).today } : {};
     await db.transaction(async (tx) => {
       await tx
         .update(schema.dueDate)
         .set({ ...update, ...trackedSince })
-        .where(ownDueDate(userId, id));
-      await scheduleDueDateReminders(tx, userId, { dueDateIds: [id] });
+        .where(ownDueDate(caller.householdId, id));
+      await scheduleDueDateReminders(tx, caller.householdId, { dueDateIds: [id] });
     });
   }
-  return (await getDueDate(db, userId, id)) ?? { error: "not_found" };
+  return (await getDueDate(db, caller, id)) ?? { error: "not_found" };
 }
 
 /** Deletes one of the user's Due Dates, and with it the Reminders it has yet to send. */
-export async function deleteDueDate(db: Database, userId: string, id: string): Promise<{ deleted: true } | DueDateFailure> {
-  const deleted = await db.delete(schema.dueDate).where(ownDueDate(userId, id)).returning({ id: schema.dueDate.id });
+export async function deleteDueDate(db: Database, caller: Caller, id: string): Promise<{ deleted: true } | DueDateFailure> {
+  const deleted = await db.delete(schema.dueDate).where(ownDueDate(caller.householdId, id)).returning({ id: schema.dueDate.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }
 
@@ -343,12 +344,12 @@ export async function deleteDueDate(db: Database, userId: string, id: string): P
  */
 export async function setDueDatePaid(
   db: Database,
-  userId: string,
+  caller: Caller,
   id: string,
   date: string,
   paid: boolean,
 ): Promise<(DueDate & { transactionDeleted: boolean }) | DueDateFailure> {
-  const current = await getDueDate(db, userId, id);
+  const current = await getDueDate(db, caller, id);
   if (!current) return { error: "not_found" };
   if (dueDateOccurrences(current, date, date).length === 0) return { error: "not_due_on_date" };
   const transactionDeleted = await db.transaction(async (tx) => {
@@ -362,16 +363,16 @@ export async function setDueDatePaid(
         .returning({ transactionId: schema.dueDatePaidDate.transactionId });
       if (mark?.transactionId) {
         // Both go or neither: a Transaction that won't delete rolls the mark back too.
-        if (isFailure(await deleteTransaction(tx, userId, mark.transactionId))) {
+        if (isFailure(await deleteTransaction(tx, caller.householdId, mark.transactionId))) {
           throw new Error(`Couldn't delete the Transaction linked to ${date} of Due Date ${id}`);
         }
         deleted = true;
       }
     }
-    await scheduleDueDateReminders(tx, userId, { dueDateIds: [id] });
+    await scheduleDueDateReminders(tx, caller.householdId, { dueDateIds: [id] });
     return deleted;
   });
-  const updated = await getDueDate(db, userId, id);
+  const updated = await getDueDate(db, caller, id);
   return updated ? { ...updated, transactionDeleted } : { error: "not_found" };
 }
 
@@ -385,12 +386,12 @@ export type PaidDateTransactionFailure = DueDateFailure | { error: "transaction_
  */
 export async function recordPaidDateTransaction(
   db: Database,
-  userId: string,
+  caller: Caller,
   id: string,
   date: string,
   input: TransactionCreate,
 ): Promise<Transaction | PaidDateTransactionFailure> {
-  const current = await getDueDate(db, userId, id);
+  const current = await getDueDate(db, caller, id);
   if (!current) return { error: "not_found" };
   if (dueDateOccurrences(current, date, date).length === 0) return { error: "not_due_on_date" };
   const paidDate = and(eq(schema.dueDatePaidDate.dueDateId, id), eq(schema.dueDatePaidDate.date, date));
@@ -403,7 +404,7 @@ export async function recordPaidDateTransaction(
       .for("update");
     if (!mark) return { error: "not_paid" };
     if (mark.transactionId !== null) return { error: "transaction_recorded" };
-    const transaction = await createTransaction(tx, userId, input);
+    const transaction = await createTransaction(tx, caller.householdId, input);
     if (isFailure(transaction)) return { error: "transaction_refused", failure: transaction };
     await tx.update(schema.dueDatePaidDate).set({ transactionId: transaction.id }).where(paidDate);
     return transaction;

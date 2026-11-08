@@ -7,10 +7,10 @@ import type { SessionEnv } from "../middleware/require-session";
 import { getYearTotals } from "../year-totals";
 import { failureResponse } from "./budget-failure";
 
-/** The signed-in user's totals for one calendar year: cash flow from Transactions, balance movements from snapshots. */
+/** The Household's totals for one calendar year: cash flow from Transactions, balance movements from snapshots. */
 export function yearTotalsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>().get("/", queryParams(yearTotalsViewSchema), async (c) => {
-    const result = await getYearTotals(getDb(), c.get("user").id, c.req.valid("query"));
+    const result = await getYearTotals(getDb(), c.get("household").id, c.req.valid("query"));
     if (isFailure(result)) return failureResponse(c, result);
     return c.json(result, 200);
   });

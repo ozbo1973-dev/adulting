@@ -10,6 +10,7 @@ import { listNextAppointments, type Appointment } from "./appointments";
 import { dashboardDueDates, type DashboardDueDate } from "./dashboard-due-dates";
 import { listDueDates } from "./due-dates";
 import { effectivePreferences } from "./effective-preferences";
+import type { Caller } from "./households";
 import { isFailure } from "./failure";
 import { listMaintenanceItems } from "./maintenance-items";
 import { getMonthlySummary } from "./monthly-summary";
@@ -72,10 +73,10 @@ export type Dashboard = {
   reminders: { unreadCount: number; unread: Reminder[] };
 };
 
-async function financeOf(db: Database, userId: string, month: string): Promise<Dashboard["finance"]> {
+async function financeOf(db: Database, householdId: string, month: string): Promise<Dashboard["finance"]> {
   const [summary, netWorth] = await Promise.all([
-    getMonthlySummary(db, userId, month),
-    getNetWorth(db, userId, { month }),
+    getMonthlySummary(db, householdId, month),
+    getNetWorth(db, householdId, { month }),
   ]);
   return {
     month,
@@ -94,8 +95,8 @@ async function financeOf(db: Database, userId: string, month: string): Promise<D
   };
 }
 
-async function dueDatesOf(db: Database, userId: string): Promise<Dashboard["dueDates"]> {
-  const dueDates = await listDueDates(db, userId);
+async function dueDatesOf(db: Database, caller: Caller): Promise<Dashboard["dueDates"]> {
+  const dueDates = await listDueDates(db, caller);
   return { hasDueDates: dueDates.length > 0, due: dashboardDueDates(dueDates) };
 }
 
@@ -124,11 +125,12 @@ async function vehiclesOf(db: Database, userId: string, today: string): Promise<
 }
 
 /** The user's dashboard, as of now in their time zone. */
-export async function getDashboard(db: Database, userId: string): Promise<Dashboard> {
+export async function getDashboard(db: Database, caller: Caller): Promise<Dashboard> {
+  const { userId, householdId } = caller;
   const { timeZone, today } = await effectivePreferences(db, userId);
   const [finance, dueDates, vehicles, appointments, unreadCount, unread] = await Promise.all([
-    financeOf(db, userId, monthOf(today)),
-    dueDatesOf(db, userId),
+    financeOf(db, householdId, monthOf(today)),
+    dueDatesOf(db, caller),
     vehiclesOf(db, userId, today),
     listNextAppointments(db, userId, DASHBOARD_LIST_MAX),
     unreadReminderCount(db, userId),

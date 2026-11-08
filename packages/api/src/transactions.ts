@@ -31,12 +31,12 @@ const transactionColumns = {
   liabilityAccountId: schema.transaction.liabilityAccountId,
 };
 
-function ownTransaction(userId: string, id: string) {
-  return and(eq(schema.transaction.id, id), eq(schema.transaction.userId, userId));
+function ownTransaction(householdId: string, id: string) {
+  return and(eq(schema.transaction.id, id), eq(schema.transaction.householdId, householdId));
 }
 
-/** The user's Transactions matching every filter given, newest first and, within a day, last added first. */
-export function listTransactions(db: Database, userId: string, filter: TransactionFilter = {}): Promise<Transaction[]> {
+/** The Household's Transactions matching every filter given, newest first and, within a day, last added first. */
+export function listTransactions(db: Database, householdId: string, filter: TransactionFilter = {}): Promise<Transaction[]> {
   const { month, categoryId, accountId, collectionId, q } = filter;
   const range = month === undefined ? undefined : monthRange(month);
   return db
@@ -44,7 +44,7 @@ export function listTransactions(db: Database, userId: string, filter: Transacti
     .from(schema.transaction)
     .where(
       and(
-        eq(schema.transaction.userId, userId),
+        eq(schema.transaction.householdId, householdId),
         range && gte(schema.transaction.date, range.from),
         range && lt(schema.transaction.date, range.until),
         categoryId === undefined ? undefined : eq(schema.transaction.categoryId, categoryId),
@@ -52,27 +52,27 @@ export function listTransactions(db: Database, userId: string, filter: Transacti
         // A Transaction's Collection is its Account's.
         collectionId === undefined
           ? undefined
-          : inArray(schema.transaction.accountId, collectionAccountIds(db, userId, collectionId)),
+          : inArray(schema.transaction.accountId, collectionAccountIds(db, householdId, collectionId)),
         q ? ilike(schema.transaction.description, containing(q)) : undefined,
       ),
     )
     .orderBy(desc(schema.transaction.date), desc(schema.transaction.seq));
 }
 
-/** The ids of the user's Accounts in one of their Collections, as a subquery. */
-function collectionAccountIds(db: Database, userId: string, collectionId: string) {
+/** The ids of the Household's Accounts in one of their Collections, as a subquery. */
+function collectionAccountIds(db: Database, householdId: string, collectionId: string) {
   return db
     .select({ id: schema.account.id })
     .from(schema.account)
-    .where(and(eq(schema.account.collectionId, collectionId), eq(schema.account.userId, userId)));
+    .where(and(eq(schema.account.collectionId, collectionId), eq(schema.account.householdId, householdId)));
 }
 
 /**
  * What each Category's Transactions in `month` add up to, in cents; Categories with none are left out.
  * Given a `collectionId`, only that Collection's Transactions count.
  */
-export function actualsForMonth(db: Database, userId: string, month: string, view: BudgetMonthView = {}): Promise<ActualLine[]> {
-  return actualsBetween(db, userId, monthRange(month), view);
+export function actualsForMonth(db: Database, householdId: string, month: string, view: BudgetMonthView = {}): Promise<ActualLine[]> {
+  return actualsBetween(db, householdId, monthRange(month), view);
 }
 
 /**
@@ -81,7 +81,7 @@ export function actualsForMonth(db: Database, userId: string, month: string, vie
  */
 export function actualsBetween(
   db: Database,
-  userId: string,
+  householdId: string,
   { from, until }: { from: string; until: string },
   { collectionId }: BudgetMonthView = {},
 ): Promise<ActualLine[]> {
@@ -90,26 +90,26 @@ export function actualsBetween(
     .from(schema.transaction)
     .where(
       and(
-        eq(schema.transaction.userId, userId),
+        eq(schema.transaction.householdId, householdId),
         gte(schema.transaction.date, from),
         lt(schema.transaction.date, until),
         collectionId === undefined
           ? undefined
-          : inArray(schema.transaction.accountId, collectionAccountIds(db, userId, collectionId)),
+          : inArray(schema.transaction.accountId, collectionAccountIds(db, householdId, collectionId)),
       ),
     )
     .groupBy(schema.transaction.categoryId);
 }
 
-/** How many of the user's Transactions are in, or paid, the Account `accountId`. */
-export async function transactionsUsingAccount(db: Database, userId: string, accountId: string) {
+/** How many of the Household's Transactions are in, or paid, the Account `accountId`. */
+export async function transactionsUsingAccount(db: Database, householdId: string, accountId: string) {
   const [row] = await db
     .select({
       inAccount: sql<number>`count(*) filter (where ${schema.transaction.accountId} = ${accountId})`.mapWith(Number),
       paying: sql<number>`count(*) filter (where ${schema.transaction.liabilityAccountId} = ${accountId})`.mapWith(Number),
     })
     .from(schema.transaction)
-    .where(eq(schema.transaction.userId, userId));
+    .where(eq(schema.transaction.householdId, householdId));
   return row ?? { inAccount: 0, paying: 0 };
 }
 
@@ -119,7 +119,7 @@ export async function transactionsUsingAccount(db: Database, userId: string, acc
  */
 async function refusal(
   db: Writer,
-  userId: string,
+  householdId: string,
   { accountId, categoryId, liabilityAccountId }: Pick<Transaction, "accountId" | "categoryId" | "liabilityAccountId">,
   currentCategoryId?: string,
 ): Promise<BudgetFailure | undefined> {
@@ -127,12 +127,12 @@ async function refusal(
   const accounts = await db
     .select({ id: schema.account.id, type: schema.account.type })
     .from(schema.account)
-    .where(and(inArray(schema.account.id, accountIds), eq(schema.account.userId, userId)));
+    .where(and(inArray(schema.account.id, accountIds), eq(schema.account.householdId, householdId)));
   const typeOf = (id: string) => accounts.find((account) => account.id === id)?.type;
   const [category] = await db
     .select({ type: schema.category.type, archivedAt: schema.category.archivedAt })
     .from(schema.category)
-    .where(and(eq(schema.category.id, categoryId), eq(schema.category.userId, userId)));
+    .where(and(eq(schema.category.id, categoryId), eq(schema.category.householdId, householdId)));
 
   const accountType = typeOf(accountId);
   if (!accountType) return { error: "account_not_found" };
@@ -148,49 +148,49 @@ async function refusal(
   return undefined;
 }
 
-/** Records a Transaction in one of the user's cash Accounts, under one of their Categories. */
+/** Records a Transaction in one of the Household's cash Accounts, under one of their Categories. */
 export async function createTransaction(
   db: Writer,
-  userId: string,
+  householdId: string,
   input: TransactionCreate,
 ): Promise<Transaction | BudgetFailure> {
   const values = { ...input, liabilityAccountId: input.liabilityAccountId ?? null };
-  const refused = await refusal(db, userId, values);
+  const refused = await refusal(db, householdId, values);
   if (refused) return refused;
   const [row] = await db
     .insert(schema.transaction)
-    .values({ userId, ...values })
+    .values({ householdId, ...values })
     .returning(transactionColumns);
   return row!;
 }
 
-/** Saves the changes in `update` to one of the user's Transactions; the result must still be one that could be recorded. */
+/** Saves the changes in `update` to one of the Household's Transactions; the result must still be one that could be recorded. */
 export async function updateTransaction(
   db: Database,
-  userId: string,
+  householdId: string,
   id: string,
   update: TransactionUpdate,
 ): Promise<Transaction | BudgetFailure> {
-  const [current] = await db.select(transactionColumns).from(schema.transaction).where(ownTransaction(userId, id));
+  const [current] = await db.select(transactionColumns).from(schema.transaction).where(ownTransaction(householdId, id));
   if (!current) return { error: "not_found" };
   if (Object.keys(update).length === 0) return current;
   // Sending null unlinks a payment; leaving it out keeps the link.
   const liabilityAccountId = update.liabilityAccountId === undefined ? current.liabilityAccountId : update.liabilityAccountId;
   const changed = { ...current, ...update, liabilityAccountId };
-  const refused = await refusal(db, userId, changed, current.categoryId);
+  const refused = await refusal(db, householdId, changed, current.categoryId);
   if (refused) return refused;
   const [row] = await db
     .update(schema.transaction)
     .set(update)
-    .where(ownTransaction(userId, id))
+    .where(ownTransaction(householdId, id))
     .returning(transactionColumns);
   return row ?? { error: "not_found" };
 }
 
-export async function deleteTransaction(db: Writer, userId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
+export async function deleteTransaction(db: Writer, householdId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
   const deleted = await db
     .delete(schema.transaction)
-    .where(ownTransaction(userId, id))
+    .where(ownTransaction(householdId, id))
     .returning({ id: schema.transaction.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }
