@@ -10,6 +10,7 @@ function dueDate(fields: Partial<DueDate> & Pick<DueDate, "id">): DueDate {
     repeat: "monthly",
     amountCents: null,
     account: null,
+    category: null,
     reminderDays: 3,
     autopay: false,
     nextDate: "2026-11-01",

@@ -183,6 +183,13 @@
       "when": 1793849467696,
       "tag": "0025_due_date_autopay",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794098162825,
+      "tag": "0026_due_date_category",
+      "breakpoints": true
     }
   ]
 }

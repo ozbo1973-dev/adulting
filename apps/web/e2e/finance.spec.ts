@@ -236,7 +236,7 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await expect(row).toHaveCount(0);
 });
 
-test("adds, edits and deletes a due date, listing its next occurrences", async ({ page }) => {
+test("adds, edits and deletes a due date, listing its next occurrences and its category", async ({ page }) => {
   await page.goto("/finance/due-dates");
   // The seed's Due Dates, soonest first.
   await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("Joint Citi Card payment");
@@ -264,11 +264,12 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
     await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
     await form.getByLabel("Amount (optional)").fill("45");
     await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+    await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
     await form.getByRole("button", { name: "Add" }).click();
     await expect(row).toBeVisible({ timeout: 2_000 });
   }).toPass();
   await expect(row).toContainText("$45.00");
-  await expect(row).toContainText("Wells Fargo Joint");
+  await expect(row).toContainText("Wells Fargo Joint · Utilities");
   await expect(row).toContainText("reminds 3 days before");
   await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("E2E water bill");
 
@@ -276,9 +277,13 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
   const edit = page.getByRole("form", { name: "Edit E2E water bill" });
   await edit.getByLabel("Amount (optional)").fill("50");
   await edit.getByLabel("Remind me (days before)").fill("5");
+  // Only expense Categories are offered.
+  await expect(edit.getByLabel("Category (optional)").getByRole("option", { name: "Salary" })).toHaveCount(0);
+  await edit.getByLabel("Category (optional)").selectOption({ label: "No category" });
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(row).toContainText("$50.00");
   await expect(row).toContainText("reminds 5 days before");
+  await expect(row).not.toContainText("Utilities");
 
   await row.getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);

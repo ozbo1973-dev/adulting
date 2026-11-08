@@ -22,6 +22,9 @@ import { isId } from "./id-param";
 /** An Account a Due Date is for, by name. */
 type NamedAccount = { id: string; name: string };
 
+/** The expense Category a Due Date is for, by name, and whether it's since been archived (it stays set if so). */
+type DueDateCategory = { id: string; name: string; archived: boolean };
+
 /**
  * A finance date the user is reminded of, e.g. a bill or a tax payment: first on `date` ("YYYY-MM-DD"), and again
  * each month or year when it `repeat`s. It never creates a Transaction.
@@ -34,6 +37,7 @@ export type DueDate = {
   /** Positive cents, or null when the user gave none. */
   amountCents: number | null;
   account: NamedAccount | null;
+  category: DueDateCategory | null;
   /** How many days before each occurrence its Reminder is sent. */
   reminderDays: number;
   /** Whether it's paid automatically, so it's never Overdue. */
@@ -73,8 +77,17 @@ export type UpcomingDueDate = {
   status: DueSoonOrOverdue | null;
 };
 
-/** Why a change to a Due Date didn't happen. Another user's Due Dates and Accounts are "not found". */
-export type DueDateFailure = { error: "not_found" } | { error: "account_not_found" } | { error: "not_due_on_date" };
+/**
+ * Why a change to a Due Date didn't happen. Another user's Due Dates, Accounts and Categories are "not found"; an
+ * income Category, or an archived one newly set, is refused.
+ */
+export type DueDateFailure =
+  | { error: "not_found" }
+  | { error: "account_not_found" }
+  | { error: "category_not_found" }
+  | { error: "category_not_expense" }
+  | { error: "category_archived" }
+  | { error: "not_due_on_date" };
 
 /** How far ahead the upcoming occurrences run, in days from today. */
 export const UPCOMING_DUE_DATE_DAYS = 60;
@@ -90,25 +103,33 @@ const dueDateColumns = {
   trackedSince: schema.dueDate.trackedSince,
   accountId: schema.account.id,
   accountName: schema.account.name,
+  categoryId: schema.category.id,
+  categoryName: schema.category.name,
+  categoryArchivedAt: schema.category.archivedAt,
 };
 
 function ownDueDate(userId: string, id: string) {
   return and(eq(schema.dueDate.id, id), eq(schema.dueDate.userId, userId));
 }
 
-/** The user's Due Dates matching `where`, in creation order, with their Accounts and the dates marked paid. */
+/** The user's Due Dates matching `where`, in creation order, with their Accounts, Categories and the dates marked paid. */
 async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
   const rows = await db
     .select(dueDateColumns)
     .from(schema.dueDate)
     .leftJoin(schema.account, eq(schema.account.id, schema.dueDate.accountId))
+    .leftJoin(schema.category, eq(schema.category.id, schema.dueDate.categoryId))
     .where(and(eq(schema.dueDate.userId, userId), where))
     .orderBy(asc(schema.dueDate.seq));
   return withPaidDates(
     db,
-    rows.map(({ accountId, accountName, ...row }) => ({
+    rows.map(({ accountId, accountName, categoryId, categoryName, categoryArchivedAt, ...row }) => ({
       ...row,
       account: accountId === null || accountName === null ? null : { id: accountId, name: accountName },
+      category:
+        categoryId === null || categoryName === null
+          ? null
+          : { id: categoryId, name: categoryName, archived: categoryArchivedAt !== null },
     })),
   );
 }
@@ -126,7 +147,7 @@ function onDate(dueDate: LoadedDueDate, date: string, today: string): DueDateOnD
  * to mark paid. What it's tracked from and its paid dates stay inside.
  */
 function dueDateAsOf(dueDate: LoadedDueDate, today: string): DueDate {
-  const { id, title, date, repeat, amountCents, account, reminderDays, autopay } = dueDate;
+  const { id, title, date, repeat, amountCents, account, category, reminderDays, autopay } = dueDate;
   return {
     id,
     title,
@@ -134,6 +155,7 @@ function dueDateAsOf(dueDate: LoadedDueDate, today: string): DueDate {
     repeat,
     amountCents,
     account,
+    category,
     reminderDays,
     autopay,
     nextDate: nextDueDateOccurrence(dueDate, today) ?? null,
@@ -194,6 +216,27 @@ async function ownsAccount(db: Database, userId: string, accountId: string | nul
 }
 
 /**
+ * Why `categoryId`, if given, can't be set on one of the user's Due Dates: it must be one of their expense Categories,
+ * and an active one unless it's the Due Date's `currentCategoryId` already, which an archived one keeps.
+ */
+async function categoryRefusal(
+  db: Database,
+  userId: string,
+  categoryId: string | null | undefined,
+  currentCategoryId?: string,
+): Promise<DueDateFailure | undefined> {
+  if (categoryId === null || categoryId === undefined) return undefined;
+  const [category] = await db
+    .select({ type: schema.category.type, archivedAt: schema.category.archivedAt })
+    .from(schema.category)
+    .where(and(eq(schema.category.id, categoryId), eq(schema.category.userId, userId)));
+  if (!category) return { error: "category_not_found" };
+  if (category.type !== "expense") return { error: "category_not_expense" };
+  if (category.archivedAt !== null && categoryId !== currentCategoryId) return { error: "category_archived" };
+  return undefined;
+}
+
+/**
  * Adds a Due Date for the user and schedules its Reminders: 3 days before each occurrence unless `input` says
  * otherwise.
  */
@@ -203,6 +246,8 @@ export async function createDueDate(
   { reminderDays = DEFAULT_DUE_DATE_REMINDER_DAYS, ...input }: DueDateCreate,
 ): Promise<DueDate | DueDateFailure> {
   if (!(await ownsAccount(db, userId, input.accountId))) return { error: "account_not_found" };
+  const refused = await categoryRefusal(db, userId, input.categoryId);
+  if (refused) return refused;
   const { today } = await effectivePreferences(db, userId);
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
@@ -228,6 +273,8 @@ export async function updateDueDate(
   const current = await getDueDate(db, userId, id);
   if (!current) return { error: "not_found" };
   if (!(await ownsAccount(db, userId, update.accountId))) return { error: "account_not_found" };
+  const refused = await categoryRefusal(db, userId, update.categoryId, current.category?.id);
+  if (refused) return refused;
   if (Object.keys(update).length > 0) {
     const autopayOff = current.autopay && update.autopay === false;
     const trackedSince = autopayOff ? { trackedSince: (await effectivePreferences(db, userId)).today } : {};

@@ -1,6 +1,7 @@
 import { schema } from "@adulting/database";
 import { eq } from "drizzle-orm";
 import { getBudget } from "../budget";
+import { listCategories } from "../categories";
 import { isFailure } from "../failure";
 import { scheduleDueDateReminders } from "../due-date-reminders";
 import { createDueDate } from "../due-dates";
@@ -9,7 +10,8 @@ import type { SeedPart } from ".";
 
 /**
  * The demo user's Due Dates: monthly bills, yearly premiums and taxes, and a one-off payment. The card payment and the
- * insurance premium fall due within their Reminder's 3 days, so they're Due Soon and the seed's sweep reminds of them.
+ * water bill have expense Categories, the rest none. The card payment and the insurance premium fall due within their
+ * Reminder's 3 days, so they're Due Soon and the seed's sweep reminds of them.
  * The water bill has a date passed unpaid, so it's Overdue and the sweep sends its Overdue Reminder; the streaming
  * subscription is on Autopay, so it has none.
  */
@@ -20,6 +22,12 @@ export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) =
     if (!account) throw new Error(`no seeded account "${name}"`);
     return account.id;
   };
+  const categories = await listCategories(db, userId);
+  const categoryId = (name: string) => {
+    const category = categories.find((candidate) => candidate.name === name);
+    if (!category) throw new Error(`no seeded category "${name}"`);
+    return category.id;
+  };
 
   const dueDates = [
     { title: "Rent", date: `${thisMonth}-01`, repeat: "monthly", amountCents: 185_000, accountId: accountId("Wells Fargo Joint") },
@@ -29,6 +37,7 @@ export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) =
       repeat: "monthly",
       amountCents: 64_250,
       accountId: accountId("Joint Citi Card"),
+      categoryId: categoryId("Credit card payment"),
     },
     // A year ago less a day, so it next falls due tomorrow (or the day after, across a Feb 29).
     { title: "Home insurance premium", date: daysBefore(today, 364), repeat: "yearly", amountCents: 145_000 },
@@ -37,7 +46,13 @@ export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) =
     // Its dates have passed, but it's paid automatically, so they aren't Overdue.
     { title: "Streaming subscription", date: daysBefore(today, 10), repeat: "monthly", amountCents: 1_599, autopay: true },
     // Tracked from 35 days ago (below), so its date about 40 days ago isn't Overdue, but the one after it is.
-    { title: "Water bill", date: daysBefore(today, 40), repeat: "monthly", amountCents: 6_800 },
+    {
+      title: "Water bill",
+      date: daysBefore(today, 40),
+      repeat: "monthly",
+      amountCents: 6_800,
+      categoryId: categoryId("Utilities"),
+    },
   ] as const;
   const ids = new Map<string, string>();
   for (const dueDate of dueDates) {

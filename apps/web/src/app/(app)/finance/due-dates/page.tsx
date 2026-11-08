@@ -1,4 +1,11 @@
-import { effectivePreferences, getBudget, listDueDates, listUpcomingDueDates, UPCOMING_DUE_DATE_DAYS } from "@adulting/api";
+import {
+  effectivePreferences,
+  getBudget,
+  listCategories,
+  listDueDates,
+  listUpcomingDueDates,
+  UPCOMING_DUE_DATE_DAYS,
+} from "@adulting/api";
 import { formatCalendarDate, formatCents } from "@adulting/shared";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -14,11 +21,12 @@ import { requireSession } from "@/server/session";
 export default async function DueDatesPage() {
   const { user } = await requireSession();
   const db = getDb();
-  const [{ today }, dueDates, upcoming, budget] = await Promise.all([
+  const [{ today }, dueDates, upcoming, budget, activeCategories] = await Promise.all([
     effectivePreferences(db, user.id),
     listDueDates(db, user.id),
     listUpcomingDueDates(db, user.id),
     getBudget(db, user.id),
+    listCategories(db, user.id, { archived: false }),
   ]);
 
   return (
@@ -73,7 +81,13 @@ export default async function DueDatesPage() {
           )}
         </CardContent>
       </Card>
-      <DueDateList dueDates={dueDates} collections={budget.collections} today={today} />
+      {/* Only active expense Categories can be newly set; an archived one already set stays. */}
+      <DueDateList
+        dueDates={dueDates}
+        collections={budget.collections}
+        categories={activeCategories.filter((category) => category.type === "expense")}
+        today={today}
+      />
     </PageContent>
   );
 }
