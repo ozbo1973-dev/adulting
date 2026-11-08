@@ -354,7 +354,7 @@ export const dueDateRepeat = pgEnum("due_date_repeat", DUE_DATE_REPEATS);
 
 /**
  * A finance date the user is reminded of, e.g. a bill or a tax payment: on `date`, and again each month or year when
- * it repeats. A Reminder source only: it never creates a Transaction.
+ * it repeats. A Reminder source; marking one of its dates paid offers a Transaction, but never records one itself.
  */
 export const dueDate = pgTable(
   "due_date",
@@ -371,6 +371,8 @@ export const dueDate = pgTable(
     // Each null when the user hasn't given it.
     amountCents: bigint("amount_cents", { mode: "number" }),
     accountId: uuid("account_id"),
+    /** An expense Category, for the Transaction offered when a date is marked paid (ADR 0005). */
+    categoryId: uuid("category_id"),
     /** How many days before each occurrence its Reminder is sent. */
     reminderDays: integer("reminder_days").notNull(),
     /** Whether it's paid automatically, so it's never Overdue. */
@@ -401,13 +403,21 @@ export const dueDate = pgTable(
       columns: [table.accountId, table.userId],
       foreignColumns: [account.id, account.userId],
     }).onDelete("set null"),
+    index("due_date_category_id_index").on(table.categoryId),
+    // The Category must be the Due Date's own user's. Being set here isn't use, so it doesn't keep the Category from
+    // being deleted; deleting it drops only the link, as for the Account: migration 0026 sets just category_id to null.
+    foreignKey({
+      name: "due_date_category_fk",
+      columns: [table.categoryId, table.userId],
+      foreignColumns: [category.id, category.userId],
+    }).onDelete("set null"),
   ],
 );
 
 /**
- * A date of a Due Date the user marked paid. It's owned through its Due Date's user, never creates a Transaction, and
- * goes when the Due Date does. A mark on a date the Due Date no longer falls on, after its schedule changed, is kept
- * but never used.
+ * A date of a Due Date the user marked paid. It's owned through its Due Date's user and goes when the Due Date does.
+ * Marking it offers a Transaction, which once saved is linked here (ADR 0005). A mark on a date the Due Date no longer
+ * falls on, after its schedule changed, is kept but never used.
  */
 export const dueDatePaidDate = pgTable(
   "due_date_paid_date",
@@ -416,6 +426,13 @@ export const dueDatePaidDate = pgTable(
       .notNull()
       .references(() => dueDate.id, { onDelete: "cascade" }),
     date: date("date", { mode: "string" }).notNull(),
+    /**
+     * The Transaction recorded for this date, if one was: at most one per date, and each for one date at most. Deleting
+     * it drops only the link, leaving the date paid; deleting the Due Date drops the link and keeps the Transaction.
+     */
+    transactionId: uuid("transaction_id")
+      .unique()
+      .references(() => transaction.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.dueDateId, table.date] })],

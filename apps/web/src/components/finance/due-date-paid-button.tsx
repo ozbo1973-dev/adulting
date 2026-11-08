@@ -1,19 +1,52 @@
 "use client";
 
-import { formatCalendarDate } from "@adulting/shared";
+import { formatCalendarDate, formatCents } from "@adulting/shared";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
 /**
- * Marks one date of a Due Date paid, or undoes that once it is. It never records a Transaction. Its accessible name
+ * Marks one date of a Due Date paid, or undoes that once it is, then tells `onChange` which it did, so marking it can
+ * offer its Transaction. It records none itself. Undoing a date with a linked Transaction (its amount
+ * `linkedAmountCents`) deletes that too, so it asks first, naming it; one without asks nothing. Its accessible name
  * names the date, e.g. "Mark Oct 22, 2026 paid", as a Due Date's dates can be listed together.
  */
-export function DueDatePaidButton({ dueDateId, date, paid }: { dueDateId: string; date: string; paid: boolean }) {
+export function DueDatePaidButton({
+  dueDateId,
+  date,
+  paid,
+  linkedAmountCents,
+  onChange,
+}: {
+  dueDateId: string;
+  date: string;
+  paid: boolean;
+  linkedAmountCents: number | null;
+  onChange?: (paid: boolean) => void;
+}) {
   const { run, error, pending } = useApiAction();
   const when = formatCalendarDate(date);
   const param = { id: dueDateId, date };
+
+  async function toggle() {
+    if (
+      paid &&
+      linkedAmountCents !== null &&
+      !confirm(
+        `Undo ${when} paid? This also deletes the ${formatCents(linkedAmountCents)} transaction recorded for it.`,
+      )
+    ) {
+      return;
+    }
+    const changed = await run(() =>
+      paid
+        ? getApiClient().api.v1["due-dates"][":id"].paid[":date"].$delete({ param })
+        : getApiClient().api.v1["due-dates"][":id"].paid[":date"].$put({ param }),
+    );
+    // The response's `transactionDeleted` goes unread: `run` refreshes the page, which shows the Budget without it.
+    if (changed) onChange?.(!paid);
+  }
 
   return (
     <span className="inline-flex flex-col items-end gap-1">
@@ -23,13 +56,7 @@ export function DueDatePaidButton({ dueDateId, date, paid }: { dueDateId: string
         size="sm"
         disabled={pending}
         aria-label={paid ? `Undo ${when} paid` : `Mark ${when} paid`}
-        onClick={() =>
-          run(() =>
-            paid
-              ? getApiClient().api.v1["due-dates"][":id"].paid[":date"].$delete({ param })
-              : getApiClient().api.v1["due-dates"][":id"].paid[":date"].$put({ param }),
-          )
-        }
+        onClick={() => void toggle()}
       >
         {paid ? "Paid · Undo" : "Mark paid"}
       </Button>

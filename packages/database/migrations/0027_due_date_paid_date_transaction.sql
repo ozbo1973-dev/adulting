@@ -1,0 +1,3 @@
+ALTER TABLE "due_date_paid_date" ADD COLUMN "transaction_id" uuid;--> statement-breakpoint
+ALTER TABLE "due_date_paid_date" ADD CONSTRAINT "due_date_paid_date_transaction_id_transaction_id_fk" FOREIGN KEY ("transaction_id") REFERENCES "public"."transaction"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "due_date_paid_date" ADD CONSTRAINT "due_date_paid_date_transaction_id_unique" UNIQUE("transaction_id");

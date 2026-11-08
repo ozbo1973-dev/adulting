@@ -4,6 +4,7 @@ import type { BudgetMonthView, TransactionCreate, TransactionFilter, Transaction
 import { and, desc, eq, gte, ilike, inArray, lt, sql, sum } from "drizzle-orm";
 import type { BudgetFailure } from "./budget";
 import { containing, monthRange } from "./list-filters";
+import type { Writer } from "./writer";
 
 /**
  * Income received into, or an expense paid out of, a cash Account, on a calendar date ("YYYY-MM-DD").
@@ -117,7 +118,7 @@ export async function transactionsUsingAccount(db: Database, userId: string, acc
  * Category takes no new Transactions, but a Transaction already in it (its `currentCategoryId`) can stay there.
  */
 async function refusal(
-  db: Database,
+  db: Writer,
   userId: string,
   { accountId, categoryId, liabilityAccountId }: Pick<Transaction, "accountId" | "categoryId" | "liabilityAccountId">,
   currentCategoryId?: string,
@@ -149,7 +150,7 @@ async function refusal(
 
 /** Records a Transaction in one of the user's cash Accounts, under one of their Categories. */
 export async function createTransaction(
-  db: Database,
+  db: Writer,
   userId: string,
   input: TransactionCreate,
 ): Promise<Transaction | BudgetFailure> {
@@ -186,7 +187,7 @@ export async function updateTransaction(
   return row ?? { error: "not_found" };
 }
 
-export async function deleteTransaction(db: Database, userId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
+export async function deleteTransaction(db: Writer, userId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
   const deleted = await db
     .delete(schema.transaction)
     .where(ownTransaction(userId, id))

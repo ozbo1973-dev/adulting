@@ -1,24 +1,30 @@
-import { effectivePreferences, getBudget, listDueDates, listUpcomingDueDates, UPCOMING_DUE_DATE_DAYS } from "@adulting/api";
-import { formatCalendarDate, formatCents } from "@adulting/shared";
+import {
+  effectivePreferences,
+  getBudget,
+  listCategories,
+  listDueDates,
+  listUpcomingDueDates,
+  UPCOMING_DUE_DATE_DAYS,
+} from "@adulting/api";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { DueDateList } from "@/components/finance/due-date-list";
-import { DueDatePaidButton } from "@/components/finance/due-date-paid-button";
+import { UpcomingDueDateRow } from "@/components/finance/upcoming-due-date-row";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { DueStatusBadge } from "@/components/due-status/due-status-badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 export default async function DueDatesPage() {
   const { user } = await requireSession();
   const db = getDb();
-  const [{ today }, dueDates, upcoming, budget] = await Promise.all([
+  const [{ today }, dueDates, upcoming, budget, activeCategories] = await Promise.all([
     effectivePreferences(db, user.id),
     listDueDates(db, user.id),
     listUpcomingDueDates(db, user.id),
     getBudget(db, user.id),
+    listCategories(db, user.id, { archived: false }),
   ]);
 
   return (
@@ -26,8 +32,9 @@ export default async function DueDatesPage() {
       <PageHeader title="Due dates" />
       <p className="text-sm text-muted-foreground">
         Add bills, tax payments and other dates to be reminded of. Each time one falls due you get one reminder, in the
-        app and by email, the days you choose before it. Mark a date paid once you&apos;ve paid it. A due date never
-        records a transaction, even when marked paid: record the payment when you make it.
+        app and by email, the days you choose before it. Mark a date paid once you&apos;ve paid it: you&apos;re then offered
+        its transaction, filled in from the due date, to check and save or skip. A due date never records a transaction
+        itself, even with Autopay.
       </p>
       <Card>
         <CardHeader>
@@ -42,6 +49,7 @@ export default async function DueDatesPage() {
                 <TableRow>
                   <TableHead>Due date</TableHead>
                   <TableHead>Account</TableHead>
+                  <TableHead>Category</TableHead>
                   <TableHead>Due on</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead>
@@ -51,29 +59,27 @@ export default async function DueDatesPage() {
               </TableHeader>
               <TableBody>
                 {upcoming.map((occurrence) => (
-                  <TableRow key={`${occurrence.dueDateId}-${occurrence.date}`}>
-                    <TableCell className="font-medium">
-                      <span className="flex flex-wrap items-center gap-2">
-                        {occurrence.title}
-                        {occurrence.status !== null && <DueStatusBadge status={occurrence.status} />}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{occurrence.account?.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{formatCalendarDate(occurrence.date)}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {occurrence.amountCents !== null && formatCents(occurrence.amountCents)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DueDatePaidButton dueDateId={occurrence.dueDateId} date={occurrence.date} paid={occurrence.paid} />
-                    </TableCell>
-                  </TableRow>
+                  <UpcomingDueDateRow
+                    key={`${occurrence.dueDateId}-${occurrence.date}`}
+                    occurrence={occurrence}
+                    today={today}
+                    collections={budget.collections}
+                    categories={activeCategories}
+                  />
                 ))}
               </TableBody>
             </Table>
           )}
         </CardContent>
       </Card>
-      <DueDateList dueDates={dueDates} collections={budget.collections} today={today} />
+      {/* Only active expense Categories can be newly set; an archived one already set stays. */}
+      <DueDateList
+        dueDates={dueDates}
+        collections={budget.collections}
+        categories={activeCategories.filter((category) => category.type === "expense")}
+        transactionCategories={activeCategories}
+        today={today}
+      />
     </PageContent>
   );
 }

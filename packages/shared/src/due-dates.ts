@@ -146,7 +146,15 @@ export const DUE_DATE_REMINDER_MAX_DAYS = 90;
 export const DEFAULT_DUE_DATE_REMINDER_EMAILS = true;
 
 /** What a Due Date's Reminders are worked out from. */
-export type RemindedDueDate = DueDateSchedule & { id: string; reminderDays: number };
+export type RemindedDueDate = DueDateSchedule & { id: string; reminderDays: number; autopay: boolean };
+
+/**
+ * Whether a Due Date's Reminder its lead time before each date falls on the date itself, where its Autopay Reminder
+ * already goes (see `dueDateAutopayReminderSends`): then only that one is sent.
+ */
+export function sendsOnlyOnTheDay(dueDate: Pick<RemindedDueDate, "reminderDays" | "autopay">): boolean {
+  return dueDate.autopay && dueDate.reminderDays === 0;
+}
 
 /** One intended send of a Due Date's Reminder, for one of its occurrences. */
 export type DueDateReminderSend = ReminderSend & { occurrence: string };
@@ -188,23 +196,31 @@ function sendsFrom(
   }
 }
 
-/** The delivery key of a Due Date's Reminder for one occurrence: one per occurrence, however often it's saved. */
-function dueDateDeliveryKey(id: string, occurrence: string) {
-  return `due-date:${id}:${occurrence}`;
-}
-
-/** The delivery key of a Due Date's Overdue Reminder for one occurrence: one per occurrence, however often it's saved. */
-function dueDateOverdueDeliveryKey(id: string, occurrence: string) {
-  return `due-date-overdue:${id}:${occurrence}`;
-}
-
 /**
- * The occurrence a delivery key reminds of, and whether it's the Overdue Reminder sent after it rather than the one
- * before; undefined for a key that isn't a Due Date's.
+ * The delivery key prefix of each of a Due Date's Reminders for a date: the one its lead time `before`, the `overdue`
+ * one after, or the `autopay` one on the date itself.
  */
-export function dueDateReminderKey(deliveryKey: string): { occurrence: string; overdue: boolean } | undefined {
-  const match = /^due-date(-overdue)?:[^:]+:(\d{4}-\d{2}-\d{2})$/.exec(deliveryKey);
-  return match ? { occurrence: match[2]!, overdue: match[1] !== undefined } : undefined;
+const reminderKeyPrefixes = {
+  before: "due-date",
+  overdue: "due-date-overdue",
+  autopay: "due-date-autopay",
+} as const;
+
+/** Which of a Due Date's Reminders for a date a send is (see `reminderKeyPrefixes`). */
+export type DueDateReminderKind = keyof typeof reminderKeyPrefixes;
+
+/** The delivery key of a Due Date's Reminder of `kind` for one date: one per date, however often it's saved. */
+function dueDateDeliveryKey(kind: DueDateReminderKind, id: string, occurrence: string) {
+  return `${reminderKeyPrefixes[kind]}:${id}:${occurrence}`;
+}
+
+/** The date a delivery key reminds of, and which of its Reminders it is; undefined for a key that isn't a Due Date's. */
+export function dueDateReminderKey(deliveryKey: string): { occurrence: string; kind: DueDateReminderKind } | undefined {
+  const match = /^([^:]+):[^:]+:(\d{4}-\d{2}-\d{2})$/.exec(deliveryKey);
+  const kind = (Object.keys(reminderKeyPrefixes) as DueDateReminderKind[]).find(
+    (candidate) => reminderKeyPrefixes[candidate] === match?.[1],
+  );
+  return match && kind ? { occurrence: match[2]!, kind } : undefined;
 }
 
 /**
@@ -212,12 +228,14 @@ export function dueDateReminderKey(deliveryKey: string): { occurrence: string; o
  * They run from its first occurrence still to come (today counts) up to the first whose Reminder is yet to send, so
  * there's always one ahead; the sweep works them out again as it sends each, which adds the next. Occurrences whose
  * Reminders are `sent` (by delivery key) are passed over, and one whose time has passed is sent at `now`, as its
- * occurrence is still to come and it hasn't been reminded of.
+ * occurrence is still to come and it hasn't been reminded of. None with Autopay and no lead time, as its Reminder on
+ * each date is sent instead (see `sendsOnlyOnTheDay`).
  */
 export function dueDateReminderSends(dueDate: RemindedDueDate, options: DueDateReminderSendOptions): DueDateReminderSend[] {
+  if (sendsOnlyOnTheDay(dueDate)) return [];
   return sendsFrom(dueDate, calendarDateIn(options.timeZone, options.now), options, {
     daysAfter: -dueDate.reminderDays,
-    deliveryKey: (occurrence) => dueDateDeliveryKey(dueDate.id, occurrence),
+    deliveryKey: (occurrence) => dueDateDeliveryKey("before", dueDate.id, occurrence),
   });
 }
 
@@ -249,7 +267,7 @@ export function dueDateOverdueReminderSends(
   if (dueDate.autopay) return [];
   return sendsFrom(dueDate, dueDate.trackedSince, options, {
     daysAfter: 1,
-    deliveryKey: (occurrence) => dueDateOverdueDeliveryKey(dueDate.id, occurrence),
+    deliveryKey: (occurrence) => dueDateDeliveryKey("overdue", dueDate.id, occurrence),
     skip: (occurrence) => isDueDatePaid(dueDate, occurrence),
   });
 }
@@ -263,4 +281,38 @@ export function dueDateOverdueReminder(
   occurrence: string,
 ): ReminderText {
   return { ...dueDateReminder(dueDate, occurrence), title: `${dueDate.title} is overdue` };
+}
+
+/**
+ * The Reminders an Autopay Due Date sends now, one on each of its dates from today on, at `sendTime` in `timeZone`;
+ * none without Autopay. Dates marked paid, and those whose Reminder is `sent` (by delivery key), are passed over. They
+ * run up to the first whose send is yet to come, so there's always one ahead; one whose time has passed today is sent at
+ * `now`. None comes after a date the user never marks paid: Autopay is never Overdue.
+ */
+export function dueDateAutopayReminderSends(
+  dueDate: TrackedRemindedDueDate,
+  options: DueDateReminderSendOptions,
+): DueDateReminderSend[] {
+  if (!dueDate.autopay) return [];
+  return sendsFrom(dueDate, calendarDateIn(options.timeZone, options.now), options, {
+    daysAfter: 0,
+    deliveryKey: (occurrence) => dueDateDeliveryKey("autopay", dueDate.id, occurrence),
+    skip: (occurrence) => isDueDatePaid(dueDate, occurrence),
+  });
+}
+
+/**
+ * The Reminder on a date of an Autopay Due Date, e.g. "Rent was paid automatically today" with "Mark it paid so its
+ * Transaction can be recorded · Due Nov 1, 2026 · $1,850.00 · Wells Fargo Joint". It names the date too, as it may be
+ * read long after it's sent.
+ */
+export function dueDateAutopayReminder(
+  dueDate: { title: string; amountCents: number | null; accountName: string | null },
+  occurrence: string,
+): ReminderText {
+  const { body } = dueDateReminder(dueDate, occurrence);
+  return {
+    title: `${dueDate.title} was paid automatically today`,
+    body: `Mark it paid so its Transaction can be recorded · ${body}`,
+  };
 }

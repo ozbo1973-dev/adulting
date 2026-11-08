@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { clickUntil, TRY_TIMEOUT } from "./retry";
+import { clickUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
 
 // One flow per finance page, each sending every HTTP method the page uses through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts).
@@ -236,11 +236,11 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await expect(row).toHaveCount(0);
 });
 
-test("adds, edits and deletes a due date, listing its next occurrences", async ({ page }) => {
+test("adds, edits and deletes a due date, listing its next occurrences and its category", async ({ page }) => {
   await page.goto("/finance/due-dates");
   // The seed's Due Dates, soonest first.
   await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("Joint Citi Card payment");
-  // Due in 2 days, within its 3: Due Soon, on its row and on its next date, as a warning Badge as on Reminders.
+  // Due within its 4 days: Due Soon, on its row and on its next date, as a warning Badge as on Reminders.
   await expect(
     page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Joint Citi Card payment" }).getByText("Due soon", { exact: true }),
   ).toHaveAttribute("data-variant", "warning");
@@ -258,27 +258,34 @@ test("adds, edits and deletes a due date, listing its next occurrences", async (
   const form = page.getByRole("form", { name: "Add a due date" });
   const dueDates = page.getByRole("list", { name: "Due dates" });
   const row = dueDates.getByRole("listitem", { name: "E2E water bill" });
-  // An add before hydration reloads the page instead, so it's retried until the row shows.
-  await expect(async () => {
+  // An add before hydration reloads the page instead, so it's retried until it sends.
+  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
     await form.getByLabel("Title").fill("E2E water bill");
     await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
     await form.getByLabel("Amount (optional)").fill("45");
     await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+    await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
     await form.getByRole("button", { name: "Add" }).click();
-    await expect(row).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+  });
+  await expect(row).toBeVisible();
   await expect(row).toContainText("$45.00");
-  await expect(row).toContainText("Wells Fargo Joint");
+  await expect(row).toContainText("Wells Fargo Joint · Utilities");
   await expect(row).toContainText("reminds 3 days before");
-  await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("E2E water bill");
+  await expect(
+    page.getByRole("table", { name: "Upcoming due dates" }).getByRole("row", { name: /E2E water bill/ }).first(),
+  ).toContainText("Utilities");
 
   await row.getByRole("button", { name: "Edit" }).click();
   const edit = page.getByRole("form", { name: "Edit E2E water bill" });
   await edit.getByLabel("Amount (optional)").fill("50");
   await edit.getByLabel("Remind me (days before)").fill("5");
+  // Only expense Categories are offered.
+  await expect(edit.getByLabel("Category (optional)").getByRole("option", { name: "Salary" })).toHaveCount(0);
+  await edit.getByLabel("Category (optional)").selectOption({ label: "No category" });
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(row).toContainText("$50.00");
   await expect(row).toContainText("reminds 5 days before");
+  await expect(row).not.toContainText("Utilities");
 
   await row.getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);
@@ -290,11 +297,11 @@ test("marks a due date's next date paid, clearing its Due Soon, and undoes it", 
   const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E phone bill" });
   const upcoming = page.getByRole("table", { name: "Upcoming due dates" }).getByRole("row", { name: /E2E phone bill/ });
   // Due today, the form's date unless changed: Due Soon.
-  await expect(async () => {
+  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
     await form.getByLabel("Title").fill("E2E phone bill");
     await form.getByRole("button", { name: "Add" }).click();
-    await expect(row).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+  });
+  await expect(row).toBeVisible();
   await expect(row.getByText("Due soon", { exact: true })).toBeVisible();
   await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
 
@@ -307,6 +314,115 @@ test("marks a due date's next date paid, clearing its Due Soon, and undoes it", 
   await expect(row.getByText("Due soon", { exact: true })).toBeVisible();
   await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
 
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("marks a due date paid and saves the transaction it offers, skipping it and recording it later", async ({ page }) => {
+  await page.goto("/finance/due-dates");
+  const form = page.getByRole("form", { name: "Add a due date" });
+  const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E gas bill" });
+  // Due today, the form's date unless changed.
+  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
+    await form.getByLabel("Title").fill("E2E gas bill");
+    await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
+    await form.getByLabel("Amount (optional)").fill("61.25");
+    await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+    await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
+    await form.getByRole("button", { name: "Add" }).click();
+  });
+  await expect(row).toBeVisible();
+
+  // Marking it paid offers its Transaction, prefilled from the Due Date; skipping leaves it paid with none.
+  const dates = row.getByRole("list", { name: "E2E gas bill dates" });
+  const today = dates.getByRole("listitem").first();
+  await today.getByRole("button", { name: /^Mark .* paid$/ }).click();
+  const offer = row.getByRole("form", { name: /^Record E2E gas bill transaction for / });
+  await expect(offer.getByLabel("Description")).toHaveValue("E2E gas bill");
+  await expect(offer.getByLabel("Amount")).toHaveValue("61.25");
+  await expect(offer.getByLabel("Category").locator("option:checked")).toHaveText("Utilities");
+  await expect(offer.getByLabel("Account", { exact: true }).locator("option:checked")).toHaveText("Wells Fargo Joint");
+  await offer.getByRole("button", { name: "Skip" }).click();
+  await expect(offer).toHaveCount(0);
+  await expect(today.getByRole("button", { name: /^Undo .* paid$/ })).toBeVisible();
+
+  // Recorded later, with the amount actually paid.
+  await today.getByRole("button", { name: /^Record transaction for / }).click();
+  await offer.getByLabel("Amount").fill("63.40");
+  await offer.getByRole("button", { name: "Save transaction" }).click();
+  await expect(offer).toHaveCount(0);
+  await expect(today).toContainText("Transaction recorded");
+
+  await page.goto("/finance/transactions");
+  const transaction = page.getByRole("row").filter({ hasText: "E2E gas bill" });
+  await expect(transaction).toContainText("$63.40");
+  await expect(transaction).toContainText("Utilities");
+  // Deleting the Transaction leaves the date paid, to record again.
+  await transaction.getByRole("button", { name: "Delete" }).click();
+  await expect(transaction).toHaveCount(0);
+
+  await page.goto("/finance/due-dates");
+  await expect(today.getByRole("button", { name: /^Record transaction for / })).toBeVisible();
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("asks before undoing a paid date with a transaction, deleting both, and undoes one without at once", async ({ page }) => {
+  // Answered here, to cancel one confirmation and accept the next, and to see which were asked.
+  page.removeAllListeners("dialog");
+  const asked: string[] = [];
+  let accept = false;
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void (accept ? dialog.accept() : dialog.dismiss());
+  });
+
+  await page.goto("/finance/due-dates");
+  const form = page.getByRole("form", { name: "Add a due date" });
+  const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E water bill" });
+  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
+    await form.getByLabel("Title").fill("E2E water bill");
+    await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
+    await form.getByLabel("Amount (optional)").fill("48.10");
+    await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+    await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
+    await form.getByRole("button", { name: "Add" }).click();
+  });
+  await expect(row).toBeVisible();
+
+  const today = row.getByRole("list", { name: "E2E water bill dates" }).getByRole("listitem").first();
+  const offer = row.getByRole("form", { name: /^Record E2E water bill transaction for / });
+  const undo = today.getByRole("button", { name: /^Undo .* paid$/ });
+  const mark = today.getByRole("button", { name: /^Mark .* paid$/ });
+
+  // Without a transaction, undoing asks nothing.
+  await mark.click();
+  await offer.getByRole("button", { name: "Skip" }).click();
+  await undo.click();
+  await expect(mark).toBeVisible();
+  expect(asked).toEqual([]);
+
+  await mark.click();
+  await offer.getByLabel("Amount").fill("49.75");
+  await offer.getByRole("button", { name: "Save transaction" }).click();
+  await expect(today).toContainText("Transaction recorded");
+
+  // Cancelling changes nothing.
+  await undo.click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain("This also deletes the $49.75 transaction recorded for it.");
+  await expect(today).toContainText("Transaction recorded");
+  await expect(undo).toBeVisible();
+
+  // Confirming undoes the date and deletes its transaction.
+  accept = true;
+  await undo.click();
+  await expect(mark).toBeVisible();
+  await expect(today).not.toContainText("Transaction recorded");
+  await page.goto("/finance/transactions");
+  await expect(page.getByRole("row").filter({ hasText: "E2E water bill" })).toHaveCount(0);
+
+  await page.goto("/finance/due-dates");
   await row.getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);
 });
@@ -340,12 +456,12 @@ test("lists an Overdue due date first, clears it when its date is marked paid, b
   // A new one on Autopay, due today: Due Soon, and marked as Autopay.
   const form = page.getByRole("form", { name: "Add a due date" });
   const autopay = dueDates.getByRole("listitem", { name: "E2E autopay bill" });
-  await expect(async () => {
+  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
     await form.getByLabel("Title").fill("E2E autopay bill");
     await form.getByLabel(/^Autopay/).check();
     await form.getByRole("button", { name: "Add" }).click();
-    await expect(autopay).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+  });
+  await expect(autopay).toBeVisible();
   await expect(autopay).toContainText("Autopay");
   await expect(autopay.getByText("Due soon", { exact: true })).toBeVisible();
 

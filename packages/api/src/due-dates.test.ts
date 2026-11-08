@@ -64,7 +64,7 @@ async function withAccount(app: App, signUp: (name: string, email: string) => Pr
   const checking = await created(
     send(app, "POST", "/api/v1/accounts", cookie, { name: "Checking", type: "checking", collectionId: collection.id }),
   );
-  return { cookie, checking };
+  return { cookie, collection, checking };
 }
 
 // Today is 2026-10-20 in Denver.
@@ -94,6 +94,14 @@ describe("/api/v1/due-dates", () => {
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Estimated tax", date: "2026-10-27", reminderDays: 7 }));
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Old bill", date: "2026-09-01" }));
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Balloon payment", date: "2028-06-01" }));
+    const rentPrefill = {
+      date: "2026-10-20",
+      amountCents: 185_000,
+      description: "Rent",
+      categoryId: null,
+      accountId: checking.id,
+      liabilityAccountId: null,
+    };
 
     expect(await get(app, cookie, "/api/v1/due-dates")).toEqual([
       {
@@ -103,13 +111,29 @@ describe("/api/v1/due-dates", () => {
         repeat: null,
         amountCents: null,
         account: null,
+        category: null,
         reminderDays: 7,
         autopay: false,
         nextDate: "2026-10-27",
         overdueDates: [],
         // Exactly its 7 days away.
         status: "due_soon",
-        dates: [{ date: "2026-10-27", paid: false, status: "due_soon" }],
+        dates: [
+          {
+            date: "2026-10-27",
+            paid: false,
+            status: "due_soon",
+            linkedTransaction: null,
+            prefill: {
+              date: "2026-10-20",
+              amountCents: null,
+              description: "Estimated tax",
+              categoryId: null,
+              accountId: null,
+              liabilityAccountId: null,
+            },
+          },
+        ],
       },
       {
         id: rent.id,
@@ -118,6 +142,7 @@ describe("/api/v1/due-dates", () => {
         repeat: "monthly",
         amountCents: 185_000,
         account: { id: checking.id, name: "Checking" },
+        category: null,
         reminderDays: 3,
         autopay: false,
         nextDate: "2026-11-01",
@@ -125,8 +150,8 @@ describe("/api/v1/due-dates", () => {
         status: null,
         // Its latest date passed, before it was added so not Overdue, still to be marked paid; and its next.
         dates: [
-          { date: "2026-10-01", paid: false, status: null },
-          { date: "2026-11-01", paid: false, status: null },
+          { date: "2026-10-01", paid: false, status: null, linkedTransaction: null, prefill: rentPrefill },
+          { date: "2026-11-01", paid: false, status: null, linkedTransaction: null, prefill: rentPrefill },
         ],
       },
       // More than a year ahead.
@@ -137,7 +162,7 @@ describe("/api/v1/due-dates", () => {
         nextDate: null,
         overdueDates: [],
         status: null,
-        dates: [{ date: "2026-09-01", paid: false, status: null }],
+        dates: [expect.objectContaining({ date: "2026-09-01", paid: false, status: null })],
       }),
     ]);
   });
@@ -186,10 +211,22 @@ describe("/api/v1/due-dates", () => {
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Tax", date: "2027-04-15", repeat: "yearly" }));
     await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-11-30", amountCents: 4_500 }));
 
+    const occurrence = (title: string, date: string, amountCents: number | null) => ({
+      dueDateId: expect.any(String),
+      title,
+      date,
+      amountCents,
+      account: null,
+      category: null,
+      paid: false,
+      status: null,
+      linkedTransaction: null,
+      prefill: { date: "2026-10-20", amountCents, description: title, categoryId: null, accountId: null, liabilityAccountId: null },
+    });
     expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toEqual([
-      { dueDateId: expect.any(String), title: "Card", date: "2026-10-31", amountCents: null, account: null, paid: false, status: null },
-      { dueDateId: expect.any(String), title: "Card", date: "2026-11-30", amountCents: null, account: null, paid: false, status: null },
-      { dueDateId: expect.any(String), title: "Water", date: "2026-11-30", amountCents: 4_500, account: null, paid: false, status: null },
+      occurrence("Card", "2026-10-31", null),
+      occurrence("Card", "2026-11-30", null),
+      occurrence("Water", "2026-11-30", 4_500),
     ]);
   });
 
@@ -272,7 +309,7 @@ describe("/api/v1/due-dates", () => {
     expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ status: null }]);
   });
 
-  it("never creates or changes a Transaction when a date is marked paid or undone", async () => {
+  it("records no Transaction itself when a date is marked paid or undone, only offering one", async () => {
     const { app, signUp } = await setup();
     const { cookie, checking } = await withAccount(app, signUp, "avery@example.com");
     const rent = await created(
@@ -468,6 +505,418 @@ describe("Overdue Due Dates", () => {
 
     const res = await send(app, "POST", "/api/v1/due-dates", cookie, { title: "Rent", date: "2026-11-01", autopay: "yes" });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("a Due Date's Category", () => {
+  /** A user with an expense and an income Category, returning their session cookie and the Categories. */
+  async function withCategories(app: App, signUp: (name: string, email: string) => Promise<string>, email: string) {
+    const cookie = await signUp("Avery", email);
+    const utilities = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Utilities", type: "expense" }));
+    const salary = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Salary", type: "income" }));
+    return { cookie, utilities, salary };
+  }
+
+  it("is set and changed on create and edit, and cleared with null", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, utilities } = await withCategories(app, signUp, "avery@example.com");
+    const groceries = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Groceries", type: "expense" }));
+
+    const water = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-11-01", categoryId: utilities.id }),
+    );
+    expect(water).toMatchObject({ category: { id: utilities.id, name: "Utilities", archived: false } });
+    const changed = await send(app, "PATCH", `/api/v1/due-dates/${water.id}`, cookie, { categoryId: groceries.id });
+    expect(await changed.json()).toMatchObject({ category: { id: groceries.id, name: "Groceries", archived: false } });
+    const cleared = await send(app, "PATCH", `/api/v1/due-dates/${water.id}`, cookie, { categoryId: null });
+    expect(await cleared.json()).toMatchObject({ title: "Water", category: null });
+  });
+
+  it("refuses an income Category, another user's, or a missing one", async () => {
+    const { app, signUp } = await setup();
+    const avery = await withCategories(app, signUp, "avery@example.com");
+    const blake = await signUp("Blake", "blake@example.com");
+    const own = await created(send(app, "POST", "/api/v1/due-dates", avery.cookie, { title: "Water", date: "2026-11-01" }));
+    const missing = "00000000-0000-4000-8000-000000000000";
+
+    const income = await send(app, "POST", "/api/v1/due-dates", avery.cookie, {
+      title: "Paycheck",
+      date: "2026-11-01",
+      categoryId: avery.salary.id,
+    });
+    const incomeEdit = await send(app, "PATCH", `/api/v1/due-dates/${own.id}`, avery.cookie, { categoryId: avery.salary.id });
+    const others = await send(app, "POST", "/api/v1/due-dates", blake, {
+      title: "Water",
+      date: "2026-11-01",
+      categoryId: avery.utilities.id,
+    });
+    const missingEdit = await send(app, "PATCH", `/api/v1/due-dates/${own.id}`, avery.cookie, { categoryId: missing });
+
+    expect(income.status).toBe(400);
+    expect(await income.json()).toMatchObject({ error: "category_not_expense" });
+    expect(incomeEdit.status).toBe(400);
+    expect(others.status).toBe(404);
+    expect(await others.json()).toEqual({ error: "category_not_found" });
+    expect(missingEdit.status).toBe(404);
+    expect(await missingEdit.json()).toEqual({ error: "category_not_found" });
+    expect(await get(app, blake, "/api/v1/due-dates")).toEqual([]);
+    expect(await get(app, avery.cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Water", category: null }]);
+  });
+
+  it("keeps an archived Category already set, saving it unchanged, but refuses newly setting one", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, utilities } = await withCategories(app, signUp, "avery@example.com");
+    const water = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-11-01", categoryId: utilities.id }),
+    );
+    const gas = await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Gas", date: "2026-11-02" }));
+    await send(app, "PATCH", `/api/v1/categories/${utilities.id}`, cookie, { archived: true });
+
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { title: "Water", category: { id: utilities.id, name: "Utilities", archived: true } },
+      { title: "Gas", category: null },
+    ]);
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([
+      { title: "Water", category: { id: utilities.id, name: "Utilities", archived: true } },
+      { title: "Gas", category: null },
+    ]);
+    // As the edit form sends it: every field, the Category unchanged.
+    const saved = await send(app, "PATCH", `/api/v1/due-dates/${water.id}`, cookie, {
+      title: "Water bill",
+      date: "2026-11-01",
+      categoryId: utilities.id,
+    });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ title: "Water bill", category: { id: utilities.id, archived: true } });
+
+    const set = await send(app, "PATCH", `/api/v1/due-dates/${gas.id}`, cookie, { categoryId: utilities.id });
+    const added = await send(app, "POST", "/api/v1/due-dates", cookie, { title: "Sewer", date: "2026-11-03", categoryId: utilities.id });
+    expect(set.status).toBe(409);
+    expect(await set.json()).toMatchObject({ error: "category_archived" });
+    expect(added.status).toBe(409);
+    expect(await added.json()).toMatchObject({ error: "category_archived" });
+  });
+
+  it("doesn't keep its Category from being deleted, and deleting it clears it from the Due Date only", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, utilities } = await withCategories(app, signUp, "avery@example.com");
+    await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, {
+        title: "Water",
+        date: "2026-11-01",
+        repeat: "monthly",
+        amountCents: 6_800,
+        categoryId: utilities.id,
+      }),
+    );
+    const [before] = (await get(app, cookie, "/api/v1/due-dates")) as { dates: { prefill: object }[] }[];
+
+    expect(await get(app, cookie, "/api/v1/categories")).toMatchObject([{ name: "Utilities", deletable: true }, { name: "Salary" }]);
+    expect((await send(app, "DELETE", `/api/v1/categories/${utilities.id}`, cookie)).status).toBe(204);
+
+    // Its dates no longer offer the Category either.
+    const dates = before!.dates.map((date) => ({ ...date, prefill: { ...date.prefill, categoryId: null } }));
+    expect(await get(app, cookie, "/api/v1/due-dates")).toEqual([{ ...before, category: null, dates }]);
+  });
+});
+
+describe("a paid date's Transaction", () => {
+  /** A user with checking, a card and a Housing Category, and Rent due monthly on the 15th from checking. */
+  async function withRent(app: App, signUp: (name: string, email: string) => Promise<string>, email: string) {
+    const { cookie, collection, checking } = await withAccount(app, signUp, email);
+    const card = await created(
+      send(app, "POST", "/api/v1/accounts", cookie, { name: "Visa", type: "credit_card", collectionId: collection.id }),
+    );
+    const housing = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Housing", type: "expense" }));
+    const rent = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, {
+        title: "Rent",
+        date: "2026-09-15",
+        repeat: "monthly",
+        amountCents: 185_000,
+        accountId: checking.id,
+        categoryId: housing.id,
+      }),
+    );
+    return { cookie, collection, checking, card, housing, rent };
+  }
+
+  it("offers each date a Transaction prefilled from its Due Date, none yet recorded", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, checking, housing } = await withRent(app, signUp, "avery@example.com");
+
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      {
+        dates: [
+          {
+            date: "2026-10-15",
+            paid: false,
+            linkedTransaction: null,
+            prefill: {
+              date: "2026-10-20",
+              amountCents: 185_000,
+              description: "Rent",
+              categoryId: housing.id,
+              accountId: checking.id,
+              liabilityAccountId: null,
+            },
+          },
+          { date: "2026-11-15", linkedTransaction: null, prefill: { date: "2026-10-20" } },
+        ],
+      },
+    ]);
+  });
+
+  it("records a Transaction for a paid date, linked to it, which the Budget Month's actual counts", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, housing } = await withRent(app, signUp, "avery@example.com");
+    await send(app, "POST", "/api/v1/budget-months", cookie, { month: "2026-10" });
+    const marked = (await (await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie)).json()) as {
+      dates: { date: string; prefill: Record<string, unknown> }[];
+    };
+    const { prefill } = marked.dates.find(({ date }) => date === "2026-10-15")!;
+
+    // The prefill as the user saves it, with the amount actually paid.
+    const recorded = await send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-10-15/transaction`, cookie, {
+      ...prefill,
+      amountCents: 186_250,
+    });
+
+    expect(recorded.status).toBe(201);
+    const transaction = (await recorded.json()) as { id: string };
+    expect(transaction).toMatchObject({ date: "2026-10-20", amountCents: 186_250, description: "Rent", categoryId: housing.id });
+    expect(await get(app, cookie, "/api/v1/transactions")).toMatchObject([{ id: transaction.id }]);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { dates: [{ date: "2026-10-15", paid: true, linkedTransaction: { id: transaction.id } }, { date: "2026-11-15", linkedTransaction: null }] },
+    ]);
+    expect(await get(app, cookie, "/api/v1/budget-months/2026-10")).toMatchObject({
+      actuals: [{ categoryId: housing.id, actualCents: 186_250 }],
+    });
+  });
+
+  it("leaves a date marked paid with no Transaction until one is recorded", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent } = await withRent(app, signUp, "avery@example.com");
+
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { dates: [{ date: "2026-10-15", paid: true, linkedTransaction: null }, {}] },
+    ]);
+  });
+
+  it("refuses a second Transaction for the same date, or one for a date not marked paid", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    const input = { date: "2026-10-20", amountCents: 185_000, description: "Rent", categoryId: housing.id, accountId: checking.id };
+    const path = `/api/v1/due-dates/${rent.id}/paid/2026-10-15/transaction`;
+
+    const unpaid = await send(app, "POST", path, cookie, input);
+    expect(unpaid.status).toBe(409);
+    expect(await unpaid.json()).toEqual({
+      error: "not_paid",
+      message: "Mark this date paid before recording its transaction.",
+    });
+
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+    expect((await send(app, "POST", path, cookie, input)).status).toBe(201);
+    const second = await send(app, "POST", path, cookie, input);
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({
+      error: "transaction_recorded",
+      message: "This date's transaction is already recorded.",
+    });
+    expect(await get(app, cookie, "/api/v1/transactions")).toHaveLength(1);
+  });
+
+  it("refuses a Transaction for a date the Due Date doesn't fall on", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    const input = { date: "2026-10-20", amountCents: 185_000, description: "Rent", categoryId: housing.id, accountId: checking.id };
+
+    const offDay = await send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-10-16/transaction`, cookie, input);
+
+    expect(offDay.status).toBe(400);
+    expect(await offDay.json()).toEqual({ error: "not_due_on_date", message: "Choose a date this is due on." });
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+  });
+
+  it("validates it like any Transaction, recording nothing when refused", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, checking, card, housing } = await withRent(app, signUp, "avery@example.com");
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+    const path = `/api/v1/due-dates/${rent.id}/paid/2026-10-15/transaction`;
+    const input = { date: "2026-10-20", amountCents: 185_000, description: "Rent", categoryId: housing.id, accountId: checking.id };
+
+    const noAmount = await send(app, "POST", path, cookie, { ...input, amountCents: null });
+    const fromCard = await send(app, "POST", path, cookie, { ...input, accountId: card.id });
+    await send(app, "PATCH", `/api/v1/categories/${housing.id}`, cookie, { archived: true });
+    const archived = await send(app, "POST", path, cookie, input);
+
+    expect(noAmount.status).toBe(400);
+    expect(fromCard.status).toBe(400);
+    expect(await fromCard.json()).toMatchObject({ error: "not_cash_account" });
+    expect(archived.status).toBe(409);
+    expect(await archived.json()).toMatchObject({ error: "category_archived" });
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ dates: [{ linkedTransaction: null }, {}] }]);
+  });
+
+  it("prefills a liability Due Date as paying it, from the cash Account its latest Transaction was paid from", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, checking, card, housing } = await withRent(app, signUp, "avery@example.com");
+    const visa = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, {
+        title: "Visa",
+        date: "2026-09-25",
+        repeat: "monthly",
+        accountId: card.id,
+        categoryId: housing.id,
+        autopay: true,
+      }),
+    );
+
+    const dates = async () =>
+      ((await get(app, cookie, "/api/v1/due-dates")) as { id: string; dates: { prefill: unknown }[] }[]).find(
+        ({ id }) => id === visa.id,
+      )!.dates;
+    // Autopay dates it on the date itself; with no amount, that's blank.
+    expect(await dates()).toMatchObject([
+      { prefill: { date: "2026-09-25", amountCents: null, accountId: null, liabilityAccountId: card.id } },
+      { prefill: { date: "2026-10-25", accountId: null, liabilityAccountId: card.id } },
+    ]);
+
+    await send(app, "PUT", `/api/v1/due-dates/${visa.id}/paid/2026-09-25`, cookie);
+    await send(app, "POST", `/api/v1/due-dates/${visa.id}/paid/2026-09-25/transaction`, cookie, {
+      date: "2026-09-25",
+      amountCents: 42_000,
+      description: "Visa",
+      categoryId: housing.id,
+      accountId: checking.id,
+      liabilityAccountId: card.id,
+    });
+
+    expect(await dates()).toMatchObject([
+      { prefill: { accountId: checking.id, liabilityAccountId: card.id } },
+      { prefill: { date: "2026-10-25", accountId: checking.id, liabilityAccountId: card.id } },
+    ]);
+  });
+
+  it("lets a linked Transaction be deleted, leaving its date paid with none, and its Due Date be deleted, keeping it", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    const input = { date: "2026-10-20", amountCents: 185_000, description: "Rent", categoryId: housing.id, accountId: checking.id };
+    for (const date of ["2026-10-15", "2026-11-15"]) {
+      await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/${date}`, cookie);
+    }
+    const first = await created(send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-10-15/transaction`, cookie, input));
+    const second = await created(send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-11-15/transaction`, cookie, input));
+
+    expect((await send(app, "DELETE", `/api/v1/transactions/${first.id}`, cookie)).status).toBe(204);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { dates: [{ date: "2026-10-15", paid: true, linkedTransaction: null }, { date: "2026-11-15", linkedTransaction: { id: second.id } }, {}] },
+    ]);
+
+    expect((await send(app, "DELETE", `/api/v1/due-dates/${rent.id}`, cookie)).status).toBe(204);
+    expect(await get(app, cookie, "/api/v1/transactions")).toMatchObject([{ id: second.id }]);
+  });
+
+  it("deletes a date's linked Transaction with its paid mark when it's unmarked, dropping the Budget Month's actual", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    await send(app, "POST", "/api/v1/budget-months", cookie, { month: "2026-10" });
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+    const input = { date: "2026-10-20", amountCents: 186_250, description: "Rent", categoryId: housing.id, accountId: checking.id };
+    const transaction = await created(
+      send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-10-15/transaction`, cookie, input),
+    );
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { dates: [{ date: "2026-10-15", linkedTransaction: { id: transaction.id, amountCents: 186_250 } }, {}] },
+    ]);
+    expect(await get(app, cookie, "/api/v1/budget-months/2026-10")).toMatchObject({
+      actuals: [{ categoryId: housing.id, actualCents: 186_250 }],
+    });
+
+    const undone = await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+
+    expect(undone.status).toBe(200);
+    expect(await undone.json()).toMatchObject({
+      transactionDeleted: true,
+      dates: [{ date: "2026-10-15", paid: false, linkedTransaction: null }, {}],
+    });
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+    expect(await get(app, cookie, "/api/v1/budget-months/2026-10")).toMatchObject({ actuals: [] });
+  });
+
+  it("unmarks a date with no linked Transaction alone, deleting none", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    const input = { date: "2026-10-20", amountCents: 185_000, description: "Rent", categoryId: housing.id, accountId: checking.id };
+    // A Transaction recorded on its own, like the one the date offers but not linked to it.
+    const unlinked = await created(send(app, "POST", "/api/v1/transactions", cookie, input));
+    const marked = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+    expect(await marked.json()).toMatchObject({ transactionDeleted: false });
+
+    const undone = await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+
+    expect(undone.status).toBe(200);
+    expect(await undone.json()).toMatchObject({ transactionDeleted: false, dates: [{ date: "2026-10-15", paid: false }, {}] });
+    expect(await get(app, cookie, "/api/v1/transactions")).toMatchObject([{ id: unlinked.id }]);
+  });
+
+  it("keeps a linked Transaction's Due Date, paid mark and link when the Transaction is edited", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, collection, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    const savings = await created(
+      send(app, "POST", "/api/v1/accounts", cookie, { name: "Savings", type: "savings", collectionId: collection.id }),
+    );
+    const utilities = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Utilities", type: "expense" }));
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+    const input = { date: "2026-10-20", amountCents: 185_000, description: "Rent", categoryId: housing.id, accountId: checking.id };
+    const transaction = await created(
+      send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-10-15/transaction`, cookie, input),
+    );
+    type Listed = { dates: { date: string }[] } & Record<string, unknown>;
+    const [before] = (await get(app, cookie, "/api/v1/due-dates")) as Listed[];
+
+    const edited = await send(app, "PATCH", `/api/v1/transactions/${transaction.id}`, cookie, {
+      amountCents: 190_000,
+      categoryId: utilities.id,
+      accountId: savings.id,
+      date: "2026-10-01",
+    });
+
+    expect(edited.status).toBe(200);
+    const [after] = (await get(app, cookie, "/api/v1/due-dates")) as Listed[];
+    expect(after).toMatchObject({
+      title: "Rent",
+      amountCents: 185_000,
+      account: { id: checking.id },
+      category: { id: housing.id },
+      dates: [{ date: "2026-10-15", paid: true, linkedTransaction: { id: transaction.id, amountCents: 190_000 } }, {}],
+    });
+    // Nothing on the Due Date itself changes.
+    expect({ ...after, dates: [] }).toEqual({ ...before, dates: [] });
+  });
+
+  it("keeps another user's paid dates to themselves", async () => {
+    const { app, signUp } = await setup();
+    const avery = await withRent(app, signUp, "avery@example.com");
+    const blake = await withAccount(app, signUp, "blake@example.com");
+    const groceries = await created(send(app, "POST", "/api/v1/categories", blake.cookie, { name: "Groceries", type: "expense" }));
+    await send(app, "PUT", `/api/v1/due-dates/${avery.rent.id}/paid/2026-10-15`, avery.cookie);
+
+    const res = await send(app, "POST", `/api/v1/due-dates/${avery.rent.id}/paid/2026-10-15/transaction`, blake.cookie, {
+      date: "2026-10-20",
+      amountCents: 185_000,
+      description: "Rent",
+      categoryId: groceries.id,
+      accountId: blake.checking.id,
+    });
+
+    expect(res.status).toBe(404);
+    expect(await get(app, blake.cookie, "/api/v1/transactions")).toEqual([]);
   });
 });
 

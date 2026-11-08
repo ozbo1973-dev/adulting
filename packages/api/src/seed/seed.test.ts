@@ -348,16 +348,20 @@ describe("db:seed", () => {
     const dueDates = (await get("/api/v1/due-dates")) as {
       repeat: string | null;
       account: unknown;
+      category: { name: string } | null;
       reminderDays: number;
       nextDate: string | null;
       autopay: boolean;
       overdueDates: string[];
       status: string | null;
+      dates: { paid: boolean; linkedTransaction: { id: string } | null }[];
     }[];
+    const transactions = (await get("/api/v1/transactions")) as { id: string }[];
     vi.useRealTimers();
 
     expect(new Set(dueDates.map((dueDate) => dueDate.repeat))).toEqual(new Set(["monthly", "yearly", null]));
     expect(dueDates.some((dueDate) => dueDate.account !== null)).toBe(true);
+    expect(dueDates.some((dueDate) => dueDate.category?.name === "Utilities")).toBe(true);
     const daysAhead = (date: string) => (Date.parse(date) - Date.parse("2026-10-16")) / 86_400_000;
     const within = dueDates.filter((dueDate) => dueDate.nextDate !== null && daysAhead(dueDate.nextDate) <= dueDate.reminderDays);
     expect(within.map((dueDate) => dueDate.repeat).sort()).toEqual(["monthly", "yearly"]);
@@ -366,6 +370,10 @@ describe("db:seed", () => {
     expect(dueDates[0]).toMatchObject({ status: "overdue", overdueDates: [expect.any(String)], autopay: false });
     expect(dueDates.filter((dueDate) => dueDate.status === "overdue")).toHaveLength(1);
     expect(dueDates.filter((dueDate) => dueDate.autopay)).toMatchObject([{ repeat: "monthly", overdueDates: [] }]);
+    // A paid date with its Transaction recorded, linked to it.
+    const linked = dueDates.flatMap((dueDate) => dueDate.dates).filter((date) => date.linkedTransaction !== null);
+    expect(linked).toMatchObject([{ paid: true }]);
+    expect(transactions.map((transaction) => transaction.id)).toContain(linked[0]!.linkedTransaction!.id);
   });
 
   it("gives the demo user Reminders of their past Appointments and their items due, the latest Appointment's unread", async () => {
@@ -393,6 +401,20 @@ describe("db:seed", () => {
     expect(reminders.filter((reminder) => !reminder.read)).toMatchObject([{ title: "Eye exam" }]);
     expect(await get("/api/v1/reminders/unread-count")).toEqual({ count: 1 });
     vi.useRealTimers();
+  });
+
+  it("reminds of the card payment even when seeded early on a day it's 3 days out", async () => {
+    const { app, db } = await setup();
+    // 28 days before Nov 8 is Oct 11, so its next date is Nov 11; at 6 AM in Denver no send time has passed yet.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-08T13:00:00Z"));
+
+    await seed({ db, secret: testSecret, today: new Date(2026, 10, 8) });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const reminders = (await (await app.request("/api/v1/reminders", { headers: { cookie } })).json()) as { title: string }[];
+    vi.useRealTimers();
+
+    expect(reminders.map((reminder) => reminder.title)).toContain("Joint Citi Card payment is due");
   });
 
   it("recreates the demo user on each run and leaves other users untouched", async () => {

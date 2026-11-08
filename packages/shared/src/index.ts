@@ -46,6 +46,8 @@ export {
   DEFAULT_DUE_DATE_REMINDER_EMAILS,
   DUE_DATE_REMINDER_MAX_DAYS,
   DUE_DATE_REPEATS,
+  dueDateAutopayReminder,
+  dueDateAutopayReminderSends,
   dueDateOccurrenceStatus,
   dueDateOccurrences,
   dueDateOverdueDates,
@@ -58,6 +60,8 @@ export {
   dueDateStatus,
   isDueDatePaid,
   nextDueDateOccurrence,
+  sendsOnlyOnTheDay,
+  type DueDateReminderKind,
   type DueDateReminderSend,
   type DueDateReminderSendOptions,
   type DueDateRepeat,
@@ -66,6 +70,7 @@ export {
   type TrackedDueDate,
   type TrackedRemindedDueDate,
 } from "./due-dates";
+export { dueDateTransactionPrefill, type DueDatePrefillSource, type TransactionPrefill } from "./due-date-transaction";
 export type { DueSoonOrOverdue, DueStatus } from "./due-status";
 export {
   investments,

@@ -1,4 +1,4 @@
-import { dueDateCreateSchema, dueDateUpdateSchema } from "@adulting/validation";
+import { dueDateCreateSchema, dueDateUpdateSchema, transactionCreateSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import { createFactory } from "hono/factory";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import {
   deleteDueDate,
   listDueDates,
   listUpcomingDueDates,
+  recordPaidDateTransaction,
   setDueDatePaid,
   updateDueDate,
   type DueDateFailure,
@@ -16,16 +17,29 @@ import {
 import { isFailure } from "../failure";
 import { idParam, routeParams } from "../id-param";
 import type { SessionEnv } from "../middleware/require-session";
+import { failureResponse as transactionFailureResponse } from "./budget-failure";
 import { refuseWith, type Refusal } from "./refusal";
 
-/** How each failure of a change to a Due Date is answered: a missing one, or another user's Account, is not found. */
+/**
+ * How each failure of a change to a Due Date is answered: a missing one, or another user's Account or Category, is not
+ * found.
+ */
 function refusalFor(failure: DueDateFailure): Refusal {
   switch (failure.error) {
     case "not_found":
     case "account_not_found":
+    case "category_not_found":
       return { status: 404 };
+    case "category_not_expense":
+      return { status: 400, message: "Choose an expense category. A due date can't have an income one." };
+    case "category_archived":
+      return { status: 409, message: "This category is archived. Restore it before using it again." };
     case "not_due_on_date":
       return { status: 400, message: "Choose a date this is due on." };
+    case "not_paid":
+      return { status: 409, message: "Mark this date paid before recording its transaction." };
+    case "transaction_recorded":
+      return { status: 409, message: "This date's transaction is already recorded." };
   }
 }
 
@@ -62,7 +76,15 @@ export function dueDatesRoutes({ getDb }: AppDeps) {
     // Marks one of its dates paid; marking it again changes nothing.
     .put("/:id/paid/:date", ...setPaidHandlers(getDb, true))
     // Undoes marking one of its dates paid.
-    .delete("/:id/paid/:date", ...setPaidHandlers(getDb, false));
+    .delete("/:id/paid/:date", ...setPaidHandlers(getDb, false))
+    // Records the Transaction a paid date offered, linked to that date.
+    .post("/:id/paid/:date/transaction", routeParams(paidDateParamSchema), jsonBody(transactionCreateSchema), async (c) => {
+      const { id, date } = c.req.valid("param");
+      const result = await recordPaidDateTransaction(getDb(), c.get("user").id, id, date, c.req.valid("json"));
+      if (!isFailure(result)) return c.json(result, 201);
+      if (result.error === "transaction_refused") return transactionFailureResponse(c, result.failure);
+      return failureResponse(c, result);
+    });
 }
 
 /** The handlers that mark one date of a Due Date paid, or with `paid` false undo that. */
