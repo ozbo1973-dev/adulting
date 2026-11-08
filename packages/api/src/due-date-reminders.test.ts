@@ -89,14 +89,13 @@ const avery = "avery@example.com";
 /** Rent on the 1st of each month, from 2026-11-01. */
 const rent = { title: "Rent", date: "2026-11-01", repeat: "monthly", amountCents: 185_000 };
 
-/** Rent on Autopay, which sends only the Reminders before each date, none Overdue (see "Overdue Reminders"). */
+/** Rent on Autopay, which sends Reminders before and on each date, none Overdue (see "Autopay Reminders"). */
 const autopayRent = { ...rent, autopay: true };
 
 describe("Due Date Reminders", () => {
   it("are sent once per occurrence, 3 days before at 08:00 in the user's time zone, each month", async () => {
-    const { app, signUp, reminders, sweep } = await setup();
-    const cookie = await signUp("Avery", avery);
-    await addDueDate(app, cookie, autopayRent);
+    const { app, signUp, signIn, reminders, sweep } = await setup();
+    const dueDate = await addDueDate(app, await signUp("Avery", avery), rent);
 
     at("2026-10-29T13:59:00Z");
     expect(await sweep()).toMatchObject({ sent: 0 });
@@ -114,7 +113,8 @@ describe("Due Date Reminders", () => {
       },
     ]);
 
-    // Sending one schedules the next.
+    // Paid on time, so Nov 1 isn't Overdue; sending one schedules the next.
+    await send(app, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, await signIn(avery));
     at("2026-11-28T14:59:00Z");
     expect(await sweep()).toMatchObject({ sent: 0 });
     at("2026-11-28T15:05:00Z");
@@ -128,12 +128,13 @@ describe("Due Date Reminders", () => {
   it("are sent the Due Date's own days before, and move when it's changed, without sending twice", async () => {
     const { app, signUp, reminders, sweep } = await setup();
     const cookie = await signUp("Avery", avery);
-    const dueDate = await addDueDate(app, cookie, { ...autopayRent, reminderDays: 7 });
+    const dueDate = await addDueDate(app, cookie, { ...rent, reminderDays: 7 });
 
     at("2026-10-25T14:05:00Z");
     expect(await sweep()).toMatchObject({ sent: 1 });
     // Saved again after its Reminder was sent: the same occurrence isn't reminded of again.
     await send(app, "PATCH", `/api/v1/due-dates/${dueDate.id}`, cookie, { reminderDays: 1, amountCents: 190_000 });
+    await send(app, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, cookie);
     at("2026-10-31T14:05:00Z");
     expect(await sweep()).toMatchObject({ sent: 0 });
 
@@ -249,9 +250,9 @@ describe("Due Date Reminders", () => {
     // No sweep ran from its send time until after it fell due; it's renamed in between.
     at("2026-10-26T15:00:00Z");
     await send(app, "PATCH", `/api/v1/due-dates/${dueDate.id}`, await signIn(avery), { title: "Water bill" });
-    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(await sweep()).toMatchObject({ sent: 2 });
 
-    expect(await reminders(avery)).toMatchObject([{ title: "Water bill is due", body: "Due Oct 25, 2026" }]);
+    expect(titles(await reminders(avery))).toEqual(["Water bill is due", "Water bill was paid automatically today"]);
   });
 
   it("follow the user's send time, changed after the Due Date was added", async () => {
@@ -270,7 +271,7 @@ describe("Due Date Reminders", () => {
   it("are emailed with a link to the Due Date, unless the user turned them off", async () => {
     const { app, signUp, signIn, sweep, sent } = await setup();
     const cookie = await signUp("Avery", avery);
-    const dueDate = await addDueDate(app, cookie, autopayRent);
+    const dueDate = await addDueDate(app, cookie, rent);
 
     at("2026-10-29T14:05:00Z");
     expect(await sweep()).toEqual({ sent: 1, emailed: 1 });
@@ -284,6 +285,7 @@ describe("Due Date Reminders", () => {
     expect(sent[0]?.text).toContain("Due date reminder emails can be turned off in Settings");
 
     await send(app, "PATCH", "/api/v1/preferences", await signIn(avery), { dueDateReminderEmails: false });
+    await send(app, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, await signIn(avery));
     at("2026-11-28T15:05:00Z");
     expect(await sweep()).toEqual({ sent: 1, emailed: 0 });
   });
@@ -394,7 +396,13 @@ describe("Overdue Reminders", () => {
     at("2026-10-26T14:05:00Z");
     await sweep();
 
-    expect(titles(await reminders(avery))).toEqual(["Phone is due", "Water is due"]);
+    // Their Autopay Reminders on the date are caught up instead.
+    expect(titles(await reminders(avery))).toEqual([
+      "Phone is due",
+      "Phone was paid automatically today",
+      "Water is due",
+      "Water was paid automatically today",
+    ]);
   });
 
   it("aren't sent for dates before the Due Date is tracked from", async () => {
@@ -442,5 +450,147 @@ describe("Overdue Reminders", () => {
     expect(await sweep()).toEqual({ sent: 1, emailed: 0 });
     at("2026-11-26T15:05:00Z");
     expect(await sweep()).toEqual({ sent: 1, emailed: 0 });
+  });
+});
+
+/** The title and body of each of some Reminders, as one line each. */
+function lines(reminders: unknown) {
+  return (reminders as { title: string; body: string }[]).map((reminder) => `${reminder.title}: ${reminder.body}`);
+}
+
+describe("Autopay Reminders", () => {
+  it("are sent once on each date at the send time, asking for it to be marked paid, and schedule the next", async () => {
+    const { app, signUp, reminders, sweep, sent } = await setup();
+    const dueDate = await addDueDate(app, await signUp("Avery", avery), autopayRent);
+    at("2026-10-29T14:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+
+    at("2026-11-01T14:59:00Z");
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    at("2026-11-01T15:05:00Z");
+    expect(await sweep()).toEqual({ sent: 1, emailed: 1 });
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    expect(((await reminders(avery)) as unknown[])[0]).toEqual({
+      id: expect.any(String),
+      title: "Rent was paid automatically today",
+      body: "Mark it paid so its Transaction can be recorded · Due Nov 1, 2026 · $1,850.00",
+      sentAt: "2026-11-01T15:05:00.000Z",
+      read: false,
+      dueStatus: "due_soon",
+    });
+    expect(sent.at(-1)).toMatchObject({
+      to: avery,
+      subject: "Reminder: Rent was paid automatically today",
+      text: expect.stringContaining(`${origin}/finance/due-dates#due-date-${dueDate.id}`),
+    });
+
+    // Never Overdue, nor reminded of again; the next date's come.
+    at("2026-11-02T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    at("2026-11-28T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    at("2026-12-01T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(lines(await reminders(avery))).toEqual([
+      "Rent was paid automatically today: Mark it paid so its Transaction can be recorded · Due Dec 1, 2026 · $1,850.00",
+      "Rent is due: Due Dec 1, 2026 · $1,850.00",
+      "Rent was paid automatically today: Mark it paid so its Transaction can be recorded · Due Nov 1, 2026 · $1,850.00",
+      "Rent is due: Due Nov 1, 2026 · $1,850.00",
+    ]);
+  });
+
+  it("are emailed only while Due Date Reminder emails are on", async () => {
+    const { app, signUp, signIn, sweep } = await setup();
+    await addDueDate(app, await signUp("Avery", avery), { ...autopayRent, reminderDays: 0 });
+    await send(app, "PATCH", "/api/v1/preferences", await signIn(avery), { dueDateReminderEmails: false });
+
+    at("2026-11-01T15:05:00Z");
+    expect(await sweep()).toEqual({ sent: 1, emailed: 0 });
+  });
+
+  it("are the only Reminder sent for a date when the Due Date has no lead time", async () => {
+    const { app, signUp, reminders, sweep } = await setup();
+    await addDueDate(app, await signUp("Avery", avery), { ...autopayRent, reminderDays: 0 });
+
+    at("2026-11-01T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    expect(await reminders(avery)).toMatchObject([{ title: "Rent was paid automatically today" }]);
+  });
+
+  it("are withdrawn when the date is marked paid first, and sent once that's undone", async () => {
+    const { app, signUp, signIn, reminders, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    const dueDate = await addDueDate(app, cookie, { ...autopayRent, reminderDays: 0 });
+    await send(app, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, cookie);
+
+    at("2026-11-01T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    await send(app, "DELETE", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, await signIn(avery));
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(await reminders(avery)).toMatchObject([{ title: "Rent was paid automatically today" }]);
+  });
+
+  it("are withdrawn when marked paid after they fall due but before a late sweep sends them", async () => {
+    const { app, signUp, signIn, reminders, sweep } = await setup();
+    const dueDate = await addDueDate(app, await signUp("Avery", avery), { ...autopayRent, reminderDays: 0 });
+
+    at("2026-11-01T20:00:00Z");
+    await send(app, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-11-01`, await signIn(avery));
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    expect(await reminders(avery)).toEqual([]);
+  });
+
+  it("are withdrawn when the Due Date is moved off the date or Autopay is turned off", async () => {
+    const { app, signUp, reminders, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    const moved = await addDueDate(app, cookie, { ...autopayRent, reminderDays: 0 });
+    const turnedOff = await addDueDate(app, cookie, { ...autopayRent, title: "Phone", reminderDays: 0 });
+    await send(app, "PATCH", `/api/v1/due-dates/${moved.id}`, cookie, { date: "2026-11-05" });
+    await send(app, "PATCH", `/api/v1/due-dates/${turnedOff.id}`, cookie, { autopay: false });
+
+    // Phone gets the Reminders of a Due Date without Autopay instead.
+    at("2026-11-01T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(lines(await reminders(avery))).toEqual(["Phone is due: Due Nov 1, 2026 · $1,850.00"]);
+    at("2026-11-02T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    at("2026-11-05T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(lines(await reminders(avery))).toEqual([
+      "Rent was paid automatically today: Mark it paid so its Transaction can be recorded · Due Nov 5, 2026 · $1,850.00",
+      "Phone is overdue: Due Nov 1, 2026 · $1,850.00",
+      "Phone is due: Due Nov 1, 2026 · $1,850.00",
+    ]);
+  });
+
+  it("are withdrawn when Autopay is turned off after they fall due but before a late sweep sends them", async () => {
+    const { app, signUp, signIn, reminders, sweep } = await setup();
+    const dueDate = await addDueDate(app, await signUp("Avery", avery), { ...autopayRent, reminderDays: 0 });
+
+    at("2026-11-01T20:00:00Z");
+    await send(app, "PATCH", `/api/v1/due-dates/${dueDate.id}`, await signIn(avery), { autopay: false });
+    await sweep();
+    expect(titles(await reminders(avery))).not.toContain("Rent was paid automatically today");
+  });
+
+  it("are scheduled once Autopay is turned on", async () => {
+    const { app, signUp, reminders, sweep } = await setup();
+    const cookie = await signUp("Avery", avery);
+    const dueDate = await addDueDate(app, cookie, { ...rent, reminderDays: 0 });
+    await send(app, "PATCH", `/api/v1/due-dates/${dueDate.id}`, cookie, { autopay: true });
+
+    at("2026-11-01T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(await reminders(avery)).toMatchObject([{ title: "Rent was paid automatically today" }]);
+  });
+
+  it("aren't sent for Due Dates without Autopay", async () => {
+    const { app, signUp, reminders, sweep } = await setup();
+    await addDueDate(app, await signUp("Avery", avery), { ...rent, reminderDays: 0 });
+
+    at("2026-11-01T15:05:00Z");
+    expect(await sweep()).toMatchObject({ sent: 1 });
+    expect(await reminders(avery)).toMatchObject([{ title: "Rent is due" }]);
   });
 });

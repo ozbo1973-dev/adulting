@@ -13,7 +13,7 @@ import type { SeedPart } from ".";
  * water bill have expense Categories, the rest none. The card payment and the insurance premium fall due within their
  * Reminder's 3 days, so they're Due Soon and the seed's sweep reminds of them.
  * The water bill has a date passed unpaid, so it's Overdue and the sweep sends its Overdue Reminder; the streaming
- * subscription is on Autopay, so it has none.
+ * subscription is on Autopay, so it has none, and is reminded on its next date to mark it paid instead.
  */
 export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) => {
   const accounts = (await getBudget(db, userId)).collections.flatMap((collection) => collection.accounts);
