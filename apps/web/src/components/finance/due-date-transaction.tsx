@@ -11,7 +11,7 @@ import { DueDatePaidButton } from "./due-date-paid-button";
 import { TransactionFields, transactionFields } from "./transaction-list";
 
 /** One date of a Due Date, as far as its paid mark and its Transaction go. */
-type PaidDate = Pick<DueDateOnDate, "date" | "paid" | "transactionId" | "prefill">;
+type PaidDate = Pick<DueDateOnDate, "date" | "paid" | "transactionId" | "transactionAmountCents" | "prefill">;
 
 /** The Accounts and active Categories a Transaction can be recorded with. */
 type TransactionParts = { collections: Collection[]; categories: Category[] };
@@ -31,7 +31,7 @@ export function PaidDateActions({
   offering: boolean;
   setOffering: (offering: boolean) => void;
 }) {
-  const { date, paid, transactionId } = paidDate;
+  const { date, paid, transactionId, transactionAmountCents } = paidDate;
   return (
     <span className="flex flex-wrap items-center justify-end gap-2">
       {paid && transactionId !== null && <span className="text-sm text-muted-foreground">Transaction recorded</span>}
@@ -47,7 +47,13 @@ export function PaidDateActions({
           Record transaction
         </Button>
       )}
-      <DueDatePaidButton dueDateId={dueDateId} date={date} paid={paid} onChange={setOffering} />
+      <DueDatePaidButton
+        dueDateId={dueDateId}
+        date={date}
+        paid={paid}
+        transactionAmountCents={transactionAmountCents}
+        onChange={setOffering}
+      />
     </span>
   );
 }

@@ -187,7 +187,7 @@ export async function updateTransaction(
   return row ?? { error: "not_found" };
 }
 
-export async function deleteTransaction(db: Database, userId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
+export async function deleteTransaction(db: Writer, userId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
   const deleted = await db
     .delete(schema.transaction)
     .where(ownTransaction(userId, id))

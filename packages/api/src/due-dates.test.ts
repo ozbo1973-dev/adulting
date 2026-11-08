@@ -124,6 +124,7 @@ describe("/api/v1/due-dates", () => {
             paid: false,
             status: "due_soon",
             transactionId: null,
+            transactionAmountCents: null,
             prefill: {
               date: "2026-10-20",
               amountCents: null,
@@ -150,8 +151,8 @@ describe("/api/v1/due-dates", () => {
         status: null,
         // Its latest date passed, before it was added so not Overdue, still to be marked paid; and its next.
         dates: [
-          { date: "2026-10-01", paid: false, status: null, transactionId: null, prefill: rentPrefill },
-          { date: "2026-11-01", paid: false, status: null, transactionId: null, prefill: rentPrefill },
+          { date: "2026-10-01", paid: false, status: null, transactionId: null, transactionAmountCents: null, prefill: rentPrefill },
+          { date: "2026-11-01", paid: false, status: null, transactionId: null, transactionAmountCents: null, prefill: rentPrefill },
         ],
       },
       // More than a year ahead.
@@ -220,6 +221,7 @@ describe("/api/v1/due-dates", () => {
       paid: false,
       status: null,
       transactionId: null,
+      transactionAmountCents: null,
       prefill: { date: "2026-10-20", amountCents, description: title, categoryId: null, accountId: null, liabilityAccountId: null },
     });
     expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toEqual([
@@ -633,7 +635,7 @@ describe("a paid date's Transaction", () => {
         categoryId: housing.id,
       }),
     );
-    return { cookie, checking, card, housing, rent };
+    return { cookie, collection, checking, card, housing, rent };
   }
 
   it("offers each date a Transaction prefilled from its Due Date, none yet recorded", async () => {
@@ -803,6 +805,84 @@ describe("a paid date's Transaction", () => {
 
     expect((await send(app, "DELETE", `/api/v1/due-dates/${rent.id}`, cookie)).status).toBe(204);
     expect(await get(app, cookie, "/api/v1/transactions")).toMatchObject([{ id: second.id }]);
+  });
+
+  it("deletes a date's linked Transaction with its paid mark when it's unmarked, dropping the Budget Month's actual", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    await send(app, "POST", "/api/v1/budget-months", cookie, { month: "2026-10" });
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+    const input = { date: "2026-10-20", amountCents: 186_250, description: "Rent", categoryId: housing.id, accountId: checking.id };
+    const transaction = await created(
+      send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-10-15/transaction`, cookie, input),
+    );
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { dates: [{ date: "2026-10-15", transactionId: transaction.id, transactionAmountCents: 186_250 }, {}] },
+    ]);
+    expect(await get(app, cookie, "/api/v1/budget-months/2026-10")).toMatchObject({
+      actuals: [{ categoryId: housing.id, actualCents: 186_250 }],
+    });
+
+    const undone = await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+
+    expect(undone.status).toBe(200);
+    expect(await undone.json()).toMatchObject({
+      transactionDeleted: true,
+      dates: [{ date: "2026-10-15", paid: false, transactionId: null, transactionAmountCents: null }, {}],
+    });
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+    expect(await get(app, cookie, "/api/v1/budget-months/2026-10")).toMatchObject({ actuals: [] });
+  });
+
+  it("unmarks a date with no linked Transaction alone, deleting none", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    const input = { date: "2026-10-20", amountCents: 185_000, description: "Rent", categoryId: housing.id, accountId: checking.id };
+    // A Transaction recorded on its own, like the one the date offers but not linked to it.
+    const unlinked = await created(send(app, "POST", "/api/v1/transactions", cookie, input));
+    const marked = await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+    expect(await marked.json()).toMatchObject({ transactionDeleted: false });
+
+    const undone = await send(app, "DELETE", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+
+    expect(undone.status).toBe(200);
+    expect(await undone.json()).toMatchObject({ transactionDeleted: false, dates: [{ date: "2026-10-15", paid: false }, {}] });
+    expect(await get(app, cookie, "/api/v1/transactions")).toMatchObject([{ id: unlinked.id }]);
+  });
+
+  it("keeps a linked Transaction's Due Date, paid mark and link when the Transaction is edited", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, collection, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    const savings = await created(
+      send(app, "POST", "/api/v1/accounts", cookie, { name: "Savings", type: "savings", collectionId: collection.id }),
+    );
+    const utilities = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Utilities", type: "expense" }));
+    await send(app, "PUT", `/api/v1/due-dates/${rent.id}/paid/2026-10-15`, cookie);
+    const input = { date: "2026-10-20", amountCents: 185_000, description: "Rent", categoryId: housing.id, accountId: checking.id };
+    const transaction = await created(
+      send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-10-15/transaction`, cookie, input),
+    );
+    type Listed = { dates: { date: string }[] } & Record<string, unknown>;
+    const [before] = (await get(app, cookie, "/api/v1/due-dates")) as Listed[];
+
+    const edited = await send(app, "PATCH", `/api/v1/transactions/${transaction.id}`, cookie, {
+      amountCents: 190_000,
+      categoryId: utilities.id,
+      accountId: savings.id,
+      date: "2026-10-01",
+    });
+
+    expect(edited.status).toBe(200);
+    const [after] = (await get(app, cookie, "/api/v1/due-dates")) as Listed[];
+    expect(after).toMatchObject({
+      title: "Rent",
+      amountCents: 185_000,
+      account: { id: checking.id },
+      category: { id: housing.id },
+      dates: [{ date: "2026-10-15", paid: true, transactionId: transaction.id, transactionAmountCents: 190_000 }, {}],
+    });
+    // Nothing on the Due Date itself changes.
+    expect({ ...after, dates: [] }).toEqual({ ...before, dates: [] });
   });
 
   it("keeps another user's paid dates to themselves", async () => {
