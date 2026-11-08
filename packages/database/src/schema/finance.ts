@@ -16,15 +16,15 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./auth";
+import { household } from "./households";
 
-/** A user's single Budget, created the first time their finances are used. */
+/** A Household's single Budget, created the first time its finances are used. */
 export const budget = pgTable("budget", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
+  householdId: uuid("household_id")
     .notNull()
     .unique()
-    .references(() => user.id, { onDelete: "cascade" }),
+    .references(() => household.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -32,9 +32,9 @@ export const collection = pgTable(
   "collection",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     budgetId: uuid("budget_id")
       .notNull()
       .references(() => budget.id, { onDelete: "cascade" }),
@@ -50,7 +50,7 @@ export const collection = pgTable(
   (table) => [
     index("collection_budget_id_idx").on(table.budgetId),
     // Target of `account`'s composite foreign key.
-    unique("collection_id_user_id_unique").on(table.id, table.userId),
+    unique("collection_id_household_id_unique").on(table.id, table.householdId),
   ],
 );
 
@@ -60,9 +60,9 @@ export const account = pgTable(
   "account",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     collectionId: uuid("collection_id").notNull(),
     name: text("name").notNull(),
     type: accountType("type").notNull(),
@@ -78,20 +78,20 @@ export const account = pgTable(
   },
   (table) => [
     index("account_collection_id_idx").on(table.collectionId),
-    // An Account's Collection must be its own user's. No ON DELETE action: a Collection with Accounts
-    // can't be deleted, so no Account is orphaned. Deleting the user still cascades to both.
+    // An Account's Collection must be its own Household's. No ON DELETE action: a Collection with Accounts
+    // can't be deleted, so no Account is orphaned. Deleting the Household still cascades to both.
     foreignKey({
       name: "account_collection_fk",
-      columns: [table.collectionId, table.userId],
-      foreignColumns: [collection.id, collection.userId],
+      columns: [table.collectionId, table.householdId],
+      foreignColumns: [collection.id, collection.householdId],
     }),
     // Target of `balance_snapshot`'s composite foreign key.
-    unique("account_id_user_id_unique").on(table.id, table.userId),
+    unique("account_id_household_id_unique").on(table.id, table.householdId),
   ],
 );
 
 /**
- * A user's optional Baseline (at most one): the calendar year before their first Budget Month, from
+ * A Household's optional Baseline (at most one): the calendar year before its first Budget Month, from
  * `start_month` to Dec, with budget-wide income and expense totals they entered. Its Dec 31 closing balances
  * are Balance Snapshots tagged with its id.
  */
@@ -99,10 +99,10 @@ export const baseline = pgTable(
   "baseline",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
       .unique()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     budgetId: uuid("budget_id")
       .notNull()
       .references(() => budget.id, { onDelete: "cascade" }),
@@ -121,7 +121,7 @@ export const baseline = pgTable(
     check("baseline_income_cents_not_negative", sql`${table.incomeCents} >= 0`),
     check("baseline_expense_cents_not_negative", sql`${table.expenseCents} >= 0`),
     // Target of `balance_snapshot`'s composite foreign key.
-    unique("baseline_id_user_id_unique").on(table.id, table.userId),
+    unique("baseline_id_household_id_unique").on(table.id, table.householdId),
   ],
 );
 
@@ -130,9 +130,9 @@ export const balanceSnapshot = pgTable(
   "balance_snapshot",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     accountId: uuid("account_id").notNull(),
     date: date("date", { mode: "string" }).notNull(),
     amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
@@ -146,19 +146,19 @@ export const balanceSnapshot = pgTable(
   },
   (table) => [
     index("balance_snapshot_baseline_id_idx").on(table.baselineId),
-    // A Baseline balance's Baseline must be its own user's; removing the Baseline removes its balances.
+    // A Baseline balance's Baseline must be its own Household's; removing the Baseline removes its balances.
     foreignKey({
       name: "balance_snapshot_baseline_fk",
-      columns: [table.baselineId, table.userId],
-      foreignColumns: [baseline.id, baseline.userId],
+      columns: [table.baselineId, table.householdId],
+      foreignColumns: [baseline.id, baseline.householdId],
     }).onDelete("cascade"),
     // One balance per Account per date, so "the latest snapshot on or before a date" is never a tie.
     unique("balance_snapshot_account_id_date_unique").on(table.accountId, table.date),
-    // A snapshot's Account must be its own user's; deleting the Account deletes its snapshots.
+    // A snapshot's Account must be its own Household's; deleting the Account deletes its snapshots.
     foreignKey({
       name: "balance_snapshot_account_fk",
-      columns: [table.accountId, table.userId],
-      foreignColumns: [account.id, account.userId],
+      columns: [table.accountId, table.householdId],
+      foreignColumns: [account.id, account.householdId],
     }).onDelete("cascade"),
   ],
 );
@@ -173,9 +173,9 @@ export const category = pgTable(
   "category",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     budgetId: uuid("budget_id")
       .notNull()
       .references(() => budget.id, { onDelete: "cascade" }),
@@ -193,7 +193,7 @@ export const category = pgTable(
   (table) => [
     index("category_budget_id_idx").on(table.budgetId),
     // Target of `budget_month_category`'s composite foreign key.
-    unique("category_id_user_id_unique").on(table.id, table.userId),
+    unique("category_id_household_id_unique").on(table.id, table.householdId),
   ],
 );
 
@@ -202,9 +202,9 @@ export const budgetMonth = pgTable(
   "budget_month",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     budgetId: uuid("budget_id")
       .notNull()
       .references(() => budget.id, { onDelete: "cascade" }),
@@ -215,7 +215,7 @@ export const budgetMonth = pgTable(
     unique("budget_month_budget_id_month_unique").on(table.budgetId, table.month),
     check("budget_month_month_format", sql`${table.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     // Target of `budget_month_category`'s composite foreign key.
-    unique("budget_month_id_user_id_unique").on(table.id, table.userId),
+    unique("budget_month_id_household_id_unique").on(table.id, table.householdId),
   ],
 );
 
@@ -223,9 +223,9 @@ export const budgetMonth = pgTable(
 export const budgetMonthCategory = pgTable(
   "budget_month_category",
   {
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     budgetMonthId: uuid("budget_month_id").notNull(),
     categoryId: uuid("category_id").notNull(),
     plannedCents: bigint("planned_cents", { mode: "number" }).notNull(),
@@ -237,16 +237,16 @@ export const budgetMonthCategory = pgTable(
   (table) => [
     primaryKey({ columns: [table.budgetMonthId, table.categoryId] }),
     index("budget_month_category_category_id_idx").on(table.categoryId),
-    // The month and the Category must both be this row's user's; deleting either deletes the row.
+    // The month and the Category must both be this row's Household's; deleting either deletes the row.
     foreignKey({
       name: "budget_month_category_month_fk",
-      columns: [table.budgetMonthId, table.userId],
-      foreignColumns: [budgetMonth.id, budgetMonth.userId],
+      columns: [table.budgetMonthId, table.householdId],
+      foreignColumns: [budgetMonth.id, budgetMonth.householdId],
     }).onDelete("cascade"),
     foreignKey({
       name: "budget_month_category_category_fk",
-      columns: [table.categoryId, table.userId],
-      foreignColumns: [category.id, category.userId],
+      columns: [table.categoryId, table.householdId],
+      foreignColumns: [category.id, category.householdId],
     }).onDelete("cascade"),
   ],
 );
@@ -259,9 +259,9 @@ export const transaction = pgTable(
   "transaction",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     accountId: uuid("account_id").notNull(),
     categoryId: uuid("category_id").notNull(),
     liabilityAccountId: uuid("liability_account_id"),
@@ -278,43 +278,43 @@ export const transaction = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    index("transaction_user_id_date_idx").on(table.userId, table.date),
+    index("transaction_household_id_date_idx").on(table.householdId, table.date),
     index("transaction_account_id_idx").on(table.accountId),
     index("transaction_category_id_idx").on(table.categoryId),
     index("transaction_liability_account_id_idx").on(table.liabilityAccountId),
     check("transaction_amount_cents_positive", sql`${table.amountCents} > 0`),
-    // The Accounts and Category must all be this row's user's. No ON DELETE action: an Account or
-    // Category with Transactions can't be deleted, so no recorded money goes missing. Deleting the user
+    // The Accounts and Category must all be this row's Household's. No ON DELETE action: an Account or
+    // Category with Transactions can't be deleted, so no recorded money goes missing. Deleting the Household
     // still cascades to all of them.
     foreignKey({
       name: "transaction_account_fk",
-      columns: [table.accountId, table.userId],
-      foreignColumns: [account.id, account.userId],
+      columns: [table.accountId, table.householdId],
+      foreignColumns: [account.id, account.householdId],
     }),
     foreignKey({
       name: "transaction_category_fk",
-      columns: [table.categoryId, table.userId],
-      foreignColumns: [category.id, category.userId],
+      columns: [table.categoryId, table.householdId],
+      foreignColumns: [category.id, category.householdId],
     }),
     foreignKey({
       name: "transaction_liability_account_fk",
-      columns: [table.liabilityAccountId, table.userId],
-      foreignColumns: [account.id, account.userId],
+      columns: [table.liabilityAccountId, table.householdId],
+      foreignColumns: [account.id, account.householdId],
     }),
   ],
 );
 
 /**
- * Money moved from one of the user's cash Accounts to another of their Accounts. Never income or
+ * Money moved from one of the Household's cash Accounts to another of its Accounts. Never income or
  * expense, and never changes a balance: those come from Balance Snapshots only (ADR 0001).
  */
 export const transfer = pgTable(
   "transfer",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     fromAccountId: uuid("from_account_id").notNull(),
     toAccountId: uuid("to_account_id").notNull(),
     date: date("date", { mode: "string" }).notNull(),
@@ -330,22 +330,22 @@ export const transfer = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    index("transfer_user_id_date_idx").on(table.userId, table.date),
+    index("transfer_household_id_date_idx").on(table.householdId, table.date),
     index("transfer_from_account_id_idx").on(table.fromAccountId),
     index("transfer_to_account_id_idx").on(table.toAccountId),
     check("transfer_amount_cents_positive", sql`${table.amountCents} > 0`),
     check("transfer_between_two_accounts", sql`${table.fromAccountId} <> ${table.toAccountId}`),
-    // Both Accounts must be this row's user's. No ON DELETE action: an Account with Transfers can't be
-    // deleted, so no recorded movement goes missing. Deleting the user still cascades to all of them.
+    // Both Accounts must be this row's Household's. No ON DELETE action: an Account with Transfers can't be
+    // deleted, so no recorded movement goes missing. Deleting the Household still cascades to all of them.
     foreignKey({
       name: "transfer_from_account_fk",
-      columns: [table.fromAccountId, table.userId],
-      foreignColumns: [account.id, account.userId],
+      columns: [table.fromAccountId, table.householdId],
+      foreignColumns: [account.id, account.householdId],
     }),
     foreignKey({
       name: "transfer_to_account_fk",
-      columns: [table.toAccountId, table.userId],
-      foreignColumns: [account.id, account.userId],
+      columns: [table.toAccountId, table.householdId],
+      foreignColumns: [account.id, account.householdId],
     }),
   ],
 );
@@ -360,9 +360,9 @@ export const dueDate = pgTable(
   "due_date",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     /** Its first occurrence; a repeat counts each one from this date. */
     date: date("date", { mode: "string" }).notNull(),
@@ -391,31 +391,31 @@ export const dueDate = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    index("due_date_user_id_index").on(table.userId),
+    index("due_date_household_id_index").on(table.householdId),
     index("due_date_account_id_index").on(table.accountId),
     check("due_date_amount_cents_positive", sql`${table.amountCents} > 0`),
     check("due_date_reminder_days_range", sql`${table.reminderDays} between 0 and 90`),
-    // The Account must be the Due Date's own user's. Deleting it keeps the Due Date and drops only the link:
-    // migration 0019 sets just account_id to null (`SET NULL (account_id)`), which Drizzle can't declare, as nulling
-    // `user_id` too would fail.
+    // The Account must be the Due Date's own Household's. Deleting it keeps the Due Date and drops only the link:
+    // the budget_household migration sets just account_id to null (`SET NULL (account_id)`), which Drizzle can't declare, as nulling
+    // `household_id` too would fail.
     foreignKey({
       name: "due_date_account_fk",
-      columns: [table.accountId, table.userId],
-      foreignColumns: [account.id, account.userId],
+      columns: [table.accountId, table.householdId],
+      foreignColumns: [account.id, account.householdId],
     }).onDelete("set null"),
     index("due_date_category_id_index").on(table.categoryId),
-    // The Category must be the Due Date's own user's. Being set here isn't use, so it doesn't keep the Category from
-    // being deleted; deleting it drops only the link, as for the Account: migration 0026 sets just category_id to null.
+    // The Category must be the Due Date's own Household's. Being set here isn't use, so it doesn't keep the Category from
+    // being deleted; deleting it drops only the link, as for the Account: that migration sets just category_id to null.
     foreignKey({
       name: "due_date_category_fk",
-      columns: [table.categoryId, table.userId],
-      foreignColumns: [category.id, category.userId],
+      columns: [table.categoryId, table.householdId],
+      foreignColumns: [category.id, category.householdId],
     }).onDelete("set null"),
   ],
 );
 
 /**
- * A date of a Due Date the user marked paid. It's owned through its Due Date's user and goes when the Due Date does.
+ * A date of a Due Date the user marked paid. It's owned through its Due Date's Household and goes when the Due Date does.
  * Marking it offers a Transaction, which once saved is linked here (ADR 0005). A mark on a date the Due Date no longer
  * falls on, after its schedule changed, is kept but never used.
  */

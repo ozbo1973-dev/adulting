@@ -8,7 +8,7 @@ import {
   type MaintenanceItemUpdate,
 } from "@adulting/validation";
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
-import type { Actor } from "./households";
+import type { Caller } from "./households";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { maintenanceStatusOf } from "./maintenance-status";
 import type { VehicleFailure } from "./vehicles";
@@ -43,8 +43,8 @@ function ownItem(householdId: string, id: string) {
   return and(eq(schema.maintenanceItem.id, id), eq(schema.maintenanceItem.householdId, householdId));
 }
 
-/** The Household's items matching `where`, oldest first, each with its next due point and status today for `actor`. */
-async function itemsWhere(db: Database, actor: Actor, where?: SQL): Promise<MaintenanceItem[]> {
+/** The Household's items matching `where`, oldest first, each with its next due point and status today for `caller`. */
+async function itemsWhere(db: Database, caller: Caller, where?: SQL): Promise<MaintenanceItem[]> {
   const rows = await db
     .select({
       ...itemColumns,
@@ -52,12 +52,12 @@ async function itemsWhere(db: Database, actor: Actor, where?: SQL): Promise<Main
     })
     .from(schema.maintenanceItem)
     .innerJoin(schema.vehicle, eq(schema.vehicle.id, schema.maintenanceItem.vehicleId))
-    .where(and(eq(schema.maintenanceItem.householdId, actor.householdId), where))
+    .where(and(eq(schema.maintenanceItem.householdId, caller.householdId), where))
     .orderBy(asc(schema.maintenanceItem.seq));
   if (rows.length === 0) return [];
   const statusOf = await maintenanceStatusOf(
     db,
-    actor.userId,
+    caller.userId,
     rows.map((row) => row.vehicleId),
   );
   return rows.map(({ archived, ...item }) => ({
@@ -70,37 +70,37 @@ async function itemsWhere(db: Database, actor: Actor, where?: SQL): Promise<Main
 /** The Household's Maintenance Items, or one of its Vehicles' (none for another Household's), in the order added. */
 export function listMaintenanceItems(
   db: Database,
-  actor: Actor,
+  caller: Caller,
   { vehicleId }: MaintenanceItemFilter,
 ): Promise<MaintenanceItem[]> {
-  return itemsWhere(db, actor, vehicleId === undefined ? undefined : eq(schema.maintenanceItem.vehicleId, vehicleId));
+  return itemsWhere(db, caller, vehicleId === undefined ? undefined : eq(schema.maintenanceItem.vehicleId, vehicleId));
 }
 
-async function findItem(db: Database, actor: Actor, id: string) {
-  const [item] = await itemsWhere(db, actor, eq(schema.maintenanceItem.id, id));
+async function findItem(db: Database, caller: Caller, id: string) {
+  const [item] = await itemsWhere(db, caller, eq(schema.maintenanceItem.id, id));
   return item;
 }
 
 /** Adds a Maintenance Item to one of the Household's Vehicles. */
 export async function createMaintenanceItem(
   db: Database,
-  actor: Actor,
+  caller: Caller,
   { vehicleId, name, ...schedule }: MaintenanceItemCreate,
 ): Promise<MaintenanceItem | VehicleFailure> {
   const [vehicle] = await db
     .select({ id: schema.vehicle.id })
     .from(schema.vehicle)
-    .where(and(eq(schema.vehicle.id, vehicleId), eq(schema.vehicle.householdId, actor.householdId)));
+    .where(and(eq(schema.vehicle.id, vehicleId), eq(schema.vehicle.householdId, caller.householdId)));
   if (!vehicle) return { error: "vehicle_not_found" };
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.maintenanceItem)
-      .values({ householdId: actor.householdId, vehicleId, name, ...scheduleOf(schedule) })
+      .values({ householdId: caller.householdId, vehicleId, name, ...scheduleOf(schedule) })
       .returning({ id: schema.maintenanceItem.id });
-    await scheduleMaintenanceReminders(tx, actor.householdId, { itemIds: [row!.id] }, { reading: false });
+    await scheduleMaintenanceReminders(tx, caller.householdId, { itemIds: [row!.id] }, { reading: false });
     return row!.id;
   });
-  return (await findItem(db, actor, id))!;
+  return (await findItem(db, caller, id))!;
 }
 
 /**
@@ -110,11 +110,11 @@ export async function createMaintenanceItem(
  */
 export async function updateMaintenanceItem(
   db: Database,
-  actor: Actor,
+  caller: Caller,
   id: string,
   update: MaintenanceItemUpdate,
 ): Promise<MaintenanceItem | VehicleFailure> {
-  const [current] = await db.select(itemColumns).from(schema.maintenanceItem).where(ownItem(actor.householdId, id));
+  const [current] = await db.select(itemColumns).from(schema.maintenanceItem).where(ownItem(caller.householdId, id));
   if (!current) return { error: "not_found" };
   // A completion under one repeat mode means something else under another (a one-time item with one is done),
   // so changing the mode forgets it unless the update gives one.
@@ -126,17 +126,17 @@ export async function updateMaintenanceItem(
   if (issue !== undefined) return { error: "invalid_schedule", message: issue };
   if (Object.keys(changes).length > 0) {
     await db.transaction(async (tx) => {
-      await tx.update(schema.maintenanceItem).set(changes).where(ownItem(actor.householdId, id));
-      await scheduleMaintenanceReminders(tx, actor.householdId, { itemIds: [id] }, { reading: false });
+      await tx.update(schema.maintenanceItem).set(changes).where(ownItem(caller.householdId, id));
+      await scheduleMaintenanceReminders(tx, caller.householdId, { itemIds: [id] }, { reading: false });
     });
   }
-  return (await findItem(db, actor, id)) ?? { error: "not_found" };
+  return (await findItem(db, caller, id)) ?? { error: "not_found" };
 }
 
 /** Deletes one of the Household's items, and its Reminders' sends with it. */
 export async function deleteMaintenanceItem(
   db: Database,
-  { householdId }: Actor,
+  { householdId }: Caller,
   id: string,
 ): Promise<{ deleted: true } | VehicleFailure> {
   const deleted = await db

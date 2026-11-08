@@ -4,6 +4,7 @@ import type { CategoryCreate, CategoryFilter, CategoryUpdate } from "@adulting/v
 import { and, asc, count, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { budgetIdFor, type BudgetFailure } from "./budget";
 import { effectivePreferences } from "./effective-preferences";
+import type { Caller } from "./households";
 
 /** A budget-level income or expense label. An archived one keeps what it has but takes nothing new (ADR 0004). */
 export type Category = { id: string; name: string; type: CategoryType; archived: boolean };
@@ -22,12 +23,12 @@ export const categoryColumns = {
   archived: sql<boolean>`${schema.category.archivedAt} is not null`.mapWith(Boolean),
 };
 
-function ownCategory(userId: string, id: string) {
-  return and(eq(schema.category.id, id), eq(schema.category.userId, userId));
+function ownCategory(householdId: string, id: string) {
+  return and(eq(schema.category.id, id), eq(schema.category.householdId, householdId));
 }
 
-/** The months after the current one, in the user's time zone, that plan each of `categoryIds`. */
-async function plannedLaterFor(db: Database, userId: string, categoryIds: string[]): Promise<Map<string, string[]>> {
+/** The months after the current one, in the caller's time zone, that plan each of `categoryIds`. */
+async function plannedLaterFor(db: Database, { userId, householdId }: Caller, categoryIds: string[]): Promise<Map<string, string[]>> {
   const later = new Map<string, string[]>();
   if (categoryIds.length === 0) return later;
   const { timeZone } = await effectivePreferences(db, userId);
@@ -37,7 +38,7 @@ async function plannedLaterFor(db: Database, userId: string, categoryIds: string
     .innerJoin(schema.budgetMonth, eq(schema.budgetMonth.id, schema.budgetMonthCategory.budgetMonthId))
     .where(
       and(
-        eq(schema.budgetMonthCategory.userId, userId),
+        eq(schema.budgetMonthCategory.householdId, householdId),
         inArray(schema.budgetMonthCategory.categoryId, categoryIds),
         gt(schema.budgetMonth.month, monthIn(timeZone)),
       ),
@@ -47,19 +48,19 @@ async function plannedLaterFor(db: Database, userId: string, categoryIds: string
   return later;
 }
 
-/** The user's Categories matching `where`, oldest first. */
-function categoriesWhere(db: Database, userId: string, where?: SQL): Promise<Category[]> {
+/** The Household's Categories matching `where`, oldest first. */
+function categoriesWhere(db: Database, householdId: string, where?: SQL): Promise<Category[]> {
   return db
     .select(categoryColumns)
     .from(schema.category)
-    .where(and(eq(schema.category.userId, userId), where))
+    .where(and(eq(schema.category.householdId, householdId), where))
     .orderBy(asc(schema.category.seq));
 }
 
 /** `categories` as the Categories list shows them: with the later months that plan each, and whether it's deletable. */
-async function listed(db: Database, userId: string, categories: Category[]): Promise<ListedCategory[]> {
+async function listed(db: Database, caller: Caller, categories: Category[]): Promise<ListedCategory[]> {
   const ids = categories.map((category) => category.id);
-  const [later, uses] = await Promise.all([plannedLaterFor(db, userId, ids), usesOf(db, userId, ids)]);
+  const [later, uses] = await Promise.all([plannedLaterFor(db, caller, ids), usesOf(db, caller.householdId, ids)]);
   return categories.map((category) => ({
     ...category,
     plannedLater: later.get(category.id) ?? [],
@@ -68,13 +69,13 @@ async function listed(db: Database, userId: string, categories: Category[]): Pro
 }
 
 /**
- * The user's Categories, oldest first: every one, or with `archived`, only their archived (true) or active (false)
+ * The Household's Categories, oldest first: every one, or with `archived`, only their archived (true) or active (false)
  * ones.
  */
-export function listCategories(db: Database, userId: string, { archived }: Partial<CategoryFilter> = {}): Promise<Category[]> {
+export function listCategories(db: Database, householdId: string, { archived }: Partial<CategoryFilter> = {}): Promise<Category[]> {
   const where =
     archived === undefined ? undefined : archived ? isNotNull(schema.category.archivedAt) : isNull(schema.category.archivedAt);
-  return categoriesWhere(db, userId, where);
+  return categoriesWhere(db, householdId, where);
 }
 
 /**
@@ -83,42 +84,42 @@ export function listCategories(db: Database, userId: string, { archived }: Parti
  */
 export async function listCategoriesWithUse(
   db: Database,
-  userId: string,
+  caller: Caller,
   filter: Partial<CategoryFilter> = {},
 ): Promise<ListedCategory[]> {
-  return listed(db, userId, await listCategories(db, userId, filter));
+  return listed(db, caller, await listCategories(db, caller.householdId, filter));
 }
 
 /** Adds a Category to the Budget. It joins no Budget Month until it's added to one. */
-export async function createCategory(db: Database, userId: string, input: CategoryCreate): Promise<Category> {
-  const budgetId = await budgetIdFor(db, userId);
+export async function createCategory(db: Database, householdId: string, input: CategoryCreate): Promise<Category> {
+  const budgetId = await budgetIdFor(db, householdId);
   const [row] = await db
     .insert(schema.category)
-    .values({ userId, budgetId, ...input })
+    .values({ householdId, budgetId, ...input })
     .returning(categoryColumns);
   return row!;
 }
 
 /**
- * Saves the changes in `update` to one of the user's Categories: a new name shows in every Budget Month that plans
+ * Saves the changes in `update` to one of the Household's Categories: a new name shows in every Budget Month that plans
  * for it, and `archived` archives or restores it. Archiving and restoring change no Budget Month's plan.
  */
 export async function updateCategory(
   db: Database,
-  userId: string,
+  caller: Caller,
   id: string,
   { archived, ...details }: CategoryUpdate,
 ): Promise<ListedCategory | BudgetFailure> {
   const [current] = await db
     .select({ archivedAt: schema.category.archivedAt })
     .from(schema.category)
-    .where(ownCategory(userId, id));
+    .where(ownCategory(caller.householdId, id));
   if (!current) return { error: "not_found" };
   // Archiving an archived Category keeps when it was first archived.
   const archivedAt = archived === undefined ? undefined : archived ? (current.archivedAt ?? new Date()) : null;
   const changes = { ...details, ...(archivedAt === undefined ? {} : { archivedAt }) };
-  if (Object.keys(changes).length > 0) await db.update(schema.category).set(changes).where(ownCategory(userId, id));
-  const [category] = await listed(db, userId, await categoriesWhere(db, userId, eq(schema.category.id, id)));
+  if (Object.keys(changes).length > 0) await db.update(schema.category).set(changes).where(ownCategory(caller.householdId, id));
+  const [category] = await listed(db, caller, await categoriesWhere(db, caller.householdId, eq(schema.category.id, id)));
   return category ?? { error: "not_found" };
 }
 
@@ -129,21 +130,21 @@ export async function updateCategory(
 export type CategoryUse = { transactions: number; plannedMonths: number };
 
 /** The history each of `categoryIds` has; one with none is missing from the map. */
-async function usesOf(db: Database, userId: string, categoryIds: string[]): Promise<Map<string, CategoryUse>> {
+async function usesOf(db: Database, householdId: string, categoryIds: string[]): Promise<Map<string, CategoryUse>> {
   const uses = new Map<string, CategoryUse>();
   if (categoryIds.length === 0) return uses;
   const [transactions, planned] = await Promise.all([
     db
       .select({ categoryId: schema.transaction.categoryId, count: count() })
       .from(schema.transaction)
-      .where(and(eq(schema.transaction.userId, userId), inArray(schema.transaction.categoryId, categoryIds)))
+      .where(and(eq(schema.transaction.householdId, householdId), inArray(schema.transaction.categoryId, categoryIds)))
       .groupBy(schema.transaction.categoryId),
     db
       .select({ categoryId: schema.budgetMonthCategory.categoryId, count: count() })
       .from(schema.budgetMonthCategory)
       .where(
         and(
-          eq(schema.budgetMonthCategory.userId, userId),
+          eq(schema.budgetMonthCategory.householdId, householdId),
           inArray(schema.budgetMonthCategory.categoryId, categoryIds),
           ne(schema.budgetMonthCategory.plannedCents, 0),
         ),
@@ -157,12 +158,12 @@ async function usesOf(db: Database, userId: string, categoryIds: string[]): Prom
 }
 
 /**
- * Deletes one of the user's Categories, but only one that was never used: no Transactions and no non-zero planned
+ * Deletes one of the Household's Categories, but only one that was never used: no Transactions and no non-zero planned
  * amount in any Budget Month. Its $0 plan lines go with it. One with history is archived instead (ADR 0004).
  */
-export async function deleteCategory(db: Database, userId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
-  const use = (await usesOf(db, userId, [id])).get(id);
+export async function deleteCategory(db: Database, householdId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
+  const use = (await usesOf(db, householdId, [id])).get(id);
   if (use) return { error: "category_in_use", ...use };
-  const deleted = await db.delete(schema.category).where(ownCategory(userId, id)).returning({ id: schema.category.id });
+  const deleted = await db.delete(schema.category).where(ownCategory(householdId, id)).returning({ id: schema.category.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }

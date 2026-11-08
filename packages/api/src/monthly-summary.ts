@@ -8,19 +8,19 @@ import { findMonth } from "./budget-months";
 import { monthRange } from "./list-filters";
 
 /**
- * One of the user's Budget Months summed up by `monthlySummary`, for their whole Budget or, given a
+ * One of the Household's Budget Months summed up by `monthlySummary`, for their whole Budget or, given a
  * `collectionId`, one Collection's cash Accounts. A Collection that isn't theirs has no Accounts in view.
  */
 export async function getMonthlySummary(
   db: Database,
-  userId: string,
+  householdId: string,
   month: string,
   { collectionId }: BudgetMonthView = {},
 ): Promise<MonthlySummary | BudgetFailure> {
-  if (!(await findMonth(db, userId, month))) return { error: "not_found" };
+  if (!(await findMonth(db, householdId, month))) return { error: "not_found" };
   const { from: first, until } = monthRange(month);
   const cash = (
-    await accountsWhere(db, userId, collectionId === undefined ? undefined : eq(schema.account.collectionId, collectionId))
+    await accountsWhere(db, householdId, collectionId === undefined ? undefined : eq(schema.account.collectionId, collectionId))
   ).filter((account) => isCashAccount(account.type));
   const ids = cash.map((account) => account.id);
   if (ids.length === 0) return monthlySummary({ month, accounts: [], transactions: [], transfers: [] });

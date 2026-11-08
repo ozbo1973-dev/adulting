@@ -6,7 +6,7 @@ import {
   type ReminderText,
 } from "@adulting/shared";
 import { and, eq, inArray, isNull, notInArray } from "drizzle-orm";
-import { householdOwner } from "./households";
+import { ownerOf } from "./households";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
@@ -45,7 +45,7 @@ export async function scheduleAppointmentReminders(db: Writer, householdId: stri
   const now = new Date();
   const toSend = sends.filter((send) => send.sendAt > now);
   if (toSend.length > 0) {
-    const userId = await householdOwner(db, householdId);
+    const userId = await ownerOf(db, householdId);
     await db
       .insert(delivery)
       .values(toSend.map((send) => ({ userId, appointmentId, ...send })))

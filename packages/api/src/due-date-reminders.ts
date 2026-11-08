@@ -19,14 +19,14 @@ import {
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { withPaidDates } from "./due-date-paid-dates";
 import { effectivePreferences } from "./effective-preferences";
+import { householdOf, ownerOf } from "./households";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
 const delivery = schema.reminderDelivery;
 
-/** A Due Date as its Reminders need it: its schedule, whose it is, what they say, and what their status needs. */
+/** A Due Date as its Reminders need it: its schedule, what they say, and what their status needs. */
 type DueDateForReminders = TrackedRemindedDueDate & {
-  userId: string;
   title: string;
   amountCents: number | null;
   accountName: string | null;
@@ -37,7 +37,6 @@ async function remindedDueDates(db: Writer, where: SQL | undefined): Promise<Due
   const rows = await db
     .select({
       id: schema.dueDate.id,
-      userId: schema.dueDate.userId,
       title: schema.dueDate.title,
       date: schema.dueDate.date,
       repeat: schema.dueDate.repeat,
@@ -93,10 +92,19 @@ export const dueDateReminderSource: ReminderSource = {
         },
       ]),
     ),
-  afterSent: (tx, userId, ids) => scheduleDueDateReminders(tx, userId, { dueDateIds: ids }),
+  // By each record's own Household, not by whom the send was for: that can't tell which Household's it is.
+  afterSent: async (tx, _userId, ids) => {
+    const households = await tx
+      .selectDistinct({ id: schema.dueDate.householdId })
+      .from(schema.dueDate)
+      .where(inArray(schema.dueDate.id, ids));
+    for (const { id } of households) await scheduleDueDateReminders(tx, id, { dueDateIds: ids });
+  },
   // A Reminder shows the status of the date it's about, not its Due Date's.
   dueStatuses: async (db, userId, ids) => {
-    const dueDates = await remindedDueDates(db, and(eq(schema.dueDate.userId, userId), inArray(schema.dueDate.id, ids)));
+    const household = await householdOf(db, userId);
+    if (!household) return () => null;
+    const dueDates = await remindedDueDates(db, and(eq(schema.dueDate.householdId, household.id), inArray(schema.dueDate.id, ids)));
     if (dueDates.length === 0) return () => null;
     const { today } = await effectivePreferences(db, userId);
     const byId = new Map(dueDates.map((dueDate) => [dueDate.id, dueDate]));
@@ -109,7 +117,7 @@ export const dueDateReminderSource: ReminderSource = {
 };
 
 /**
- * Works out the sends of some of the user's Due Dates again, or every one, after they or the user's preferences
+ * Works out the sends of some of the Household's Due Dates again, or every one, after they or its Owner's preferences
  * change, a date is marked paid or that's undone, or a sweep sends one of their Reminders: the ones before each date
  * (see `dueDateReminderSends`), the Overdue ones after (see `dueDateOverdueReminderSends`), and the Autopay ones on
  * each (see `dueDateAutopayReminderSends`). An occurrence already
@@ -118,15 +126,17 @@ export const dueDateReminderSource: ReminderSource = {
  * the next sweep catches it up; one it still makes moves to its new time. Deleting a Due Date deletes its sends with
  * it.
  */
-export async function scheduleDueDateReminders(db: Writer, userId: string, which: { dueDateIds: string[] } | "all") {
+export async function scheduleDueDateReminders(db: Writer, householdId: string, which: { dueDateIds: string[] } | "all") {
   const dueDates = await remindedDueDates(
     db,
     and(
-      eq(schema.dueDate.userId, userId),
+      eq(schema.dueDate.householdId, householdId),
       which === "all" ? undefined : inArray(schema.dueDate.id, which.dueDateIds),
     ),
   );
   if (dueDates.length === 0) return;
+  // Until Partners exist (#131), a Household's Due Date Reminders go to its Owner, at the Owner's time.
+  const userId = await ownerOf(db, householdId);
   const preferences = await effectivePreferences(db, userId);
   const existing = await db
     .select({

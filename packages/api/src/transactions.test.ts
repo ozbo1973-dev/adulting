@@ -482,7 +482,7 @@ describe("another user's Transactions", () => {
     expect(responses.map((res) => res.status)).toEqual([401, 401, 401, 401]);
   });
 
-  it("go when their user is deleted, payments to a card included", async () => {
+  it("go when their Household is deleted, payments to a card included", async () => {
     const { db, app, avery, blake } = await averyAndBlake();
     await record(app, avery.cookie, {
       date: "2026-10-05",
@@ -499,9 +499,13 @@ describe("another user's Transactions", () => {
       categoryId: blake.groceries.id,
       accountId: blake.checking.id,
     });
-    const [averyUser] = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, "avery@example.com"));
+    const [averys] = await db
+      .select({ id: schema.householdMember.householdId })
+      .from(schema.householdMember)
+      .innerJoin(schema.user, eq(schema.user.id, schema.householdMember.userId))
+      .where(eq(schema.user.email, "avery@example.com"));
 
-    await db.delete(schema.user).where(eq(schema.user.id, averyUser!.id));
+    await db.delete(schema.household).where(eq(schema.household.id, averys!.id));
 
     expect(await db.select({ description: schema.transaction.description }).from(schema.transaction)).toEqual([
       { description: "Blake's lunch" },

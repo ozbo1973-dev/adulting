@@ -10,7 +10,7 @@ import {
 } from "@adulting/validation";
 import { and, asc, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { effectivePreferences } from "./effective-preferences";
-import type { Actor } from "./households";
+import type { Caller } from "./households";
 import { unlessTaken } from "./failure";
 import { isId } from "./id-param";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
@@ -115,7 +115,7 @@ async function vehiclesWhere(db: Database, householdId: string, where?: SQL): Pr
 }
 
 /** The Household's active Vehicles, or with `archived`, its archived ones; oldest first. */
-export function listVehicles(db: Database, { householdId }: Actor, { archived }: VehicleFilter): Promise<Vehicle[]> {
+export function listVehicles(db: Database, { householdId }: Caller, { archived }: VehicleFilter): Promise<Vehicle[]> {
   return vehiclesWhere(db, householdId, archived ? isNotNull(schema.vehicle.archivedAt) : isNull(schema.vehicle.archivedAt));
 }
 
@@ -126,7 +126,7 @@ async function findVehicle(db: Database, householdId: string, id: string) {
 }
 
 /** One of the Household's Vehicles, archived or not, with its readings; undefined if it has no such Vehicle. */
-export async function getVehicle(db: Database, { householdId }: Actor, id: string): Promise<VehicleWithReadings | undefined> {
+export async function getVehicle(db: Database, { householdId }: Caller, id: string): Promise<VehicleWithReadings | undefined> {
   if (!isId(id)) return undefined;
   const vehicle = await findVehicle(db, householdId, id);
   if (!vehicle) return undefined;
@@ -142,7 +142,7 @@ export async function getVehicle(db: Database, { householdId }: Actor, id: strin
 /** Adds a Vehicle with its starting Maintenance Items, in the order given; all of it or none. */
 export async function createVehicle(
   db: Database,
-  { householdId }: Actor,
+  { householdId }: Caller,
   { maintenanceItems = [], ...details }: VehicleCreate,
 ): Promise<Vehicle> {
   const id = await db.transaction(async (tx) => {
@@ -168,7 +168,7 @@ export async function createVehicle(
  */
 export async function updateVehicle(
   db: Database,
-  { householdId }: Actor,
+  { householdId }: Caller,
   id: string,
   { archived, ...details }: VehicleUpdate,
 ): Promise<Vehicle | VehicleFailure> {
@@ -195,7 +195,7 @@ export async function updateVehicle(
  */
 export async function createMileageReading(
   db: Database,
-  { householdId, userId }: Actor,
+  { householdId, userId }: Caller,
   input: MileageReadingCreate,
 ): Promise<MileageReading | VehicleFailure> {
   const [vehicle] = await db.select({ id: schema.vehicle.id }).from(schema.vehicle).where(ownVehicle(householdId, input.vehicleId));
@@ -219,7 +219,7 @@ export async function createMileageReading(
  */
 export async function updateMileageReading(
   db: Database,
-  { householdId, userId }: Actor,
+  { householdId, userId }: Caller,
   id: string,
   update: MileageReadingUpdate,
 ): Promise<MileageReading | VehicleFailure> {
@@ -245,7 +245,7 @@ export async function updateMileageReading(
 /** Deletes one of the Household's readings; its Vehicle's items go by the mileage left, as a corrected reading does. */
 export async function deleteMileageReading(
   db: Database,
-  { householdId }: Actor,
+  { householdId }: Caller,
   id: string,
 ): Promise<{ deleted: true } | VehicleFailure> {
   return db.transaction(async (tx) => {

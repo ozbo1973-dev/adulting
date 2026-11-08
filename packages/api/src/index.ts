@@ -8,7 +8,6 @@ export {
   type SocialProvider,
 } from "./auth";
 export { getAppointment, listAppointments, type Appointment } from "./appointments";
-export { ensureHousehold, type Actor } from "./households";
 export type { AppointmentCalendar } from "./calendar-sync";
 export { getAccount, type AccountWithSnapshots, type BalanceSnapshot } from "./balance-snapshots";
 export { getBaseline, type Baseline } from "./baseline";
@@ -53,6 +52,7 @@ export {
 } from "./calendar-connections";
 export type { OwnedCalendar } from "./calendar-access";
 export { isFailure } from "./failure";
+export { ensureHousehold, type Caller } from "./households";
 export { getInvestments } from "./investments";
 export { listMaintenanceItems, type MaintenanceItem } from "./maintenance-items";
 export { getMonthlySummary } from "./monthly-summary";

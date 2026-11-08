@@ -16,20 +16,21 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getAuth } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { getServerEnv } from "@/server/env";
-import { requireActor } from "@/server/session";
+import { requireSession } from "@/server/session";
 
 export default async function AppointmentsPage({ searchParams }: PageProps<"/appointments">) {
-  const { user, actor } = await requireActor();
+  const { user, household } = await requireSession();
+  const caller = { userId: user.id, householdId: household.id };
   const { schedule } = await searchParams;
   const db = getDb();
   const { googleCalendarEnabled, outlookCalendarEnabled } = getServerEnv();
   const switches = { googleCalendarEnabled, outlookCalendarEnabled };
   const [{ timeZone, today, appointmentReminderMinutes }, upcoming, past, vehicles, items, connections] = await Promise.all([
     effectivePreferences(db, user.id),
-    listAppointments(db, actor, { when: "upcoming" }),
-    listAppointments(db, actor, { when: "past" }),
-    listVehicles(db, actor, { archived: false }),
-    listMaintenanceItems(db, actor, {}),
+    listAppointments(db, caller, { when: "upcoming" }),
+    listAppointments(db, caller, { when: "past" }),
+    listVehicles(db, caller, { archived: false }),
+    listMaintenanceItems(db, caller, {}),
     // Asks each provider for its connected accounts' calendars, so only while some provider's are switched on.
     enabledCalendarProviders(switches).length > 0 ? listCalendarConnections(db, getAuth(), user.id, switches) : undefined,
   ]);

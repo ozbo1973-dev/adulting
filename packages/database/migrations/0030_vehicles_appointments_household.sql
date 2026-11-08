@@ -1,6 +1,5 @@
 -- Hand-edited: Drizzle wrote the constraints in an order Postgres refuses (a composite foreign key before its target's
--- unique key). Every record moves to its user's Household; a user with records always has one, as each request makes
--- one. The Appointment links set just the link column to null (SET NULL with a column list), as migration 0014 did.
+-- unique key). Every record moves to its user's Household; 0029 gave a Household to anyone without one. The Appointment links set just the link column to null (SET NULL with a column list), as migration 0014 did.
 ALTER TABLE "appointment" ADD COLUMN "household_id" uuid;--> statement-breakpoint
 ALTER TABLE "maintenance_item" ADD COLUMN "household_id" uuid;--> statement-breakpoint
 ALTER TABLE "mileage_reading" ADD COLUMN "household_id" uuid;--> statement-breakpoint

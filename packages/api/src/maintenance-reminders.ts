@@ -11,7 +11,7 @@ import {
 } from "@adulting/shared";
 import { and, eq, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { effectivePreferences } from "./effective-preferences";
-import { householdOf, householdOwner } from "./households";
+import { householdOf, ownerOf } from "./households";
 import { maintenanceStatusOf } from "./maintenance-status";
 import { latestMileages } from "./mileages";
 import type { ReminderSource } from "./reminder-source";
@@ -131,7 +131,7 @@ export async function scheduleMaintenanceReminders(
   if (items.length === 0) return;
   const active = items.filter((item) => !item.archived);
 
-  const userId = await householdOwner(db, householdId);
+  const userId = await ownerOf(db, householdId);
   const preferences = await effectivePreferences(db, userId);
   const mileages = reading
     ? await latestMileages(db, [...new Set(active.map((item) => item.vehicleId))])

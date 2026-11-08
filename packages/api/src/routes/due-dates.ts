@@ -16,12 +16,12 @@ import {
 } from "../due-dates";
 import { isFailure } from "../failure";
 import { idParam, routeParams } from "../id-param";
-import type { SessionEnv } from "../middleware/require-session";
+import { callerOf, type SessionEnv } from "../middleware/require-session";
 import { failureResponse as transactionFailureResponse } from "./budget-failure";
 import { refuseWith, type Refusal } from "./refusal";
 
 /**
- * How each failure of a change to a Due Date is answered: a missing one, or another user's Account or Category, is not
+ * How each failure of a change to a Due Date is answered: a missing one, or another Household's Account or Category, is not
  * found.
  */
 function refusalFor(failure: DueDateFailure): Refusal {
@@ -49,27 +49,27 @@ const paidDateParamSchema = z.object({ id: z.uuid(), date: z.iso.date() });
 /** The response for a change to a Due Date that didn't happen. */
 const failureResponse = refuseWith(refusalFor);
 
-/** The signed-in user's Due Dates; another user's answer 404, as if they didn't exist. */
+/** The Household's Due Dates; another Household's answer 404, as if they didn't exist. */
 export function dueDatesRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {
-      return c.json(await listDueDates(getDb(), c.get("user").id), 200);
+      return c.json(await listDueDates(getDb(), callerOf(c)), 200);
     })
     .get("/upcoming", async (c) => {
-      return c.json(await listUpcomingDueDates(getDb(), c.get("user").id), 200);
+      return c.json(await listUpcomingDueDates(getDb(), callerOf(c)), 200);
     })
     .post("/", jsonBody(dueDateCreateSchema), async (c) => {
-      const result = await createDueDate(getDb(), c.get("user").id, c.req.valid("json"));
+      const result = await createDueDate(getDb(), callerOf(c), c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 201);
     })
     .patch("/:id", idParam(), jsonBody(dueDateUpdateSchema), async (c) => {
-      const result = await updateDueDate(getDb(), c.get("user").id, c.req.valid("param").id, c.req.valid("json"));
+      const result = await updateDueDate(getDb(), callerOf(c), c.req.valid("param").id, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })
     .delete("/:id", idParam(), async (c) => {
-      const result = await deleteDueDate(getDb(), c.get("user").id, c.req.valid("param").id);
+      const result = await deleteDueDate(getDb(), callerOf(c), c.req.valid("param").id);
       if (isFailure(result)) return failureResponse(c, result);
       return c.body(null, 204);
     })
@@ -80,7 +80,7 @@ export function dueDatesRoutes({ getDb }: AppDeps) {
     // Records the Transaction a paid date offered, linked to that date.
     .post("/:id/paid/:date/transaction", routeParams(paidDateParamSchema), jsonBody(transactionCreateSchema), async (c) => {
       const { id, date } = c.req.valid("param");
-      const result = await recordPaidDateTransaction(getDb(), c.get("user").id, id, date, c.req.valid("json"));
+      const result = await recordPaidDateTransaction(getDb(), callerOf(c), id, date, c.req.valid("json"));
       if (!isFailure(result)) return c.json(result, 201);
       if (result.error === "transaction_refused") return transactionFailureResponse(c, result.failure);
       return failureResponse(c, result);
@@ -91,7 +91,7 @@ export function dueDatesRoutes({ getDb }: AppDeps) {
 function setPaidHandlers(getDb: AppDeps["getDb"], paid: boolean) {
   return createFactory<SessionEnv>().createHandlers(routeParams(paidDateParamSchema), async (c) => {
     const { id, date } = c.req.valid("param");
-    const result = await setDueDatePaid(getDb(), c.get("user").id, id, date, paid);
+    const result = await setDueDatePaid(getDb(), callerOf(c), id, date, paid);
     if (isFailure(result)) return failureResponse(c, result);
     return c.json(result, 200);
   });

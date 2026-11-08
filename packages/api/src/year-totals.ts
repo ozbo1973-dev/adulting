@@ -11,14 +11,14 @@ import { monthRange } from "./list-filters";
 import { actualsBetween } from "./transactions";
 
 /**
- * One calendar year of the user's Budget summed up by `yearTotals`, over every Account, and the Transactions
+ * One calendar year of the Household's Budget summed up by `yearTotals`, over every Account, and the Transactions
  * from its first Budget Month to the end of its last, so a partial year has no figures from before it starts.
  * The Budget's first year, the one that follows the Baseline, is compared with the Baseline when there is one.
  * A year with none of their Budget Months is not found.
  */
-export async function getYearTotals(db: Database, userId: string, { year }: YearTotalsView): Promise<YearTotals | BudgetFailure> {
+export async function getYearTotals(db: Database, householdId: string, { year }: YearTotalsView): Promise<YearTotals | BudgetFailure> {
   const inYear = and(
-    eq(schema.budgetMonth.userId, userId),
+    eq(schema.budgetMonth.householdId, householdId),
     gte(schema.budgetMonth.month, `${year}-01`),
     lte(schema.budgetMonth.month, `${year}-12`),
   );
@@ -32,15 +32,15 @@ export async function getYearTotals(db: Database, userId: string, { year }: Year
     .from(schema.budgetMonthCategory)
     .innerJoin(schema.budgetMonth, eq(schema.budgetMonth.id, schema.budgetMonthCategory.budgetMonthId))
     .where(inYear);
-  const accounts = (await accountsWhere(db, userId)).map(({ id, name, type }) => ({ id, name, type }));
-  const [firstOfBudget] = await listBudgetMonths(db, userId);
-  const baseline = firstOfBudget?.month.startsWith(`${year}-`) ? await getBaseline(db, userId) : undefined;
+  const accounts = (await accountsWhere(db, householdId)).map(({ id, name, type }) => ({ id, name, type }));
+  const [firstOfBudget] = await listBudgetMonths(db, householdId);
+  const baseline = firstOfBudget?.month.startsWith(`${year}-`) ? await getBaseline(db, householdId) : undefined;
   return yearTotals({
     year,
     months,
-    categories: await listCategories(db, userId),
+    categories: await listCategories(db, householdId),
     plans,
-    actuals: await actualsBetween(db, userId, { from: monthRange(first).from, until: monthRange(last).until }),
+    actuals: await actualsBetween(db, householdId, { from: monthRange(first).from, until: monthRange(last).until }),
     accounts: await withSnapshotsUpTo(db, accounts, `${year}-12-31`),
     baseline,
   });

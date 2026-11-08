@@ -32,27 +32,27 @@ const changes: Record<number, Record<string, number | null>> = {
 const MONTHS = 3;
 
 /** Income and expense Categories, and the last three Budget Months ending this month, with planned amounts. */
-export const seedBudgetMonths: SeedPart = async ({ db, userId, thisMonth }) => {
+export const seedBudgetMonths: SeedPart = async ({ db, householdId, thisMonth }) => {
   const ids = new Map<string, string>();
-  for (const [name, type] of categories) ids.set(name, (await createCategory(db, userId, { name, type })).id);
+  for (const [name, type] of categories) ids.set(name, (await createCategory(db, householdId, { name, type })).id);
 
   for (let index = 0; index < MONTHS; index++) {
     const month = addMonths(thisMonth, index - (MONTHS - 1));
-    await createBudgetMonth(db, userId, { month });
+    await createBudgetMonth(db, householdId, { month });
     const planned =
       index === 0
         ? Object.fromEntries(categories.map(([name, , plannedCents]) => [name, plannedCents]))
         : (changes[index] ?? {});
     for (const [name, plannedCents] of Object.entries(planned)) {
-      if (plannedCents === null) await unplanCategory(db, userId, month, ids.get(name)!);
-      else await planCategory(db, userId, month, ids.get(name)!, { plannedCents });
+      if (plannedCents === null) await unplanCategory(db, householdId, month, ids.get(name)!);
+      else await planCategory(db, householdId, month, ids.get(name)!, { plannedCents });
     }
   }
 };
 
 /** Archives the Category the demo user stopped using; its past planned amounts and Transactions stay. */
-export const seedArchivedCategory: SeedPart = async ({ db, userId }) => {
-  const category = (await listCategories(db, userId)).find((candidate) => candidate.name === ARCHIVED_CATEGORY);
+export const seedArchivedCategory: SeedPart = async ({ db, userId, householdId }) => {
+  const category = (await listCategories(db, householdId)).find((candidate) => candidate.name === ARCHIVED_CATEGORY);
   if (!category) throw new Error(`no seeded category "${ARCHIVED_CATEGORY}"`);
-  await updateCategory(db, userId, category.id, { archived: true });
+  await updateCategory(db, { userId, householdId }, category.id, { archived: true });
 };

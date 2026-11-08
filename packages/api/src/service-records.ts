@@ -2,7 +2,7 @@ import { schema, type Database } from "@adulting/database";
 import { completeMaintenance, type DatedMileage, type MaintenanceSchedule } from "@adulting/shared";
 import type { ServiceRecordCreate, ServiceRecordFilter, ServiceRecordUpdate } from "@adulting/validation";
 import { and, asc, desc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
-import type { Actor } from "./households";
+import type { Caller } from "./households";
 import { itemColumns } from "./maintenance-items";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { isAfterToday, type VehicleFailure } from "./vehicles";
@@ -68,7 +68,7 @@ async function recordsWhere(db: Database, householdId: string, where?: SQL): Pro
 /** The Household's Service Records, or one of its Vehicles' (none for another Household's), newest first. */
 export function listServiceRecords(
   db: Database,
-  { householdId }: Actor,
+  { householdId }: Caller,
   { vehicleId }: ServiceRecordFilter,
 ): Promise<ServiceRecord[]> {
   return recordsWhere(db, householdId, vehicleId === undefined ? undefined : eq(schema.serviceRecord.vehicleId, vehicleId));
@@ -129,7 +129,7 @@ async function linkAndComplete(
  */
 export async function createServiceRecord(
   db: Database,
-  { householdId, userId }: Actor,
+  { householdId, userId }: Caller,
   { maintenanceItemIds, ...input }: ServiceRecordCreate,
 ): Promise<ServiceRecord | VehicleFailure> {
   const [vehicle] = await db
@@ -161,7 +161,7 @@ export async function createServiceRecord(
  */
 export async function updateServiceRecord(
   db: Database,
-  { householdId, userId }: Actor,
+  { householdId, userId }: Caller,
   id: string,
   { maintenanceItemIds, ...changes }: ServiceRecordUpdate,
 ): Promise<ServiceRecord | VehicleFailure> {
@@ -225,7 +225,7 @@ export async function updateServiceRecord(
  */
 export async function deleteServiceRecord(
   db: Database,
-  { householdId }: Actor,
+  { householdId }: Caller,
   id: string,
 ): Promise<{ deleted: true } | VehicleFailure> {
   return db.transaction(async (tx) => {

@@ -22,7 +22,7 @@ import {
 } from "./calendar-sync";
 import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
-import type { Actor } from "./households";
+import type { Caller } from "./households";
 import { isId } from "./id-param";
 import { scheduleAppointmentReminders } from "./appointment-reminders";
 
@@ -122,7 +122,7 @@ async function appointmentsWhere(
 }
 
 /** The Household's Appointments: upcoming ones (yet to start) soonest first, past ones latest first; all, earliest first. */
-export function listAppointments(db: Database, { householdId }: Actor, { when }: AppointmentFilter): Promise<Appointment[]> {
+export function listAppointments(db: Database, { householdId }: Caller, { when }: AppointmentFilter): Promise<Appointment[]> {
   const now = new Date();
   switch (when) {
     case "upcoming":
@@ -141,7 +141,7 @@ export function listAppointments(db: Database, { householdId }: Actor, { when }:
  * The next `limit` of the Household's Appointments still to attend: yet to start, neither cancelled nor done, and not for
  * an archived Vehicle; soonest first.
  */
-export function listNextAppointments(db: Database, { householdId }: Actor, limit: number): Promise<Appointment[]> {
+export function listNextAppointments(db: Database, { householdId }: Caller, limit: number): Promise<Appointment[]> {
   return appointmentsWhere(
     db,
     householdId,
@@ -157,7 +157,7 @@ export function listNextAppointments(db: Database, { householdId }: Actor, limit
 }
 
 /** One of the Household's Appointments, or undefined if it has no such Appointment. */
-export async function getAppointment(db: Database, { householdId }: Actor, id: string): Promise<Appointment | undefined> {
+export async function getAppointment(db: Database, { householdId }: Caller, id: string): Promise<Appointment | undefined> {
   if (!isId(id)) return undefined;
   const [appointment] = await appointmentsWhere(db, householdId, eq(schema.appointment.id, id));
   return appointment;
@@ -224,11 +224,11 @@ function eventBodyOf(appointment: Appointment): CalendarEventBody {
 }
 
 /** Carries out the calendar writes recorded for one of the Household's Appointments, then reads it with how they went. */
-async function syncAndGet(db: Database, providers: CalendarProviders | undefined, actor: Actor, id: string) {
-  const appointment = await getAppointment(db, actor, id);
+async function syncAndGet(db: Database, providers: CalendarProviders | undefined, caller: Caller, id: string) {
+  const appointment = await getAppointment(db, caller, id);
   if (!providers || !appointment) return appointment;
-  await syncCalendarEvents(db, providers, actor.userId, id, eventBodyOf(appointment));
-  return getAppointment(db, actor, id);
+  await syncCalendarEvents(db, providers, caller.userId, id, eventBodyOf(appointment));
+  return getAppointment(db, caller, id);
 }
 
 /**
@@ -238,11 +238,11 @@ async function syncAndGet(db: Database, providers: CalendarProviders | undefined
  */
 export async function createAppointment(
   db: Database,
-  actor: Actor,
+  caller: Caller,
   { vehicleId, maintenanceItemId = null, reminderMinutes, calendar, ...input }: AppointmentCreate,
   providers?: CalendarProviders,
 ): Promise<Appointment | AppointmentFailure> {
-  const { householdId, userId } = actor;
+  const { householdId, userId } = caller;
   const links = await checkedLinks(db, householdId, { vehicleId, maintenanceItemId });
   if (isFailure(links)) return links;
   const calendarFailure = await checkedCalendar(db, providers, userId, calendar);
@@ -264,7 +264,7 @@ export async function createAppointment(
     if (calendar) await recordCalendarWrites(tx, userId, row!.id, { calendar, cancelled: false });
     return row!.id;
   });
-  return (await syncAndGet(db, providers, actor, id))!;
+  return (await syncAndGet(db, providers, caller, id))!;
 }
 
 /**
@@ -275,12 +275,12 @@ export async function createAppointment(
  */
 export async function updateAppointment(
   db: Database,
-  actor: Actor,
+  caller: Caller,
   id: string,
   { cancelled, done, vehicleId, maintenanceItemId, calendar, ...changes }: AppointmentUpdate,
   providers?: CalendarProviders,
 ): Promise<Appointment | AppointmentFailure> {
-  const { householdId, userId } = actor;
+  const { householdId, userId } = caller;
   const [current] = await db
     .select({
       date: schema.appointment.date,
@@ -330,7 +330,7 @@ export async function updateAppointment(
       }
     });
   }
-  return (await syncAndGet(db, providers, actor, id)) ?? { error: "not_found" };
+  return (await syncAndGet(db, providers, caller, id)) ?? { error: "not_found" };
 }
 
 /** When a state such as cancelled or done is set `on`: kept from `since` if it already was, so it's when it was first set. */
@@ -341,7 +341,7 @@ function stampedAt(on: boolean, since: Date | null) {
 /** Deletes one of the Household's Appointments, and with it the Reminders it has yet to send and its calendar event. */
 export async function deleteAppointment(
   db: Database,
-  { householdId, userId }: Actor,
+  { householdId, userId }: Caller,
   id: string,
   providers?: CalendarProviders,
 ): Promise<{ deleted: true } | AppointmentFailure> {
@@ -359,21 +359,21 @@ export async function deleteAppointment(
 export async function retryAppointmentCalendar(
   db: Database,
   providers: CalendarProviders,
-  actor: Actor,
+  caller: Caller,
   id: string,
 ): Promise<Appointment | AppointmentFailure> {
-  if (!(await getAppointment(db, actor, id))) return { error: "not_found" };
-  await recordCalendarRetry(db, actor.userId, id);
-  return (await syncAndGet(db, providers, actor, id)) ?? { error: "not_found" };
+  if (!(await getAppointment(db, caller, id))) return { error: "not_found" };
+  await recordCalendarRetry(db, caller.userId, id);
+  return (await syncAndGet(db, providers, caller, id)) ?? { error: "not_found" };
 }
 
 /** One of the Household's Appointments as an `.ics` file made now, or undefined if it has no such Appointment. */
 export async function appointmentCalendarFile(
   db: Database,
-  actor: Actor,
+  caller: Caller,
   id: string,
 ): Promise<{ filename: string; ics: string } | undefined> {
-  const appointment = await getAppointment(db, actor, id);
+  const appointment = await getAppointment(db, caller, id);
   if (!appointment) return undefined;
   return {
     filename: `${fileNameOf(appointment.title)}.ics`,

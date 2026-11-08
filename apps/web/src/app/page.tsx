@@ -1,4 +1,4 @@
-import { getDashboard, getPreferences, type AuthSession } from "@adulting/api";
+import { ensureHousehold, getDashboard, getPreferences, type AuthSession } from "@adulting/api";
 import { AppShell } from "@/components/app-shell/app-shell";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -7,7 +7,7 @@ import { HealthStatus } from "@/components/health-status";
 import { Homepage } from "@/components/home/homepage";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { getDb } from "@/server/db";
-import { actorFor, getSession } from "@/server/session";
+import { getSession } from "@/server/session";
 
 /** The public homepage for visitors, and the dashboard once signed in. */
 export default async function Home() {
@@ -18,8 +18,9 @@ export default async function Home() {
 /** The signed-in landing page: what needs attention across the user's finances, Vehicles and Appointments. */
 async function Dashboard({ user }: { user: AuthSession["user"] }) {
   // The saved time zone, null until there is one, so DefaultTimeZone can save the browser's; the dashboard's is UTC by then.
+  const { id: householdId } = await ensureHousehold(getDb(), user.id);
   const [dashboard, { timeZone }] = await Promise.all([
-    getDashboard(getDb(), await actorFor(user.id)),
+    getDashboard(getDb(), { userId: user.id, householdId }),
     getPreferences(getDb(), user.id),
   ]);
 
