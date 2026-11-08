@@ -26,6 +26,8 @@ const dueDateFieldSchemas = {
     .optional(),
   /** One of the user's Accounts it's paid from or for; null or left out, none. */
   accountId: z.uuid("Choose one of your accounts").nullable().optional(),
+  /** One of the user's expense Categories, active unless it's already the one set; null or left out, none. */
+  categoryId: z.uuid("Choose one of your expense categories").nullable().optional(),
   /** How many days before each occurrence its Reminder is sent; DEFAULT_DUE_DATE_REMINDER_DAYS for a new one left out. */
   reminderDays: z
     .int("Enter the reminder in whole days")
@@ -40,7 +42,7 @@ export const dueDateCreateSchema = z.strictObject(dueDateFieldSchemas);
 
 export type DueDateCreate = z.infer<typeof dueDateCreateSchema>;
 
-/** A partial update: only the fields sent change, and null clears the repeat, amount or Account. */
+/** A partial update: only the fields sent change, and null clears the repeat, amount, Account or Category. */
 export const dueDateUpdateSchema = dueDateCreateSchema.partial();
 
 export type DueDateUpdate = z.infer<typeof dueDateUpdateSchema>;

@@ -103,6 +103,7 @@ describe("/api/v1/due-dates", () => {
         repeat: null,
         amountCents: null,
         account: null,
+        category: null,
         reminderDays: 7,
         autopay: false,
         nextDate: "2026-10-27",
@@ -118,6 +119,7 @@ describe("/api/v1/due-dates", () => {
         repeat: "monthly",
         amountCents: 185_000,
         account: { id: checking.id, name: "Checking" },
+        category: null,
         reminderDays: 3,
         autopay: false,
         nextDate: "2026-11-01",
@@ -468,6 +470,112 @@ describe("Overdue Due Dates", () => {
 
     const res = await send(app, "POST", "/api/v1/due-dates", cookie, { title: "Rent", date: "2026-11-01", autopay: "yes" });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("a Due Date's Category", () => {
+  /** A user with an expense and an income Category, returning their session cookie and the Categories. */
+  async function withCategories(app: App, signUp: (name: string, email: string) => Promise<string>, email: string) {
+    const cookie = await signUp("Avery", email);
+    const utilities = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Utilities", type: "expense" }));
+    const salary = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Salary", type: "income" }));
+    return { cookie, utilities, salary };
+  }
+
+  it("is set and changed on create and edit, and cleared with null", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, utilities } = await withCategories(app, signUp, "avery@example.com");
+    const groceries = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Groceries", type: "expense" }));
+
+    const water = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-11-01", categoryId: utilities.id }),
+    );
+    expect(water).toMatchObject({ category: { id: utilities.id, name: "Utilities", archived: false } });
+    const changed = await send(app, "PATCH", `/api/v1/due-dates/${water.id}`, cookie, { categoryId: groceries.id });
+    expect(await changed.json()).toMatchObject({ category: { id: groceries.id, name: "Groceries", archived: false } });
+    const cleared = await send(app, "PATCH", `/api/v1/due-dates/${water.id}`, cookie, { categoryId: null });
+    expect(await cleared.json()).toMatchObject({ title: "Water", category: null });
+  });
+
+  it("refuses an income Category, another user's, or a missing one", async () => {
+    const { app, signUp } = await setup();
+    const avery = await withCategories(app, signUp, "avery@example.com");
+    const blake = await signUp("Blake", "blake@example.com");
+    const own = await created(send(app, "POST", "/api/v1/due-dates", avery.cookie, { title: "Water", date: "2026-11-01" }));
+    const missing = "00000000-0000-4000-8000-000000000000";
+
+    const income = await send(app, "POST", "/api/v1/due-dates", avery.cookie, {
+      title: "Paycheck",
+      date: "2026-11-01",
+      categoryId: avery.salary.id,
+    });
+    const incomeEdit = await send(app, "PATCH", `/api/v1/due-dates/${own.id}`, avery.cookie, { categoryId: avery.salary.id });
+    const others = await send(app, "POST", "/api/v1/due-dates", blake, {
+      title: "Water",
+      date: "2026-11-01",
+      categoryId: avery.utilities.id,
+    });
+    const missingEdit = await send(app, "PATCH", `/api/v1/due-dates/${own.id}`, avery.cookie, { categoryId: missing });
+
+    expect(income.status).toBe(400);
+    expect(await income.json()).toMatchObject({ error: "category_not_expense" });
+    expect(incomeEdit.status).toBe(400);
+    expect(others.status).toBe(404);
+    expect(await others.json()).toEqual({ error: "category_not_found" });
+    expect(missingEdit.status).toBe(404);
+    expect(await missingEdit.json()).toEqual({ error: "category_not_found" });
+    expect(await get(app, blake, "/api/v1/due-dates")).toEqual([]);
+    expect(await get(app, avery.cookie, "/api/v1/due-dates")).toMatchObject([{ title: "Water", category: null }]);
+  });
+
+  it("keeps an archived Category already set, saving it unchanged, but refuses newly setting one", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, utilities } = await withCategories(app, signUp, "avery@example.com");
+    const water = await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, { title: "Water", date: "2026-11-01", categoryId: utilities.id }),
+    );
+    const gas = await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Gas", date: "2026-11-02" }));
+    await send(app, "PATCH", `/api/v1/categories/${utilities.id}`, cookie, { archived: true });
+
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
+      { title: "Water", category: { id: utilities.id, name: "Utilities", archived: true } },
+      { title: "Gas", category: null },
+    ]);
+    // As the edit form sends it: every field, the Category unchanged.
+    const saved = await send(app, "PATCH", `/api/v1/due-dates/${water.id}`, cookie, {
+      title: "Water bill",
+      date: "2026-11-01",
+      categoryId: utilities.id,
+    });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ title: "Water bill", category: { id: utilities.id, archived: true } });
+
+    const set = await send(app, "PATCH", `/api/v1/due-dates/${gas.id}`, cookie, { categoryId: utilities.id });
+    const added = await send(app, "POST", "/api/v1/due-dates", cookie, { title: "Sewer", date: "2026-11-03", categoryId: utilities.id });
+    expect(set.status).toBe(409);
+    expect(await set.json()).toMatchObject({ error: "category_archived" });
+    expect(added.status).toBe(409);
+    expect(await added.json()).toMatchObject({ error: "category_archived" });
+  });
+
+  it("doesn't keep its Category from being deleted, and deleting it clears it from the Due Date only", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, utilities } = await withCategories(app, signUp, "avery@example.com");
+    await created(
+      send(app, "POST", "/api/v1/due-dates", cookie, {
+        title: "Water",
+        date: "2026-11-01",
+        repeat: "monthly",
+        amountCents: 6_800,
+        categoryId: utilities.id,
+      }),
+    );
+    const [before] = (await get(app, cookie, "/api/v1/due-dates")) as object[];
+
+    expect(await get(app, cookie, "/api/v1/categories")).toMatchObject([{ name: "Utilities", deletable: true }, { name: "Salary" }]);
+    expect((await send(app, "DELETE", `/api/v1/categories/${utilities.id}`, cookie)).status).toBe(204);
+
+    expect(await get(app, cookie, "/api/v1/due-dates")).toEqual([{ ...before, category: null }]);
   });
 });
 

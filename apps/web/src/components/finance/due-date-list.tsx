@@ -1,6 +1,6 @@
 "use client";
 
-import type { Collection, DueDate } from "@adulting/api";
+import type { Category, Collection, DueDate } from "@adulting/api";
 import {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   DUE_DATE_REMINDER_MAX_DAYS,
@@ -9,7 +9,7 @@ import {
   textFromCents,
 } from "@adulting/shared";
 import { DUE_DATE_TITLE_MAX_LENGTH, dueDateCreateSchema, dueDateUpdateSchema } from "@adulting/validation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -22,16 +22,18 @@ import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { DueDatePaidButton } from "./due-date-paid-button";
+import { CategoryName } from "./archived-mark";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
-type Collections = { collections: Collection[] };
+/** The Accounts a Due Date can be for, and the active expense Categories it can be given. */
+type Collections = { collections: Collection[]; categories: Category[] };
 
 const anyAccount = () => true;
 
 const repeatLabels = { monthly: "Monthly", yearly: "Yearly" } as const;
 
-/** A Due Date form's fields, as the API takes them; a blank amount, Account or repeat is none. */
+/** A Due Date form's fields, as the API takes them; a blank amount, Account, Category or repeat is none. */
 function dueDateFields(form: HTMLFormElement) {
   const { text, optionalText, cents, whole } = formFields(form);
   return {
@@ -40,6 +42,7 @@ function dueDateFields(form: HTMLFormElement) {
     repeat: optionalText("repeat"),
     amountCents: cents("amount"),
     accountId: optionalText("accountId"),
+    categoryId: optionalText("categoryId"),
     reminderDays: whole("reminderDays"),
     autopay: text("autopay") === "on",
   };
@@ -51,8 +54,11 @@ function DueDateFields({
   dueDate,
   today,
   collections,
+  categories,
 }: Collections & { idPrefix: string; dueDate?: DueDate; today: string }) {
   const id = (field: string) => `${idPrefix}-${field}`;
+  // An archived Category takes no new Due Dates, but one already set stays offered, marked, so saving keeps it.
+  const kept = dueDate?.category?.archived ? dueDate.category : undefined;
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="flex flex-col gap-1 sm:col-span-2">
@@ -95,6 +101,18 @@ function DueDateFields({
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-1">
+        <Label htmlFor={id("category")}>Category (optional)</Label>
+        <NativeSelect id={id("category")} name="categoryId" defaultValue={dueDate?.category?.id ?? ""}>
+          <option value="">No category</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+          {kept && <option value={kept.id}>{kept.name} (archived)</option>}
+        </NativeSelect>
+      </div>
+      <div className="flex flex-col gap-1">
         <Label htmlFor={id("reminderDays")}>Remind me (days before)</Label>
         <Input
           id={id("reminderDays")}
@@ -114,10 +132,15 @@ function DueDateFields({
 }
 
 /** The user's Due Dates, soonest next first, with a form to add one and every change made in place. */
-export function DueDateList({ dueDates, collections, today }: Collections & { dueDates: DueDate[]; today: string }) {
+export function DueDateList({
+  dueDates,
+  collections,
+  categories,
+  today,
+}: Collections & { dueDates: DueDate[]; today: string }) {
   return (
     <div className="flex flex-col gap-6">
-      <NewDueDateForm collections={collections} today={today} />
+      <NewDueDateForm collections={collections} categories={categories} today={today} />
       <Card>
         <CardHeader>
           <h2 className="text-lg font-semibold">{dueDates.length === 1 ? "1 due date" : `${dueDates.length} due dates`}</h2>
@@ -128,7 +151,13 @@ export function DueDateList({ dueDates, collections, today }: Collections & { du
           ) : (
             <ul aria-label="Due dates" className="flex flex-col divide-y">
               {dueDates.map((dueDate) => (
-                <DueDateRow key={dueDate.id} dueDate={dueDate} collections={collections} today={today} />
+                <DueDateRow
+                  key={dueDate.id}
+                  dueDate={dueDate}
+                  collections={collections}
+                  categories={categories}
+                  today={today}
+                />
               ))}
             </ul>
           )}
@@ -138,7 +167,7 @@ export function DueDateList({ dueDates, collections, today }: Collections & { du
   );
 }
 
-function NewDueDateForm({ collections, today }: Collections & { today: string }) {
+function NewDueDateForm({ collections, categories, today }: Collections & { today: string }) {
   const { submit, error, pending } = useApiAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -157,7 +186,7 @@ function NewDueDateForm({ collections, today }: Collections & { today: string })
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} aria-label="Add a due date" className="flex flex-col gap-3">
-          <DueDateFields idPrefix="new-due-date" collections={collections} today={today} />
+          <DueDateFields idPrefix="new-due-date" collections={collections} categories={categories} today={today} />
           <div>
             <Button type="submit" disabled={pending}>
               Add
@@ -181,16 +210,17 @@ function schedule(dueDate: DueDate) {
   return dueDate.repeat === null ? when : `${when} · next ${formatCalendarDate(dueDate.nextDate)}`;
 }
 
-function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: DueDate; today: string }) {
+function DueDateRow({ dueDate, collections, categories, today }: Collections & { dueDate: DueDate; today: string }) {
   const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: dueDate.id };
   const details = [
     schedule(dueDate),
     dueDate.account?.name,
+    dueDate.category && <CategoryName category={dueDate.category} />,
     dueDate.autopay ? "Autopay" : undefined,
     `reminds ${dueDate.reminderDays === 1 ? "1 day" : `${dueDate.reminderDays} days`} before`,
-  ].filter((detail) => detail !== undefined);
+  ].filter((detail) => detail !== undefined && detail !== null);
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -204,7 +234,13 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
     <li id={`due-date-${dueDate.id}`} aria-label={dueDate.title} className="flex flex-col gap-2 py-3">
       {editing ? (
         <form onSubmit={onSave} aria-label={`Edit ${dueDate.title}`} className="flex flex-col gap-3">
-          <DueDateFields idPrefix={`due-date-${dueDate.id}`} dueDate={dueDate} collections={collections} today={today} />
+          <DueDateFields
+            idPrefix={`due-date-${dueDate.id}`}
+            dueDate={dueDate}
+            collections={collections}
+            categories={categories}
+            today={today}
+          />
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending}>
               Save
@@ -221,7 +257,14 @@ function DueDateRow({ dueDate, collections, today }: Collections & { dueDate: Du
               {dueDate.title}
               {dueDate.status !== null && <DueStatusBadge status={dueDate.status} />}
             </span>
-            <span className="text-sm text-muted-foreground">{details.join(" · ")}</span>
+            <span className="text-sm text-muted-foreground">
+              {details.map((detail, index) => (
+                <Fragment key={index}>
+                  {index > 0 && " · "}
+                  {detail}
+                </Fragment>
+              ))}
+            </span>
           </div>
           <div className="flex items-center gap-3">
             {dueDate.amountCents !== null && <span className="font-medium tabular-nums">{formatCents(dueDate.amountCents)}</span>}

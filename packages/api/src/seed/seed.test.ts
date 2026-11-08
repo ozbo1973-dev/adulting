@@ -348,6 +348,7 @@ describe("db:seed", () => {
     const dueDates = (await get("/api/v1/due-dates")) as {
       repeat: string | null;
       account: unknown;
+      category: { name: string } | null;
       reminderDays: number;
       nextDate: string | null;
       autopay: boolean;
@@ -358,6 +359,7 @@ describe("db:seed", () => {
 
     expect(new Set(dueDates.map((dueDate) => dueDate.repeat))).toEqual(new Set(["monthly", "yearly", null]));
     expect(dueDates.some((dueDate) => dueDate.account !== null)).toBe(true);
+    expect(dueDates.some((dueDate) => dueDate.category?.name === "Utilities")).toBe(true);
     const daysAhead = (date: string) => (Date.parse(date) - Date.parse("2026-10-16")) / 86_400_000;
     const within = dueDates.filter((dueDate) => dueDate.nextDate !== null && daysAhead(dueDate.nextDate) <= dueDate.reminderDays);
     expect(within.map((dueDate) => dueDate.repeat).sort()).toEqual(["monthly", "yearly"]);

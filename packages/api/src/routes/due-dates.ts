@@ -18,12 +18,20 @@ import { idParam, routeParams } from "../id-param";
 import type { SessionEnv } from "../middleware/require-session";
 import { refuseWith, type Refusal } from "./refusal";
 
-/** How each failure of a change to a Due Date is answered: a missing one, or another user's Account, is not found. */
+/**
+ * How each failure of a change to a Due Date is answered: a missing one, or another user's Account or Category, is not
+ * found.
+ */
 function refusalFor(failure: DueDateFailure): Refusal {
   switch (failure.error) {
     case "not_found":
     case "account_not_found":
+    case "category_not_found":
       return { status: 404 };
+    case "category_not_expense":
+      return { status: 400, message: "Choose an expense category. A due date can't have an income one." };
+    case "category_archived":
+      return { status: 409, message: "This category is archived. Restore it before using it again." };
     case "not_due_on_date":
       return { status: 400, message: "Choose a date this is due on." };
   }

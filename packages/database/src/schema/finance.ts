@@ -371,6 +371,8 @@ export const dueDate = pgTable(
     // Each null when the user hasn't given it.
     amountCents: bigint("amount_cents", { mode: "number" }),
     accountId: uuid("account_id"),
+    /** An expense Category, for the Transaction offered when a date is marked paid (ADR 0005). */
+    categoryId: uuid("category_id"),
     /** How many days before each occurrence its Reminder is sent. */
     reminderDays: integer("reminder_days").notNull(),
     /** Whether it's paid automatically, so it's never Overdue. */
@@ -400,6 +402,14 @@ export const dueDate = pgTable(
       name: "due_date_account_fk",
       columns: [table.accountId, table.userId],
       foreignColumns: [account.id, account.userId],
+    }).onDelete("set null"),
+    index("due_date_category_id_index").on(table.categoryId),
+    // The Category must be the Due Date's own user's. Being set here isn't use, so it doesn't keep the Category from
+    // being deleted; deleting it drops only the link, as for the Account: migration 0026 sets just category_id to null.
+    foreignKey({
+      name: "due_date_category_fk",
+      columns: [table.categoryId, table.userId],
+      foreignColumns: [category.id, category.userId],
     }).onDelete("set null"),
   ],
 );
