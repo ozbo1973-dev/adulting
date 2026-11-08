@@ -240,7 +240,7 @@ test("adds, edits and deletes a due date, listing its next occurrences and its c
   await page.goto("/finance/due-dates");
   // The seed's Due Dates, soonest first.
   await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("Joint Citi Card payment");
-  // Due in 2 days, within its 3: Due Soon, on its row and on its next date, as a warning Badge as on Reminders.
+  // Due within its 3 days: Due Soon, on its row and on its next date, as a warning Badge as on Reminders.
   await expect(
     page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Joint Citi Card payment" }).getByText("Due soon", { exact: true }),
   ).toHaveAttribute("data-variant", "warning");
@@ -312,6 +312,55 @@ test("marks a due date's next date paid, clearing its Due Soon, and undoes it", 
   await expect(row.getByText("Due soon", { exact: true })).toBeVisible();
   await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
 
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("marks a due date paid and saves the transaction it offers, skipping it and recording it later", async ({ page }) => {
+  await page.goto("/finance/due-dates");
+  const form = page.getByRole("form", { name: "Add a due date" });
+  const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E gas bill" });
+  // Due today, the form's date unless changed.
+  await expect(async () => {
+    await form.getByLabel("Title").fill("E2E gas bill");
+    await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
+    await form.getByLabel("Amount (optional)").fill("61.25");
+    await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+    await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
+    await form.getByRole("button", { name: "Add" }).click();
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+
+  // Marking it paid offers its Transaction, prefilled from the Due Date; skipping leaves it paid with none.
+  const dates = row.getByRole("list", { name: "E2E gas bill dates" });
+  const today = dates.getByRole("listitem").first();
+  await today.getByRole("button", { name: /^Mark .* paid$/ }).click();
+  const offer = row.getByRole("form", { name: /^Record E2E gas bill transaction for / });
+  await expect(offer.getByLabel("Description")).toHaveValue("E2E gas bill");
+  await expect(offer.getByLabel("Amount")).toHaveValue("61.25");
+  await expect(offer.getByLabel("Category").locator("option:checked")).toHaveText("Utilities");
+  await expect(offer.getByLabel("Account", { exact: true }).locator("option:checked")).toHaveText("Wells Fargo Joint");
+  await offer.getByRole("button", { name: "Skip" }).click();
+  await expect(offer).toHaveCount(0);
+  await expect(today.getByRole("button", { name: /^Undo .* paid$/ })).toBeVisible();
+
+  // Recorded later, with the amount actually paid.
+  await today.getByRole("button", { name: /^Record transaction for / }).click();
+  await offer.getByLabel("Amount").fill("63.40");
+  await offer.getByRole("button", { name: "Save transaction" }).click();
+  await expect(offer).toHaveCount(0);
+  await expect(today).toContainText("Transaction recorded");
+
+  await page.goto("/finance/transactions");
+  const transaction = page.getByRole("row").filter({ hasText: "E2E gas bill" });
+  await expect(transaction).toContainText("$63.40");
+  await expect(transaction).toContainText("Utilities");
+  // Deleting the Transaction leaves the date paid, to record again.
+  await transaction.getByRole("button", { name: "Delete" }).click();
+  await expect(transaction).toHaveCount(0);
+
+  await page.goto("/finance/due-dates");
+  await expect(today.getByRole("button", { name: /^Record transaction for / })).toBeVisible();
   await row.getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);
 });

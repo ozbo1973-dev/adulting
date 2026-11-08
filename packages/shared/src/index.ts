@@ -70,6 +70,7 @@ export {
   type TrackedDueDate,
   type TrackedRemindedDueDate,
 } from "./due-dates";
+export { dueDateTransactionPrefill, type DueDatePrefillSource, type TransactionPrefill } from "./due-date-transaction";
 export type { DueSoonOrOverdue, DueStatus } from "./due-status";
 export {
   investments,

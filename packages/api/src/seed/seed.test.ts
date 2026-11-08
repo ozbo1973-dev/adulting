@@ -354,7 +354,9 @@ describe("db:seed", () => {
       autopay: boolean;
       overdueDates: string[];
       status: string | null;
+      dates: { paid: boolean; transactionId: string | null }[];
     }[];
+    const transactions = (await get("/api/v1/transactions")) as { id: string }[];
     vi.useRealTimers();
 
     expect(new Set(dueDates.map((dueDate) => dueDate.repeat))).toEqual(new Set(["monthly", "yearly", null]));
@@ -368,6 +370,10 @@ describe("db:seed", () => {
     expect(dueDates[0]).toMatchObject({ status: "overdue", overdueDates: [expect.any(String)], autopay: false });
     expect(dueDates.filter((dueDate) => dueDate.status === "overdue")).toHaveLength(1);
     expect(dueDates.filter((dueDate) => dueDate.autopay)).toMatchObject([{ repeat: "monthly", overdueDates: [] }]);
+    // A paid date with its Transaction recorded, linked to it.
+    const linked = dueDates.flatMap((dueDate) => dueDate.dates).filter((date) => date.transactionId !== null);
+    expect(linked).toMatchObject([{ paid: true }]);
+    expect(transactions.map((transaction) => transaction.id)).toContain(linked[0]!.transactionId);
   });
 
   it("gives the demo user Reminders of their past Appointments and their items due, the latest Appointment's unread", async () => {
