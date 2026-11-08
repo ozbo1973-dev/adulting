@@ -4,6 +4,7 @@ import Link from "next/link";
 import { UnreadReminders } from "@/components/reminders/reminder-inbox";
 import { StaleMileagePrompt } from "@/components/vehicles/vehicle-mileage";
 import { DueStatusBadge } from "@/components/due-status/due-status-badge";
+import { dueDateLine } from "@/components/dashboard/dashboard-text";
 import { nextDueDescription } from "@/components/vehicles/vehicle-text";
 import { EmptyState } from "@/components/empty-state";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
@@ -110,6 +111,43 @@ function FinanceSection({ finance }: { finance: Dashboard["finance"] }) {
   );
 }
 
+function DueDatesSection({ dueDates }: { dueDates: Dashboard["dueDates"] }) {
+  if (!dueDates.hasDueDates) {
+    return (
+      <Section title="Due dates" href="/finance/due-dates" linkLabel="Add a due date">
+        <EmptyState>No due dates yet. Add bills and payments to be reminded before they&rsquo;re due.</EmptyState>
+      </Section>
+    );
+  }
+  return (
+    <Section title="Due dates" href="/finance/due-dates" linkLabel="All due dates">
+      {dueDates.due.length === 0 ? (
+        <EmptyState>Nothing due soon or overdue.</EmptyState>
+      ) : (
+        <ul aria-label="Due dates due soon or overdue" className="flex flex-col gap-2">
+          {dueDates.due.map((dueDate) => (
+            <li key={dueDate.id} aria-label={dueDate.title} className="flex flex-col gap-0.5 text-sm">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <DueStatusBadge status={dueDate.status} />
+                <Link
+                  href={`/finance/due-dates#due-date-${dueDate.id}`}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {dueDate.title}
+                </Link>
+                {dueDate.amountCents !== null && (
+                  <span className="tabular-nums">{formatCents(dueDate.amountCents)}</span>
+                )}
+              </div>
+              <span className="text-muted-foreground">{dueDateLine(dueDate)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 function VehiclesSection({ vehicles, today }: { vehicles: Dashboard["vehicles"]; today: string }) {
   if (!vehicles.hasVehicles) {
     return (
@@ -210,6 +248,7 @@ export function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   return (
     <div className="flex flex-col gap-6">
       <FinanceSection finance={dashboard.finance} />
+      <DueDatesSection dueDates={dashboard.dueDates} />
       <VehiclesSection vehicles={dashboard.vehicles} today={dashboard.today} />
       <AppointmentsSection appointments={dashboard.appointments} timeZone={timeZone} />
       <RemindersSection reminders={dashboard.reminders} timeZone={timeZone} />

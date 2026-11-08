@@ -7,6 +7,8 @@ import {
   type NextDue,
 } from "@adulting/shared";
 import { listNextAppointments, type Appointment } from "./appointments";
+import { dashboardDueDates, type DashboardDueDate } from "./dashboard-due-dates";
+import { listDueDates } from "./due-dates";
 import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
 import { listMaintenanceItems } from "./maintenance-items";
@@ -30,7 +32,10 @@ export type DashboardVehicle = { id: string; name: string; items: DashboardItem[
 /** An active Vehicle whose latest reading is stale, `days` old. */
 export type StaleMileage = { vehicleId: string; name: string; latestMileage: DatedMileage; days: number };
 
-/** The signed-in landing page: what needs the user's attention across their finances, Vehicles and Appointments. */
+/**
+ * The signed-in landing page: what needs the user's attention across their finances, Due Dates, Vehicles and
+ * Appointments.
+ */
 export type Dashboard = {
   /** The user's calendar date ("YYYY-MM-DD"), in their time zone (UTC until they save one). */
   today: string;
@@ -45,6 +50,12 @@ export type Dashboard = {
     monthSummary: { incomeCents: number; expenseCents: number; savingsCents: number } | null;
     /** Estimated net worth at the end of this month; null until some Account has a balance. */
     netWorth: { assetsCents: number; debtCents: number; netWorthCents: number; changeCents: number } | null;
+  };
+  dueDates: {
+    /** Whether the user has any Due Dates. */
+    hasDueDates: boolean;
+    /** Those Overdue or Due Soon today, the Overdue first, each earliest date first; all of them. */
+    due: DashboardDueDate[];
   };
   vehicles: {
     /** Whether the user has any active Vehicles. Archived ones are left off the dashboard. */
@@ -83,6 +94,11 @@ async function financeOf(db: Database, userId: string, month: string): Promise<D
   };
 }
 
+async function dueDatesOf(db: Database, userId: string): Promise<Dashboard["dueDates"]> {
+  const dueDates = await listDueDates(db, userId);
+  return { hasDueDates: dueDates.length > 0, due: dashboardDueDates(dueDates) };
+}
+
 async function vehiclesOf(db: Database, userId: string, today: string): Promise<Dashboard["vehicles"]> {
   const [vehicles, items] = await Promise.all([
     listVehicles(db, userId, { archived: false }),
@@ -110,12 +126,13 @@ async function vehiclesOf(db: Database, userId: string, today: string): Promise<
 /** The user's dashboard, as of now in their time zone. */
 export async function getDashboard(db: Database, userId: string): Promise<Dashboard> {
   const { timeZone, today } = await effectivePreferences(db, userId);
-  const [finance, vehicles, appointments, unreadCount, unread] = await Promise.all([
+  const [finance, dueDates, vehicles, appointments, unreadCount, unread] = await Promise.all([
     financeOf(db, userId, monthOf(today)),
+    dueDatesOf(db, userId),
     vehiclesOf(db, userId, today),
     listNextAppointments(db, userId, DASHBOARD_LIST_MAX),
     unreadReminderCount(db, userId),
     listUnreadReminders(db, userId, DASHBOARD_LIST_MAX),
   ]);
-  return { today, timeZone, finance, vehicles, appointments, reminders: { unreadCount, unread } };
+  return { today, timeZone, finance, dueDates, vehicles, appointments, reminders: { unreadCount, unread } };
 }

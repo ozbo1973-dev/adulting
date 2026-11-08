@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { actUntil, clickUntil, TRY_TIMEOUT } from "./retry";
 
 // The dashboard's actions, each sending its request through Next to the API. Starts signed in as the demo user (see
-// sign-in.setup.ts), whom the seed gives a Work truck with Overdue items and mileage last read 47 days ago, an archived
-// Old Corolla, upcoming and cancelled Appointments, and an unread Reminder for an eye exam.
+// sign-in.setup.ts), whom the seed gives an Overdue Water bill, a Due Soon card payment and insurance premium, a Work
+// truck with Overdue items and mileage last read 47 days ago, an archived Old Corolla, upcoming and cancelled
+// Appointments, and an unread Reminder for an eye exam.
 let broken: string[];
 
 test.beforeEach(async ({ page }) => {
@@ -29,12 +30,27 @@ async function openDashboard(page: Page) {
   await expect(page.getByRole("region", { name: "Finances" })).toBeVisible({ timeout: 20_000 });
 }
 
-test("shows financial highlights, Vehicles needing attention, upcoming Appointments and unread Reminders", async ({
+test("shows financial highlights, Due Dates and Vehicles needing attention, upcoming Appointments and unread Reminders", async ({
   page,
 }) => {
   await openDashboard(page);
 
   await expect(page.getByRole("region", { name: "Finances" })).toContainText(/Estimated net worth\$[\d,]+\.\d\d/);
+
+  const dueDates = page.getByRole("list", { name: "Due dates due soon or overdue" });
+  // Overdue first. Rent can be Due Soon near the month's end, so only the rows the seed fixes are asserted.
+  await expect(dueDates.getByRole("listitem").first()).toHaveAccessibleName("Water bill");
+  await expect(dueDates.getByRole("listitem", { name: "Water bill" })).toContainText(
+    /^OverdueWater bill\$68\.00Was due \w+ \d+, \d{4}$/,
+  );
+  await expect(dueDates.getByRole("listitem", { name: "Joint Citi Card payment" })).toContainText(
+    /^Due soonJoint Citi Card payment\$642\.50Due \w+ \d+, \d{4}$/,
+  );
+  await expect(dueDates.getByRole("listitem", { name: "Home insurance premium" })).toContainText("Due soon");
+  // Neither Due Soon nor Overdue: Autopay keeps the subscription from being Overdue.
+  await expect(dueDates.getByRole("listitem", { name: "Property tax" })).toHaveCount(0);
+  await expect(dueDates.getByRole("listitem", { name: "Streaming subscription" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Due dates" }).getByRole("link", { name: "All due dates" })).toBeVisible();
 
   const due = page.getByRole("list", { name: "Vehicles with maintenance due" });
   const truck = due.getByRole("listitem", { name: "Work truck" });
@@ -56,6 +72,18 @@ test("shows financial highlights, Vehicles needing attention, upcoming Appointme
 
   await truck.getByRole("link", { name: "Work truck" }).click();
   await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
+});
+
+test("links each Due Date listed to it on the Due Dates page", async ({ page }) => {
+  await openDashboard(page);
+
+  await page
+    .getByRole("list", { name: "Due dates due soon or overdue" })
+    .getByRole("link", { name: "Joint Citi Card payment" })
+    .click();
+
+  await expect(page).toHaveURL(/\/finance\/due-dates#due-date-[\w-]+$/, { timeout: 20_000 });
+  await expect(page.locator(new URL(page.url()).hash)).toHaveAccessibleName("Joint Citi Card payment");
 });
 
 test("marks an unread Reminder read from the dashboard", async ({ page }) => {
