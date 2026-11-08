@@ -5,7 +5,7 @@ import type { DueDate, DueDateOnDate } from "./due-dates";
 /** One date of a Due Date with no Transaction recorded, offering one with nothing prefilled. */
 function onDate(date: string, paid: boolean, status: DueDateOnDate["status"]): DueDateOnDate {
   const prefill = { date, amountCents: null, description: "", categoryId: null, accountId: null, liabilityAccountId: null };
-  return { date, paid, status, transactionId: null, transactionAmountCents: null, prefill };
+  return { date, paid, status, linkedTransaction: null, prefill };
 }
 
 /** A monthly Due Date neither Due Soon nor Overdue, with `fields` changed. */

@@ -49,6 +49,7 @@ export default async function DueDatesPage() {
                 <TableRow>
                   <TableHead>Due date</TableHead>
                   <TableHead>Account</TableHead>
+                  <TableHead>Category</TableHead>
                   <TableHead>Due on</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead>
