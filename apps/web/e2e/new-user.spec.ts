@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { actUntil, clickUntil, TRY_TIMEOUT } from "./retry";
+import { actUntil, clickUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
 import { bringAppointmentRemindersDue, runReminderSweep, verificationLink } from "./server";
 
 // The journeys of someone new to Adulting, in order: signing up, setting up their finances, and getting Reminders.
@@ -104,11 +104,11 @@ test.describe("signed in", () => {
     ] as const) {
       const field = page.getByLabel(`Add ${type} category`);
       const form = page.locator("form").filter({ has: field });
-      await expect(async () => {
+      await submitUntilSent(page, "POST", "/api/v1/categories", async () => {
         await field.fill(category);
         await form.getByRole("button", { name: "Add" }).click();
-        await expect(page.getByRole("listitem").filter({ hasText: category })).toBeVisible({ timeout: TRY_TIMEOUT });
-      }).toPass();
+      });
+      await expect(page.getByRole("listitem").filter({ hasText: category })).toBeVisible();
     }
 
     await page.goto("/finance/budget");
@@ -120,11 +120,11 @@ test.describe("signed in", () => {
     await expect(summary).toContainText("There are no checking, savings or cash accounts here yet.");
 
     await page.goto("/finance/accounts");
-    await expect(async () => {
+    await submitUntilSent(page, "POST", "/api/v1/collections", async () => {
       await page.getByLabel("New collection").fill("Household");
       await page.getByRole("button", { name: "Add collection" }).click();
-      await expect(page.getByRole("heading", { name: "Household" })).toBeVisible({ timeout: TRY_TIMEOUT });
-    }).toPass();
+    });
+    await expect(page.getByRole("heading", { name: "Household" })).toBeVisible();
     const collection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Household" }) });
     await collection.getByLabel("Add an account").fill("Joint Checking");
     await collection.getByLabel("Account type").selectOption({ label: "Checking" });
@@ -136,12 +136,12 @@ test.describe("signed in", () => {
     await expect(summary).toContainText("Add a balance snapshot to see this month's starting and ending balances.");
     await page.getByRole("link", { name: "Add a snapshot for Joint Checking" }).click();
     await expect(page.getByRole("heading", { name: "Joint Checking" })).toBeVisible({ timeout: 20_000 });
-    await expect(async () => {
+    await submitUntilSent(page, "POST", "/api/v1/balance-snapshots", async () => {
       await page.getByLabel("Date").fill(`${month}-01`);
       await page.getByLabel(/Balance/).fill("1,000");
       await page.getByRole("button", { name: "Add" }).click();
-      await expect(page.getByRole("row").filter({ hasText: "$1,000.00" })).toBeVisible({ timeout: TRY_TIMEOUT });
-    }).toPass();
+    });
+    await expect(page.getByRole("row").filter({ hasText: "$1,000.00" })).toBeVisible();
 
     await page.goto("/finance/transactions");
     const record = page.getByRole("form", { name: "Record a transaction" });
@@ -149,14 +149,14 @@ test.describe("signed in", () => {
       ["Paycheck", "2500", "Paycheck"],
       ["Weekly shop", "150", "Groceries"],
     ] as const) {
-      await expect(async () => {
+      await submitUntilSent(page, "POST", "/api/v1/transactions", async () => {
         await record.getByLabel("Amount").fill(amount);
         await record.getByLabel("Description").fill(description);
         await record.getByLabel("Category").selectOption({ label: category });
         await record.getByLabel("Account").selectOption({ label: "Joint Checking" });
         await record.getByRole("button", { name: "Add" }).click();
-        await expect(page.getByRole("row").filter({ hasText: description })).toBeVisible({ timeout: TRY_TIMEOUT });
-      }).toPass();
+      });
+      await expect(page.getByRole("row").filter({ hasText: description })).toBeVisible();
     }
 
     await page.goto("/finance/budget");
@@ -173,7 +173,7 @@ test.describe("signed in", () => {
     await page.goto("/appointments");
     const form = page.getByRole("form", { name: "Add an appointment" });
     const row = page.getByRole("list", { name: "Upcoming appointments" }).getByRole("listitem", { name: title });
-    await expect(async () => {
+    await submitUntilSent(page, "POST", "/api/v1/appointments", async () => {
       await form.getByLabel("Title").fill(title);
       await form.getByLabel("Date").fill(denverDate(1));
       await form.getByLabel("Time").fill("09:30");
@@ -182,8 +182,8 @@ test.describe("signed in", () => {
       await form.getByLabel("2 hours before").uncheck();
       await form.getByLabel("15 minutes before").check();
       await form.getByRole("button", { name: "Add appointment" }).click();
-      await expect(row).toBeVisible({ timeout: TRY_TIMEOUT });
-    }).toPass({ timeout: 20_000 });
+    });
+    await expect(row).toBeVisible();
     await expect(row).toContainText("Reminders: 15 minutes before");
 
     const [download] = await Promise.all([
@@ -217,14 +217,14 @@ test.describe("signed in", () => {
     const form = page.getByRole("form", { name: "Add a due date" });
     const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Water bill" });
     // Due tomorrow, within the 3 days it reminds before, so the next sweep sends its Reminder.
-    await expect(async () => {
+    await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
       await form.getByLabel("Title").fill("Water bill");
       await form.getByLabel("Due on").fill(denverDate(1));
       await form.getByLabel("Amount (optional)").fill("45");
       await form.getByLabel("Account (optional)").selectOption({ label: "Joint Checking" });
       await form.getByRole("button", { name: "Add" }).click();
-      await expect(row).toBeVisible({ timeout: TRY_TIMEOUT });
-    }).toPass({ timeout: 20_000 });
+    });
+    await expect(row).toBeVisible();
     await expect(row).toContainText("reminds 3 days before");
 
     await page.goto("/");

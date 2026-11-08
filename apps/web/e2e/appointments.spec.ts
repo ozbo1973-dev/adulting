@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { clickUntil, TRY_TIMEOUT } from "./retry";
+import { clickUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
 
 // One flow per Appointments page action, each sending every request the page makes through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts), who is in Denver and has seeded Appointments.
@@ -46,9 +46,9 @@ test("adds an appointment for a maintenance item, edits it, cancels and restores
   await openAppointments(page);
   const title = "E2E tire rotation";
   const form = page.getByRole("form", { name: "Add an appointment" });
-  // A submit before hydration reloads the page instead, so it's retried until the Appointment is listed.
+  // A submit before hydration reloads the page instead, so it's retried until it sends.
   const row = page.getByRole("list", { name: "Upcoming appointments" }).getByRole("listitem", { name: title });
-  await expect(async () => {
+  await submitUntilSent(page, "POST", "/api/v1/appointments", async () => {
     await form.getByLabel("Title").fill(title);
     await form.getByLabel("Date").fill("2099-03-14");
     await form.getByLabel("Time").fill("14:45");
@@ -58,8 +58,8 @@ test("adds an appointment for a maintenance item, edits it, cancels and restores
     await form.getByLabel("2 hours before").uncheck();
     await form.getByLabel("1 week before").check();
     await form.getByRole("button", { name: "Add appointment" }).click();
-    await expect(row).toBeVisible({ timeout: TRY_TIMEOUT });
-  }).toPass();
+  });
+  await expect(row).toBeVisible();
   await expect(row).toContainText("Sat, Mar 14, 2099, 2:45 PM");
   await expect(row).toContainText("For Blue Civic: Tire rotation");
   await expect(row).toContainText("Reminders: 1 week before, 1 day before");

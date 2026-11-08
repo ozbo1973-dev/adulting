@@ -403,6 +403,20 @@ describe("db:seed", () => {
     vi.useRealTimers();
   });
 
+  it("reminds of the card payment even when seeded early on a day it's 3 days out", async () => {
+    const { app, db } = await setup();
+    // 28 days before Nov 8 is Oct 11, so its next date is Nov 11; at 6 AM in Denver no send time has passed yet.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-08T13:00:00Z"));
+
+    await seed({ db, secret: testSecret, today: new Date(2026, 10, 8) });
+    const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
+    const reminders = (await (await app.request("/api/v1/reminders", { headers: { cookie } })).json()) as { title: string }[];
+    vi.useRealTimers();
+
+    expect(reminders.map((reminder) => reminder.title)).toContain("Joint Citi Card payment is due");
+  });
+
   it("recreates the demo user on each run and leaves other users untouched", async () => {
     const { app, db, outbox } = await setup();
     const other = { name: "Avery", email: "avery@example.com", password: "correct horse battery" };

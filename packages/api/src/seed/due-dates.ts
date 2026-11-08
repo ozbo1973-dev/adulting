@@ -11,7 +11,7 @@ import type { SeedPart } from ".";
 /**
  * The demo user's Due Dates: monthly bills, yearly premiums and taxes, and a one-off payment. The card payment and the
  * water bill have expense Categories, the rest none. The card payment and the insurance premium fall due within their
- * Reminder's 3 days, so they're Due Soon and the seed's sweep reminds of them.
+ * Reminder's 4 and 3 days, so they're Due Soon and the seed's sweep reminds of them.
  * The water bill has a date passed unpaid, so it's Overdue and the sweep sends its Overdue Reminder; the streaming
  * subscription is on Autopay, so it has none, and is reminded on its next date to mark it paid instead.
  * The card payment's date four weeks ago is marked paid, with the Transaction it offered saved and linked to it.
@@ -32,12 +32,14 @@ export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) =
 
   const dueDates = [
     { title: "Rent", date: `${thisMonth}-01`, repeat: "monthly", amountCents: 185_000, accountId: accountId("Wells Fargo Joint") },
-    // From 28 days ago, so it next falls due within 3 days (as months run 28 to 31 days).
+    // From 28 days ago, so it next falls due within 3 days (as months run 28 to 31 days). It reminds 4 days before, so
+    // its Reminder was due a day or more ago, and the seed's sweep sends it whatever time of day the seed runs.
     {
       title: "Joint Citi Card payment",
       date: daysBefore(today, 28),
       repeat: "monthly",
       amountCents: 64_250,
+      reminderDays: 4,
       accountId: accountId("Joint Citi Card"),
       categoryId: categoryId("Credit card payment"),
     },

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actUntil, clickUntil, TRY_TIMEOUT } from "./retry";
+import { actUntil, clickUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
 
 // One flow per Vehicles page action, each sending every HTTP method the page uses through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts), whose seeded "Work truck" has stale mileage.
@@ -32,14 +32,14 @@ async function openVehicle(page: Page, name: string) {
 /** Adds a Vehicle named `name` from the Vehicles page, with nothing from the starting list, and opens it. */
 async function addVehicle(page: Page, name: string) {
   await page.goto("/vehicles");
-  // A submit before hydration reloads the page instead, so it's retried until the Vehicle is listed.
-  await expect(async () => {
+  // A submit before hydration reloads the page instead, so it's retried until it sends.
+  await submitUntilSent(page, "POST", "/api/v1/vehicles", async () => {
     await page.getByLabel("Name").fill(name);
     await page.getByLabel("Make").fill("Subaru");
     await page.getByLabel("Registration renewal", { exact: true }).uncheck();
     await page.getByRole("button", { name: "Add vehicle" }).click();
-    await expect(page.getByRole("link", { name }).first()).toBeVisible({ timeout: TRY_TIMEOUT });
-  }).toPass();
+  });
+  await expect(page.getByRole("link", { name }).first()).toBeVisible();
   await openVehicle(page, name);
 }
 
@@ -103,11 +103,11 @@ test("records, edits and deletes a mileage reading", async ({ page }) => {
 
   const form = page.locator("form").filter({ has: page.getByLabel("Mileage", { exact: true }) });
   const readings = page.getByRole("table", { name: "Mileage readings" });
-  await expect(async () => {
+  await submitUntilSent(page, "POST", "/api/v1/mileage-readings", async () => {
     await form.getByLabel("Mileage", { exact: true }).fill("12,345");
     await form.getByRole("button", { name: "Add" }).click();
-    await expect(readings.getByRole("row").filter({ hasText: "12,345 mi" })).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+  });
+  await expect(readings.getByRole("row").filter({ hasText: "12,345 mi" })).toBeVisible();
 
   const row = readings.getByRole("row").filter({ hasText: "12,345 mi" });
   await row.getByRole("button", { name: "Edit" }).click();
@@ -154,14 +154,13 @@ test("adds a maintenance item, overrides its next due date, and deletes it", asy
 
   const form = page.getByRole("form", { name: "Add a maintenance item" });
   const oilChange = page.getByRole("listitem", { name: "Oil change" });
-  await expect(async () => {
+  await submitUntilSent(page, "POST", "/api/v1/maintenance-items", async () => {
     await form.getByLabel("Item").fill("Oil change");
     await form.getByLabel("Every (months)").fill("6");
     await form.getByLabel("Every (miles)").fill("5,000");
     await form.getByLabel("Last done", { exact: true }).fill("2020-01-15");
     await form.getByRole("button", { name: "Add item" }).click();
-    await expect(oilChange).toBeVisible({ timeout: TRY_TIMEOUT });
-  }).toPass();
+  });
   // Six months after it was last done is long past.
   await expect(oilChange).toContainText("Overdue");
   await expect(oilChange).toContainText("Next due Jul 15, 2020");
@@ -190,13 +189,12 @@ test("logs a service record that completes maintenance items, edits it, deletes 
   await addVehicle(page, "E2E Crosstrek");
   const itemForm = page.getByRole("form", { name: "Add a maintenance item" });
   const oilChange = page.getByRole("listitem", { name: "Oil change" });
-  await expect(async () => {
+  await submitUntilSent(page, "POST", "/api/v1/maintenance-items", async () => {
     await itemForm.getByLabel("Item").fill("Oil change");
     await itemForm.getByLabel("Every (months)").fill("6");
     await itemForm.getByLabel("Last done", { exact: true }).fill("2020-01-15");
     await itemForm.getByRole("button", { name: "Add item" }).click();
-    await expect(oilChange).toBeVisible({ timeout: TRY_TIMEOUT });
-  }).toPass();
+  });
   await expect(oilChange).toContainText("Overdue");
   const recall = page.getByRole("listitem", { name: "Recall fix" });
   await itemForm.getByLabel("Item").fill("Recall fix");
@@ -239,13 +237,12 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   await addVehicle(page, "E2E Forester");
   const itemForm = page.getByRole("form", { name: "Add a maintenance item" });
   const oilChange = page.getByRole("listitem", { name: "Oil change" });
-  await expect(async () => {
+  await submitUntilSent(page, "POST", "/api/v1/maintenance-items", async () => {
     await itemForm.getByLabel("Item").fill("Oil change");
     await itemForm.getByLabel("Every (months)").fill("6");
     await itemForm.getByLabel("Last done", { exact: true }).fill("2020-01-15");
     await itemForm.getByRole("button", { name: "Add item" }).click();
-    await expect(oilChange).toBeVisible({ timeout: TRY_TIMEOUT });
-  }).toPass();
+  });
 
   // "Schedule" starts an Appointment for the item and its Vehicle, today as it's overdue.
   await oilChange.getByRole("link", { name: "Schedule Oil change" }).click();
@@ -256,14 +253,14 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   // Moved to a day gone by, so it's listed as past and can be logged.
   const title = "E2E Forester oil change";
   const row = page.getByRole("list", { name: "Past appointments" }).getByRole("listitem", { name: title });
-  await expect(async () => {
+  await submitUntilSent(page, "POST", "/api/v1/appointments", async () => {
     await form.getByLabel("Title").fill(title);
     await form.getByLabel("Date").fill("2024-05-02");
     await form.getByLabel("Time").fill("09:00");
     await form.getByLabel("Location (optional)").fill("Main St Auto");
     await form.getByRole("button", { name: "Add appointment" }).click();
-    await expect(row).toBeVisible({ timeout: TRY_TIMEOUT });
-  }).toPass();
+  });
+  await expect(row).toBeVisible();
   await expect(row).toContainText("For E2E Forester: Oil change");
   await expect(page).not.toHaveURL(/schedule=/);
 
@@ -289,11 +286,11 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   await expect(recordForm.getByLabel("Oil change")).toBeChecked();
 
   const record = page.getByRole("table", { name: "Service records" }).getByRole("row", { name: /^Service on/ });
-  await expect(async () => {
+  await submitUntilSent(page, "POST", "/api/v1/service-records", async () => {
     await recordForm.getByLabel("Mileage at service").fill("61,000");
     await recordForm.getByRole("button", { name: "Log service record" }).click();
-    await expect(record).toBeVisible({ timeout: TRY_TIMEOUT });
-  }).toPass();
+  });
+  await expect(record).toBeVisible();
   await expect(record).toContainText("May 2, 2024");
   await expect(record).toContainText("Oil change");
   await expect(record).toContainText("Main St Auto");
