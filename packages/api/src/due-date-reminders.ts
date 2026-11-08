@@ -1,6 +1,8 @@
 import { schema } from "@adulting/database";
 import {
   addDays,
+  dueDateAutopayReminder,
+  dueDateAutopayReminderSends,
   dueDateOccurrences,
   dueDateOverdueReminder,
   dueDateOverdueReminderSends,
@@ -8,6 +10,8 @@ import {
   dueDateReminderKey,
   dueDateReminderSends,
   dueDateOccurrenceStatus,
+  isDueDatePaid,
+  sendsOnlyOnTheDay,
   withDefaults,
   type ReminderText,
   type TrackedRemindedDueDate,
@@ -51,25 +55,29 @@ async function remindedDueDates(db: Writer, where: SQL | undefined): Promise<Due
 
 /**
  * What the send `deliveryKey` of `dueDate` says, or undefined once it's withdrawn: once the Due Date no longer falls
- * due on its date, and for an Overdue Reminder, also once the date can't be Overdue (it's marked paid, the Due Date
- * has Autopay, or the date is before it's tracked from).
+ * due on its date; for an Overdue Reminder, also once the date can't be Overdue (it's marked paid, the Due Date has
+ * Autopay, or the date is before it's tracked from); for an Autopay Reminder, also once the date is marked paid or
+ * Autopay is turned off; and for the one before, also once only the Autopay one is sent (see `sendsOnlyOnTheDay`).
  */
 function dueDateReminderText(dueDate: DueDateForReminders, deliveryKey: string): ReminderText | undefined {
   const key = dueDateReminderKey(deliveryKey);
   if (key === undefined) return undefined;
-  const { occurrence, overdue } = key;
-  if (overdue) {
+  const { occurrence, kind } = key;
+  if (kind === "overdue") {
     // The day after its date, the date is Overdue unless one of those has happened.
     const status = dueDateOccurrenceStatus(dueDate, occurrence, addDays(occurrence, 1));
     return status === "overdue" ? dueDateOverdueReminder(dueDate, occurrence) : undefined;
   }
   if (dueDateOccurrences(dueDate, occurrence, occurrence).length === 0) return undefined;
-  return dueDateReminder(dueDate, occurrence);
+  if (kind === "autopay") {
+    return dueDate.autopay && !isDueDatePaid(dueDate, occurrence) ? dueDateAutopayReminder(dueDate, occurrence) : undefined;
+  }
+  return sendsOnlyOnTheDay(dueDate) ? undefined : dueDateReminder(dueDate, occurrence);
 }
 
 /**
- * Due Dates, as a Reminder Source. Each keeps one send ahead before its dates, and one after for its Overdue
- * Reminders: sending one schedules the next occurrence's.
+ * Due Dates, as a Reminder Source. Each keeps one send ahead before its dates, one after for its Overdue Reminders,
+ * and one on them for its Autopay Reminders: sending one schedules the next occurrence's.
  */
 export const dueDateReminderSource: ReminderSource = {
   column: "dueDateId",
@@ -103,7 +111,8 @@ export const dueDateReminderSource: ReminderSource = {
 /**
  * Works out the sends of some of the user's Due Dates again, or every one, after they or the user's preferences
  * change, a date is marked paid or that's undone, or a sweep sends one of their Reminders: the ones before each date
- * (see `dueDateReminderSends`) and the Overdue ones after (see `dueDateOverdueReminderSends`). An occurrence already
+ * (see `dueDateReminderSends`), the Overdue ones after (see `dueDateOverdueReminderSends`), and the Autopay ones on
+ * each (see `dueDateAutopayReminderSends`). An occurrence already
  * reminded of is passed over, so it isn't sent twice and the one after is scheduled. A pending send a Due Date no longer makes is
  * dropped, unless it's already due for an occurrence the Due Date still has (sweeps were missed until it passed), so
  * the next sweep catches it up; one it still makes moves to its new time. Deleting a Due Date deletes its sends with
@@ -142,7 +151,11 @@ export async function scheduleDueDateReminders(db: Writer, userId: string, which
     sent: new Set(existing.flatMap((row) => (row.sentAt === null ? [] : [row.deliveryKey]))),
   };
   const sends = dueDates.flatMap((dueDate) =>
-    [...dueDateReminderSends(dueDate, options), ...dueDateOverdueReminderSends(dueDate, options)].map(
+    [
+      ...dueDateReminderSends(dueDate, options),
+      ...dueDateOverdueReminderSends(dueDate, options),
+      ...dueDateAutopayReminderSends(dueDate, options),
+    ].map(
       ({ deliveryKey, sendAt }) => ({ userId, dueDateId: dueDate.id, deliveryKey, sendAt }),
     ),
   );
