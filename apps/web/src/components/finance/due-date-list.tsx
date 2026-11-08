@@ -21,7 +21,7 @@ import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
-import { PaidDateActions, PaidDateTransactionForm } from "./due-date-transaction";
+import { usePaidDateOffer } from "./due-date-transaction";
 import { CategoryName } from "./archived-mark";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -323,28 +323,25 @@ function DueDateDate({
   collections,
   categories,
 }: Collections & { dueDate: DueDate; onDate: DueDateOnDate; today: string }) {
-  const [offering, setOffering] = useState(false);
   const { date, status } = onDate;
+  const { actions, offer } = usePaidDateOffer({
+    idPrefix: `due-date-${dueDate.id}-${date}-transaction`,
+    dueDateId: dueDate.id,
+    title: dueDate.title,
+    paidDate: onDate,
+    today,
+    collections,
+    categories,
+  });
   return (
     <li className="flex flex-col gap-2 text-sm">
       <div className="flex items-center justify-between gap-3">
         <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
           {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
         </span>
-        <PaidDateActions dueDateId={dueDate.id} paidDate={onDate} offering={offering} setOffering={setOffering} />
+        {actions}
       </div>
-      {offering && onDate.transactionId === null && (
-        <PaidDateTransactionForm
-          idPrefix={`due-date-${dueDate.id}-${date}-transaction`}
-          dueDateId={dueDate.id}
-          title={dueDate.title}
-          paidDate={onDate}
-          today={today}
-          collections={collections}
-          categories={categories}
-          onClose={() => setOffering(false)}
-        />
-      )}
+      {offer}
     </li>
   );
 }

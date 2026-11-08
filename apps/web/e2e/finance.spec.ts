@@ -271,7 +271,9 @@ test("adds, edits and deletes a due date, listing its next occurrences and its c
   await expect(row).toContainText("$45.00");
   await expect(row).toContainText("Wells Fargo Joint · Utilities");
   await expect(row).toContainText("reminds 3 days before");
-  await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("E2E water bill");
+  await expect(
+    page.getByRole("table", { name: "Upcoming due dates" }).getByRole("row", { name: /E2E water bill/ }).first(),
+  ).toContainText("Utilities");
 
   await row.getByRole("button", { name: "Edit" }).click();
   const edit = page.getByRole("form", { name: "Edit E2E water bill" });

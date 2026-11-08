@@ -9,20 +9,20 @@ import { getApiClient } from "@/lib/api-client";
 /**
  * Marks one date of a Due Date paid, or undoes that once it is, then tells `onChange` which it did, so marking it can
  * offer its Transaction. It records none itself. Undoing a date with a linked Transaction (its amount
- * `transactionAmountCents`) deletes that too, so it asks first, naming it; one without asks nothing. Its accessible name
+ * `linkedAmountCents`) deletes that too, so it asks first, naming it; one without asks nothing. Its accessible name
  * names the date, e.g. "Mark Oct 22, 2026 paid", as a Due Date's dates can be listed together.
  */
 export function DueDatePaidButton({
   dueDateId,
   date,
   paid,
-  transactionAmountCents,
+  linkedAmountCents,
   onChange,
 }: {
   dueDateId: string;
   date: string;
   paid: boolean;
-  transactionAmountCents: number | null;
+  linkedAmountCents: number | null;
   onChange?: (paid: boolean) => void;
 }) {
   const { run, error, pending } = useApiAction();
@@ -32,9 +32,9 @@ export function DueDatePaidButton({
   async function toggle() {
     if (
       paid &&
-      transactionAmountCents !== null &&
+      linkedAmountCents !== null &&
       !confirm(
-        `Undo ${when} paid? This also deletes the ${formatCents(transactionAmountCents)} transaction recorded for it.`,
+        `Undo ${when} paid? This also deletes the ${formatCents(linkedAmountCents)} transaction recorded for it.`,
       )
     ) {
       return;
@@ -44,6 +44,7 @@ export function DueDatePaidButton({
         ? getApiClient().api.v1["due-dates"][":id"].paid[":date"].$delete({ param })
         : getApiClient().api.v1["due-dates"][":id"].paid[":date"].$put({ param }),
     );
+    // The response's `transactionDeleted` goes unread: `run` refreshes the page, which shows the Budget without it.
     if (changed) onChange?.(!paid);
   }
 

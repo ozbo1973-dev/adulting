@@ -4,7 +4,7 @@ A Reminder Source (see `GLOSSARY.md`) is a kind of record whose Reminders the 15
 
 | Layer | Due Dates' file | Wire it up in |
 | --- | --- | --- |
-| Sends and text, pure | `dueDateReminderSends`, `dueDateReminder` in `packages/shared/src/due-dates.ts` (+ `.test.ts`) | `packages/shared/src/index.ts` |
+| Sends and text, pure | `dueDateReminderSends`, `dueDateReminder`, `dueDateOverdueReminderSends`, `dueDateOverdueReminder`, `dueDateAutopayReminderSends`, `dueDateAutopayReminder` in `packages/shared/src/due-dates.ts` (+ `.test.ts`) | `packages/shared/src/index.ts` |
 | Delivery link | `dueDateId` column and index on `reminderDelivery` in `packages/database/src/schema/reminders.ts` | a migration (`pnpm db:generate`) |
 | Email preference | `dueDateReminderEmails` in `packages/database/src/schema/preferences.ts`, `preferenceSchemas` in `packages/validation/src/profile.ts`, and `EffectivePreferences` with its default in `withDefaults` (`packages/shared/src/preferences.ts`) | a checkbox in `apps/web/src/components/profile/preferences-form.tsx` |
 | Scheduling | `scheduleDueDateReminders` in `packages/api/src/due-date-reminders.ts` (+ `.test.ts`, through the Hono app) | each write of the record (`packages/api/src/due-dates.ts`), inside its transaction |

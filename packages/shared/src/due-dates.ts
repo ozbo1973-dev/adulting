@@ -196,33 +196,31 @@ function sendsFrom(
   }
 }
 
-/** The delivery key of a Due Date's Reminder for one occurrence: one per occurrence, however often it's saved. */
-function dueDateDeliveryKey(id: string, occurrence: string) {
-  return `due-date:${id}:${occurrence}`;
-}
-
-/** The delivery key of a Due Date's Overdue Reminder for one occurrence: one per occurrence, however often it's saved. */
-function dueDateOverdueDeliveryKey(id: string, occurrence: string) {
-  return `due-date-overdue:${id}:${occurrence}`;
-}
-
-/** The delivery key of an Autopay Due Date's Reminder on one of its dates: one per date, however often it's saved. */
-function dueDateAutopayDeliveryKey(id: string, occurrence: string) {
-  return `due-date-autopay:${id}:${occurrence}`;
-}
-
 /**
- * Which of a Due Date's Reminders for a date a send is: the one its lead time `before`, the `overdue` one after, or the
- * `autopay` one on the date itself.
+ * The delivery key prefix of each of a Due Date's Reminders for a date: the one its lead time `before`, the `overdue`
+ * one after, or the `autopay` one on the date itself.
  */
-export type DueDateReminderKind = "before" | "overdue" | "autopay";
+const reminderKeyPrefixes = {
+  before: "due-date",
+  overdue: "due-date-overdue",
+  autopay: "due-date-autopay",
+} as const;
+
+/** Which of a Due Date's Reminders for a date a send is (see `reminderKeyPrefixes`). */
+export type DueDateReminderKind = keyof typeof reminderKeyPrefixes;
+
+/** The delivery key of a Due Date's Reminder of `kind` for one date: one per date, however often it's saved. */
+function dueDateDeliveryKey(kind: DueDateReminderKind, id: string, occurrence: string) {
+  return `${reminderKeyPrefixes[kind]}:${id}:${occurrence}`;
+}
 
 /** The date a delivery key reminds of, and which of its Reminders it is; undefined for a key that isn't a Due Date's. */
 export function dueDateReminderKey(deliveryKey: string): { occurrence: string; kind: DueDateReminderKind } | undefined {
-  const match = /^due-date(?:-(overdue|autopay))?:[^:]+:(\d{4}-\d{2}-\d{2})$/.exec(deliveryKey);
-  if (!match) return undefined;
-  const kind = match[1] === "overdue" || match[1] === "autopay" ? match[1] : "before";
-  return { occurrence: match[2]!, kind };
+  const match = /^([^:]+):[^:]+:(\d{4}-\d{2}-\d{2})$/.exec(deliveryKey);
+  const kind = (Object.keys(reminderKeyPrefixes) as DueDateReminderKind[]).find(
+    (candidate) => reminderKeyPrefixes[candidate] === match?.[1],
+  );
+  return match && kind ? { occurrence: match[2]!, kind } : undefined;
 }
 
 /**
@@ -237,7 +235,7 @@ export function dueDateReminderSends(dueDate: RemindedDueDate, options: DueDateR
   if (sendsOnlyOnTheDay(dueDate)) return [];
   return sendsFrom(dueDate, calendarDateIn(options.timeZone, options.now), options, {
     daysAfter: -dueDate.reminderDays,
-    deliveryKey: (occurrence) => dueDateDeliveryKey(dueDate.id, occurrence),
+    deliveryKey: (occurrence) => dueDateDeliveryKey("before", dueDate.id, occurrence),
   });
 }
 
@@ -269,7 +267,7 @@ export function dueDateOverdueReminderSends(
   if (dueDate.autopay) return [];
   return sendsFrom(dueDate, dueDate.trackedSince, options, {
     daysAfter: 1,
-    deliveryKey: (occurrence) => dueDateOverdueDeliveryKey(dueDate.id, occurrence),
+    deliveryKey: (occurrence) => dueDateDeliveryKey("overdue", dueDate.id, occurrence),
     skip: (occurrence) => isDueDatePaid(dueDate, occurrence),
   });
 }
@@ -298,7 +296,7 @@ export function dueDateAutopayReminderSends(
   if (!dueDate.autopay) return [];
   return sendsFrom(dueDate, calendarDateIn(options.timeZone, options.now), options, {
     daysAfter: 0,
-    deliveryKey: (occurrence) => dueDateAutopayDeliveryKey(dueDate.id, occurrence),
+    deliveryKey: (occurrence) => dueDateDeliveryKey("autopay", dueDate.id, occurrence),
     skip: (occurrence) => isDueDatePaid(dueDate, occurrence),
   });
 }

@@ -123,8 +123,7 @@ describe("/api/v1/due-dates", () => {
             date: "2026-10-27",
             paid: false,
             status: "due_soon",
-            transactionId: null,
-            transactionAmountCents: null,
+            linkedTransaction: null,
             prefill: {
               date: "2026-10-20",
               amountCents: null,
@@ -151,8 +150,8 @@ describe("/api/v1/due-dates", () => {
         status: null,
         // Its latest date passed, before it was added so not Overdue, still to be marked paid; and its next.
         dates: [
-          { date: "2026-10-01", paid: false, status: null, transactionId: null, transactionAmountCents: null, prefill: rentPrefill },
-          { date: "2026-11-01", paid: false, status: null, transactionId: null, transactionAmountCents: null, prefill: rentPrefill },
+          { date: "2026-10-01", paid: false, status: null, linkedTransaction: null, prefill: rentPrefill },
+          { date: "2026-11-01", paid: false, status: null, linkedTransaction: null, prefill: rentPrefill },
         ],
       },
       // More than a year ahead.
@@ -218,10 +217,10 @@ describe("/api/v1/due-dates", () => {
       date,
       amountCents,
       account: null,
+      category: null,
       paid: false,
       status: null,
-      transactionId: null,
-      transactionAmountCents: null,
+      linkedTransaction: null,
       prefill: { date: "2026-10-20", amountCents, description: title, categoryId: null, accountId: null, liabilityAccountId: null },
     });
     expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toEqual([
@@ -577,6 +576,10 @@ describe("a Due Date's Category", () => {
       { title: "Water", category: { id: utilities.id, name: "Utilities", archived: true } },
       { title: "Gas", category: null },
     ]);
+    expect(await get(app, cookie, "/api/v1/due-dates/upcoming")).toMatchObject([
+      { title: "Water", category: { id: utilities.id, name: "Utilities", archived: true } },
+      { title: "Gas", category: null },
+    ]);
     // As the edit form sends it: every field, the Category unchanged.
     const saved = await send(app, "PATCH", `/api/v1/due-dates/${water.id}`, cookie, {
       title: "Water bill",
@@ -648,7 +651,7 @@ describe("a paid date's Transaction", () => {
           {
             date: "2026-10-15",
             paid: false,
-            transactionId: null,
+            linkedTransaction: null,
             prefill: {
               date: "2026-10-20",
               amountCents: 185_000,
@@ -658,7 +661,7 @@ describe("a paid date's Transaction", () => {
               liabilityAccountId: null,
             },
           },
-          { date: "2026-11-15", transactionId: null, prefill: { date: "2026-10-20" } },
+          { date: "2026-11-15", linkedTransaction: null, prefill: { date: "2026-10-20" } },
         ],
       },
     ]);
@@ -684,7 +687,7 @@ describe("a paid date's Transaction", () => {
     expect(transaction).toMatchObject({ date: "2026-10-20", amountCents: 186_250, description: "Rent", categoryId: housing.id });
     expect(await get(app, cookie, "/api/v1/transactions")).toMatchObject([{ id: transaction.id }]);
     expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
-      { dates: [{ date: "2026-10-15", paid: true, transactionId: transaction.id }, { date: "2026-11-15", transactionId: null }] },
+      { dates: [{ date: "2026-10-15", paid: true, linkedTransaction: { id: transaction.id } }, { date: "2026-11-15", linkedTransaction: null }] },
     ]);
     expect(await get(app, cookie, "/api/v1/budget-months/2026-10")).toMatchObject({
       actuals: [{ categoryId: housing.id, actualCents: 186_250 }],
@@ -699,7 +702,7 @@ describe("a paid date's Transaction", () => {
 
     expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
     expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
-      { dates: [{ date: "2026-10-15", paid: true, transactionId: null }, {}] },
+      { dates: [{ date: "2026-10-15", paid: true, linkedTransaction: null }, {}] },
     ]);
   });
 
@@ -727,6 +730,18 @@ describe("a paid date's Transaction", () => {
     expect(await get(app, cookie, "/api/v1/transactions")).toHaveLength(1);
   });
 
+  it("refuses a Transaction for a date the Due Date doesn't fall on", async () => {
+    const { app, signUp } = await setup();
+    const { cookie, rent, checking, housing } = await withRent(app, signUp, "avery@example.com");
+    const input = { date: "2026-10-20", amountCents: 185_000, description: "Rent", categoryId: housing.id, accountId: checking.id };
+
+    const offDay = await send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-10-16/transaction`, cookie, input);
+
+    expect(offDay.status).toBe(400);
+    expect(await offDay.json()).toEqual({ error: "not_due_on_date", message: "Choose a date this is due on." });
+    expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
+  });
+
   it("validates it like any Transaction, recording nothing when refused", async () => {
     const { app, signUp } = await setup();
     const { cookie, rent, checking, card, housing } = await withRent(app, signUp, "avery@example.com");
@@ -745,7 +760,7 @@ describe("a paid date's Transaction", () => {
     expect(archived.status).toBe(409);
     expect(await archived.json()).toMatchObject({ error: "category_archived" });
     expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
-    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ dates: [{ transactionId: null }, {}] }]);
+    expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([{ dates: [{ linkedTransaction: null }, {}] }]);
   });
 
   it("prefills a liability Due Date as paying it, from the cash Account its latest Transaction was paid from", async () => {
@@ -800,7 +815,7 @@ describe("a paid date's Transaction", () => {
 
     expect((await send(app, "DELETE", `/api/v1/transactions/${first.id}`, cookie)).status).toBe(204);
     expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
-      { dates: [{ date: "2026-10-15", paid: true, transactionId: null }, { date: "2026-11-15", transactionId: second.id }, {}] },
+      { dates: [{ date: "2026-10-15", paid: true, linkedTransaction: null }, { date: "2026-11-15", linkedTransaction: { id: second.id } }, {}] },
     ]);
 
     expect((await send(app, "DELETE", `/api/v1/due-dates/${rent.id}`, cookie)).status).toBe(204);
@@ -817,7 +832,7 @@ describe("a paid date's Transaction", () => {
       send(app, "POST", `/api/v1/due-dates/${rent.id}/paid/2026-10-15/transaction`, cookie, input),
     );
     expect(await get(app, cookie, "/api/v1/due-dates")).toMatchObject([
-      { dates: [{ date: "2026-10-15", transactionId: transaction.id, transactionAmountCents: 186_250 }, {}] },
+      { dates: [{ date: "2026-10-15", linkedTransaction: { id: transaction.id, amountCents: 186_250 } }, {}] },
     ]);
     expect(await get(app, cookie, "/api/v1/budget-months/2026-10")).toMatchObject({
       actuals: [{ categoryId: housing.id, actualCents: 186_250 }],
@@ -828,7 +843,7 @@ describe("a paid date's Transaction", () => {
     expect(undone.status).toBe(200);
     expect(await undone.json()).toMatchObject({
       transactionDeleted: true,
-      dates: [{ date: "2026-10-15", paid: false, transactionId: null, transactionAmountCents: null }, {}],
+      dates: [{ date: "2026-10-15", paid: false, linkedTransaction: null }, {}],
     });
     expect(await get(app, cookie, "/api/v1/transactions")).toEqual([]);
     expect(await get(app, cookie, "/api/v1/budget-months/2026-10")).toMatchObject({ actuals: [] });
@@ -879,7 +894,7 @@ describe("a paid date's Transaction", () => {
       amountCents: 185_000,
       account: { id: checking.id },
       category: { id: housing.id },
-      dates: [{ date: "2026-10-15", paid: true, transactionId: transaction.id, transactionAmountCents: 190_000 }, {}],
+      dates: [{ date: "2026-10-15", paid: true, linkedTransaction: { id: transaction.id, amountCents: 190_000 } }, {}],
     });
     // Nothing on the Due Date itself changes.
     expect({ ...after, dates: [] }).toEqual({ ...before, dates: [] });
