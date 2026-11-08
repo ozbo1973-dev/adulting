@@ -365,6 +365,66 @@ test("marks a due date paid and saves the transaction it offers, skipping it and
   await expect(row).toHaveCount(0);
 });
 
+test("asks before undoing a paid date with a transaction, deleting both, and undoes one without at once", async ({ page }) => {
+  // Answered here, to cancel one confirmation and accept the next, and to see which were asked.
+  page.removeAllListeners("dialog");
+  const asked: string[] = [];
+  let accept = false;
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void (accept ? dialog.accept() : dialog.dismiss());
+  });
+
+  await page.goto("/finance/due-dates");
+  const form = page.getByRole("form", { name: "Add a due date" });
+  const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E water bill" });
+  await expect(async () => {
+    await form.getByLabel("Title").fill("E2E water bill");
+    await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
+    await form.getByLabel("Amount (optional)").fill("48.10");
+    await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+    await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
+    await form.getByRole("button", { name: "Add" }).click();
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+
+  const today = row.getByRole("list", { name: "E2E water bill dates" }).getByRole("listitem").first();
+  const offer = row.getByRole("form", { name: /^Record E2E water bill transaction for / });
+  const undo = today.getByRole("button", { name: /^Undo .* paid$/ });
+  const mark = today.getByRole("button", { name: /^Mark .* paid$/ });
+
+  // Without a transaction, undoing asks nothing.
+  await mark.click();
+  await offer.getByRole("button", { name: "Skip" }).click();
+  await undo.click();
+  await expect(mark).toBeVisible();
+  expect(asked).toEqual([]);
+
+  await mark.click();
+  await offer.getByLabel("Amount").fill("49.75");
+  await offer.getByRole("button", { name: "Save transaction" }).click();
+  await expect(today).toContainText("Transaction recorded");
+
+  // Cancelling changes nothing.
+  await undo.click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain("This also deletes the $49.75 transaction recorded for it.");
+  await expect(today).toContainText("Transaction recorded");
+  await expect(undo).toBeVisible();
+
+  // Confirming undoes the date and deletes its transaction.
+  accept = true;
+  await undo.click();
+  await expect(mark).toBeVisible();
+  await expect(today).not.toContainText("Transaction recorded");
+  await page.goto("/finance/transactions");
+  await expect(page.getByRole("row").filter({ hasText: "E2E water bill" })).toHaveCount(0);
+
+  await page.goto("/finance/due-dates");
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test("lists an Overdue due date first, clears it when its date is marked paid, brings it back on undo, and keeps Autopay ones Due Soon", async ({
   page,
 }) => {

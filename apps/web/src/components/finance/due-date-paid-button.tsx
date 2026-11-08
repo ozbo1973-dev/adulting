@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCalendarDate } from "@adulting/shared";
+import { formatCalendarDate, formatCents } from "@adulting/shared";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
@@ -8,18 +8,21 @@ import { getApiClient } from "@/lib/api-client";
 
 /**
  * Marks one date of a Due Date paid, or undoes that once it is, then tells `onChange` which it did, so marking it can
- * offer its Transaction. It records none itself. Its accessible name names the date, e.g. "Mark Oct 22, 2026 paid", as
- * a Due Date's dates can be listed together.
+ * offer its Transaction. It records none itself. Undoing a date with a linked Transaction (its amount
+ * `transactionAmountCents`) deletes that too, so it asks first, naming it; one without asks nothing. Its accessible name
+ * names the date, e.g. "Mark Oct 22, 2026 paid", as a Due Date's dates can be listed together.
  */
 export function DueDatePaidButton({
   dueDateId,
   date,
   paid,
+  transactionAmountCents,
   onChange,
 }: {
   dueDateId: string;
   date: string;
   paid: boolean;
+  transactionAmountCents: number | null;
   onChange?: (paid: boolean) => void;
 }) {
   const { run, error, pending } = useApiAction();
@@ -27,6 +30,15 @@ export function DueDatePaidButton({
   const param = { id: dueDateId, date };
 
   async function toggle() {
+    if (
+      paid &&
+      transactionAmountCents !== null &&
+      !confirm(
+        `Undo ${when} paid? This also deletes the ${formatCents(transactionAmountCents)} transaction recorded for it.`,
+      )
+    ) {
+      return;
+    }
     const changed = await run(() =>
       paid
         ? getApiClient().api.v1["due-dates"][":id"].paid[":date"].$delete({ param })

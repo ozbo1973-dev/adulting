@@ -22,7 +22,7 @@ import { scheduleDueDateReminders } from "./due-date-reminders";
 import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
 import { isId } from "./id-param";
-import { createTransaction, type Transaction } from "./transactions";
+import { createTransaction, deleteTransaction, type Transaction } from "./transactions";
 
 /** An Account a Due Date is for, by name. */
 type NamedAccount = { id: string; name: string };
@@ -77,6 +77,8 @@ export type DueDateOnDate = {
   status: DueSoonOrOverdue | null;
   /** The Transaction linked to this date; null until one is recorded for it, and once that's deleted. */
   transactionId: string | null;
+  /** The linked Transaction's amount, so undoing the date can name what it deletes; null with no linked Transaction. */
+  transactionAmountCents: number | null;
   /** The Transaction offered for this date, prefilled from the Due Date (see `dueDateTransactionPrefill`). */
   prefill: TransactionPrefill;
 };
@@ -94,6 +96,8 @@ export type UpcomingDueDate = {
   status: DueSoonOrOverdue | null;
   /** The Transaction linked to this date, if one was recorded. */
   transactionId: string | null;
+  /** The linked Transaction's amount; null with no linked Transaction. */
+  transactionAmountCents: number | null;
   /** The Transaction offered for this date. */
   prefill: TransactionPrefill;
 };
@@ -174,7 +178,8 @@ function onDate(dueDate: LoadedDueDate, date: string, today: string): DueDateOnD
     date,
     paid: isDueDatePaid(dueDate, date),
     status: dueDateOccurrenceStatus(dueDate, date, today),
-    transactionId: dueDate.transactionIds.get(date) ?? null,
+    transactionId: dueDate.transactions.get(date)?.id ?? null,
+    transactionAmountCents: dueDate.transactions.get(date)?.amountCents ?? null,
     prefill: dueDateTransactionPrefill({ ...dueDate, account: typedAccount }, date, { today, paidFromAccountId }),
   };
 }
@@ -335,9 +340,10 @@ export async function deleteDueDate(db: Database, userId: string, id: string): P
 /**
  * Marks one date of one of the user's Due Dates paid, or with `paid` false undoes that: today's, a future one or a
  * past one, as long as the Due Date falls on it. Marking it records no Transaction: the date then offers one (its
- * `prefill`), which `recordPaidDateTransaction` records once the user saves it. Undoing it leaves any Transaction
- * recorded for it in place, unlinked. Its schedule stays; its Overdue Reminders are scheduled again, so a date marked
- * paid isn't sent one and one undone is.
+ * `prefill`), which `recordPaidDateTransaction` records once the user saves it. Undoing it deletes the Transaction
+ * recorded for it, if one was, together with the mark (`transactionDeleted` says whether one was, so the Budget can be
+ * shown again). Its schedule stays; its Overdue Reminders are scheduled again, so a date marked paid isn't sent one and
+ * one undone is.
  */
 export async function setDueDatePaid(
   db: Database,
@@ -345,21 +351,26 @@ export async function setDueDatePaid(
   id: string,
   date: string,
   paid: boolean,
-): Promise<DueDate | DueDateFailure> {
+): Promise<(DueDate & { transactionDeleted: boolean }) | DueDateFailure> {
   const current = await getDueDate(db, userId, id);
   if (!current) return { error: "not_found" };
   if (dueDateOccurrences(current, date, date).length === 0) return { error: "not_due_on_date" };
-  await db.transaction(async (tx) => {
+  const transactionDeleted = await db.transaction(async (tx) => {
+    let deleted = false;
     if (paid) {
       await tx.insert(schema.dueDatePaidDate).values({ dueDateId: id, date }).onConflictDoNothing();
     } else {
-      await tx
+      const [mark] = await tx
         .delete(schema.dueDatePaidDate)
-        .where(and(eq(schema.dueDatePaidDate.dueDateId, id), eq(schema.dueDatePaidDate.date, date)));
+        .where(and(eq(schema.dueDatePaidDate.dueDateId, id), eq(schema.dueDatePaidDate.date, date)))
+        .returning({ transactionId: schema.dueDatePaidDate.transactionId });
+      if (mark?.transactionId) deleted = !isFailure(await deleteTransaction(tx, userId, mark.transactionId));
     }
     await scheduleDueDateReminders(tx, userId, { dueDateIds: [id] });
+    return deleted;
   });
-  return (await getDueDate(db, userId, id)) ?? { error: "not_found" };
+  const updated = await getDueDate(db, userId, id);
+  return updated ? { ...updated, transactionDeleted } : { error: "not_found" };
 }
 
 /** Why a paid date's Transaction wasn't recorded: something about the date, or the Transaction's own `failure`. */
