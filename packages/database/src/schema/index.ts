@@ -7,6 +7,7 @@ export * from "./auth";
 export * from "./appointments";
 export * from "./calendars";
 export * from "./finance";
+export * from "./households";
 export * from "./preferences";
 export * from "./reminders";
 export * from "./vehicles";

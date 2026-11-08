@@ -51,7 +51,7 @@ export function createApp(deps: AppDeps) {
     .route("/health", healthRoutes(deps))
     // Public too, for QStash, which signs each request instead.
     .route("/reminder-sweep", reminderSweepRoutes(deps))
-    .use(requireSession(deps.getAuth))
+    .use(requireSession(deps.getAuth, deps.getDb))
     .route("/me", meRoutes(deps))
     .route("/dashboard", dashboardRoutes(deps))
     .route("/connected-accounts", connectedAccountsRoutes(deps))
