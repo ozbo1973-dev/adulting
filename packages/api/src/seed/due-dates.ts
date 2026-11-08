@@ -4,7 +4,7 @@ import { getBudget } from "../budget";
 import { listCategories } from "../categories";
 import { isFailure } from "../failure";
 import { scheduleDueDateReminders } from "../due-date-reminders";
-import { createDueDate } from "../due-dates";
+import { createDueDate, recordPaidDateTransaction, setDueDatePaid } from "../due-dates";
 import { daysBefore } from "./dates";
 import type { SeedPart } from ".";
 
@@ -14,6 +14,7 @@ import type { SeedPart } from ".";
  * Reminder's 3 days, so they're Due Soon and the seed's sweep reminds of them.
  * The water bill has a date passed unpaid, so it's Overdue and the sweep sends its Overdue Reminder; the streaming
  * subscription is on Autopay, so it has none, and is reminded on its next date to mark it paid instead.
+ * The card payment's date four weeks ago is marked paid, with the Transaction it offered saved and linked to it.
  */
 export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) => {
   const accounts = (await getBudget(db, userId)).collections.flatMap((collection) => collection.accounts);
@@ -31,9 +32,10 @@ export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) =
 
   const dueDates = [
     { title: "Rent", date: `${thisMonth}-01`, repeat: "monthly", amountCents: 185_000, accountId: accountId("Wells Fargo Joint") },
+    // From 28 days ago, so it next falls due within 3 days (as months run 28 to 31 days).
     {
       title: "Joint Citi Card payment",
-      date: daysBefore(today, -2),
+      date: daysBefore(today, 28),
       repeat: "monthly",
       amountCents: 64_250,
       accountId: accountId("Joint Citi Card"),
@@ -67,4 +69,20 @@ export const seedDueDates: SeedPart = async ({ db, userId, today, thisMonth }) =
     .set({ trackedSince: daysBefore(today, 35) })
     .where(eq(schema.dueDate.id, water));
   await scheduleDueDateReminders(db, userId, { dueDateIds: [water] });
+
+  // The card payment's first date, marked paid and its offered Transaction saved, so it's linked to that date and its
+  // next date offers to pay from the same Account again.
+  const card = ids.get("Joint Citi Card payment")!;
+  const paidDate = daysBefore(today, 28);
+  const marked = await setDueDatePaid(db, userId, card, paidDate, true);
+  if (isFailure(marked)) throw new Error(`couldn't mark the card payment paid: ${marked.error}`);
+  const recorded = await recordPaidDateTransaction(db, userId, card, paidDate, {
+    date: paidDate,
+    amountCents: 64_250,
+    description: "Joint Citi Card payment",
+    categoryId: categoryId("Credit card payment"),
+    accountId: accountId("Wells Fargo Joint"),
+    liabilityAccountId: accountId("Joint Citi Card"),
+  });
+  if (isFailure(recorded)) throw new Error(`couldn't record the card payment: ${recorded.error}`);
 };

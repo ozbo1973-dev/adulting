@@ -7,17 +7,22 @@ import {
   dueDateOverdueDates,
   dueDateShownDates,
   dueDateStatus,
+  dueDateTransactionPrefill,
   isDueDatePaid,
   nextDueDateOccurrence,
   type DueDateRepeat,
   type DueSoonOrOverdue,
+  type TransactionPrefill,
 } from "@adulting/shared";
-import type { DueDateCreate, DueDateUpdate } from "@adulting/validation";
+import type { DueDateCreate, DueDateUpdate, TransactionCreate } from "@adulting/validation";
 import { and, asc, eq, type SQL } from "drizzle-orm";
-import { withPaidDates } from "./due-date-paid-dates";
+import type { BudgetFailure } from "./budget";
+import { withLinkedTransactions, withPaidDates } from "./due-date-paid-dates";
 import { scheduleDueDateReminders } from "./due-date-reminders";
 import { effectivePreferences } from "./effective-preferences";
+import { isFailure } from "./failure";
 import { isId } from "./id-param";
+import { createTransaction, type Transaction } from "./transactions";
 
 /** An Account a Due Date is for, by name. */
 type NamedAccount = { id: string; name: string };
@@ -27,7 +32,8 @@ type DueDateCategory = { id: string; name: string; archived: boolean };
 
 /**
  * A finance date the user is reminded of, e.g. a bill or a tax payment: first on `date` ("YYYY-MM-DD"), and again
- * each month or year when it `repeat`s. It never creates a Transaction.
+ * each month or year when it `repeat`s. Marking one of its dates paid offers a Transaction (each date's `prefill`),
+ * linked to that date once the user saves it; it never records one itself.
  */
 export type DueDate = {
   id: string;
@@ -61,8 +67,19 @@ export type DueDate = {
   dates: DueDateOnDate[];
 };
 
-/** One date of a Due Date: whether the user marked it paid, and its own Due status today. */
-export type DueDateOnDate = { date: string; paid: boolean; status: DueSoonOrOverdue | null };
+/**
+ * One date of a Due Date: whether the user marked it paid, its own Due status today, the Transaction recorded for it if
+ * one was, and the Transaction it offers to record.
+ */
+export type DueDateOnDate = {
+  date: string;
+  paid: boolean;
+  status: DueSoonOrOverdue | null;
+  /** The Transaction linked to this date; null until one is recorded for it, and once that's deleted. */
+  transactionId: string | null;
+  /** The Transaction offered for this date, prefilled from the Due Date (see `dueDateTransactionPrefill`). */
+  prefill: TransactionPrefill;
+};
 
 /** One occurrence of a Due Date still to come. */
 export type UpcomingDueDate = {
@@ -75,6 +92,10 @@ export type UpcomingDueDate = {
   paid: boolean;
   /** This date's own Due status today; null when it's neither Due Soon nor Overdue, as when it's marked paid. */
   status: DueSoonOrOverdue | null;
+  /** The Transaction linked to this date, if one was recorded. */
+  transactionId: string | null;
+  /** The Transaction offered for this date. */
+  prefill: TransactionPrefill;
 };
 
 /**
@@ -87,7 +108,9 @@ export type DueDateFailure =
   | { error: "category_not_found" }
   | { error: "category_not_expense" }
   | { error: "category_archived" }
-  | { error: "not_due_on_date" };
+  | { error: "not_due_on_date" }
+  | { error: "not_paid" }
+  | { error: "transaction_recorded" };
 
 /** How far ahead the upcoming occurrences run, in days from today. */
 export const UPCOMING_DUE_DATE_DAYS = 60;
@@ -103,6 +126,7 @@ const dueDateColumns = {
   trackedSince: schema.dueDate.trackedSince,
   accountId: schema.account.id,
   accountName: schema.account.name,
+  accountType: schema.account.type,
   categoryId: schema.category.id,
   categoryName: schema.category.name,
   categoryArchivedAt: schema.category.archivedAt,
@@ -112,7 +136,10 @@ function ownDueDate(userId: string, id: string) {
   return and(eq(schema.dueDate.id, id), eq(schema.dueDate.userId, userId));
 }
 
-/** The user's Due Dates matching `where`, in creation order, with their Accounts, Categories and the dates marked paid. */
+/**
+ * The user's Due Dates matching `where`, in creation order, with their Accounts (and their types), Categories, the
+ * dates marked paid and the Transactions linked to those.
+ */
 async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
   const rows = await db
     .select(dueDateColumns)
@@ -121,25 +148,35 @@ async function dueDatesWhere(db: Database, userId: string, where?: SQL) {
     .leftJoin(schema.category, eq(schema.category.id, schema.dueDate.categoryId))
     .where(and(eq(schema.dueDate.userId, userId), where))
     .orderBy(asc(schema.dueDate.seq));
-  return withPaidDates(
-    db,
-    rows.map(({ accountId, accountName, categoryId, categoryName, categoryArchivedAt, ...row }) => ({
-      ...row,
-      account: accountId === null || accountName === null ? null : { id: accountId, name: accountName },
-      category:
-        categoryId === null || categoryName === null
-          ? null
-          : { id: categoryId, name: categoryName, archived: categoryArchivedAt !== null },
-    })),
-  );
+  const dueDates = rows.map(({ accountId, accountName, accountType, categoryId, categoryName, categoryArchivedAt, ...row }) => ({
+    ...row,
+    account: accountId === null || accountName === null ? null : { id: accountId, name: accountName },
+    accountType,
+    category:
+      categoryId === null || categoryName === null
+        ? null
+        : { id: categoryId, name: categoryName, archived: categoryArchivedAt !== null },
+  }));
+  return withLinkedTransactions(db, await withPaidDates(db, dueDates));
 }
 
 /** A Due Date as loaded, before it's given on a day. */
 type LoadedDueDate = Awaited<ReturnType<typeof dueDatesWhere>>[number];
 
-/** One date of `dueDate` on `today`: whether it's marked paid, and its own Due status. */
+/**
+ * One date of `dueDate` on `today`: whether it's marked paid, its own Due status, its linked Transaction and the
+ * Transaction it offers.
+ */
 function onDate(dueDate: LoadedDueDate, date: string, today: string): DueDateOnDate {
-  return { date, paid: isDueDatePaid(dueDate, date), status: dueDateOccurrenceStatus(dueDate, date, today) };
+  const { account, accountType, paidFromAccountId } = dueDate;
+  const typedAccount = account && accountType !== null ? { id: account.id, type: accountType } : null;
+  return {
+    date,
+    paid: isDueDatePaid(dueDate, date),
+    status: dueDateOccurrenceStatus(dueDate, date, today),
+    transactionId: dueDate.transactionIds.get(date) ?? null,
+    prefill: dueDateTransactionPrefill({ ...dueDate, account: typedAccount }, date, { today, paidFromAccountId }),
+  };
 }
 
 /**
@@ -297,8 +334,10 @@ export async function deleteDueDate(db: Database, userId: string, id: string): P
 
 /**
  * Marks one date of one of the user's Due Dates paid, or with `paid` false undoes that: today's, a future one or a
- * past one, as long as the Due Date falls on it. It never creates a Transaction, and its schedule stays; its Overdue
- * Reminders are scheduled again, so a date marked paid isn't sent one and one undone is.
+ * past one, as long as the Due Date falls on it. Marking it records no Transaction: the date then offers one (its
+ * `prefill`), which `recordPaidDateTransaction` records once the user saves it. Undoing it leaves any Transaction
+ * recorded for it in place, unlinked. Its schedule stays; its Overdue Reminders are scheduled again, so a date marked
+ * paid isn't sent one and one undone is.
  */
 export async function setDueDatePaid(
   db: Database,
@@ -321,4 +360,39 @@ export async function setDueDatePaid(
     await scheduleDueDateReminders(tx, userId, { dueDateIds: [id] });
   });
   return (await getDueDate(db, userId, id)) ?? { error: "not_found" };
+}
+
+/** Why a paid date's Transaction wasn't recorded: something about the date, or the Transaction's own `failure`. */
+export type PaidDateTransactionFailure = DueDateFailure | { error: "transaction_refused"; failure: BudgetFailure };
+
+/**
+ * Records `input` as the Transaction for one date of one of the user's Due Dates, linked to that date: the one it
+ * offered, as the user saved it. A date not marked paid (or that the Due Date no longer falls on), or one with a
+ * Transaction already, is refused; otherwise it's checked like any Transaction.
+ */
+export async function recordPaidDateTransaction(
+  db: Database,
+  userId: string,
+  id: string,
+  date: string,
+  input: TransactionCreate,
+): Promise<Transaction | PaidDateTransactionFailure> {
+  const current = await getDueDate(db, userId, id);
+  if (!current) return { error: "not_found" };
+  if (dueDateOccurrences(current, date, date).length === 0) return { error: "not_paid" };
+  const paidDate = and(eq(schema.dueDatePaidDate.dueDateId, id), eq(schema.dueDatePaidDate.date, date));
+  return db.transaction(async (tx): Promise<Transaction | PaidDateTransactionFailure> => {
+    // Locked, so two saved at once record one Transaction between them.
+    const [mark] = await tx
+      .select({ transactionId: schema.dueDatePaidDate.transactionId })
+      .from(schema.dueDatePaidDate)
+      .where(paidDate)
+      .for("update");
+    if (!mark) return { error: "not_paid" };
+    if (mark.transactionId !== null) return { error: "transaction_recorded" };
+    const transaction = await createTransaction(tx, userId, input);
+    if (isFailure(transaction)) return { error: "transaction_refused", failure: transaction };
+    await tx.update(schema.dueDatePaidDate).set({ transactionId: transaction.id }).where(paidDate);
+    return transaction;
+  });
 }

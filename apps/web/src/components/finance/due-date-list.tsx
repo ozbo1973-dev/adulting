@@ -1,6 +1,6 @@
 "use client";
 
-import type { Category, Collection, DueDate } from "@adulting/api";
+import type { Category, Collection, DueDate, DueDateOnDate } from "@adulting/api";
 import {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   DUE_DATE_REMINDER_MAX_DAYS,
@@ -21,7 +21,7 @@ import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
-import { DueDatePaidButton } from "./due-date-paid-button";
+import { PaidDateActions, PaidDateTransactionForm } from "./due-date-transaction";
 import { CategoryName } from "./archived-mark";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -131,13 +131,20 @@ function DueDateFields({
   );
 }
 
-/** The user's Due Dates, soonest next first, with a form to add one and every change made in place. */
+/** The active Categories a paid date's Transaction can be recorded under, income or expense. */
+type TransactionCategories = { transactionCategories: Category[] };
+
+/**
+ * The user's Due Dates, soonest next first, with a form to add one and every change made in place, and each paid
+ * date's Transaction to record.
+ */
 export function DueDateList({
   dueDates,
   collections,
   categories,
+  transactionCategories,
   today,
-}: Collections & { dueDates: DueDate[]; today: string }) {
+}: Collections & TransactionCategories & { dueDates: DueDate[]; today: string }) {
   return (
     <div className="flex flex-col gap-6">
       <NewDueDateForm collections={collections} categories={categories} today={today} />
@@ -156,6 +163,7 @@ export function DueDateList({
                   dueDate={dueDate}
                   collections={collections}
                   categories={categories}
+                  transactionCategories={transactionCategories}
                   today={today}
                 />
               ))}
@@ -210,7 +218,13 @@ function schedule(dueDate: DueDate) {
   return dueDate.repeat === null ? when : `${when} · next ${formatCalendarDate(dueDate.nextDate)}`;
 }
 
-function DueDateRow({ dueDate, collections, categories, today }: Collections & { dueDate: DueDate; today: string }) {
+function DueDateRow({
+  dueDate,
+  collections,
+  categories,
+  transactionCategories,
+  today,
+}: Collections & TransactionCategories & { dueDate: DueDate; today: string }) {
   const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { id: dueDate.id };
@@ -284,17 +298,53 @@ function DueDateRow({ dueDate, collections, categories, today }: Collections & {
       {!editing && dueDate.dates.length > 0 && (
         // Each date beside its own button, so it's plain which date each marks; the row's one badge is its status.
         <ul aria-label={`${dueDate.title} dates`} className="flex flex-col gap-1">
-          {dueDate.dates.map(({ date, paid, status }) => (
-            <li key={date} className="flex items-center justify-between gap-3 text-sm">
-              <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
-                {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
-              </span>
-              <DueDatePaidButton dueDateId={dueDate.id} date={date} paid={paid} />
-            </li>
+          {dueDate.dates.map((onDate) => (
+            <DueDateDate
+              key={onDate.date}
+              dueDate={dueDate}
+              onDate={onDate}
+              today={today}
+              collections={collections}
+              categories={transactionCategories}
+            />
           ))}
         </ul>
       )}
       {error && <FormMessage tone="error">{error}</FormMessage>}
+    </li>
+  );
+}
+
+/** One date of a Due Date, with its controls, and the Transaction it offers once marked paid. */
+function DueDateDate({
+  dueDate,
+  onDate,
+  today,
+  collections,
+  categories,
+}: Collections & { dueDate: DueDate; onDate: DueDateOnDate; today: string }) {
+  const [offering, setOffering] = useState(false);
+  const { date, status } = onDate;
+  return (
+    <li className="flex flex-col gap-2 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
+          {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
+        </span>
+        <PaidDateActions dueDateId={dueDate.id} paidDate={onDate} offering={offering} setOffering={setOffering} />
+      </div>
+      {offering && onDate.transactionId === null && (
+        <PaidDateTransactionForm
+          idPrefix={`due-date-${dueDate.id}-${date}-transaction`}
+          dueDateId={dueDate.id}
+          title={dueDate.title}
+          paidDate={onDate}
+          today={today}
+          collections={collections}
+          categories={categories}
+          onClose={() => setOffering(false)}
+        />
+      )}
     </li>
   );
 }

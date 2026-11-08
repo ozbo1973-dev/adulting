@@ -10,6 +10,7 @@ import {
   formatCents,
   isCashAccount,
   textFromCents,
+  type TransactionPrefill,
 } from "@adulting/shared";
 import {
   TRANSACTION_DESCRIPTION_MAX_LENGTH,
@@ -143,7 +144,7 @@ export function TransactionFilters({ filters, collections, categories }: BudgetP
 }
 
 /** A Transaction form's fields, as the API takes them; no liability means it isn't a payment. */
-function transactionFields(form: HTMLFormElement) {
+export function transactionFields(form: HTMLFormElement) {
   const data = new FormData(form);
   return {
     date: data.get("date"),
@@ -155,14 +156,17 @@ function transactionFields(form: HTMLFormElement) {
   };
 }
 
-/** The fields of a Transaction, empty for a new one. `idPrefix` keeps each form's labels to its own fields. */
-function TransactionFields({
+/**
+ * The fields of a Transaction, filled from `transaction`: one being edited, or one offered prefilled, whose blanks
+ * (null) are left empty. Empty for a new one. `idPrefix` keeps each form's labels to its own fields.
+ */
+export function TransactionFields({
   idPrefix,
   transaction,
   today,
   collections,
   categories,
-}: BudgetParts & { idPrefix: string; transaction?: Transaction; today: string }) {
+}: BudgetParts & { idPrefix: string; transaction?: TransactionPrefill; today: string }) {
   const id = (field: string) => `${idPrefix}-${field}`;
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -177,7 +181,9 @@ function TransactionFields({
           name="amount"
           inputMode="decimal"
           placeholder="e.g. 84.12"
-          defaultValue={transaction ? textFromCents(transaction.amountCents) : undefined}
+          defaultValue={
+            transaction === undefined || transaction.amountCents === null ? undefined : textFromCents(transaction.amountCents)
+          }
         />
       </div>
       <div className="flex flex-col gap-1 sm:col-span-2">
