@@ -207,9 +207,13 @@ test.describe("signed in", () => {
     await expect(reminder).toContainText("9:30 AM at Elm Street Clinic");
   });
 
-  test("adds a Due Date and gets its Reminder", async ({ page }) => {
+  test("adds a Due Date, sees it Due Soon on the dashboard and gets its Reminder", async ({ page }) => {
     test.slow();
-    await page.goto("/finance/due-dates");
+    await page.goto("/");
+    const section = page.getByRole("region", { name: "Due dates" });
+    await expect(section).toContainText("No due dates yet.", { timeout: 20_000 });
+    await section.getByRole("link", { name: "Add a due date" }).click();
+    await expect(page).toHaveURL(/\/finance\/due-dates$/, { timeout: 20_000 });
     const form = page.getByRole("form", { name: "Add a due date" });
     const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Water bill" });
     // Due tomorrow, within the 3 days it reminds before, so the next sweep sends its Reminder.
@@ -222,6 +226,11 @@ test.describe("signed in", () => {
       await expect(row).toBeVisible({ timeout: TRY_TIMEOUT });
     }).toPass({ timeout: 20_000 });
     await expect(row).toContainText("reminds 3 days before");
+
+    await page.goto("/");
+    await expect(
+      page.getByRole("list", { name: "Due dates due soon or overdue" }).getByRole("listitem", { name: "Water bill" }),
+    ).toContainText(/^Due soonWater bill\$45\.00Due \w+ \d+, \d{4}$/, { timeout: 20_000 });
 
     runReminderSweep();
 

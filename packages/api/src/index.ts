@@ -33,6 +33,7 @@ export {
   type DashboardVehicle,
   type StaleMileage,
 } from "./dashboard";
+export { type DashboardDueDate } from "./dashboard-due-dates";
 export {
   listDueDates,
   listUpcomingDueDates,

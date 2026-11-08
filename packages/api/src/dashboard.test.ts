@@ -1,4 +1,6 @@
+import { schema } from "@adulting/database";
 import { createTestDb } from "@adulting/database/testing";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
@@ -80,6 +82,7 @@ describe("/api/v1/dashboard", () => {
       today: "2026-10-20",
       timeZone: "America/Denver",
       finance: { month: "2026-10", hasAccounts: false, monthSummary: null, netWorth: null },
+      dueDates: { hasDueDates: false, due: [] },
       vehicles: { hasVehicles: false, due: [], staleMileage: [] },
       appointments: [],
       reminders: { unreadCount: 0, unread: [] },
@@ -130,6 +133,43 @@ describe("/api/v1/dashboard", () => {
       // in October counted from itself.
       netWorth: { assetsCents: 580_000, debtCents: 30_000, netWorthCents: 550_000, changeCents: 380_000 },
     });
+  });
+
+  it("lists the Due Dates Overdue or Due Soon, the Overdue first, each earliest date first", async () => {
+    const { app, db, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const dueDate = (body: Record<string, unknown>) => created(send(app, "POST", "/api/v1/due-dates", cookie, body));
+    // Only a date passed since a Due Date was added can be Overdue, so these two are as if added on Aug 1.
+    const water = await dueDate({ title: "Water bill", date: "2026-08-05", repeat: "monthly", amountCents: 6_800 });
+    const phone = await dueDate({ title: "Phone", date: "2026-10-01" });
+    for (const { id } of [water, phone]) {
+      await db.update(schema.dueDate).set({ trackedSince: "2026-08-01" }).where(eq(schema.dueDate.id, id));
+    }
+    const card = await dueDate({ title: "Card payment", date: "2026-10-22", repeat: "monthly", amountCents: 64_250, autopay: true });
+    const insurance = await dueDate({ title: "Insurance", date: "2026-10-21" });
+    await dueDate({ title: "Property tax", date: "2026-12-01", amountCents: 412_000 });
+    const paid = await dueDate({ title: "Paid early", date: "2026-10-21" });
+    expect((await send(app, "PUT", `/api/v1/due-dates/${paid.id}/paid/2026-10-21`, cookie)).status).toBe(200);
+    expect((await send(app, "PUT", `/api/v1/due-dates/${water.id}/paid/2026-09-05`, cookie)).status).toBe(200);
+
+    expect((await dashboardOf(app, cookie)).body.dueDates).toEqual({
+      hasDueDates: true,
+      due: [
+        // Aug 5 and Oct 5 unpaid, Sep 5 marked paid.
+        { id: water.id, title: "Water bill", amountCents: 6_800, autopay: false, status: "overdue", date: "2026-08-05", moreDates: 1 },
+        { id: phone.id, title: "Phone", amountCents: null, autopay: false, status: "overdue", date: "2026-10-01", moreDates: 0 },
+        { id: insurance.id, title: "Insurance", amountCents: null, autopay: false, status: "due_soon", date: "2026-10-21", moreDates: 0 },
+        { id: card.id, title: "Card payment", amountCents: 64_250, autopay: true, status: "due_soon", date: "2026-10-22", moreDates: 0 },
+      ],
+    });
+  });
+
+  it("says when Due Dates are none Due Soon or Overdue", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    await created(send(app, "POST", "/api/v1/due-dates", cookie, { title: "Property tax", date: "2026-12-01" }));
+
+    expect((await dashboardOf(app, cookie)).body.dueDates).toEqual({ hasDueDates: true, due: [] });
   });
 
   it("lists active Vehicles with items Due Soon or Overdue, the Overdue first, and those with stale mileage", async () => {
@@ -285,12 +325,14 @@ describe("/api/v1/dashboard", () => {
     const personal = await created(send(app, "POST", "/api/v1/collections", avery, { name: "Personal" }));
     await created(send(app, "POST", "/api/v1/accounts", avery, { name: "Checking", type: "checking", collectionId: personal.id }));
     await created(send(app, "POST", "/api/v1/vehicles", avery, { name: "Blue Civic" }));
+    await created(send(app, "POST", "/api/v1/due-dates", avery, { title: "Insurance", date: "2026-10-21" }));
     const blake = await signUp("Blake", "blake@example.com");
 
     const { body } = await dashboardOf(app, blake);
 
     expect(body.finance.hasAccounts).toBe(false);
     expect(body.vehicles.hasVehicles).toBe(false);
+    expect(body.dueDates).toEqual({ hasDueDates: false, due: [] });
   });
 
   it("is for signed-in users only", async () => {
