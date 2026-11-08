@@ -10,6 +10,7 @@ import {
 } from "@adulting/validation";
 import { and, asc, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { effectivePreferences } from "./effective-preferences";
+import type { Actor } from "./households";
 import { unlessTaken } from "./failure";
 import { isId } from "./id-param";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
@@ -38,7 +39,7 @@ export type MileageReading = { id: string; vehicleId: string; date: string; mile
 export type VehicleWithReadings = Vehicle & { readings: MileageReading[] };
 
 /**
- * Why a change to a Vehicle, its readings, Maintenance Items or Service Records didn't happen. Another user's are
+ * Why a change to a Vehicle, its readings, Maintenance Items or Service Records didn't happen. Another Household's are
  * "not found", as if they didn't exist.
  */
 export type VehicleFailure =
@@ -70,12 +71,12 @@ const readingColumns = {
   mileage: schema.mileageReading.mileage,
 };
 
-function ownVehicle(userId: string, id: string) {
-  return and(eq(schema.vehicle.id, id), eq(schema.vehicle.userId, userId));
+function ownVehicle(householdId: string, id: string) {
+  return and(eq(schema.vehicle.id, id), eq(schema.vehicle.householdId, householdId));
 }
 
-function ownReading(userId: string, id: string) {
-  return and(eq(schema.mileageReading.id, id), eq(schema.mileageReading.userId, userId));
+function ownReading(householdId: string, id: string) {
+  return and(eq(schema.mileageReading.id, id), eq(schema.mileageReading.householdId, householdId));
 }
 
 /** The unique key that keeps a Vehicle to one reading per date. */
@@ -96,12 +97,12 @@ export async function isAfterToday(db: Database, userId: string, date: string) {
   return date > today;
 }
 
-/** The user's Vehicles matching `where`, oldest first, each with its latest mileage. */
-async function vehiclesWhere(db: Database, userId: string, where?: SQL): Promise<Vehicle[]> {
+/** The Household's Vehicles matching `where`, oldest first, each with its latest mileage. */
+async function vehiclesWhere(db: Database, householdId: string, where?: SQL): Promise<Vehicle[]> {
   const rows = await db
     .select(vehicleColumns)
     .from(schema.vehicle)
-    .where(and(eq(schema.vehicle.userId, userId), where))
+    .where(and(eq(schema.vehicle.householdId, householdId), where))
     .orderBy(asc(schema.vehicle.seq));
   const mileages = await mileagesFor(
     db,
@@ -113,21 +114,21 @@ async function vehiclesWhere(db: Database, userId: string, where?: SQL): Promise
   });
 }
 
-/** The user's active Vehicles, or with `archived`, their archived ones; oldest first. */
-export function listVehicles(db: Database, userId: string, { archived }: VehicleFilter): Promise<Vehicle[]> {
-  return vehiclesWhere(db, userId, archived ? isNotNull(schema.vehicle.archivedAt) : isNull(schema.vehicle.archivedAt));
+/** The Household's active Vehicles, or with `archived`, its archived ones; oldest first. */
+export function listVehicles(db: Database, { householdId }: Actor, { archived }: VehicleFilter): Promise<Vehicle[]> {
+  return vehiclesWhere(db, householdId, archived ? isNotNull(schema.vehicle.archivedAt) : isNull(schema.vehicle.archivedAt));
 }
 
-/** One of the user's Vehicles, or undefined if they have no such Vehicle. */
-async function findVehicle(db: Database, userId: string, id: string) {
-  const [vehicle] = await vehiclesWhere(db, userId, eq(schema.vehicle.id, id));
+/** One of the Household's Vehicles, or undefined if it has no such Vehicle. */
+async function findVehicle(db: Database, householdId: string, id: string) {
+  const [vehicle] = await vehiclesWhere(db, householdId, eq(schema.vehicle.id, id));
   return vehicle;
 }
 
-/** One of the user's Vehicles, archived or not, with its readings; undefined if they have no such Vehicle. */
-export async function getVehicle(db: Database, userId: string, id: string): Promise<VehicleWithReadings | undefined> {
+/** One of the Household's Vehicles, archived or not, with its readings; undefined if it has no such Vehicle. */
+export async function getVehicle(db: Database, { householdId }: Actor, id: string): Promise<VehicleWithReadings | undefined> {
   if (!isId(id)) return undefined;
-  const vehicle = await findVehicle(db, userId, id);
+  const vehicle = await findVehicle(db, householdId, id);
   if (!vehicle) return undefined;
   const readings = await db
     .select(readingColumns)
@@ -141,89 +142,89 @@ export async function getVehicle(db: Database, userId: string, id: string): Prom
 /** Adds a Vehicle with its starting Maintenance Items, in the order given; all of it or none. */
 export async function createVehicle(
   db: Database,
-  userId: string,
+  { householdId }: Actor,
   { maintenanceItems = [], ...details }: VehicleCreate,
 ): Promise<Vehicle> {
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.vehicle)
-      .values({ userId, ...details })
+      .values({ householdId, ...details })
       .returning({ id: schema.vehicle.id });
     if (maintenanceItems.length > 0) {
       // Postgres numbers each row's `seq` in the order of the values, which keeps them in the order given.
       await tx
         .insert(schema.maintenanceItem)
-        .values(maintenanceItems.map(({ name, ...schedule }) => ({ userId, vehicleId: row!.id, name, ...scheduleOf(schedule) })));
-      await scheduleMaintenanceReminders(tx, userId, { vehicleId: row!.id }, { reading: false });
+        .values(maintenanceItems.map(({ name, ...schedule }) => ({ householdId, vehicleId: row!.id, name, ...scheduleOf(schedule) })));
+      await scheduleMaintenanceReminders(tx, householdId, { vehicleId: row!.id }, { reading: false });
     }
     return row!.id;
   });
-  return (await findVehicle(db, userId, id))!;
+  return (await findVehicle(db, householdId, id))!;
 }
 
 /**
- * Saves the changes in `update` to one of the user's Vehicles; `archived` archives or unarchives it. Archiving drops
+ * Saves the changes in `update` to one of the Household's Vehicles; `archived` archives or unarchives it. Archiving drops
  * its items' pending Reminders, and unarchiving works them out again.
  */
 export async function updateVehicle(
   db: Database,
-  userId: string,
+  { householdId }: Actor,
   id: string,
   { archived, ...details }: VehicleUpdate,
 ): Promise<Vehicle | VehicleFailure> {
   const [current] = await db
     .select({ archivedAt: schema.vehicle.archivedAt })
     .from(schema.vehicle)
-    .where(ownVehicle(userId, id));
+    .where(ownVehicle(householdId, id));
   if (!current) return { error: "not_found" };
   // Archiving an archived Vehicle keeps when it was first archived.
   const archivedAt = archived === undefined ? undefined : archived ? (current.archivedAt ?? new Date()) : null;
   const changes = { ...details, ...(archivedAt === undefined ? {} : { archivedAt }) };
   if (Object.keys(changes).length > 0) {
     await db.transaction(async (tx) => {
-      await tx.update(schema.vehicle).set(changes).where(ownVehicle(userId, id));
-      if (archived !== undefined) await scheduleMaintenanceReminders(tx, userId, { vehicleId: id }, { reading: false });
+      await tx.update(schema.vehicle).set(changes).where(ownVehicle(householdId, id));
+      if (archived !== undefined) await scheduleMaintenanceReminders(tx, householdId, { vehicleId: id }, { reading: false });
     });
   }
-  return (await findVehicle(db, userId, id)) ?? { error: "not_found" };
+  return (await findVehicle(db, householdId, id)) ?? { error: "not_found" };
 }
 
 /**
- * Records a reading for one of the user's Vehicles, dated today or earlier; a Vehicle has at most one per date. A new
+ * Records a reading for one of the Household's Vehicles, dated today or earlier; a Vehicle has at most one per date. A new
  * reading is when its items can become Due Soon or Overdue by mileage, and send their Reminders.
  */
 export async function createMileageReading(
   db: Database,
-  userId: string,
+  { householdId, userId }: Actor,
   input: MileageReadingCreate,
 ): Promise<MileageReading | VehicleFailure> {
-  const [vehicle] = await db.select({ id: schema.vehicle.id }).from(schema.vehicle).where(ownVehicle(userId, input.vehicleId));
+  const [vehicle] = await db.select({ id: schema.vehicle.id }).from(schema.vehicle).where(ownVehicle(householdId, input.vehicleId));
   if (!vehicle) return { error: "vehicle_not_found" };
   if (await isAfterToday(db, userId, input.date)) return { error: "reading_in_future" };
   return onePerDate(() =>
     db.transaction(async (tx) => {
       const [row] = await tx
         .insert(schema.mileageReading)
-        .values({ userId, ...input })
+        .values({ householdId, ...input })
         .returning(readingColumns);
-      await scheduleMaintenanceReminders(tx, userId, { vehicleId: input.vehicleId }, { reading: true });
+      await scheduleMaintenanceReminders(tx, householdId, { vehicleId: input.vehicleId }, { reading: true });
       return row!;
     }),
   );
 }
 
 /**
- * Saves the changes in `update` to one of the user's readings; it stays dated today or earlier. A corrected reading
+ * Saves the changes in `update` to one of the Household's readings; it stays dated today or earlier. A corrected reading
  * counts as entered, so its Vehicle's items go by the mileage as it now stands.
  */
 export async function updateMileageReading(
   db: Database,
-  userId: string,
+  { householdId, userId }: Actor,
   id: string,
   update: MileageReadingUpdate,
 ): Promise<MileageReading | VehicleFailure> {
   if (Object.keys(update).length === 0) {
-    const [current] = await db.select(readingColumns).from(schema.mileageReading).where(ownReading(userId, id));
+    const [current] = await db.select(readingColumns).from(schema.mileageReading).where(ownReading(householdId, id));
     return current ?? { error: "not_found" };
   }
   if (update.date !== undefined && (await isAfterToday(db, userId, update.date))) return { error: "reading_in_future" };
@@ -232,28 +233,28 @@ export async function updateMileageReading(
       const [row] = await tx
         .update(schema.mileageReading)
         .set(update)
-        .where(ownReading(userId, id))
+        .where(ownReading(householdId, id))
         .returning(readingColumns);
       if (!row) return { error: "not_found" } as const;
-      await scheduleMaintenanceReminders(tx, userId, { vehicleId: row.vehicleId }, { reading: true });
+      await scheduleMaintenanceReminders(tx, householdId, { vehicleId: row.vehicleId }, { reading: true });
       return row;
     }),
   );
 }
 
-/** Deletes one of the user's readings; its Vehicle's items go by the mileage left, as a corrected reading does. */
+/** Deletes one of the Household's readings; its Vehicle's items go by the mileage left, as a corrected reading does. */
 export async function deleteMileageReading(
   db: Database,
-  userId: string,
+  { householdId }: Actor,
   id: string,
 ): Promise<{ deleted: true } | VehicleFailure> {
   return db.transaction(async (tx) => {
     const [deleted] = await tx
       .delete(schema.mileageReading)
-      .where(ownReading(userId, id))
+      .where(ownReading(householdId, id))
       .returning({ vehicleId: schema.mileageReading.vehicleId });
     if (!deleted) return { error: "not_found" };
-    await scheduleMaintenanceReminders(tx, userId, { vehicleId: deleted.vehicleId }, { reading: true });
+    await scheduleMaintenanceReminders(tx, householdId, { vehicleId: deleted.vehicleId }, { reading: true });
     return { deleted: true };
   });
 }

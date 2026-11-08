@@ -1,9 +1,15 @@
 import { schema } from "@adulting/database";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Writer } from "./writer";
 
 /** The Household a user is in, and their role in it. */
 export type CallersHousehold = { id: string; role: schema.HouseholdRole };
+
+/**
+ * Who a request acts as: the signed-in user, and the Household whose records they act on. Records belong to the
+ * Household; time zones, Connected Accounts and calendars are the user's own.
+ */
+export type Actor = { userId: string; householdId: string };
 
 /** The Household the user is in, or undefined before they've been given one. */
 export async function householdOf(db: Writer, userId: string): Promise<CallersHousehold | undefined> {
@@ -12,6 +18,16 @@ export async function householdOf(db: Writer, userId: string): Promise<CallersHo
     .from(schema.householdMember)
     .where(eq(schema.householdMember.userId, userId));
   return member;
+}
+
+/** The id of the Household's Owner, who is sent its Reminders until Partners are (#131). */
+export async function householdOwner(db: Writer, householdId: string): Promise<string> {
+  const [owner] = await db
+    .select({ userId: schema.householdMember.userId })
+    .from(schema.householdMember)
+    .where(and(eq(schema.householdMember.householdId, householdId), eq(schema.householdMember.role, "owner")));
+  if (!owner) throw new Error(`Household ${householdId} has no Owner`);
+  return owner.userId;
 }
 
 /**

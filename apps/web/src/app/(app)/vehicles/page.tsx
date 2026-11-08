@@ -9,14 +9,14 @@ import { ArchiveButton, NewVehicleForm } from "@/components/vehicles/vehicle-for
 import { EmptyState } from "@/components/empty-state";
 import { formatMileage, vehicleDescription } from "@/components/vehicles/vehicle-text";
 import { getDb } from "@/server/db";
-import { requireSession } from "@/server/session";
+import { requireActor } from "@/server/session";
 
 export default async function VehiclesPage() {
-  const { user } = await requireSession();
+  const { actor } = await requireActor();
   const db = getDb();
   const [active, archived] = await Promise.all([
-    listVehicles(db, user.id, { archived: false }),
-    listVehicles(db, user.id, { archived: true }),
+    listVehicles(db, actor, { archived: false }),
+    listVehicles(db, actor, { archived: true }),
   ]);
 
   return (

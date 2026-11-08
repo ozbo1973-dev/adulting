@@ -11,6 +11,7 @@ import { seedReminders } from "./reminders";
 import { seedTransactions } from "./transactions";
 import { seedTransfers } from "./transfers";
 import { seedVehicles } from "./vehicles";
+import { householdOf, type Actor } from "../households";
 
 export { DEMO_USER } from "./demo-user";
 
@@ -18,6 +19,8 @@ export { DEMO_USER } from "./demo-user";
 export type SeedContext = {
   db: Database;
   userId: string;
+  /** The demo user, acting in their Household. */
+  actor: Actor;
   /** Local midnight of the day the seed runs; work every seeded date out from this. */
   today: Date;
   /** The month ("YYYY-MM") `today` is in. */
@@ -49,5 +52,8 @@ const parts: SeedPart[] = [
 export async function seed({ db, secret, today }: { db: Database; secret: string; today: Date }) {
   const userId = await resetDemoUser(db, secret);
   const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
-  for (const part of parts) await part({ db, userId, today, thisMonth });
+  const household = await householdOf(db, userId);
+  if (!household) throw new Error("the demo user has no Household");
+  const actor = { userId, householdId: household.id };
+  for (const part of parts) await part({ db, userId, actor, today, thisMonth });
 }

@@ -6,18 +6,19 @@ import {
   type ReminderText,
 } from "@adulting/shared";
 import { and, eq, inArray, isNull, notInArray } from "drizzle-orm";
+import { householdOwner } from "./households";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
 const delivery = schema.reminderDelivery;
 
 /**
- * Works out the sends of one of the user's Appointments again, after it's added or changed: one per Reminder it
- * has, none once it's cancelled or done. A pending send it no longer makes is dropped; a sent one is kept, so it
+ * Works out the sends of one of the Household's Appointments again, after it's added or changed: one per Reminder
+ * it has, none once it's cancelled or done. A pending send it no longer makes is dropped; a sent one is kept, so it
  * isn't sent twice. A send already due when it's saved is left out, as the time to remind of it has passed. Deleting
- * an Appointment deletes its sends with it.
+ * an Appointment deletes its sends with it. They're sent to the Household's Owner until Partners are (#131).
  */
-export async function scheduleAppointmentReminders(db: Writer, userId: string, appointmentId: string) {
+export async function scheduleAppointmentReminders(db: Writer, householdId: string, appointmentId: string) {
   const [appointment] = await db
     .select({
       startsAt: schema.appointment.startsAt,
@@ -26,7 +27,7 @@ export async function scheduleAppointmentReminders(db: Writer, userId: string, a
       doneAt: schema.appointment.doneAt,
     })
     .from(schema.appointment)
-    .where(and(eq(schema.appointment.id, appointmentId), eq(schema.appointment.userId, userId)));
+    .where(and(eq(schema.appointment.id, appointmentId), eq(schema.appointment.householdId, householdId)));
   const sends =
     appointment && appointment.cancelledAt === null && appointment.doneAt === null
       ? appointmentReminderSends({ id: appointmentId, ...appointment })
@@ -44,6 +45,7 @@ export async function scheduleAppointmentReminders(db: Writer, userId: string, a
   const now = new Date();
   const toSend = sends.filter((send) => send.sendAt > now);
   if (toSend.length > 0) {
+    const userId = await householdOwner(db, householdId);
     await db
       .insert(delivery)
       .values(toSend.map((send) => ({ userId, appointmentId, ...send })))
@@ -68,7 +70,12 @@ function remindedAppointments(db: Writer, ids: string[]) {
       userTimeZone: schema.userPreferences.timeZone,
     })
     .from(schema.appointment)
-    .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, schema.appointment.userId))
+    // Reminders go to the Household's Owner until Partners are (#131), so they read in the Owner's time zone.
+    .innerJoin(
+      schema.householdMember,
+      and(eq(schema.householdMember.householdId, schema.appointment.householdId), eq(schema.householdMember.role, "owner")),
+    )
+    .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, schema.householdMember.userId))
     .where(inArray(schema.appointment.id, ids));
 }
 

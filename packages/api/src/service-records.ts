@@ -2,6 +2,7 @@ import { schema, type Database } from "@adulting/database";
 import { completeMaintenance, type DatedMileage, type MaintenanceSchedule } from "@adulting/shared";
 import type { ServiceRecordCreate, ServiceRecordFilter, ServiceRecordUpdate } from "@adulting/validation";
 import { and, asc, desc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
+import type { Actor } from "./households";
 import { itemColumns } from "./maintenance-items";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { isAfterToday, type VehicleFailure } from "./vehicles";
@@ -31,16 +32,16 @@ const recordColumns = {
   notes: schema.serviceRecord.notes,
 };
 
-function ownRecord(userId: string, id: string) {
-  return and(eq(schema.serviceRecord.id, id), eq(schema.serviceRecord.userId, userId));
+function ownRecord(householdId: string, id: string) {
+  return and(eq(schema.serviceRecord.id, id), eq(schema.serviceRecord.householdId, householdId));
 }
 
-/** The user's records matching `where`, newest first, each with the items it completed. */
-async function recordsWhere(db: Database, userId: string, where?: SQL): Promise<ServiceRecord[]> {
+/** The Household's records matching `where`, newest first, each with the items it completed. */
+async function recordsWhere(db: Database, householdId: string, where?: SQL): Promise<ServiceRecord[]> {
   const rows = await db
     .select(recordColumns)
     .from(schema.serviceRecord)
-    .where(and(eq(schema.serviceRecord.userId, userId), where))
+    .where(and(eq(schema.serviceRecord.householdId, householdId), where))
     .orderBy(desc(schema.serviceRecord.date), desc(schema.serviceRecord.seq));
   if (rows.length === 0) return [];
   const links = await db
@@ -64,27 +65,27 @@ async function recordsWhere(db: Database, userId: string, where?: SQL): Promise<
   }));
 }
 
-/** The user's Service Records, or one of their Vehicles' (none for another user's), newest first. */
+/** The Household's Service Records, or one of its Vehicles' (none for another Household's), newest first. */
 export function listServiceRecords(
   db: Database,
-  userId: string,
+  { householdId }: Actor,
   { vehicleId }: ServiceRecordFilter,
 ): Promise<ServiceRecord[]> {
-  return recordsWhere(db, userId, vehicleId === undefined ? undefined : eq(schema.serviceRecord.vehicleId, vehicleId));
+  return recordsWhere(db, householdId, vehicleId === undefined ? undefined : eq(schema.serviceRecord.vehicleId, vehicleId));
 }
 
-async function findRecord(db: Database, userId: string, id: string) {
-  const [record] = await recordsWhere(db, userId, eq(schema.serviceRecord.id, id));
+async function findRecord(db: Database, householdId: string, id: string) {
+  const [record] = await recordsWhere(db, householdId, eq(schema.serviceRecord.id, id));
   return record;
 }
 
 /** A Maintenance Item with its schedule, as completing it needs. */
 type ScheduledItem = MaintenanceSchedule & { id: string };
 
-/** The user's items `ids` on `vehicleId`, with their schedules; undefined unless every one of them is. */
+/** The Household's items `ids` on `vehicleId`, with their schedules; undefined unless every one of them is. */
 async function itemsOnVehicle(
   db: Database,
-  userId: string,
+  householdId: string,
   vehicleId: string,
   ids: string[],
 ): Promise<ScheduledItem[] | undefined> {
@@ -96,7 +97,7 @@ async function itemsOnVehicle(
       and(
         inArray(schema.maintenanceItem.id, ids),
         eq(schema.maintenanceItem.vehicleId, vehicleId),
-        eq(schema.maintenanceItem.userId, userId),
+        eq(schema.maintenanceItem.householdId, householdId),
       ),
     );
   return items.length === ids.length ? items : undefined;
@@ -105,7 +106,7 @@ async function itemsOnVehicle(
 /** Links `items` to the record `serviceRecordId` and completes each as of `done`, the record's date and mileage. */
 async function linkAndComplete(
   tx: Transaction,
-  userId: string,
+  householdId: string,
   serviceRecordId: string,
   items: ScheduledItem[],
   done: DatedMileage,
@@ -113,7 +114,7 @@ async function linkAndComplete(
   if (items.length === 0) return;
   await tx
     .insert(schema.serviceRecordItem)
-    .values(items.map((item) => ({ userId, serviceRecordId, maintenanceItemId: item.id })));
+    .values(items.map((item) => ({ householdId, serviceRecordId, maintenanceItemId: item.id })));
   for (const item of items) {
     const changes = completeMaintenance(item, done);
     if (changes !== undefined) {
@@ -123,48 +124,48 @@ async function linkAndComplete(
 }
 
 /**
- * Logs a Service Record for one of the user's Vehicles, dated today or earlier, completing the Vehicle's items
+ * Logs a Service Record for one of the Household's Vehicles, dated today or earlier, completing the Vehicle's items
  * in `maintenanceItemIds` as `completeMaintenance` says. Its mileage counts as a new reading for Reminders.
  */
 export async function createServiceRecord(
   db: Database,
-  userId: string,
+  { householdId, userId }: Actor,
   { maintenanceItemIds, ...input }: ServiceRecordCreate,
 ): Promise<ServiceRecord | VehicleFailure> {
   const [vehicle] = await db
     .select({ id: schema.vehicle.id })
     .from(schema.vehicle)
-    .where(and(eq(schema.vehicle.id, input.vehicleId), eq(schema.vehicle.userId, userId)));
+    .where(and(eq(schema.vehicle.id, input.vehicleId), eq(schema.vehicle.householdId, householdId)));
   if (!vehicle) return { error: "vehicle_not_found" };
   if (await isAfterToday(db, userId, input.date)) return { error: "service_in_future" };
-  const items = await itemsOnVehicle(db, userId, input.vehicleId, maintenanceItemIds);
+  const items = await itemsOnVehicle(db, householdId, input.vehicleId, maintenanceItemIds);
   if (items === undefined) return { error: "item_not_on_vehicle" };
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.serviceRecord)
-      .values({ userId, ...input })
+      .values({ householdId, ...input })
       .returning({ id: schema.serviceRecord.id });
-    await linkAndComplete(tx, userId, row!.id, items, input);
+    await linkAndComplete(tx, householdId, row!.id, items, input);
     // Its mileage is a new reading, so the Vehicle's items can become due by it.
-    await scheduleMaintenanceReminders(tx, userId, { vehicleId: input.vehicleId }, { reading: true });
+    await scheduleMaintenanceReminders(tx, householdId, { vehicleId: input.vehicleId }, { reading: true });
     return row!.id;
   });
-  return (await findRecord(db, userId, id))!;
+  return (await findRecord(db, householdId, id))!;
 }
 
 /**
- * Saves the changes in `update` to one of the user's records; it stays dated today or earlier. Items newly in
+ * Saves the changes in `update` to one of the Household's records; it stays dated today or earlier. Items newly in
  * `maintenanceItemIds` are completed, and items taken out of it are left as they are. A new date or mileage
  * carries over to the items it still completes whose last completion is still this record's (the same date and
  * mileage).
  */
 export async function updateServiceRecord(
   db: Database,
-  userId: string,
+  { householdId, userId }: Actor,
   id: string,
   { maintenanceItemIds, ...changes }: ServiceRecordUpdate,
 ): Promise<ServiceRecord | VehicleFailure> {
-  const [current] = await db.select(recordColumns).from(schema.serviceRecord).where(ownRecord(userId, id));
+  const [current] = await db.select(recordColumns).from(schema.serviceRecord).where(ownRecord(householdId, id));
   if (!current) return { error: "not_found" };
   if (changes.date !== undefined && (await isAfterToday(db, userId, changes.date))) {
     return { error: "service_in_future" };
@@ -178,7 +179,7 @@ export async function updateServiceRecord(
   const requested = maintenanceItemIds ?? linked;
   const added = await itemsOnVehicle(
     db,
-    userId,
+    householdId,
     current.vehicleId,
     requested.filter((itemId) => !linked.includes(itemId)),
   );
@@ -187,7 +188,7 @@ export async function updateServiceRecord(
   const done = { date: changes.date ?? current.date, mileage: changes.mileage ?? current.mileage };
 
   await db.transaction(async (tx) => {
-    if (Object.keys(changes).length > 0) await tx.update(schema.serviceRecord).set(changes).where(ownRecord(userId, id));
+    if (Object.keys(changes).length > 0) await tx.update(schema.serviceRecord).set(changes).where(ownRecord(householdId, id));
     if (maintenanceItemIds !== undefined) {
       await tx
         .delete(schema.serviceRecordItem)
@@ -211,29 +212,29 @@ export async function updateServiceRecord(
           ),
         );
     }
-    await linkAndComplete(tx, userId, id, added, done);
+    await linkAndComplete(tx, householdId, id, added, done);
     // Its mileage, corrected or not, is a reading.
-    await scheduleMaintenanceReminders(tx, userId, { vehicleId: current.vehicleId }, { reading: true });
+    await scheduleMaintenanceReminders(tx, householdId, { vehicleId: current.vehicleId }, { reading: true });
   });
-  return (await findRecord(db, userId, id)) ?? { error: "not_found" };
+  return (await findRecord(db, householdId, id)) ?? { error: "not_found" };
 }
 
 /**
- * Deletes one of the user's records; the items it completed are left as they are, and its Vehicle's items go by the
+ * Deletes one of the Household's records; the items it completed are left as they are, and its Vehicle's items go by the
  * mileage left, as when a reading is deleted.
  */
 export async function deleteServiceRecord(
   db: Database,
-  userId: string,
+  { householdId }: Actor,
   id: string,
 ): Promise<{ deleted: true } | VehicleFailure> {
   return db.transaction(async (tx) => {
     const [deleted] = await tx
       .delete(schema.serviceRecord)
-      .where(ownRecord(userId, id))
+      .where(ownRecord(householdId, id))
       .returning({ vehicleId: schema.serviceRecord.vehicleId });
     if (!deleted) return { error: "not_found" };
-    await scheduleMaintenanceReminders(tx, userId, { vehicleId: deleted.vehicleId }, { reading: true });
+    await scheduleMaintenanceReminders(tx, householdId, { vehicleId: deleted.vehicleId }, { reading: true });
     return { deleted: true };
   });
 }

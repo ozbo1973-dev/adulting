@@ -7,7 +7,7 @@ import { HealthStatus } from "@/components/health-status";
 import { Homepage } from "@/components/home/homepage";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { getDb } from "@/server/db";
-import { getSession } from "@/server/session";
+import { actorFor, getSession } from "@/server/session";
 
 /** The public homepage for visitors, and the dashboard once signed in. */
 export default async function Home() {
@@ -18,7 +18,10 @@ export default async function Home() {
 /** The signed-in landing page: what needs attention across the user's finances, Vehicles and Appointments. */
 async function Dashboard({ user }: { user: AuthSession["user"] }) {
   // The saved time zone, null until there is one, so DefaultTimeZone can save the browser's; the dashboard's is UTC by then.
-  const [dashboard, { timeZone }] = await Promise.all([getDashboard(getDb(), user.id), getPreferences(getDb(), user.id)]);
+  const [dashboard, { timeZone }] = await Promise.all([
+    getDashboard(getDb(), await actorFor(user.id)),
+    getPreferences(getDb(), user.id),
+  ]);
 
   return (
     <AppShell unreadReminders={dashboard.reminders.unreadCount}>

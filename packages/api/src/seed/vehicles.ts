@@ -114,16 +114,16 @@ const vehicles: SeededVehicle[] = [
  * Maintenance Items cover each repeat mode, the manual override and a done one-time item, with some Due Soon
  * and some Overdue. The Civic's Service Records include one completing several items and a one-off repair.
  */
-export const seedVehicles: SeedPart = async ({ db, userId, today }) => {
+export const seedVehicles: SeedPart = async ({ db, actor, today }) => {
   const dateFor = (daysAgo: number | undefined) => (daysAgo === undefined ? null : daysBefore(today, daysAgo));
   for (const { details, archived, readings, items, records } of vehicles) {
-    const vehicle = await createVehicle(db, userId, details);
+    const vehicle = await createVehicle(db, actor, details);
     for (const [daysAgo, mileage] of readings) {
-      await createMileageReading(db, userId, { vehicleId: vehicle.id, date: daysBefore(today, daysAgo), mileage });
+      await createMileageReading(db, actor, { vehicleId: vehicle.id, date: daysBefore(today, daysAgo), mileage });
     }
     const itemIds = new Map<string, string>();
     for (const { lastDoneDaysAgo, dueDaysAgo, ...item } of items) {
-      const created = await createMaintenanceItem(db, userId, {
+      const created = await createMaintenanceItem(db, actor, {
         ...item,
         vehicleId: vehicle.id,
         lastDoneDate: dateFor(lastDoneDaysAgo),
@@ -133,13 +133,13 @@ export const seedVehicles: SeedPart = async ({ db, userId, today }) => {
       itemIds.set(item.name, created.id);
     }
     for (const { daysAgo, items: names, ...record } of records) {
-      await createServiceRecord(db, userId, {
+      await createServiceRecord(db, actor, {
         ...record,
         vehicleId: vehicle.id,
         date: daysBefore(today, daysAgo),
         maintenanceItemIds: names.map((name) => itemIds.get(name)!),
       });
     }
-    if (archived) await updateVehicle(db, userId, vehicle.id, { archived: true });
+    if (archived) await updateVehicle(db, actor, vehicle.id, { archived: true });
   }
 };

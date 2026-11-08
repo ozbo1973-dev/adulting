@@ -34,7 +34,9 @@ export async function bringAppointmentRemindersDue(email: string, title: string)
     const moved = await sql`
       update reminder_delivery set send_at = now()
       where sent_at is null and appointment_id in (
-        select appointment.id from appointment join "user" on "user".id = appointment.user_id
+        select appointment.id from appointment
+        join household_member on household_member.household_id = appointment.household_id
+        join "user" on "user".id = household_member.user_id
         where "user".email = ${email} and appointment.title = ${title}
       )`;
     if (moved.count === 0) throw new Error(`no pending Reminders for "${title}"`);

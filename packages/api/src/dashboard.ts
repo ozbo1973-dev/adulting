@@ -11,6 +11,7 @@ import { dashboardDueDates, type DashboardDueDate } from "./dashboard-due-dates"
 import { listDueDates } from "./due-dates";
 import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
+import type { Actor } from "./households";
 import { listMaintenanceItems } from "./maintenance-items";
 import { getMonthlySummary } from "./monthly-summary";
 import { getNetWorth } from "./net-worth";
@@ -99,10 +100,10 @@ async function dueDatesOf(db: Database, userId: string): Promise<Dashboard["dueD
   return { hasDueDates: dueDates.length > 0, due: dashboardDueDates(dueDates) };
 }
 
-async function vehiclesOf(db: Database, userId: string, today: string): Promise<Dashboard["vehicles"]> {
+async function vehiclesOf(db: Database, actor: Actor, today: string): Promise<Dashboard["vehicles"]> {
   const [vehicles, items] = await Promise.all([
-    listVehicles(db, userId, { archived: false }),
-    listMaintenanceItems(db, userId, {}),
+    listVehicles(db, actor, { archived: false }),
+    listMaintenanceItems(db, actor, {}),
   ]);
   const due = vehicles.flatMap((vehicle) => {
     const dueItems: DashboardItem[] = [];
@@ -124,13 +125,14 @@ async function vehiclesOf(db: Database, userId: string, today: string): Promise<
 }
 
 /** The user's dashboard, as of now in their time zone. */
-export async function getDashboard(db: Database, userId: string): Promise<Dashboard> {
+export async function getDashboard(db: Database, actor: Actor): Promise<Dashboard> {
+  const { userId } = actor;
   const { timeZone, today } = await effectivePreferences(db, userId);
   const [finance, dueDates, vehicles, appointments, unreadCount, unread] = await Promise.all([
     financeOf(db, userId, monthOf(today)),
     dueDatesOf(db, userId),
-    vehiclesOf(db, userId, today),
-    listNextAppointments(db, userId, DASHBOARD_LIST_MAX),
+    vehiclesOf(db, actor, today),
+    listNextAppointments(db, actor, DASHBOARD_LIST_MAX),
     unreadReminderCount(db, userId),
     listUnreadReminders(db, userId, DASHBOARD_LIST_MAX),
   ]);

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, check, date, foreignKey, index, integer, pgTable, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
-import { user } from "./auth";
+import { household } from "./households";
 import { maintenanceItem, vehicle } from "./vehicles";
 
 /**
@@ -14,9 +14,9 @@ export const appointment = pgTable(
   "appointment",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
+    householdId: uuid("household_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => household.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     date: date("date", { mode: "string" }).notNull(),
     time: time("time").notNull(),
@@ -45,19 +45,19 @@ export const appointment = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    index("appointment_user_id_starts_at_index").on(table.userId, table.startsAt),
-    // A linked Vehicle or item must be the Appointment's own user's. Deleting one keeps the Appointment and drops
-    // only the link: migration 0014 sets just the link column to null (`SET NULL (vehicle_id)`), which Drizzle
-    // can't declare, as nulling `user_id` too would fail.
+    index("appointment_household_id_starts_at_index").on(table.householdId, table.startsAt),
+    // A linked Vehicle or item must be the Appointment's own Household's. Deleting one keeps the Appointment and
+    // drops only the link: the migration sets just the link column to null (`SET NULL (vehicle_id)`), which Drizzle
+    // can't declare, as nulling `household_id` too would fail.
     foreignKey({
       name: "appointment_vehicle_fk",
-      columns: [table.vehicleId, table.userId],
-      foreignColumns: [vehicle.id, vehicle.userId],
+      columns: [table.vehicleId, table.householdId],
+      foreignColumns: [vehicle.id, vehicle.householdId],
     }).onDelete("set null"),
     foreignKey({
       name: "appointment_maintenance_item_fk",
-      columns: [table.maintenanceItemId, table.userId],
-      foreignColumns: [maintenanceItem.id, maintenanceItem.userId],
+      columns: [table.maintenanceItemId, table.householdId],
+      foreignColumns: [maintenanceItem.id, maintenanceItem.householdId],
     }).onDelete("set null"),
     // An Appointment for an item is for its Vehicle too; the API checks it's the item's own Vehicle.
     check("appointment_item_has_vehicle", sql`${table.maintenanceItemId} is null or ${table.vehicleId} is not null`),

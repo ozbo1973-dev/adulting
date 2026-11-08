@@ -8,6 +8,7 @@ export {
   type SocialProvider,
 } from "./auth";
 export { getAppointment, listAppointments, type Appointment } from "./appointments";
+export { ensureHousehold, type Actor } from "./households";
 export type { AppointmentCalendar } from "./calendar-sync";
 export { getAccount, type AccountWithSnapshots, type BalanceSnapshot } from "./balance-snapshots";
 export { getBaseline, type Baseline } from "./baseline";

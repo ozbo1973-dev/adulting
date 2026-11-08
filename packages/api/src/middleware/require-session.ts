@@ -1,11 +1,17 @@
 import type { Database } from "@adulting/database";
+import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { Auth, AuthSession } from "../auth";
-import { ensureHousehold, type CallersHousehold } from "../households";
+import { ensureHousehold, type Actor, type CallersHousehold } from "../households";
 
 export type SessionEnv = {
   Variables: { user: AuthSession["user"]; session: AuthSession["session"]; household: CallersHousehold };
 };
+
+/** Who a request behind `requireSession` acts as. */
+export function actorOf(c: Pick<Context<SessionEnv>, "get">): Actor {
+  return { userId: c.get("user").id, householdId: c.get("household").id };
+}
 
 /**
  * The security boundary for private routes: rejects any request without a valid session, and resolves the caller's
