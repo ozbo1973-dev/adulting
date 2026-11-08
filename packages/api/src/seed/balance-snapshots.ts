@@ -28,14 +28,14 @@ function firstOfMonth(today: Date, monthsAgo: number) {
 }
 
 /** A Balance Snapshot on the 1st of each of the last six months for every seeded Account. */
-export const seedBalanceSnapshots: SeedPart = async ({ db, userId, today }) => {
-  const { collections } = await getBudget(db, userId);
+export const seedBalanceSnapshots: SeedPart = async ({ db, householdId, today }) => {
+  const { collections } = await getBudget(db, householdId);
   for (const account of collections.flatMap((collection) => collection.accounts)) {
     const balance = balances[account.name];
     if (!balance) throw new Error(`no seeded balances for the account "${account.name}"`);
     const [startCents, monthlyChangeCents] = balance;
     for (let month = 0; month < MONTHS; month++) {
-      await createBalanceSnapshot(db, userId, {
+      await createBalanceSnapshot(db, householdId, {
         accountId: account.id,
         date: firstOfMonth(today, MONTHS - 1 - month),
         amountCents: startCents + month * monthlyChangeCents,

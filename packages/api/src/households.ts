@@ -1,9 +1,22 @@
 import { schema } from "@adulting/database";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Writer } from "./writer";
 
 /** The Household a user is in, and their role in it. */
 export type CallersHousehold = { id: string; role: schema.HouseholdRole };
+
+/** Who's asking, where it takes both: their Household's records, seen on their own calendar. */
+export type Caller = { userId: string; householdId: string };
+
+/** The user who is the Household's Owner. */
+export async function ownerOf(db: Writer, householdId: string): Promise<string> {
+  const [owner] = await db
+    .select({ userId: schema.householdMember.userId })
+    .from(schema.householdMember)
+    .where(and(eq(schema.householdMember.householdId, householdId), eq(schema.householdMember.role, "owner")));
+  if (!owner) throw new Error(`household ${householdId} has no Owner`);
+  return owner.userId;
+}
 
 /** The Household the user is in, or undefined before they've been given one. */
 export async function householdOf(db: Writer, userId: string): Promise<CallersHousehold | undefined> {

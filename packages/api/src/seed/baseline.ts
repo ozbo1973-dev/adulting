@@ -14,11 +14,11 @@ const LEFT_OUT = "Whole Life Policy";
  * A Baseline for the calendar year before the first seeded Budget Month: its income and expense totals,
  * and each Account's Dec 31 balance, worked back from its first two seeded snapshots at the same monthly pace.
  */
-export const seedBaseline: SeedPart = async ({ db, userId }) => {
-  const [first] = await listBudgetMonths(db, userId);
+export const seedBaseline: SeedPart = async ({ db, householdId }) => {
+  const [first] = await listBudgetMonths(db, householdId);
   if (!first) throw new Error("the Baseline is seeded after the Budget Months");
   const year = Number(first.month.slice(0, 4)) - 1;
-  const { collections } = await getBudget(db, userId);
+  const { collections } = await getBudget(db, householdId);
   const balances = [];
   for (const { id, name } of collections.flatMap((collection) => collection.accounts)) {
     if (name === LEFT_OUT) continue;
@@ -27,11 +27,11 @@ export const seedBaseline: SeedPart = async ({ db, userId }) => {
       continue;
     }
     // Newest first, so the oldest two are last.
-    const [second, oldest] = (await getAccount(db, userId, id))!.snapshots.slice(-2);
+    const [second, oldest] = (await getAccount(db, householdId, id))!.snapshots.slice(-2);
     let months = 0;
     while (addMonths(`${year + 1}-01`, months) < monthOf(oldest!.date)) months++;
     balances.push({ accountId: id, amountCents: oldest!.amountCents - months * (second!.amountCents - oldest!.amountCents) });
   }
-  const saved = await saveBaseline(db, userId, { startMonth: `${year}-01`, incomeCents: 9_840_000, expenseCents: 8_965_000, balances });
+  const saved = await saveBaseline(db, householdId, { startMonth: `${year}-01`, incomeCents: 9_840_000, expenseCents: 8_965_000, balances });
   if (isFailure(saved)) throw new Error(`the seeded Baseline was refused: ${saved.error}`);
 };

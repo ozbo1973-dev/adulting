@@ -6,8 +6,8 @@ import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 export default async function AccountsPage() {
-  const { user } = await requireSession();
-  const budget = await getBudget(getDb(), user.id);
+  const { household } = await requireSession();
+  const budget = await getBudget(getDb(), household.id);
 
   return (
     <PageContent>

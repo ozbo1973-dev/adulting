@@ -38,13 +38,13 @@ export async function withSnapshotsUpTo<A extends { id: string }>(db: Database, 
   }));
 }
 
-function ownSnapshot(userId: string, id: string) {
-  return and(eq(schema.balanceSnapshot.id, id), eq(schema.balanceSnapshot.userId, userId));
+function ownSnapshot(householdId: string, id: string) {
+  return and(eq(schema.balanceSnapshot.id, id), eq(schema.balanceSnapshot.householdId, householdId));
 }
 
-/** One of the user's Accounts, or undefined if they have no such Account. */
-async function ownAccount(db: Database, userId: string, id: string) {
-  const [row] = await accountsWhere(db, userId, eq(schema.account.id, id));
+/** One of the Household's Accounts, or undefined if they have no such Account. */
+async function ownAccount(db: Database, householdId: string, id: string) {
+  const [row] = await accountsWhere(db, householdId, eq(schema.account.id, id));
   return row;
 }
 
@@ -62,10 +62,10 @@ function onePerDate<T>(write: () => Promise<T>): Promise<T | BudgetFailure> {
   return unlessTaken(ONE_PER_DATE, { error: "snapshot_date_taken" }, write);
 }
 
-/** One of the user's Accounts with its Balance Snapshots, or undefined if they have no such Account. */
-export async function getAccount(db: Database, userId: string, id: string): Promise<AccountWithSnapshots | undefined> {
+/** One of the Household's Accounts with its Balance Snapshots, or undefined if they have no such Account. */
+export async function getAccount(db: Database, householdId: string, id: string): Promise<AccountWithSnapshots | undefined> {
   if (!isId(id)) return undefined;
-  const [account] = await accountsWhere(db, userId, eq(schema.account.id, id));
+  const [account] = await accountsWhere(db, householdId, eq(schema.account.id, id));
   if (!account) return undefined;
   const snapshots = await db
     .select(snapshotColumns)
@@ -75,37 +75,37 @@ export async function getAccount(db: Database, userId: string, id: string): Prom
   return { ...account, snapshots };
 }
 
-/** Records a balance for one of the user's Accounts; an Account has at most one per date. */
+/** Records a balance for one of the Household's Accounts; an Account has at most one per date. */
 export async function createBalanceSnapshot(
   db: Database,
-  userId: string,
+  householdId: string,
   input: BalanceSnapshotCreate,
 ): Promise<BalanceSnapshot | BudgetFailure> {
-  const account = await ownAccount(db, userId, input.accountId);
+  const account = await ownAccount(db, householdId, input.accountId);
   if (!account) return { error: "account_not_found" };
   const refused = amountRefused(account, input.amountCents);
   if (refused) return refused;
   return onePerDate(async () => {
     const [row] = await db
       .insert(schema.balanceSnapshot)
-      .values({ userId, ...input })
+      .values({ householdId, ...input })
       .returning(snapshotColumns);
     return row!;
   });
 }
 
-/** Saves the changes in `update` to one of the user's snapshots; a new `accountId` moves it to that Account. */
+/** Saves the changes in `update` to one of the Household's snapshots; a new `accountId` moves it to that Account. */
 export async function updateBalanceSnapshot(
   db: Database,
-  userId: string,
+  householdId: string,
   id: string,
   update: BalanceSnapshotUpdate,
 ): Promise<BalanceSnapshot | BudgetFailure> {
-  const [current] = await db.select(snapshotColumns).from(schema.balanceSnapshot).where(ownSnapshot(userId, id));
+  const [current] = await db.select(snapshotColumns).from(schema.balanceSnapshot).where(ownSnapshot(householdId, id));
   if (!current) return { error: "not_found" };
   if (current.baseline) return { error: "baseline_balance" };
   const changed = { ...current, ...update };
-  const account = await ownAccount(db, userId, changed.accountId);
+  const account = await ownAccount(db, householdId, changed.accountId);
   if (!account) return { error: update.accountId === undefined ? "not_found" : "account_not_found" };
   if (Object.keys(update).length === 0) return current;
   const refused = amountRefused(account, changed.amountCents);
@@ -114,7 +114,7 @@ export async function updateBalanceSnapshot(
     const [row] = await db
       .update(schema.balanceSnapshot)
       .set(update)
-      .where(ownSnapshot(userId, id))
+      .where(ownSnapshot(householdId, id))
       .returning(snapshotColumns);
     return row ?? ({ error: "not_found" } as const);
   });
@@ -122,18 +122,18 @@ export async function updateBalanceSnapshot(
 
 export async function deleteBalanceSnapshot(
   db: Database,
-  userId: string,
+  householdId: string,
   id: string,
 ): Promise<{ deleted: true } | BudgetFailure> {
   const [baseline] = await db
     .select({ id: schema.balanceSnapshot.id })
     .from(schema.balanceSnapshot)
-    .where(and(ownSnapshot(userId, id), isNotNull(schema.balanceSnapshot.baselineId)));
+    .where(and(ownSnapshot(householdId, id), isNotNull(schema.balanceSnapshot.baselineId)));
   // A Baseline balance changes only with the Baseline.
   if (baseline) return { error: "baseline_balance" };
   const deleted = await db
     .delete(schema.balanceSnapshot)
-    .where(ownSnapshot(userId, id))
+    .where(ownSnapshot(householdId, id))
     .returning({ id: schema.balanceSnapshot.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }

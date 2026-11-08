@@ -53,7 +53,8 @@ export async function updatePreferences(db: Database, userId: string, update: Pr
       }
       if (REMINDER_TIMING.some((key) => key in update)) {
         await scheduleMaintenanceReminders(tx, userId, "all", { reading: false });
-        await scheduleDueDateReminders(tx, userId, "all");
+        const household = await householdOf(tx, userId);
+        if (household) await scheduleDueDateReminders(tx, household.id, "all");
       }
     });
   }

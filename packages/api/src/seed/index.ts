@@ -5,6 +5,7 @@ import { seedBaseline } from "./baseline";
 import { seedBudget } from "./budget";
 import { seedArchivedCategory, seedBudgetMonths } from "./budget-months";
 import { resetDemoUser } from "./demo-user";
+import { ensureHousehold } from "../households";
 import { seedDueDates } from "./due-dates";
 import { seedProfile } from "./profile";
 import { seedReminders } from "./reminders";
@@ -14,10 +15,11 @@ import { seedVehicles } from "./vehicles";
 
 export { DEMO_USER } from "./demo-user";
 
-/** What each module's seed part gets: the demo user to own its data, and the day the seed runs. */
+/** What each module's seed part gets: the demo user and their Household to own its data, and the day the seed runs. */
 export type SeedContext = {
   db: Database;
   userId: string;
+  householdId: string;
   /** Local midnight of the day the seed runs; work every seeded date out from this. */
   today: Date;
   /** The month ("YYYY-MM") `today` is in. */
@@ -48,6 +50,7 @@ const parts: SeedPart[] = [
 /** `secret` is the BETTER_AUTH_SECRET the app runs with. */
 export async function seed({ db, secret, today }: { db: Database; secret: string; today: Date }) {
   const userId = await resetDemoUser(db, secret);
+  const { id: householdId } = await ensureHousehold(db, userId);
   const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
-  for (const part of parts) await part({ db, userId, today, thisMonth });
+  for (const part of parts) await part({ db, userId, householdId, today, thisMonth });
 }

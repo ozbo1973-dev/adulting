@@ -6,16 +6,16 @@ import { withSnapshotsUpTo } from "./balance-snapshots";
 import { accountsWhere } from "./budget";
 
 /**
- * The user's net worth at the end of `month`, against the end of the month before, by `netWorth`: for
+ * The Household's net worth at the end of `month`, against the end of the month before, by `netWorth`: for
  * every Account in their Budget or, given a `collectionId`, one Collection's. A Collection that isn't
  * theirs has no Accounts in view.
  */
-export async function getNetWorth(db: Database, userId: string, { month, collectionId }: NetWorthView): Promise<NetWorth> {
+export async function getNetWorth(db: Database, householdId: string, { month, collectionId }: NetWorthView): Promise<NetWorth> {
   const asOf = lastDayOf(month);
   const since = lastDayOf(addMonths(month, -1));
   const accounts = await accountsWhere(
     db,
-    userId,
+    householdId,
     collectionId === undefined ? undefined : eq(schema.account.collectionId, collectionId),
   );
   return netWorth({

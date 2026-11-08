@@ -7,21 +7,21 @@ import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse } from "./budget-failure";
 
-/** The signed-in user's one Baseline: read, saved whole (created, edited or moved), and removed. */
+/** The Household's one Baseline: read, saved whole (created, edited or moved), and removed. */
 export function baselineRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {
-      const baseline = await getBaseline(getDb(), c.get("user").id);
+      const baseline = await getBaseline(getDb(), c.get("household").id);
       if (!baseline) return c.json({ error: "not_found" } as const, 404);
       return c.json(baseline, 200);
     })
     .put("/", jsonBody(baselineInputSchema), async (c) => {
-      const result = await saveBaseline(getDb(), c.get("user").id, c.req.valid("json"));
+      const result = await saveBaseline(getDb(), c.get("household").id, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })
     .delete("/", async (c) => {
-      const result = await deleteBaseline(getDb(), c.get("user").id);
+      const result = await deleteBaseline(getDb(), c.get("household").id);
       if (isFailure(result)) return failureResponse(c, result);
       return c.body(null, 204);
     });
