@@ -71,7 +71,7 @@ describe("adding an Appointment to Google Calendar", () => {
 
     const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
 
-    expect(appointment.calendar).toEqual({ accountId, calendarId: work.id, status: "added" });
+    expect(appointment.calendar).toEqual({ accountId, calendarId: work.id, status: "added", owner: { name: "Avery", isCaller: true } });
     expect(google.events()).toEqual([
       expect.objectContaining({
         status: "confirmed",
@@ -117,7 +117,7 @@ describe("keeping the event in step with its Appointment", () => {
 
     const moved = await patch(app, cookie, appointment.id, { calendar: { accountId, calendarId: personal.id } });
 
-    expect(moved.calendar).toEqual({ accountId, calendarId: personal.id, status: "added" });
+    expect(moved.calendar).toEqual({ accountId, calendarId: personal.id, status: "added", owner: { name: "Avery", isCaller: true } });
     const [workEvent, personalEvent] = google.events();
     expect(workEvent).toMatchObject({ status: "cancelled" });
     expect(personalEvent).toMatchObject({ status: "confirmed", summary: "Oil change" });
@@ -152,9 +152,9 @@ describe("cancelling and deleting", () => {
     const cancelledEvents = google.events();
     const restored = await patch(app, cookie, appointment.id, { cancelled: false });
 
-    expect(cancelled.calendar).toEqual({ accountId, calendarId: work.id, status: "removed" });
+    expect(cancelled.calendar).toEqual({ accountId, calendarId: work.id, status: "removed", owner: { name: "Avery", isCaller: true } });
     expect(cancelledEvents).toMatchObject([{ status: "cancelled" }]);
-    expect(restored.calendar).toEqual({ accountId, calendarId: work.id, status: "added" });
+    expect(restored.calendar).toEqual({ accountId, calendarId: work.id, status: "added", owner: { name: "Avery", isCaller: true } });
     expect(google.events()).toMatchObject([{ status: "confirmed", summary: "Oil change" }]);
   });
 

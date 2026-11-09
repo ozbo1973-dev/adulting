@@ -58,35 +58,43 @@ export type CalendarProviders = Partial<Record<string, CalendarProvider>>;
  */
 export type AppointmentCalendar = CalendarChoice & {
   status: "added" | "removed" | "pending" | "failed" | "reconnect";
+  /** Whose calendar it's on: only they can reconnect its account, move it or take it off. */
+  owner: { name: string; isCaller: boolean };
 };
 
-/** The columns an Appointment's calendar is read from, left-joined on `wantedEventOf`; null with no such row. */
+/** The columns an Appointment's calendar is read from, left-joined on `wantedEventOf` and `eventOwnerOf`; null with no such row. */
 export const appointmentCalendarColumns = {
   accountId: event.accountId,
   calendarId: event.calendarId,
   op: event.op,
   state: event.state,
+  ownerId: event.userId,
 };
 
 /** Joins an Appointment to the event row of the calendar it's to be on: at most one is wanted. */
 export const wantedEventOf = (appointmentId: typeof schema.appointment.id) =>
   and(eq(event.appointmentId, appointmentId), eq(event.wanted, true));
 
-/** An Appointment's calendar, from `appointmentCalendarColumns`. */
+/** Joins an event row to the person whose calendar it's on. */
+export const eventOwnerOf = eq(schema.user.id, event.userId);
+
+/** An Appointment's calendar as `callerId` sees it, from `appointmentCalendarColumns`; `ownerName` comes with a row. */
 export function appointmentCalendar(
-  row: Pick<typeof event.$inferSelect, "accountId" | "calendarId" | "op" | "state"> | null,
+  row: (Pick<typeof event.$inferSelect, "accountId" | "calendarId" | "op" | "state"> & { ownerId: string }) | null,
+  ownerName: string | null,
+  callerId: string,
 ): AppointmentCalendar | null {
   if (row === null) return null;
-  const { accountId, calendarId, op, state } = row;
+  const { accountId, calendarId, op, state, ownerId } = row;
   const status = state === "done" ? (op === "upsert" ? "added" : "removed") : state;
-  return { accountId, calendarId, status };
+  return { accountId, calendarId, status, owner: { name: ownerName!, isCaller: ownerId === callerId } };
 }
 
 /**
  * Whether `choice` is a calendar on one of the user's Connected Accounts that `providers` can write to. The calendar
  * itself isn't checked with the provider: one the user doesn't own refuses the write, which shows as failed.
  */
-export async function isConnectedCalendar(db: Database, providers: CalendarProviders, userId: string, choice: CalendarChoice) {
+export async function isConnectedCalendar(db: Writer, providers: CalendarProviders, userId: string, choice: CalendarChoice) {
   const [account] = await db
     .select({ providerId: schema.authAccount.providerId, scope: schema.authAccount.scope })
     .from(schema.authAccount)
@@ -94,14 +102,23 @@ export async function isConnectedCalendar(db: Database, providers: CalendarProvi
   return account !== undefined && providers[account.providerId]?.canWrite(account) === true;
 }
 
+/** The calendar an Appointment is to be on and whose it is, or undefined when it's on none. */
+export async function wantedCalendarOf(db: Writer, appointmentId: string) {
+  const [row] = await db
+    .select({ userId: event.userId, accountId: event.accountId, calendarId: event.calendarId })
+    .from(event)
+    .where(and(eq(event.appointmentId, appointmentId), eq(event.wanted, true)));
+  return row;
+}
+
 /** The idempotency key an Appointment's events are written with: its uuid in hex, which Google's base32hex ids allow. */
 const idempotencyKeyOf = (appointmentId: string) => appointmentId.replaceAll("-", "");
 
 /**
  * Records, in `tx` with the change to the Appointment, the calendar writes the change calls for, before any
- * provider is called: each of its events is to be upserted while the Appointment is on its calendar and not
- * cancelled, and deleted otherwise. `calendar` moves it to another calendar, or with null takes it off; undefined
- * leaves it where it is. A deleted Appointment's events are all deleted.
+ * provider is called: each of its events, whoever's calendar it's on, is to be upserted while the Appointment is on
+ * its calendar and not cancelled, and deleted otherwise. `calendar` moves it to another of `userId`'s calendars, or
+ * with null takes it off; undefined leaves it where it is. A deleted Appointment's events are all deleted.
  */
 export async function recordCalendarWrites(
   tx: Writer,
@@ -113,7 +130,7 @@ export async function recordCalendarWrites(
   const rows = await tx
     .select({ id: event.id, accountId: event.accountId, calendarId: event.calendarId, wanted: event.wanted, op: event.op, state: event.state })
     .from(event)
-    .where(and(eq(event.appointmentId, appointmentId), eq(event.userId, userId)));
+    .where(eq(event.appointmentId, appointmentId));
   const onCalendar = (row: { accountId: string; calendarId: string }) =>
     calendar === undefined ? undefined : calendar !== null && row.accountId === calendar.accountId && row.calendarId === calendar.calendarId;
 
@@ -136,24 +153,25 @@ export async function recordCalendarWrites(
   }
 }
 
-/** Records a retry of each of an Appointment's writes that hasn't been carried out. */
-export async function recordCalendarRetry(db: Writer, userId: string, appointmentId: string) {
+/** Records a retry of each of an Appointment's writes that hasn't been carried out, whoever's calendar it's on. */
+export async function recordCalendarRetry(db: Writer, appointmentId: string) {
   await db
     .update(event)
     .set({ state: "pending", revision: sql`${event.revision} + 1` })
-    .where(and(eq(event.appointmentId, appointmentId), eq(event.userId, userId), ne(event.state, "done")));
+    .where(and(eq(event.appointmentId, appointmentId), ne(event.state, "done")));
 }
 
 /**
  * Carries out the recorded writes for an Appointment, `body` saying what its event is to say (null once it's
- * deleted), and retries any of the user's deletes left over from Appointments since deleted. Each answer is saved
- * unless a later write was recorded meanwhile, which a later run carries out. An event deleted from a calendar the
- * Appointment isn't on any more is done with, and its row goes.
+ * deleted), each through the Connected Account of the person whose calendar it's on, and retries any deletes left
+ * over from the Household's Appointments since deleted. Each answer is saved unless a later write was recorded
+ * meanwhile, which a later run carries out. An event deleted from a calendar the Appointment isn't on any more is
+ * done with, and its row goes.
  */
 export async function syncCalendarEvents(
   db: Database,
   providers: CalendarProviders,
-  userId: string,
+  householdId: string,
   appointmentId: string,
   body: CalendarEventBody | null,
 ) {
@@ -163,13 +181,16 @@ export async function syncCalendarEvents(
     .innerJoin(schema.authAccount, eq(schema.authAccount.id, event.accountId))
     .where(
       and(
-        eq(event.userId, userId),
         ne(event.state, "done"),
         or(
           eq(event.appointmentId, appointmentId),
           and(
             eq(event.op, "delete"),
             inArray(event.state, ["pending", "failed", "reconnect"]),
+            inArray(
+              event.userId,
+              db.select({ userId: schema.householdMember.userId }).from(schema.householdMember).where(eq(schema.householdMember.householdId, householdId)),
+            ),
             notExists(db.select({ id: schema.appointment.id }).from(schema.appointment).where(eq(schema.appointment.id, event.appointmentId))),
           ),
         ),
@@ -179,7 +200,7 @@ export async function syncCalendarEvents(
   for (const { row, providerId } of rows) {
     const provider = providers[providerId];
     if (!provider) continue;
-    const { accountId, calendarId, idempotencyKey, providerEventId } = row;
+    const { userId, accountId, calendarId, idempotencyKey, providerEventId } = row;
     const target = { userId, accountId, calendarId, idempotencyKey, providerEventId };
     const unchanged = and(eq(event.id, row.id), eq(event.revision, row.revision));
 

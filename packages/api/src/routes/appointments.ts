@@ -32,6 +32,8 @@ function refusalFor(failure: AppointmentFailure): Refusal {
       return { status: 400, message: "Choose a maintenance item of that vehicle." };
     case "calendar_not_found":
       return { status: 400, message: "Choose one of your connected calendars." };
+    case "calendar_not_yours":
+      return { status: 400, message: "Only the person whose calendar it's on can move it or take it off." };
   }
 }
 

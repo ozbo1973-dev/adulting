@@ -1,5 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { calendarFromValue, calendarOptions, calendarValue, linkFromValue, linkValue, scheduledAppointment } from "./appointment-text";
+import {
+  calendarFromValue,
+  calendarLabel,
+  calendarOptions,
+  calendarValue,
+  linkFromValue,
+  linkValue,
+  reconnectMessage,
+  scheduledAppointment,
+} from "./appointment-text";
+
+describe("a Calendar Event's text", () => {
+  const onCalendar = { accountId: "a1", calendarId: "c1", status: "reconnect" as const };
+  const options = { options: [{ value: calendarValue({ accountId: "a1", calendarId: "c1" }), label: "Work" }], defaultValue: "" };
+
+  it("names the viewer's own calendar and tells them to reconnect it", () => {
+    const own = { ...onCalendar, owner: { name: "Avery", isCaller: true } };
+
+    expect(calendarLabel(options, own)).toBe("Work");
+    expect(reconnectMessage(own, "Work")).toBe("Reconnect this calendar's account to update Work.");
+  });
+
+  it("says whose someone else's calendar is and who has to reconnect it", () => {
+    const others = { ...onCalendar, owner: { name: "Avery", isCaller: false } };
+
+    expect(calendarLabel(options, others)).toBe("Avery's calendar");
+    expect(reconnectMessage(others, "Avery's calendar")).toBe("Avery needs to reconnect their calendar's account to update it.");
+  });
+});
 
 describe("the For choice", () => {
   const vehicleId = "0b5f3a52-7d1c-4c0e-9a51-0d6c1f2e3a4b";
