@@ -13,8 +13,9 @@ import type { SeedPart } from ".";
  * and the sweep sends them, as it would catch up on sends missed. The emails go nowhere: the demo user's address
  * isn't real, and the seed must never reach Resend.
  */
-export const seedReminders: SeedPart = async ({ db, userId }) => {
-  const past = await listAppointments(db, userId, { when: "past" });
+export const seedReminders: SeedPart = async ({ db, userId, householdId }) => {
+  const caller = { userId, householdId };
+  const past = await listAppointments(db, caller, { when: "past" });
   const sends = past
     // Those scheduleAppointmentReminders would remind of.
     .filter((appointment) => !appointment.cancelled && !appointment.done)

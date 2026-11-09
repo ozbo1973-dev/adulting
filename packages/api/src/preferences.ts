@@ -40,9 +40,9 @@ export async function updatePreferences(db: Database, userId: string, update: Pr
   const { settings, personal } = divide(update);
   if (Object.keys(update).length > 0) {
     await db.transaction(async (tx) => {
+      const household = await householdOf(tx, userId);
+      if (!household) throw new Error(`user ${userId} has no Household`);
       if (Object.keys(settings).length > 0) {
-        const household = await householdOf(tx, userId);
-        if (!household) throw new Error(`user ${userId} has no Household`);
         await tx.update(schema.household).set(settings).where(eq(schema.household.id, household.id));
       }
       if (Object.keys(personal).length > 0) {
@@ -52,9 +52,8 @@ export async function updatePreferences(db: Database, userId: string, update: Pr
           .onConflictDoUpdate({ target: schema.userPreferences.userId, set: personal });
       }
       if (REMINDER_TIMING.some((key) => key in update)) {
-        await scheduleMaintenanceReminders(tx, userId, "all", { reading: false });
-        const household = await householdOf(tx, userId);
-        if (household) await scheduleDueDateReminders(tx, household.id, "all");
+        await scheduleMaintenanceReminders(tx, household.id, "all", { reading: false });
+        await scheduleDueDateReminders(tx, household.id, "all");
       }
     });
   }

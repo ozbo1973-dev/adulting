@@ -11,6 +11,7 @@ import {
 } from "@adulting/shared";
 import { and, eq, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { effectivePreferences } from "./effective-preferences";
+import { householdOf, ownerOf } from "./households";
 import { maintenanceStatusOf } from "./maintenance-status";
 import { latestMileages } from "./mileages";
 import type { ReminderSource } from "./reminder-source";
@@ -73,9 +74,11 @@ export const maintenanceReminderSource: ReminderSource = {
       ]),
     ),
   dueStatuses: async (db, userId, ids) => {
+    const household = await householdOf(db, userId);
+    if (!household) return () => null;
     const items = await remindedItems(
       db,
-      and(eq(schema.maintenanceItem.userId, userId), inArray(schema.maintenanceItem.id, ids)),
+      and(eq(schema.maintenanceItem.householdId, household.id), inArray(schema.maintenanceItem.id, ids)),
     );
     if (items.length === 0) return () => null;
     const statusOf = await maintenanceStatusOf(
@@ -93,29 +96,31 @@ export const maintenanceReminderSource: ReminderSource = {
   },
 };
 
-/** Which of the user's Maintenance Items to work out again: some of them, one Vehicle's, or every one. */
+/** Which of the Household's Maintenance Items to work out again: some of them, one Vehicle's, or every one. */
 type ItemSelection = { itemIds: string[] } | { vehicleId: string } | "all";
 
 /**
- * Works out the sends of some of the user's Maintenance Items again, after they, their Vehicle, its mileage or the
- * user's preferences change (see `maintenanceReminderSends`). With `reading`, a Mileage Reading or a Service Record
+ * Works out the sends of some of the Household's Maintenance Items again, after they, their Vehicle, its mileage or
+ * the preferences they go by change (see `maintenanceReminderSends`). With `reading`, a Mileage Reading or a Service Record
  * was entered, corrected or deleted, so the Vehicle's latest mileage counts too; otherwise only the dates do.
  *
  * A pending send an item no longer makes is dropped, as all of an archived Vehicle's are; a sent one is kept, so it
  * isn't sent twice. Without `reading`, a pending send already due is kept while its item still has the due point it's
  * for, as that write can't tell whether a reading made it due; with one, it's dropped too, so a reading corrected or
  * deleted before the next sweep takes back what it made due. Deleting an item deletes its sends with it.
+ *
+ * They're sent to the Household's Owner, at the times their preferences say, until Partners are (#131).
  */
 export async function scheduleMaintenanceReminders(
   db: Writer,
-  userId: string,
+  householdId: string,
   which: ItemSelection,
   { reading }: { reading: boolean },
 ) {
   const items = await remindedItems(
     db,
     and(
-      eq(schema.maintenanceItem.userId, userId),
+      eq(schema.maintenanceItem.householdId, householdId),
       which === "all"
         ? undefined
         : "vehicleId" in which
@@ -126,6 +131,7 @@ export async function scheduleMaintenanceReminders(
   if (items.length === 0) return;
   const active = items.filter((item) => !item.archived);
 
+  const userId = await ownerOf(db, householdId);
   const preferences = await effectivePreferences(db, userId);
   const mileages = reading
     ? await latestMileages(db, [...new Set(active.map((item) => item.vehicleId))])

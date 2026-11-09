@@ -22,6 +22,7 @@ import {
 } from "./calendar-sync";
 import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
+import type { Caller } from "./households";
 import { isId } from "./id-param";
 import { scheduleAppointmentReminders } from "./appointment-reminders";
 
@@ -54,7 +55,7 @@ export type Appointment = {
   calendar: AppointmentCalendar | null;
 };
 
-/** Why a change to an Appointment didn't happen. Another user's are "not found", as if they didn't exist. */
+/** Why a change to an Appointment didn't happen. Another Household's are "not found", as if they didn't exist. */
 export type AppointmentFailure =
   | { error: "not_found" }
   | { error: "link_not_found" }
@@ -85,14 +86,14 @@ function toMinute(time: string) {
   return time.slice(0, 5);
 }
 
-function ownAppointment(userId: string, id: string) {
-  return and(eq(schema.appointment.id, id), eq(schema.appointment.userId, userId));
+function ownAppointment(householdId: string, id: string) {
+  return and(eq(schema.appointment.id, id), eq(schema.appointment.householdId, householdId));
 }
 
-/** The user's Appointments matching `where`, in `order` (the first `limit` of them, given one), with what each is linked to. */
+/** The Household's Appointments matching `where`, in `order` (the first `limit` of them, given one), with what each is linked to. */
 async function appointmentsWhere(
   db: Database,
-  userId: string,
+  householdId: string,
   where: SQL | undefined,
   order: SQL[] = [asc(schema.appointment.startsAt), asc(schema.appointment.seq)],
   limit?: number,
@@ -103,7 +104,7 @@ async function appointmentsWhere(
     .leftJoin(schema.vehicle, eq(schema.vehicle.id, schema.appointment.vehicleId))
     .leftJoin(schema.maintenanceItem, eq(schema.maintenanceItem.id, schema.appointment.maintenanceItemId))
     .leftJoin(schema.calendarEvent, wantedEventOf(schema.appointment.id))
-    .where(and(eq(schema.appointment.userId, userId), where))
+    .where(and(eq(schema.appointment.householdId, householdId), where))
     .orderBy(...order)
     .$dynamic();
   const rows = await (limit === undefined ? query : query.limit(limit));
@@ -120,30 +121,30 @@ async function appointmentsWhere(
   }));
 }
 
-/** The user's Appointments: upcoming ones (yet to start) soonest first, past ones latest first; all, earliest first. */
-export function listAppointments(db: Database, userId: string, { when }: AppointmentFilter): Promise<Appointment[]> {
+/** The Household's Appointments: upcoming ones (yet to start) soonest first, past ones latest first; all, earliest first. */
+export function listAppointments(db: Database, { householdId }: Caller, { when }: AppointmentFilter): Promise<Appointment[]> {
   const now = new Date();
   switch (when) {
     case "upcoming":
-      return appointmentsWhere(db, userId, gte(schema.appointment.startsAt, now));
+      return appointmentsWhere(db, householdId, gte(schema.appointment.startsAt, now));
     case "past":
-      return appointmentsWhere(db, userId, lt(schema.appointment.startsAt, now), [
+      return appointmentsWhere(db, householdId, lt(schema.appointment.startsAt, now), [
         desc(schema.appointment.startsAt),
         desc(schema.appointment.seq),
       ]);
     case undefined:
-      return appointmentsWhere(db, userId, undefined);
+      return appointmentsWhere(db, householdId, undefined);
   }
 }
 
 /**
- * The next `limit` of the user's Appointments still to attend: yet to start, neither cancelled nor done, and not for
+ * The next `limit` of the Household's Appointments still to attend: yet to start, neither cancelled nor done, and not for
  * an archived Vehicle; soonest first.
  */
-export function listNextAppointments(db: Database, userId: string, limit: number): Promise<Appointment[]> {
+export function listNextAppointments(db: Database, { householdId }: Caller, limit: number): Promise<Appointment[]> {
   return appointmentsWhere(
     db,
-    userId,
+    householdId,
     and(
       gte(schema.appointment.startsAt, new Date()),
       isNull(schema.appointment.cancelledAt),
@@ -155,10 +156,10 @@ export function listNextAppointments(db: Database, userId: string, limit: number
   );
 }
 
-/** One of the user's Appointments, or undefined if they have no such Appointment. */
-export async function getAppointment(db: Database, userId: string, id: string): Promise<Appointment | undefined> {
+/** One of the Household's Appointments, or undefined if it has no such Appointment. */
+export async function getAppointment(db: Database, { householdId }: Caller, id: string): Promise<Appointment | undefined> {
   if (!isId(id)) return undefined;
-  const [appointment] = await appointmentsWhere(db, userId, eq(schema.appointment.id, id));
+  const [appointment] = await appointmentsWhere(db, householdId, eq(schema.appointment.id, id));
   return appointment;
 }
 
@@ -166,12 +167,12 @@ export async function getAppointment(db: Database, userId: string, id: string): 
 type AppointmentLinks = { vehicleId: string | null; maintenanceItemId: string | null };
 
 /**
- * The links `requested` names, checked to be the user's own: an item's Vehicle is taken as the Appointment's
+ * The links `requested` names, checked to be the Household's own: an item's Vehicle is taken as the Appointment's
  * unless another one is named, which is refused.
  */
 async function checkedLinks(
   db: Database,
-  userId: string,
+  householdId: string,
   requested: { vehicleId?: string | null; maintenanceItemId: string | null },
 ): Promise<AppointmentLinks | AppointmentFailure> {
   const { vehicleId = null, maintenanceItemId } = requested;
@@ -179,7 +180,7 @@ async function checkedLinks(
     const [item] = await db
       .select({ vehicleId: schema.maintenanceItem.vehicleId })
       .from(schema.maintenanceItem)
-      .where(and(eq(schema.maintenanceItem.id, maintenanceItemId), eq(schema.maintenanceItem.userId, userId)));
+      .where(and(eq(schema.maintenanceItem.id, maintenanceItemId), eq(schema.maintenanceItem.householdId, householdId)));
     if (!item) return { error: "link_not_found" };
     if (requested.vehicleId !== undefined && vehicleId !== item.vehicleId) return { error: "item_not_on_vehicle" };
     return { vehicleId: item.vehicleId, maintenanceItemId };
@@ -188,7 +189,7 @@ async function checkedLinks(
     const [vehicle] = await db
       .select({ id: schema.vehicle.id })
       .from(schema.vehicle)
-      .where(and(eq(schema.vehicle.id, vehicleId), eq(schema.vehicle.userId, userId)));
+      .where(and(eq(schema.vehicle.id, vehicleId), eq(schema.vehicle.householdId, householdId)));
     if (!vehicle) return { error: "link_not_found" };
   }
   return { vehicleId, maintenanceItemId: null };
@@ -222,12 +223,12 @@ function eventBodyOf(appointment: Appointment): CalendarEventBody {
   };
 }
 
-/** Carries out the calendar writes recorded for one of the user's Appointments, then reads it with how they went. */
-async function syncAndGet(db: Database, providers: CalendarProviders | undefined, userId: string, id: string) {
-  const appointment = await getAppointment(db, userId, id);
+/** Carries out the calendar writes recorded for one of the Household's Appointments, then reads it with how they went. */
+async function syncAndGet(db: Database, providers: CalendarProviders | undefined, caller: Caller, id: string) {
+  const appointment = await getAppointment(db, caller, id);
   if (!providers || !appointment) return appointment;
-  await syncCalendarEvents(db, providers, userId, id, eventBodyOf(appointment));
-  return getAppointment(db, userId, id);
+  await syncCalendarEvents(db, providers, caller.userId, id, eventBodyOf(appointment));
+  return getAppointment(db, caller, id);
 }
 
 /**
@@ -237,11 +238,12 @@ async function syncAndGet(db: Database, providers: CalendarProviders | undefined
  */
 export async function createAppointment(
   db: Database,
-  userId: string,
+  caller: Caller,
   { vehicleId, maintenanceItemId = null, reminderMinutes, calendar, ...input }: AppointmentCreate,
   providers?: CalendarProviders,
 ): Promise<Appointment | AppointmentFailure> {
-  const links = await checkedLinks(db, userId, { vehicleId, maintenanceItemId });
+  const { householdId, userId } = caller;
+  const links = await checkedLinks(db, householdId, { vehicleId, maintenanceItemId });
   if (isFailure(links)) return links;
   const calendarFailure = await checkedCalendar(db, providers, userId, calendar);
   if (calendarFailure) return calendarFailure;
@@ -250,7 +252,7 @@ export async function createAppointment(
     const [row] = await tx
       .insert(schema.appointment)
       .values({
-        userId,
+        householdId,
         ...input,
         ...links,
         timeZone,
@@ -258,26 +260,27 @@ export async function createAppointment(
         reminderMinutes: reminderMinutes ?? [...appointmentReminderMinutes],
       })
       .returning({ id: schema.appointment.id });
-    await scheduleAppointmentReminders(tx, userId, row!.id);
+    await scheduleAppointmentReminders(tx, householdId, row!.id);
     if (calendar) await recordCalendarWrites(tx, userId, row!.id, { calendar, cancelled: false });
     return row!.id;
   });
-  return (await syncAndGet(db, providers, userId, id))!;
+  return (await syncAndGet(db, providers, caller, id))!;
 }
 
 /**
- * Saves the changes in `update` to one of the user's Appointments; it keeps its time zone. `cancelled` cancels
+ * Saves the changes in `update` to one of the Household's Appointments; it keeps its time zone. `cancelled` cancels
  * or restores it, and `done` marks it done or not. Linking an item links its Vehicle too, and an item can't stay
  * linked to another Vehicle. Its Reminders are scheduled again for what it is now, and its calendar event is
  * updated, or deleted while it's cancelled; `calendar` moves it to another calendar, or with null takes it off.
  */
 export async function updateAppointment(
   db: Database,
-  userId: string,
+  caller: Caller,
   id: string,
   { cancelled, done, vehicleId, maintenanceItemId, calendar, ...changes }: AppointmentUpdate,
   providers?: CalendarProviders,
 ): Promise<Appointment | AppointmentFailure> {
+  const { householdId, userId } = caller;
   const [current] = await db
     .select({
       date: schema.appointment.date,
@@ -289,12 +292,12 @@ export async function updateAppointment(
       maintenanceItemId: schema.appointment.maintenanceItemId,
     })
     .from(schema.appointment)
-    .where(ownAppointment(userId, id));
+    .where(ownAppointment(householdId, id));
   if (!current) return { error: "not_found" };
 
   let links: AppointmentLinks | undefined;
   if (vehicleId !== undefined || maintenanceItemId !== undefined) {
-    const checked = await checkedLinks(db, userId, {
+    const checked = await checkedLinks(db, householdId, {
       // A new item alone brings its own Vehicle; a new Vehicle alone must suit the item kept.
       vehicleId: maintenanceItemId === undefined ? (vehicleId ?? null) : vehicleId,
       maintenanceItemId: maintenanceItemId === undefined ? current.maintenanceItemId : maintenanceItemId,
@@ -319,15 +322,15 @@ export async function updateAppointment(
   const eventChanged = calendar !== undefined || Object.keys(set).some((key) => key !== "doneAt");
   if (Object.keys(set).length > 0 || calendar !== undefined) {
     await db.transaction(async (tx) => {
-      if (Object.keys(set).length > 0) await tx.update(schema.appointment).set(set).where(ownAppointment(userId, id));
-      await scheduleAppointmentReminders(tx, userId, id);
+      if (Object.keys(set).length > 0) await tx.update(schema.appointment).set(set).where(ownAppointment(householdId, id));
+      await scheduleAppointmentReminders(tx, householdId, id);
       if (eventChanged) {
         const isCancelled = cancelled ?? current.cancelledAt !== null;
         await recordCalendarWrites(tx, userId, id, { calendar, cancelled: isCancelled });
       }
     });
   }
-  return (await syncAndGet(db, providers, userId, id)) ?? { error: "not_found" };
+  return (await syncAndGet(db, providers, caller, id)) ?? { error: "not_found" };
 }
 
 /** When a state such as cancelled or done is set `on`: kept from `since` if it already was, so it's when it was first set. */
@@ -335,15 +338,15 @@ function stampedAt(on: boolean, since: Date | null) {
   return on ? (since ?? new Date()) : null;
 }
 
-/** Deletes one of the user's Appointments, and with it the Reminders it has yet to send and its calendar event. */
+/** Deletes one of the Household's Appointments, and with it the Reminders it has yet to send and its calendar event. */
 export async function deleteAppointment(
   db: Database,
-  userId: string,
+  { householdId, userId }: Caller,
   id: string,
   providers?: CalendarProviders,
 ): Promise<{ deleted: true } | AppointmentFailure> {
   const deleted = await db.transaction(async (tx) => {
-    const rows = await tx.delete(schema.appointment).where(ownAppointment(userId, id)).returning({ id: schema.appointment.id });
+    const rows = await tx.delete(schema.appointment).where(ownAppointment(householdId, id)).returning({ id: schema.appointment.id });
     if (rows.length > 0) await recordCalendarWrites(tx, userId, id, { cancelled: true, deleted: true });
     return rows.length > 0;
   });
@@ -356,21 +359,21 @@ export async function deleteAppointment(
 export async function retryAppointmentCalendar(
   db: Database,
   providers: CalendarProviders,
-  userId: string,
+  caller: Caller,
   id: string,
 ): Promise<Appointment | AppointmentFailure> {
-  if (!(await getAppointment(db, userId, id))) return { error: "not_found" };
-  await recordCalendarRetry(db, userId, id);
-  return (await syncAndGet(db, providers, userId, id)) ?? { error: "not_found" };
+  if (!(await getAppointment(db, caller, id))) return { error: "not_found" };
+  await recordCalendarRetry(db, caller.userId, id);
+  return (await syncAndGet(db, providers, caller, id)) ?? { error: "not_found" };
 }
 
-/** One of the user's Appointments as an `.ics` file made now, or undefined if they have no such Appointment. */
+/** One of the Household's Appointments as an `.ics` file made now, or undefined if it has no such Appointment. */
 export async function appointmentCalendarFile(
   db: Database,
-  userId: string,
+  caller: Caller,
   id: string,
 ): Promise<{ filename: string; ics: string } | undefined> {
-  const appointment = await getAppointment(db, userId, id);
+  const appointment = await getAppointment(db, caller, id);
   if (!appointment) return undefined;
   return {
     filename: `${fileNameOf(appointment.title)}.ics`,

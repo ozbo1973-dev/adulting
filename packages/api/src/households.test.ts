@@ -2,12 +2,13 @@ import { schema } from "@adulting/database";
 import { createTestDb } from "@adulting/database/testing";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
 import { householdOf } from "./households";
 import { requireSession, type SessionEnv } from "./middleware/require-session";
+import { sweepReminders } from "./reminders";
 import { seed } from "./seed";
 import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
 
@@ -43,6 +44,21 @@ function patchPreferences(app: Awaited<ReturnType<typeof setup>>["app"], body: u
     headers: { "content-type": "application/json", origin, cookie },
     body: JSON.stringify(body),
   });
+}
+
+/** Avery and Blake, with Blake put in Avery's Household as a Partner. */
+async function sharedHousehold() {
+  const context = await setup();
+  const avery = await context.signUp("Avery", "avery@example.com");
+  const blake = await context.signUp("Blake", "blake@example.com");
+  const household = await householdOf(context.db, avery.id);
+  await context.db
+    .update(schema.householdMember)
+    .set({ householdId: household!.id, role: "partner" })
+    .where(eq(schema.householdMember.userId, blake.id));
+  const preferencesOf = async (cookie: string) =>
+    (await context.app.request("/api/v1/preferences", { headers: { cookie } })).json();
+  return { ...context, avery, blake, preferencesOf };
 }
 
 describe("a Household", () => {
@@ -99,21 +115,6 @@ describe("a Household", () => {
 });
 
 describe("a Household's settings", () => {
-  /** Avery and Blake, with Blake put in Avery's Household as a Partner. */
-  async function sharedHousehold() {
-    const context = await setup();
-    const avery = await context.signUp("Avery", "avery@example.com");
-    const blake = await context.signUp("Blake", "blake@example.com");
-    const household = await householdOf(context.db, avery.id);
-    await context.db
-      .update(schema.householdMember)
-      .set({ householdId: household!.id, role: "partner" })
-      .where(eq(schema.householdMember.userId, blake.id));
-    const preferencesOf = async (cookie: string) =>
-      (await context.app.request("/api/v1/preferences", { headers: { cookie } })).json();
-    return { ...context, avery, blake, preferencesOf };
-  }
-
   it("are read and saved for everyone in the Household: the due-soon window and Baseline-dismissed", async () => {
     const { app, avery, blake, preferencesOf } = await sharedHousehold();
 
@@ -154,5 +155,69 @@ describe("a Household's settings", () => {
       maintenanceReminderEmails: null,
       dueDateReminderEmails: null,
     });
+  });
+});
+
+describe("a Household's Vehicles and Appointments", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function send(app: Awaited<ReturnType<typeof setup>>["app"], method: string, path: string, cookie: string, body?: unknown) {
+    return app.request(path, {
+      method,
+      headers: { "content-type": "application/json", origin, cookie },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  it("are seen and changed by everyone in the Household", async () => {
+    const { app, avery, blake } = await sharedHousehold();
+    const vehicle = (await (await send(app, "POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json()) as { id: string };
+    const item = (await (
+      await send(app, "POST", "/api/v1/maintenance-items", blake.cookie, { vehicleId: vehicle.id, name: "Oil change", intervalMonths: 6 })
+    ).json()) as { id: string };
+    const appointment = (await (
+      await send(app, "POST", "/api/v1/appointments", avery.cookie, {
+        title: "Oil change",
+        date: "2099-10-28",
+        time: "09:30",
+        maintenanceItemId: item.id,
+      })
+    ).json()) as { id: string };
+
+    const seen = await send(app, "GET", `/api/v1/appointments/${appointment.id}`, blake.cookie);
+    expect(seen.status).toBe(200);
+    expect(await seen.json()).toMatchObject({ vehicle: { id: vehicle.id }, maintenanceItem: { id: item.id } });
+    const renamed = await send(app, "PATCH", `/api/v1/vehicles/${vehicle.id}`, blake.cookie, { name: "Blue Civic" });
+    expect(renamed.status).toBe(200);
+    expect(await (await send(app, "GET", `/api/v1/vehicles/${vehicle.id}`, avery.cookie)).json()).toMatchObject({ name: "Blue Civic" });
+  });
+
+  it("send their Reminders by the Household's due-soon window, whoever in it changes that", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
+    const { app, db, avery, blake } = await sharedHousehold();
+    const mailer = { appUrl: origin, sendEmail: async () => "sent" as const };
+    /** Avery's Reminders after a sweep at \`instant\`, signing in again as the session has expired by then. */
+    async function remindersSweptAt(instant: string) {
+      vi.setSystemTime(new Date(instant));
+      await sweepReminders(db, mailer);
+      const signedIn = await post(app, "/api/auth/sign-in/email", { email: "avery@example.com", password: "correct horse battery" });
+      return (await send(app, "GET", "/api/v1/reminders", cookiesFrom(signedIn))).json();
+    }
+    const vehicle = (await (await send(app, "POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json()) as { id: string };
+    await send(app, "POST", "/api/v1/maintenance-items", avery.cookie, {
+      vehicleId: vehicle.id,
+      name: "Registration renewal",
+      repeat: "fixed_date",
+      intervalMonths: 12,
+      dueDate: "2026-12-30",
+    });
+
+    await patchPreferences(app, { dueSoonDays: 3 }, blake.cookie);
+
+    expect(await remindersSweptAt("2026-12-01T12:00:00Z")).toEqual([]);
+    expect(await remindersSweptAt("2026-12-28T12:00:00Z")).toMatchObject([{ dueStatus: "due_soon" }]);
   });
 });

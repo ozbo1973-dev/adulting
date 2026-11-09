@@ -100,10 +100,10 @@ async function dueDatesOf(db: Database, caller: Caller): Promise<Dashboard["dueD
   return { hasDueDates: dueDates.length > 0, due: dashboardDueDates(dueDates) };
 }
 
-async function vehiclesOf(db: Database, userId: string, today: string): Promise<Dashboard["vehicles"]> {
+async function vehiclesOf(db: Database, caller: Caller, today: string): Promise<Dashboard["vehicles"]> {
   const [vehicles, items] = await Promise.all([
-    listVehicles(db, userId, { archived: false }),
-    listMaintenanceItems(db, userId, {}),
+    listVehicles(db, caller, { archived: false }),
+    listMaintenanceItems(db, caller, {}),
   ]);
   const due = vehicles.flatMap((vehicle) => {
     const dueItems: DashboardItem[] = [];
@@ -131,8 +131,8 @@ export async function getDashboard(db: Database, caller: Caller): Promise<Dashbo
   const [finance, dueDates, vehicles, appointments, unreadCount, unread] = await Promise.all([
     financeOf(db, householdId, monthOf(today)),
     dueDatesOf(db, caller),
-    vehiclesOf(db, userId, today),
-    listNextAppointments(db, userId, DASHBOARD_LIST_MAX),
+    vehiclesOf(db, caller, today),
+    listNextAppointments(db, caller, DASHBOARD_LIST_MAX),
     unreadReminderCount(db, userId),
     listUnreadReminders(db, userId, DASHBOARD_LIST_MAX),
   ]);

@@ -21,16 +21,17 @@ import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 export default async function VehiclePage({ params, searchParams }: PageProps<"/vehicles/[id]">) {
-  const { user } = await requireSession();
+  const { user, household } = await requireSession();
+  const caller = { userId: user.id, householdId: household.id };
   const db = getDb();
-  const vehicle = await getVehicle(db, user.id, (await params).id);
+  const vehicle = await getVehicle(db, caller, (await params).id);
   if (!vehicle) notFound();
   const { fromAppointment } = await searchParams;
   const [{ today }, items, records, appointment] = await Promise.all([
     effectivePreferences(db, user.id),
-    listMaintenanceItems(db, user.id, { vehicleId: vehicle.id }),
-    listServiceRecords(db, user.id, { vehicleId: vehicle.id }),
-    typeof fromAppointment === "string" ? getAppointment(db, user.id, fromAppointment) : undefined,
+    listMaintenanceItems(db, caller, { vehicleId: vehicle.id }),
+    listServiceRecords(db, caller, { vehicleId: vehicle.id }),
+    typeof fromAppointment === "string" ? getAppointment(db, caller, fromAppointment) : undefined,
   ]);
   // An Appointment for this Vehicle, marked done, starts the Service Record form; it's logged only when submitted.
   const draft =
