@@ -258,6 +258,7 @@ export async function createAppointment(
         timeZone,
         startsAt: instantIn(timeZone, input.date, input.time),
         reminderMinutes: reminderMinutes ?? [...appointmentReminderMinutes],
+        remindersSetBy: userId,
       })
       .returning({ id: schema.appointment.id });
     await scheduleAppointmentReminders(tx, householdId, row!.id);
@@ -290,6 +291,7 @@ export async function updateAppointment(
       doneAt: schema.appointment.doneAt,
       vehicleId: schema.appointment.vehicleId,
       maintenanceItemId: schema.appointment.maintenanceItemId,
+      reminderMinutes: schema.appointment.reminderMinutes,
     })
     .from(schema.appointment)
     .where(ownAppointment(householdId, id));
@@ -315,6 +317,10 @@ export async function updateAppointment(
     ...changes,
     ...links,
     ...(startsAt === undefined ? {} : { startsAt }),
+    // Saving the form leaves them as they were, without taking them over from whoever chose them.
+    ...(changes.reminderMinutes === undefined || sameMinutes(changes.reminderMinutes, current.reminderMinutes)
+      ? {}
+      : { remindersSetBy: userId }),
     ...(cancelled === undefined ? {} : { cancelledAt: stampedAt(cancelled, current.cancelledAt) }),
     ...(done === undefined ? {} : { doneAt: stampedAt(done, current.doneAt) }),
   };
@@ -331,6 +337,10 @@ export async function updateAppointment(
     });
   }
   return (await syncAndGet(db, providers, caller, id)) ?? { error: "not_found" };
+}
+
+function sameMinutes(a: readonly number[], b: readonly number[]) {
+  return a.length === b.length && [...a].sort().join() === [...b].sort().join();
 }
 
 /** When a state such as cancelled or done is set `on`: kept from `since` if it already was, so it's when it was first set. */

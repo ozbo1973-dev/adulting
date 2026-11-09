@@ -368,12 +368,12 @@ describe("Overdue Reminders", () => {
     const dueDate = await addDueDate(app, cookie, water);
     await send(app, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-10-25`, cookie);
     at("2026-10-26T14:05:00Z");
-    expect(await sweep()).toMatchObject({ sent: 1 });
-    expect(await reminders(avery)).toMatchObject([{ title: "Water is due" }]);
+    expect(await sweep()).toMatchObject({ sent: 0 });
+    expect(await reminders(avery)).toEqual([]);
 
     await send(app, "DELETE", `/api/v1/due-dates/${dueDate.id}/paid/2026-10-25`, await signIn(avery));
     expect(await sweep()).toMatchObject({ sent: 1 });
-    expect(await reminders(avery)).toMatchObject([{ title: "Water is overdue" }, { title: "Water is due" }]);
+    expect(await reminders(avery)).toMatchObject([{ title: "Water is overdue" }]);
   });
 
   it("are withdrawn when marked paid after being scheduled but before being sent, even by a late sweep", async () => {
@@ -384,7 +384,7 @@ describe("Overdue Reminders", () => {
     await send(app, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-10-25`, await signIn(avery));
     await sweep();
 
-    expect(await reminders(avery)).toMatchObject([{ title: "Water is due" }]);
+    expect(await reminders(avery)).toEqual([]);
   });
 
   it("are withdrawn once Autopay is turned on, and never sent for Autopay Due Dates", async () => {

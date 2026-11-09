@@ -218,6 +218,13 @@
       "when": 1794177132462,
       "tag": "0030_vehicles_appointments_household",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794183091813,
+      "tag": "0031_reminders_per_person",
+      "breakpoints": true
     }
   ]
 }

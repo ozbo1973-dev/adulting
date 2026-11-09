@@ -390,3 +390,43 @@ describe("moving the Budget to the Household", () => {
     expect(dueDate.rows).toEqual([{ householdId, accountId: null }]);
   });
 });
+
+describe("the Reminders-per-person migration", () => {
+  it("gives each existing send and Reminder its person's Household, and an Appointment's lead times to its Owner", async () => {
+    const client = new PGlite();
+    onTestFinished(() => client.close());
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: await migrationsUpTo("0030_vehicles_appointments_household") });
+    await seedUser(client, "avery");
+    const household = "11111111-1111-4111-8111-111111111111";
+    await client.query(`INSERT INTO household (id) VALUES ($1)`, [household]);
+    await client.query(`INSERT INTO household_member (user_id, household_id, role) VALUES ('avery', $1, 'owner')`, [household]);
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO appointment (household_id, title, date, time, time_zone, starts_at, reminder_minutes)
+       VALUES ($1, 'Dentist', '2026-10-22', '09:30', 'America/Denver', now(), '{120}') RETURNING id`,
+      [household],
+    );
+    const appointment = inserted.rows[0]!.id;
+    await client.query(
+      `INSERT INTO reminder_delivery (user_id, delivery_key, appointment_id, send_at) VALUES ('avery', 'appointment:k', $1, now())`,
+      [appointment],
+    );
+    await client.query(`INSERT INTO reminder (user_id, delivery_key, title, body) VALUES ('avery', 'appointment:k', 'Dentist', 'Soon')`);
+
+    await migrate(db, { migrationsFolder });
+
+    const householdsOf = async (table: string) =>
+      (await client.query<{ household_id: string }>(`SELECT household_id FROM ${table}`)).rows.map((row) => row.household_id);
+    expect(await householdsOf("reminder_delivery")).toEqual([household]);
+    expect(await householdsOf("reminder")).toEqual([household]);
+    expect((await client.query(`SELECT reminders_set_by AS "setBy" FROM appointment`)).rows).toEqual([{ setBy: "avery" }]);
+
+    // The same send can now go to a second person.
+    await seedUser(client, "blake");
+    await client.query(
+      `INSERT INTO reminder_delivery (user_id, household_id, delivery_key, appointment_id, send_at) VALUES ('blake', $1, 'appointment:k', $2, now())`,
+      [household, appointment],
+    );
+    expect((await client.query(`SELECT 1 FROM reminder_delivery`)).rows).toHaveLength(2);
+  });
+});

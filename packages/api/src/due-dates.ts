@@ -291,7 +291,7 @@ export async function createDueDate(
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.dueDate)
-      .values({ householdId: caller.householdId, ...input, reminderDays, trackedSince: today })
+      .values({ householdId: caller.householdId, ...input, reminderDays, trackedSince: today, createdAt: new Date() })
       .returning({ id: schema.dueDate.id });
     await scheduleDueDateReminders(tx, caller.householdId, { dueDateIds: [row!.id] });
     return row!.id;

@@ -1,7 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import type { DueSoonOrOverdue } from "@adulting/shared";
 import type { ReminderUpdate } from "@adulting/validation";
-import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import { appointmentReminderSource } from "./appointment-reminders";
 import { dueDateReminderSource } from "./due-date-reminders";
 import { isId } from "./id-param";
@@ -103,44 +103,72 @@ async function sendBatch(tx: Writer, now: Date) {
     .update(delivery)
     .set({ sentAt: now })
     .where(inArray(delivery.id, due))
-    .returning({ userId: delivery.userId, deliveryKey: delivery.deliveryKey, sendAt: delivery.sendAt, ...sourceColumns });
+    .returning({
+      id: delivery.id,
+      userId: delivery.userId,
+      householdId: delivery.householdId,
+      deliveryKey: delivery.deliveryKey,
+      sendAt: delivery.sendAt,
+      ...sourceColumns,
+    });
   if (claimed.length === 0) return { claimed: 0, sent: 0 };
   // Created in the order they were due, which the inbox lists them in (RETURNING keeps no order).
   claimed.sort((a, b) => a.sendAt.getTime() - b.sendAt.getTime() || a.deliveryKey.localeCompare(b.deliveryKey));
 
   const findReminded = await loadReminded(tx, claimed);
+  const stillIn = await membersOf(tx, claimed);
   const reminders = claimed.flatMap((send) => {
-    const text = findReminded(send)?.record.text(send.deliveryKey);
-    return text ? [{ userId: send.userId, deliveryKey: send.deliveryKey, ...text, createdAt: now }] : [];
+    if (!stillIn(send)) return [];
+    const text = findReminded(send)?.record.text(send.deliveryKey, send.userId);
+    return text
+      ? [{ userId: send.userId, householdId: send.householdId, deliveryKey: send.deliveryKey, ...text, createdAt: now }]
+      : [];
   });
   for (const source of REMINDER_SOURCES) {
     if (!source.afterSent) continue;
-    const idsByUser = new Map<string, string[]>();
-    for (const send of claimed) {
-      const id = send[source.column];
-      if (id !== null) idsByUser.set(send.userId, [...(idsByUser.get(send.userId) ?? []), id]);
-    }
-    for (const [userId, ids] of idsByUser) await source.afterSent(tx, userId, ids);
+    const ids = [...new Set(claimed.flatMap((send) => send[source.column] ?? []))];
+    if (ids.length > 0) await source.afterSent(tx, ids);
   }
   if (reminders.length === 0) return { claimed: claimed.length, sent: 0 };
   // A Reminder already created for a delivery is left as it is.
   const created = await tx
     .insert(schema.reminder)
     .values(reminders)
-    .onConflictDoNothing({ target: schema.reminder.deliveryKey })
-    .returning({ deliveryKey: schema.reminder.deliveryKey });
+    .onConflictDoNothing({ target: [schema.reminder.deliveryKey, schema.reminder.userId] })
+    .returning({ deliveryKey: schema.reminder.deliveryKey, userId: schema.reminder.userId });
   if (created.length > 0) {
+    const createdFor = new Set(created.map((each) => personalKey(each)));
     await tx
       .update(delivery)
       .set({ emailStatus: "pending" })
       .where(
         inArray(
-          delivery.deliveryKey,
-          created.map((each) => each.deliveryKey),
+          delivery.id,
+          claimed.filter((send) => createdFor.has(personalKey(send))).map((send) => send.id),
         ),
       );
   }
   return { claimed: claimed.length, sent: created.length };
+}
+
+/** A send's identity, one per record, occasion and person. */
+function personalKey({ deliveryKey, userId }: { deliveryKey: string; userId: string }) {
+  return `${userId}/${deliveryKey}`;
+}
+
+/** Tells whether the person a send is for is still in the Household it's for. */
+async function membersOf(tx: Writer, sends: { userId: string; householdId: string }[]) {
+  const members = await tx
+    .select({ userId: schema.householdMember.userId, householdId: schema.householdMember.householdId })
+    .from(schema.householdMember)
+    .where(
+      inArray(
+        schema.householdMember.userId,
+        [...new Set(sends.map((send) => send.userId))],
+      ),
+    );
+  const memberships = new Set(members.map((member) => `${member.userId}/${member.householdId}`));
+  return (send: { userId: string; householdId: string }) => memberships.has(`${send.userId}/${send.householdId}`);
 }
 
 /** How many emails one sweep looks up at a time. */
@@ -152,7 +180,7 @@ const EMAIL_BATCH = 100;
  * late.
  *
  * Nothing is locked while Resend is called, so sweeps running at once may both send an email: its idempotency key,
- * from the delivery key, makes that one email.
+ * from the delivery key and its person, makes that one email.
  */
 async function emailReminders(db: Database, mailer: ReminderMailer, now: Date) {
   let emailed = 0;
@@ -182,6 +210,7 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
     db
       .select({
         id: delivery.id,
+        userId: delivery.userId,
         deliveryKey: delivery.deliveryKey,
         sendAt: delivery.sendAt,
         ...sourceColumns,
@@ -191,7 +220,15 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
         preferences: getTableColumns(schema.userPreferences),
       })
       .from(delivery)
-      .innerJoin(schema.reminder, eq(schema.reminder.deliveryKey, delivery.deliveryKey))
+      .innerJoin(
+        schema.reminder,
+        and(eq(schema.reminder.deliveryKey, delivery.deliveryKey), eq(schema.reminder.userId, delivery.userId)),
+      )
+      // Someone no longer in the Household gets none of its emails.
+      .innerJoin(
+        schema.householdMember,
+        and(eq(schema.householdMember.userId, delivery.userId), eq(schema.householdMember.householdId, delivery.householdId)),
+      )
       .innerJoin(schema.user, eq(schema.user.id, delivery.userId))
       .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, delivery.userId))
       .where(
@@ -214,16 +251,16 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
  */
 async function emailReminder(
   mailer: ReminderMailer,
-  send: { deliveryKey: string; sendAt: Date; to: string; title: string; body: string; preferences: ReminderPreferences },
+  send: { userId: string; deliveryKey: string; sendAt: Date; to: string; title: string; body: string; preferences: ReminderPreferences },
   reminded: Reminded | undefined,
   now: Date,
 ): Promise<ReminderEmailStatus> {
   if (isTooLateToEmail(send.sendAt, now)) return "late";
-  if (!reminded || reminded.record.text(send.deliveryKey) === undefined) return "withdrawn";
+  if (!reminded || reminded.record.text(send.deliveryKey, send.userId) === undefined) return "withdrawn";
   if (!reminded.source.emailsOn(send.preferences)) return "off";
   try {
     const email = reminderEmail({ ...send, link: reminded.record.link, kind: reminded.source.kind }, mailer.appUrl);
-    const result = await mailer.sendEmail(email, { idempotencyKey: reminderEmailIdempotencyKey(send.deliveryKey) });
+    const result = await mailer.sendEmail(email, { idempotencyKey: reminderEmailIdempotencyKey(send.deliveryKey, send.userId) });
     // Only printed, without a Resend key: it's sent by a sweep once a key is set, if it's not late by then.
     return result === "sent" ? "sent" : "pending";
   } catch (error) {
@@ -260,8 +297,8 @@ function reminderRows(db: Database, userId: string, where?: SQL, limit?: number)
   const query = db
     .select({ ...reminderColumns, ...sourceColumns })
     .from(schema.reminder)
-    .leftJoin(delivery, eq(delivery.deliveryKey, schema.reminder.deliveryKey))
-    .where(and(eq(schema.reminder.userId, userId), where))
+    .leftJoin(delivery, and(eq(delivery.deliveryKey, schema.reminder.deliveryKey), eq(delivery.userId, schema.reminder.userId)))
+    .where(and(mine(userId), where))
     .orderBy(desc(schema.reminder.seq));
   return limit === undefined ? query : query.limit(limit);
 }
@@ -288,8 +325,16 @@ async function toReminders(db: Database, userId: string, rows: ReminderRow[]): P
   });
 }
 
+/** The user's own Reminders from the Household they're in now: leaving a Household leaves its Reminders behind. */
+function mine(userId: string) {
+  return and(
+    eq(schema.reminder.userId, userId),
+    sql`${schema.reminder.householdId} = (select ${schema.householdMember.householdId} from ${schema.householdMember} where ${schema.householdMember.userId} = ${userId})`,
+  );
+}
+
 function ownReminder(userId: string, id: string) {
-  return and(eq(schema.reminder.id, id), eq(schema.reminder.userId, userId));
+  return and(eq(schema.reminder.id, id), mine(userId));
 }
 
 /** The user's Reminders, the latest sent first. */
@@ -307,7 +352,7 @@ export async function unreadReminderCount(db: Database, userId: string): Promise
   const [row] = await db
     .select({ count: count() })
     .from(schema.reminder)
-    .where(and(eq(schema.reminder.userId, userId), isNull(schema.reminder.readAt)));
+    .where(and(mine(userId), isNull(schema.reminder.readAt)));
   return row?.count ?? 0;
 }
 
@@ -333,5 +378,5 @@ export async function markAllRemindersRead(db: Database, userId: string) {
   await db
     .update(schema.reminder)
     .set({ readAt: new Date() })
-    .where(and(eq(schema.reminder.userId, userId), isNull(schema.reminder.readAt)));
+    .where(and(mine(userId), isNull(schema.reminder.readAt)));
 }

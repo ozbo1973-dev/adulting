@@ -15,7 +15,9 @@ A Reminder Source (see `GLOSSARY.md`) is a kind of record whose Reminders the 15
 
 ## Gotchas
 
-- **One delivery key per intended send** (`due-date:<id>:<YYYY-MM-DD>`). The unique key is what stops a send twice however often the record is saved; a send already made (`sentAt` set) is never moved or deleted.
+- **Everything runs across the Household.** A schedule works out sends for each of `reminderRecipients(db, householdId)` on that person's own preferences, and every row carries `householdId`. A send already made to one person says nothing about another: compare rows by `recipientKey` (person and delivery key), and drop a pending row of someone no longer in the Household. `dueAfterFor` gives the option that keeps a Partner to what falls due after they joined: compare a send's own time before it's caught up to now, never a row's `sendAt`, which a reschedule moves. Anything the record itself decides (withdrawal, a Due Date's days before) is shared.
+- **`text` and `emailsOn` are per person.** A source's `text(deliveryKey, userId)` answers for that person, as an Appointment's lead times and time zone differ by person; an Appointment's own `reminderMinutes` are only those of `remindersSetBy`.
+- **One delivery key per intended send, per person** (`due-date:<id>:<YYYY-MM-DD>`, unique together with `userId`). The unique pair is what stops a send twice however often the record is saved; a send already made (`sentAt` set) is never moved or deleted.
 - **Keep one send ahead.** Schedule up to the first send still in the future, and have the adapter's `afterSent` reschedule the claimed records, so sending one adds the next.
 - **A rescheduled send drops pending rows the record no longer makes**, except ones already due (sweeps were missed): those stay for the next sweep to catch up.
 - **The new preference needs its default in `withDefaults`** (`packages/shared/src/preferences.ts`); typecheck fails on `preferenceSchemas` until `EffectivePreferences` has the key, and on `withDefaults` until it has a default.

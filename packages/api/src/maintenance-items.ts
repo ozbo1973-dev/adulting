@@ -95,7 +95,7 @@ export async function createMaintenanceItem(
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.maintenanceItem)
-      .values({ householdId: caller.householdId, vehicleId, name, ...scheduleOf(schedule) })
+      .values({ householdId: caller.householdId, vehicleId, name, ...scheduleOf(schedule), createdAt: new Date() })
       .returning({ id: schema.maintenanceItem.id });
     await scheduleMaintenanceReminders(tx, caller.householdId, { itemIds: [row!.id] }, { reading: false });
     return row!.id;

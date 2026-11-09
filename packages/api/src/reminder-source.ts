@@ -9,8 +9,8 @@ export type ReminderPreferences = typeof schema.userPreferences.$inferSelect | n
 
 /** One record a Reminder is about, loaded for the sends a sweep has in hand. */
 export type RemindedRecord = {
-  /** What its send `deliveryKey` says, or undefined once it no longer calls for that send (it's withdrawn). */
-  text: (deliveryKey: string) => ReminderText | undefined;
+  /** What its send `deliveryKey` says to `userId`, or undefined once it no longer calls for that send (it's withdrawn). */
+  text: (deliveryKey: string, userId: string) => ReminderText | undefined;
   /** Where in the app its emails link to, e.g. "/appointments#appointment-…". */
   link: string;
 };
@@ -25,8 +25,8 @@ export type ReminderSource = {
   kind: string;
   /** Whether the user wants its Reminders emailed. */
   emailsOn: (preferences: ReminderPreferences) => boolean;
-  /** Runs in the sweep's transaction after its sends are claimed, for each user's records among them. */
-  afterSent?: (tx: Writer, userId: string, ids: string[]) => Promise<void>;
+  /** Runs in the sweep's transaction after its sends are claimed, with the ids of its records among them. */
+  afterSent?: (tx: Writer, ids: string[]) => Promise<void>;
   /**
    * For a source whose records fall Due Soon and then Overdue: loads the user's records with these ids, and returns
    * the status a Reminder about one of them shows now, by its record's id and its send's delivery key (a Due Date's

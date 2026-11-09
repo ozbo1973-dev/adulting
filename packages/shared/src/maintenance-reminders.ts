@@ -42,7 +42,8 @@ export function maintenanceReminderKind(deliveryKey: string): MaintenanceReminde
  * just been entered, and null otherwise, since mileage changes an item's state only on a new reading; reaching the
  * window or passing the due mileage sends at `now`. A send whose time has passed is sent at `now`, as the item has
  * reached that state without being reminded (one already sent has the same key, so it isn't sent twice), and Due
- * Soon is left out once the item is Overdue.
+ * Soon is left out once the item is Overdue. A date-based send due by `dueAfter` (when a Partner joined) is left out,
+ * even one that would otherwise be caught up on at `now`.
  */
 export function maintenanceReminderSends(
   item: RemindedMaintenanceItem,
@@ -52,7 +53,8 @@ export function maintenanceReminderSends(
     sendTime,
     window,
     mileage,
-  }: { now: Date; timeZone: string; sendTime: string; window: DueSoonWindow; mileage: number | null },
+    dueAfter,
+  }: { now: Date; timeZone: string; sendTime: string; window: DueSoonWindow; mileage: number | null; dueAfter?: Date },
 ): MaintenanceReminderSend[] {
   const next = nextDue(item);
   if (next === undefined) return [];
@@ -64,7 +66,10 @@ export function maintenanceReminderSends(
     if (milesLeft <= window.miles) dueSoon = now;
     if (milesLeft < 0) overdue = now;
   }
-  const notBefore = (instant: Date | undefined) => instant && (instant < now ? now : instant);
+  const notBefore = (instant: Date | undefined) => {
+    if (instant === undefined || (dueAfter && instant <= dueAfter)) return undefined;
+    return instant < now ? now : instant;
+  };
   dueSoon = notBefore(dueSoon);
   overdue = notBefore(overdue);
   if (dueSoon && overdue && overdue <= dueSoon) dueSoon = undefined;
