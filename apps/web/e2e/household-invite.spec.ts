@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
+import { actUntil, TRY_TIMEOUT } from "./retry";
 import { inviteLink, verificationLink } from "./server";
 
 // The Owner inviting someone from Settings, then the invitee signing up from the link and joining as a Partner.
@@ -9,11 +9,14 @@ const stamp = Date.now();
 const inviteeEmail = `invitee-${stamp}@adulting.local`;
 const cancelledEmail = `cancelled-${stamp}@adulting.local`;
 
+/** Invites `email` until it's listed; a click lost to hydration or a refresh is tried again, and a repeat is refused. */
 async function invite(page: Page, email: string) {
-  await submitUntilSent(page, "POST", "/api/v1/household/invites", async () => {
+  await expect(async () => {
     await page.getByLabel("Invite someone by email").fill(email);
-    await page.getByRole("button", { name: "Send invite" }).click({ timeout: TRY_TIMEOUT });
-  });
+    // Exact, as "Resend invite to…" contains it.
+    await page.getByRole("button", { name: "Send invite", exact: true }).click({ timeout: TRY_TIMEOUT });
+    await expect(page.getByRole("list", { name: "Pending invites" }).getByText(email)).toBeVisible({ timeout: TRY_TIMEOUT });
+  }).toPass();
 }
 
 test("the Owner invites, resends and cancels, and the invitee signs up from the link and joins", async ({ page, browser }) => {
@@ -25,8 +28,10 @@ test("the Owner invites, resends and cancels, and the invitee signs up from the 
   await expect(household.getByRole("listitem").filter({ hasText: inviteeEmail })).toBeVisible();
 
   const resend = household.getByRole("button", { name: `Resend invite to ${inviteeEmail}` });
-  await submitUntilSent(page, "POST", "/api/v1/household/invites/" + (await pendingId(page, inviteeEmail)) + "/resend", () => resend.click({ timeout: TRY_TIMEOUT }));
-  await expect(household.getByRole("listitem").filter({ hasText: inviteeEmail })).toBeVisible();
+  await expect(async () => {
+    await resend.click({ timeout: TRY_TIMEOUT });
+    await expect(household.getByRole("listitem").filter({ hasText: inviteeEmail }).getByText("Done.")).toBeVisible({ timeout: TRY_TIMEOUT });
+  }).toPass();
 
   await invite(page, cancelledEmail);
   const cancelled = household.getByRole("listitem").filter({ hasText: cancelledEmail });
@@ -85,10 +90,3 @@ test("the Owner invites, resends and cancels, and the invitee signs up from the 
   await page.reload();
   await expect(household.getByText(inviteeEmail)).toBeVisible();
 });
-
-/** The id of the pending invite to `email`, from the page's data. */
-async function pendingId(page: Page, email: string) {
-  const res = await page.request.get("/api/v1/household");
-  const { invites } = (await res.json()) as { invites: { id: string; email: string }[] };
-  return invites.find((invite) => invite.email === email)!.id;
-}
