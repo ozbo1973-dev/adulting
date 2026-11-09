@@ -20,7 +20,7 @@ import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { withPaidDates } from "./due-date-paid-dates";
 import { effectivePreferences } from "./effective-preferences";
 import { householdOf } from "./households";
-import { dueBeforeTheyJoined, reminderRecipients, receives, recipientKey } from "./reminder-recipients";
+import { dueAfterFor, reminderRecipients, recipientKey } from "./reminder-recipients";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
@@ -28,6 +28,7 @@ const delivery = schema.reminderDelivery;
 
 /** A Due Date as its Reminders need it: its schedule, what they say, and what their status needs. */
 type DueDateForReminders = TrackedRemindedDueDate & {
+  createdAt: Date;
   title: string;
   amountCents: number | null;
   accountName: string | null;
@@ -45,6 +46,7 @@ async function remindedDueDates(db: Writer, where: SQL | undefined): Promise<Due
       reminderDays: schema.dueDate.reminderDays,
       autopay: schema.dueDate.autopay,
       trackedSince: schema.dueDate.trackedSince,
+      createdAt: schema.dueDate.createdAt,
       accountName: schema.account.name,
     })
     .from(schema.dueDate)
@@ -57,7 +59,8 @@ async function remindedDueDates(db: Writer, where: SQL | undefined): Promise<Due
  * What the send `deliveryKey` of `dueDate` says, or undefined once it's withdrawn: once the Due Date no longer falls
  * due on its date; for an Overdue Reminder, also once the date can't be Overdue (it's marked paid, the Due Date has
  * Autopay, or the date is before it's tracked from); for an Autopay Reminder, also once the date is marked paid or
- * Autopay is turned off; and for the one before, also once only the Autopay one is sent (see `sendsOnlyOnTheDay`).
+ * Autopay is turned off; and for the one before, also once the date is marked paid or only the Autopay one is sent
+ * (see `sendsOnlyOnTheDay`).
  */
 function dueDateReminderText(dueDate: DueDateForReminders, deliveryKey: string): ReminderText | undefined {
   const key = dueDateReminderKey(deliveryKey);
@@ -72,7 +75,7 @@ function dueDateReminderText(dueDate: DueDateForReminders, deliveryKey: string):
   if (kind === "autopay") {
     return dueDate.autopay && !isDueDatePaid(dueDate, occurrence) ? dueDateAutopayReminder(dueDate, occurrence) : undefined;
   }
-  return sendsOnlyOnTheDay(dueDate) ? undefined : dueDateReminder(dueDate, occurrence);
+  return sendsOnlyOnTheDay(dueDate) || isDueDatePaid(dueDate, occurrence) ? undefined : dueDateReminder(dueDate, occurrence);
 }
 
 /**
@@ -159,20 +162,16 @@ export async function scheduleDueDateReminders(db: Writer, householdId: string, 
       now,
       timeZone: preferences.timeZone,
       sendTime: preferences.reminderSendTime,
-      sent: new Set([
-        ...existing.flatMap((row) => (row.sentAt !== null && row.userId === userId ? [row.deliveryKey] : [])),
-        ...dueBeforeTheyJoined(recipient, existing),
-      ]),
+      sent: new Set(existing.flatMap((row) => (row.sentAt !== null && row.userId === userId ? [row.deliveryKey] : []))),
     };
-    return dueDates.flatMap((dueDate) =>
-      [
-        ...dueDateReminderSends(dueDate, options),
-        ...dueDateOverdueReminderSends(dueDate, options),
-        ...dueDateAutopayReminderSends(dueDate, options),
-      ]
-        .filter(({ sendAt }) => receives(recipient, sendAt))
-        .map(({ deliveryKey, sendAt }) => ({ userId, householdId, dueDateId: dueDate.id, deliveryKey, sendAt })),
-    );
+    return dueDates.flatMap((dueDate) => {
+      const its = { ...options, dueAfter: dueAfterFor(recipient, dueDate) };
+      return [
+        ...dueDateReminderSends(dueDate, its),
+        ...dueDateOverdueReminderSends(dueDate, its),
+        ...dueDateAutopayReminderSends(dueDate, its),
+      ].map(({ deliveryKey, sendAt }) => ({ userId, householdId, dueDateId: dueDate.id, deliveryKey, sendAt }));
+    });
   });
 
   const keys = new Set(sends.map((send) => recipientKey(send.userId, send.deliveryKey)));

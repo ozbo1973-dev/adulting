@@ -159,8 +159,18 @@ export function sendsOnlyOnTheDay(dueDate: Pick<RemindedDueDate, "reminderDays" 
 /** One intended send of a Due Date's Reminder, for one of its occurrences. */
 export type DueDateReminderSend = ReminderSend & { occurrence: string };
 
-/** What a Due Date's sends are worked out at: `now`, the user's `timeZone` and `sendTime`, and the keys already `sent`. */
-export type DueDateReminderSendOptions = { now: Date; timeZone: string; sendTime: string; sent: ReadonlySet<string> };
+/**
+ * What a Due Date's sends are worked out at: `now`, the user's `timeZone` and `sendTime`, the keys already `sent`, and
+ * `dueAfter`, for someone who only gets sends due after it (when a Partner joined): one due by then is left out, even
+ * one that would otherwise be caught up on at `now`.
+ */
+export type DueDateReminderSendOptions = {
+  now: Date;
+  timeZone: string;
+  sendTime: string;
+  sent: ReadonlySet<string>;
+  dueAfter?: Date;
+};
 
 /**
  * One send per date of a Due Date from `from` on (from its first date if that's later), each `daysAfter` its date
@@ -171,7 +181,7 @@ export type DueDateReminderSendOptions = { now: Date; timeZone: string; sendTime
 function sendsFrom(
   dueDate: DueDateSchedule,
   from: string,
-  { now, timeZone, sendTime, sent }: DueDateReminderSendOptions,
+  { now, timeZone, sendTime, sent, dueAfter }: DueDateReminderSendOptions,
   {
     daysAfter,
     deliveryKey,
@@ -189,6 +199,7 @@ function sendsFrom(
       const key = deliveryKey(occurrence);
       if (skip?.(occurrence) || sent.has(key)) continue;
       const sendAt = instantIn(timeZone, addDays(occurrence, daysAfter), sendTime);
+      if (dueAfter && sendAt <= dueAfter) continue;
       sends.push({ deliveryKey: key, occurrence, sendAt: sendAt < now ? now : sendAt });
       if (sendAt > now) return sends;
     }
@@ -226,16 +237,20 @@ export function dueDateReminderKey(deliveryKey: string): { occurrence: string; k
 /**
  * The Reminders a Due Date sends now, one per occurrence: each its `reminderDays` before, at `sendTime` in `timeZone`.
  * They run from its first occurrence still to come (today counts) up to the first whose Reminder is yet to send, so
- * there's always one ahead; the sweep works them out again as it sends each, which adds the next. Occurrences whose
- * Reminders are `sent` (by delivery key) are passed over, and one whose time has passed is sent at `now`, as its
+ * there's always one ahead; the sweep works them out again as it sends each, which adds the next. Occurrences marked
+ * paid, and those whose Reminders are `sent` (by delivery key), are passed over, and one whose time has passed is sent at `now`, as its
  * occurrence is still to come and it hasn't been reminded of. None with Autopay and no lead time, as its Reminder on
  * each date is sent instead (see `sendsOnlyOnTheDay`).
  */
-export function dueDateReminderSends(dueDate: RemindedDueDate, options: DueDateReminderSendOptions): DueDateReminderSend[] {
+export function dueDateReminderSends(
+  dueDate: RemindedDueDate & Pick<TrackedDueDate, "paidDates">,
+  options: DueDateReminderSendOptions,
+): DueDateReminderSend[] {
   if (sendsOnlyOnTheDay(dueDate)) return [];
   return sendsFrom(dueDate, calendarDateIn(options.timeZone, options.now), options, {
     daysAfter: -dueDate.reminderDays,
     deliveryKey: (occurrence) => dueDateDeliveryKey("before", dueDate.id, occurrence),
+    skip: (occurrence) => isDueDatePaid(dueDate, occurrence),
   });
 }
 

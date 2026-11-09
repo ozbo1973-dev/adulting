@@ -13,7 +13,7 @@ import { and, eq, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { householdOf } from "./households";
 import { maintenanceStatusOf } from "./maintenance-status";
 import { latestMileages } from "./mileages";
-import { dueBeforeTheyJoined, reminderRecipients, receives, recipientKey } from "./reminder-recipients";
+import { dueAfterFor, dueBeforeTheyJoined, reminderRecipients, recipientKey } from "./reminder-recipients";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
@@ -28,6 +28,7 @@ const remindedItemColumns = {
   intervalMiles: schema.maintenanceItem.intervalMiles,
   lastDoneDate: schema.maintenanceItem.lastDoneDate,
   lastDoneMileage: schema.maintenanceItem.lastDoneMileage,
+  createdAt: schema.maintenanceItem.createdAt,
   dueDate: schema.maintenanceItem.dueDate,
   dueMileage: schema.maintenanceItem.dueMileage,
   vehicleId: schema.vehicle.id,
@@ -35,7 +36,7 @@ const remindedItemColumns = {
   archived: sql<boolean>`${schema.vehicle.archivedAt} is not null`.mapWith(Boolean),
 };
 
-type RemindedItem = MaintenanceSchedule & { id: string; name: string; vehicleId: string; vehicleName: string; archived: boolean };
+type RemindedItem = MaintenanceSchedule & { id: string; createdAt: Date; name: string; vehicleId: string; vehicleName: string; archived: boolean };
 
 /** The Maintenance Items matching `where`, with what their Reminders need. */
 function remindedItems(db: Writer, where: SQL | undefined): Promise<RemindedItem[]> {
@@ -163,8 +164,12 @@ export async function scheduleMaintenanceReminders(
     };
     const passedOver = dueBeforeTheyJoined(recipient, existing);
     return active.flatMap((item) =>
-      maintenanceReminderSends(item, { ...options, mileage: mileages.get(item.vehicleId) ?? null })
-        .filter(({ deliveryKey, sendAt }) => receives(recipient, sendAt) && !passedOver.has(deliveryKey))
+      maintenanceReminderSends(item, {
+        ...options,
+        mileage: mileages.get(item.vehicleId) ?? null,
+        dueAfter: dueAfterFor(recipient, item),
+      })
+        .filter(({ deliveryKey }) => !passedOver.has(deliveryKey))
         .map(({ deliveryKey, sendAt }) => ({ userId, householdId, maintenanceItemId: item.id, deliveryKey, sendAt })),
     );
   });

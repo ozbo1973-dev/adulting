@@ -242,7 +242,7 @@ describe("dueDateReminderSends", () => {
   const options = { now: new Date("2026-10-20T12:00:00Z"), timeZone: "America/Denver", sendTime: "08:00", sent: new Set<string>() };
 
   it("sends one Reminder for the next occurrence, its days before at the send time in the user's time zone", () => {
-    const rent = { id: "rent", date: "2026-01-01", repeat: "monthly" as const, reminderDays: 3, autopay: false };
+    const rent = { id: "rent", date: "2026-01-01", repeat: "monthly" as const, reminderDays: 3, autopay: false, paidDates: [] as string[] };
 
     expect(dueDateReminderSends(rent, options)).toEqual([
       { deliveryKey: "due-date:rent:2026-11-01", occurrence: "2026-11-01", sendAt: new Date("2026-10-29T14:00:00Z") },
@@ -253,7 +253,7 @@ describe("dueDateReminderSends", () => {
   });
 
   it("sends now for an occurrence still to come whose time to remind has passed, and schedules the one after", () => {
-    const card = { id: "card", date: "2026-09-21", repeat: "monthly" as const, reminderDays: 3, autopay: false };
+    const card = { id: "card", date: "2026-09-21", repeat: "monthly" as const, reminderDays: 3, autopay: false, paidDates: [] as string[] };
 
     expect(dueDateReminderSends(card, options)).toEqual([
       { deliveryKey: "due-date:card:2026-10-21", occurrence: "2026-10-21", sendAt: options.now },
@@ -262,7 +262,7 @@ describe("dueDateReminderSends", () => {
   });
 
   it("counts an occurrence today as still to come, and one yesterday as past", () => {
-    const today = { id: "today", date: "2026-10-20", repeat: null, reminderDays: 3, autopay: false };
+    const today = { id: "today", date: "2026-10-20", repeat: null, reminderDays: 3, autopay: false, paidDates: [] as string[] };
 
     expect(dueDateReminderSends(today, options)).toEqual([
       { deliveryKey: "due-date:today:2026-10-20", occurrence: "2026-10-20", sendAt: options.now },
@@ -271,15 +271,32 @@ describe("dueDateReminderSends", () => {
   });
 
   it("passes over an occurrence already reminded of to schedule the one after", () => {
-    const rent = { id: "rent", date: "2026-01-01", repeat: "monthly" as const, reminderDays: 3, autopay: false };
+    const rent = { id: "rent", date: "2026-01-01", repeat: "monthly" as const, reminderDays: 3, autopay: false, paidDates: [] as string[] };
 
     expect(dueDateReminderSends(rent, { ...options, sent: new Set(["due-date:rent:2026-11-01"]) })).toEqual([
       { deliveryKey: "due-date:rent:2026-12-01", occurrence: "2026-12-01", sendAt: new Date("2026-11-28T15:00:00Z") },
     ]);
   });
 
+  it("passes over a date marked paid to schedule the one after", () => {
+    const rent = { id: "rent", date: "2026-01-01", repeat: "monthly" as const, reminderDays: 3, autopay: false, paidDates: [] as string[] };
+
+    expect(dueDateReminderSends({ ...rent, paidDates: ["2026-11-01"] }, options)).toEqual([
+      { deliveryKey: "due-date:rent:2026-12-01", occurrence: "2026-12-01", sendAt: new Date("2026-11-28T15:00:00Z") },
+    ]);
+  });
+
+  it("leaves out sends due by `dueAfter`, even one that would be caught up on now", () => {
+    const rent = { id: "rent", date: "2026-10-21", repeat: null, reminderDays: 3, autopay: false, paidDates: [] as string[] };
+
+    expect(dueDateReminderSends(rent, { ...options, dueAfter: new Date("2026-10-19T00:00:00Z") })).toEqual([]);
+    expect(dueDateReminderSends(rent, { ...options, dueAfter: new Date("2026-10-17T00:00:00Z") })).toEqual([
+      { deliveryKey: "due-date:rent:2026-10-21", occurrence: "2026-10-21", sendAt: options.now },
+    ]);
+  });
+
   it("schedules a Due Date first falling due more than a year ahead", () => {
-    const deposit = { id: "deposit", date: "2028-06-01", repeat: null, reminderDays: 3, autopay: false };
+    const deposit = { id: "deposit", date: "2028-06-01", repeat: null, reminderDays: 3, autopay: false, paidDates: [] as string[] };
 
     expect(dueDateReminderSends(deposit, options)).toEqual([
       { deliveryKey: "due-date:deposit:2028-06-01", occurrence: "2028-06-01", sendAt: new Date("2028-05-29T14:00:00Z") },
@@ -287,7 +304,7 @@ describe("dueDateReminderSends", () => {
   });
 
   it("sends none for an Autopay Due Date with no lead time, as its Reminder on the date says it all", () => {
-    const rent = { id: "rent", date: "2026-01-01", repeat: "monthly" as const, reminderDays: 0, autopay: true };
+    const rent = { id: "rent", date: "2026-01-01", repeat: "monthly" as const, reminderDays: 0, autopay: true, paidDates: [] as string[] };
 
     expect(dueDateReminderSends(rent, options)).toEqual([]);
     expect(dueDateReminderSends({ ...rent, reminderDays: 1 }, options)).toEqual([
@@ -296,7 +313,7 @@ describe("dueDateReminderSends", () => {
   });
 
   it("schedules a yearly Due Date's next year once this year's has passed", () => {
-    const tax = { id: "tax", date: "2025-04-15", repeat: "yearly" as const, reminderDays: 7, autopay: false };
+    const tax = { id: "tax", date: "2025-04-15", repeat: "yearly" as const, reminderDays: 7, autopay: false, paidDates: [] as string[] };
 
     expect(dueDateReminderSends(tax, options)).toEqual([
       { deliveryKey: "due-date:tax:2027-04-15", occurrence: "2027-04-15", sendAt: new Date("2027-04-08T14:00:00Z") },

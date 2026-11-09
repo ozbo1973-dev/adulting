@@ -24,10 +24,11 @@ async function setup() {
     },
   });
   const app = createApp({ getDb: () => db, getAuth: () => auth });
-  const mail = { sent: [] as (Email & SendEmailOptions)[] };
+  const mail = { sent: [] as (Email & SendEmailOptions)[], failing: false };
   const mailer: ReminderMailer = {
     appUrl: origin,
     sendEmail: async (email, options) => {
+      if (mail.failing) throw new Error("Resend is down");
       if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey)) mail.sent.push({ ...email, ...options });
       return "sent";
     },
@@ -74,7 +75,11 @@ async function setup() {
       .where(eq(schema.householdMember.userId, await userIdOf(partnerEmail)));
   }
 
-  return { db, signUp, signIn, request, inbox, unread, mail, userIdOf, joinHousehold, sweep: () => sweepReminders(db, mailer) };
+  const failEmails = (failing: boolean) => {
+    mail.failing = failing;
+  };
+
+  return { db, signUp, signIn, request, inbox, unread, mail, failEmails, userIdOf, joinHousehold, sweep: () => sweepReminders(db, mailer) };
 }
 
 function at(instant: string) {
@@ -234,15 +239,96 @@ describe("a Household's Reminders", () => {
   it("withdraws a Due Date's sends for everyone once its date is marked paid", async () => {
     const { request, sweep, inbox, owner, partner } = await household();
     const dueDate = await request(owner.cookie, "POST", "/api/v1/due-dates", rent);
-    at("2026-10-21T14:05:00Z");
-    await sweep(); // Its Reminder before the date.
     await request(partner.cookie, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-10-24`);
 
+    at("2026-10-21T14:05:00Z"); // When its Reminder before the date would be sent.
+    await sweep();
     at("2026-10-25T15:00:00Z"); // The day after: an unpaid date's Overdue Reminder would be sent by now.
     await sweep();
 
-    expect(titles(await inbox(owner.cookie))).toEqual(["Rent is due"]);
-    expect(titles(await inbox(partner.cookie))).toEqual(["Rent is due"]);
+    expect(await inbox(owner.cookie)).toEqual([]);
+    expect(await inbox(partner.cookie)).toEqual([]);
+  });
+
+  it("withdraws an Autopay date's Reminders for everyone once it's marked paid", async () => {
+    const { request, sweep, inbox, owner, partner } = await household();
+    const dueDate = await request(owner.cookie, "POST", "/api/v1/due-dates", { ...rent, autopay: true });
+    await request(partner.cookie, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-10-24`);
+
+    at("2026-10-24T15:00:00Z");
+    await sweep();
+
+    expect(await inbox(owner.cookie)).toEqual([]);
+    expect(await inbox(partner.cookie)).toEqual([]);
+  });
+
+  it("doesn't email a Reminder waiting on a retry once its date is marked paid", async () => {
+    const { request, sweep, mail, failEmails, owner, partner } = await household();
+    const dueDate = await request(owner.cookie, "POST", "/api/v1/due-dates", rent);
+    failEmails(true);
+    at("2026-10-21T14:05:00Z");
+    await sweep();
+
+    await request(partner.cookie, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-10-24`);
+    failEmails(false);
+    await sweep();
+
+    expect(mail.sent).toEqual([]);
+  });
+
+  it("gives a Partner no send due before they joined, even after the Owner's was rescheduled later", async () => {
+    const { signUp, request, sweep, inbox, joinHousehold } = await setup();
+    const owner = await signUp("owner");
+    const partner = await signUp("partner");
+    const water = await request(owner.cookie, "POST", "/api/v1/due-dates", { title: "Water", date: "2026-10-22" });
+    at("2026-10-21T14:05:00Z");
+    await sweep();
+
+    // Its Overdue Reminder falls due at 14:00 UTC on Oct 23, and no sweep sends it before the Partner joins.
+    at("2026-10-23T18:00:00Z");
+    await joinHousehold(partner.email, owner.email);
+    // Each save catches the Owner's send up to now, after the Partner joined.
+    at("2026-10-23T19:00:00Z");
+    await request(owner.cookie, "PATCH", `/api/v1/due-dates/${water.id}`, { amountCents: 1000 });
+    at("2026-10-23T19:30:00Z");
+    await request(owner.cookie, "PATCH", `/api/v1/due-dates/${water.id}`, { amountCents: 2000 });
+
+    at("2026-10-23T20:00:00Z");
+    await sweep();
+
+    expect(await inbox(partner.cookie)).toEqual([]);
+    expect(titles(await inbox(owner.cookie))).toEqual(["Water is due", "Water is overdue"]);
+  });
+
+  it("still sends a Partner a send due after they joined on their own time, though the Owner's was due before", async () => {
+    const { signUp, request, sweep, inbox, joinHousehold } = await setup();
+    const owner = await signUp("owner");
+    const partner = await signUp("partner");
+    await request(partner.cookie, "PATCH", "/api/v1/preferences", { reminderSendTime: "20:00" });
+    await request(owner.cookie, "POST", "/api/v1/due-dates", { title: "Water", date: "2026-10-24" });
+    at("2026-10-21T14:05:00Z"); // The Owner's, at 08:00 in Denver; the Partner's is at 20:00 there, 02:00 UTC next day.
+    await sweep();
+
+    at("2026-10-21T20:00:00Z");
+    await joinHousehold(partner.email, owner.email);
+    at("2026-10-21T20:30:00Z");
+    await request(owner.cookie, "POST", "/api/v1/due-dates", { title: "Trash", date: "2026-12-01" });
+    await request(owner.cookie, "PATCH", "/api/v1/preferences", { reminderSendTime: "08:00" });
+
+    at("2026-10-22T02:30:00Z");
+    await sweep();
+
+    expect(titles(await inbox(partner.cookie))).toEqual(["Water is due"]);
+  });
+
+  it("gives a Partner a Reminder of a record added after they joined, though its time had already passed", async () => {
+    const { request, sweep, inbox, owner, partner } = await household();
+    await request(owner.cookie, "POST", "/api/v1/due-dates", { title: "Water", date: "2026-10-21" }); // 3 days before was Oct 18.
+
+    at("2026-10-20T12:20:00Z");
+    await sweep();
+
+    expect(titles(await inbox(partner.cookie))).toEqual(["Water is due"]);
   });
 
   it("sends each person each Reminder once, however many sweeps run", async () => {

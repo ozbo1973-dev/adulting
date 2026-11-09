@@ -37,8 +37,16 @@ export function recipientKey(userId: string, deliveryKey: string) {
 }
 
 /**
- * The keys of the sends already due for someone else when this person joined. A source that catches up on a missed
- * send times it `now`, so it'd otherwise look due after they joined: they're passed over for this person instead.
+ * When sends of a record must be due after for this person: when they joined, unless the record was added since, as
+ * a Reminder it catches up on then became due only when it was added.
+ */
+export function dueAfterFor({ joinedAt }: ReminderRecipient, record: { createdAt: Date }) {
+  return joinedAt !== null && record.createdAt <= joinedAt ? joinedAt : undefined;
+}
+
+/**
+ * The keys of the sends already made or due for someone else when this person joined, for what `dueAfterFor` can't
+ * tell: a Maintenance Item's mileage only says it's due at the reading that made it so.
  */
 export function dueBeforeTheyJoined({ joinedAt }: ReminderRecipient, rows: { deliveryKey: string; sendAt: Date }[]) {
   return new Set(joinedAt === null ? [] : rows.filter((row) => row.sendAt <= joinedAt).map((row) => row.deliveryKey));

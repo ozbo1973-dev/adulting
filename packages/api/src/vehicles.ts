@@ -154,7 +154,7 @@ export async function createVehicle(
       // Postgres numbers each row's `seq` in the order of the values, which keeps them in the order given.
       await tx
         .insert(schema.maintenanceItem)
-        .values(maintenanceItems.map(({ name, ...schedule }) => ({ householdId, vehicleId: row!.id, name, ...scheduleOf(schedule) })));
+        .values(maintenanceItems.map(({ name, ...schedule }) => ({ householdId, vehicleId: row!.id, name, ...scheduleOf(schedule), createdAt: new Date() })));
       await scheduleMaintenanceReminders(tx, householdId, { vehicleId: row!.id }, { reading: false });
     }
     return row!.id;
