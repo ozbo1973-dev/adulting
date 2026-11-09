@@ -13,6 +13,7 @@ import {
   type InviteAcceptFailure,
   type InviteFailure,
 } from "../household-invites";
+import { leaveHousehold, removePartner, type LeaveFailure } from "../household-leaving";
 import { idParam } from "../id-param";
 import { callerOf, type SessionEnv } from "../middleware/require-session";
 import { calendarProvidersOf } from "./calendar-providers";
@@ -48,7 +49,18 @@ function acceptRefusalFor(failure: InviteAcceptFailure): Refusal {
   }
 }
 
+/** How each failure of leaving is answered. */
+function leaveRefusalFor(failure: LeaveFailure): Refusal {
+  switch (failure.error) {
+    case "not_found":
+      return { status: 404 };
+    case "has_partners":
+      return { status: 409, message: "You have Partners in your Household. Hand it over or remove them first." };
+  }
+}
+
 const inviteFailureResponse = refuseWith(inviteRefusalFor);
+const leaveFailureResponse = refuseWith(leaveRefusalFor);
 const acceptFailureResponse = refuseWith(acceptRefusalFor);
 
 /** Refuses a Partner: what follows is for the Owner alone. */
@@ -65,6 +77,21 @@ export function householdRoutes(deps: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {
       return c.json(await getHouseholdDetails(getDb(), c.get("household")), 200);
+    })
+    .post("/leave", async (c) => {
+      const result = await leaveHousehold(getDb(), c.get("user").id, c.get("household"));
+      if (isFailure(result)) return leaveFailureResponse(c, result);
+      return c.json(result, 200);
+    })
+    .delete("/partners/:userId", ownerOnly, async (c) => {
+      const result = await removePartner(
+        getDb(),
+        { ...callerOf(c), name: c.get("user").name },
+        c.req.param("userId"),
+        getInviteMail?.(),
+      );
+      if (isFailure(result)) return c.json({ error: result.error }, 404);
+      return c.body(null, 204);
     })
     .post("/invites/accept", jsonBody(householdInviteAcceptSchema), async (c) => {
       const result = await acceptInvite(getDb(), c.get("user"), c.req.valid("json"), calendarProvidersOf(deps));

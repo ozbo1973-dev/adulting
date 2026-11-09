@@ -57,6 +57,7 @@ export {
   describeInvite,
   getHouseholdDetails,
   type HouseholdDetails,
+  type HouseholdPerson,
   type InviteMail,
   type InviteView,
   type JoinWarning,

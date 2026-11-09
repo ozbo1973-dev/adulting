@@ -8,7 +8,7 @@ import { recordCalendarWrites, syncCalendarEvents, type CalendarProviders } from
 import { scheduleDueDateReminders } from "./due-date-reminders";
 import type { SendEmail } from "./email";
 import { unlessTaken } from "./failure";
-import { ensureHousehold, householdOf, type Caller, type CallersHousehold } from "./households";
+import { ensureHousehold, householdOf, withdrawRemindersOf, type Caller, type CallersHousehold } from "./households";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import type { Writer } from "./writer";
 
@@ -21,7 +21,7 @@ const INVITE_LIFETIME_MS = 7 * 86_400_000;
 /** What emailing an invite takes: the sender, and the app's origin for the link. */
 export type InviteMail = { sendEmail: SendEmail; appUrl: string };
 
-export type HouseholdPerson = { name: string; email: string; role: schema.HouseholdRole };
+export type HouseholdPerson = { userId: string; name: string; email: string; role: schema.HouseholdRole };
 export type PendingInvite = { id: string; email: string; expiresAt: Date };
 
 /** The Household's Settings section: who's in it, and who's been invited. */
@@ -47,7 +47,7 @@ function newToken() {
 export async function getHouseholdDetails(db: Database, household: CallersHousehold): Promise<HouseholdDetails> {
   const [members, invites] = await Promise.all([
     db
-      .select({ name: schema.user.name, email: schema.user.email, role: schema.householdMember.role })
+      .select({ userId: schema.householdMember.userId, name: schema.user.name, email: schema.user.email, role: schema.householdMember.role })
       .from(schema.householdMember)
       .innerJoin(schema.user, eq(schema.user.id, schema.householdMember.userId))
       .where(eq(schema.householdMember.householdId, household.id))
@@ -262,10 +262,7 @@ async function join(tx: Writer, userId: string, own: CallersHousehold, row: Invi
   } else {
     // The Household and its Appointments go on, without the leaver: their Reminders of it go, and their Calendar
     // Events are deleted from their calendar. Each row stays, not wanted, until the provider has done that.
-    await tx.delete(schema.reminder).where(and(eq(schema.reminder.userId, userId), eq(schema.reminder.householdId, own.id)));
-    await tx
-      .delete(schema.reminderDelivery)
-      .where(and(eq(schema.reminderDelivery.userId, userId), eq(schema.reminderDelivery.householdId, own.id)));
+    await withdrawRemindersOf(tx, userId, own.id);
     await tx.update(event).set({ wanted: false, op: "delete", state: "pending", revision: sql`${event.revision} + 1` }).where(
       and(
         eq(event.userId, userId),
