@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { providerNames } from "@/lib/social-providers";
 
-export function SocialSignIn({ providers }: { providers: SocialProvider[] }) {
+export function SocialSignIn({ providers, destination = "/" }: { providers: SocialProvider[]; destination?: string }) {
   const [pending, setPending] = useState<SocialProvider>();
 
   if (providers.length === 0) return null;
@@ -14,7 +14,7 @@ export function SocialSignIn({ providers }: { providers: SocialProvider[] }) {
   async function signIn(provider: SocialProvider) {
     setPending(provider);
     // Navigates away to the provider; a failure comes back to /sign-in as ?error=.
-    const { error } = await authClient.signIn.social({ provider, callbackURL: "/", errorCallbackURL: "/sign-in" });
+    const { error } = await authClient.signIn.social({ provider, callbackURL: destination, errorCallbackURL: "/sign-in" });
     if (error) setPending(undefined);
   }
 

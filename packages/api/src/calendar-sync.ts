@@ -164,15 +164,16 @@ export async function recordCalendarRetry(db: Writer, appointmentId: string) {
 /**
  * Carries out the recorded writes for an Appointment, `body` saying what its event is to say (null once it's
  * deleted), each through the Connected Account of the person whose calendar it's on, and retries any deletes left
- * over from the Household's Appointments since deleted. Each answer is saved unless a later write was recorded
- * meanwhile, which a later run carries out. An event deleted from a calendar the Appointment isn't on any more is
- * done with, and its row goes.
+ * over on the calendars of the Household's people from Appointments that aren't the Household's: deleted since, or
+ * left behind in a Household the person was in. With a null `appointmentId` it does only those. Each answer is saved
+ * unless a later write was recorded meanwhile, which a later run carries out. An event deleted from a calendar the
+ * Appointment isn't on any more is done with, and its row goes.
  */
 export async function syncCalendarEvents(
   db: Database,
   providers: CalendarProviders,
   householdId: string,
-  appointmentId: string,
+  appointmentId: string | null,
   body: CalendarEventBody | null,
 ) {
   const rows = await db
@@ -183,7 +184,7 @@ export async function syncCalendarEvents(
       and(
         ne(event.state, "done"),
         or(
-          eq(event.appointmentId, appointmentId),
+          appointmentId === null ? undefined : eq(event.appointmentId, appointmentId),
           and(
             eq(event.op, "delete"),
             inArray(event.state, ["pending", "failed", "reconnect"]),
@@ -191,7 +192,12 @@ export async function syncCalendarEvents(
               event.userId,
               db.select({ userId: schema.householdMember.userId }).from(schema.householdMember).where(eq(schema.householdMember.householdId, householdId)),
             ),
-            notExists(db.select({ id: schema.appointment.id }).from(schema.appointment).where(eq(schema.appointment.id, event.appointmentId))),
+            notExists(
+              db
+                .select({ id: schema.appointment.id })
+                .from(schema.appointment)
+                .where(and(eq(schema.appointment.id, event.appointmentId), eq(schema.appointment.householdId, householdId))),
+            ),
           ),
         ),
       ),

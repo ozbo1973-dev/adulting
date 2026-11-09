@@ -44,3 +44,36 @@ export const householdMember = pgTable(
     uniqueIndex("household_member_one_owner_idx").on(table.householdId).where(sql`${table.role} = 'owner'`),
   ],
 );
+
+/**
+ * An invite for someone to join a Household as a Partner, sent to one email address. Only the hash of its link's
+ * token is kept, so reading the table can't accept one. Its link works until it's accepted, cancelled or expires;
+ * a new one for the same email can't be made while it's pending (`household_invite_pending_idx`), and an expired
+ * one is cancelled by the next invite to that address.
+ */
+export const householdInvite = pgTable(
+  "household_invite",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => household.id, { onDelete: "cascade" }),
+    /** Lower-cased, as Better Auth stores users' emails. */
+    email: text("email").notNull(),
+    /** The hash of the link's token. Resending replaces it, so the old link stops working. */
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("household_invite_pending_idx")
+      .on(table.householdId, table.email)
+      .where(sql`${table.acceptedAt} is null and ${table.cancelledAt} is null`),
+  ],
+);

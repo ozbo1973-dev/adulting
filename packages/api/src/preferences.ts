@@ -14,6 +14,11 @@ const preferenceKeys = Object.keys(preferencesUpdateSchema.shape) as (keyof Pref
 const HOUSEHOLD_SETTINGS = ["baselinePromptDismissed", "dueSoonDays", "dueSoonMiles"] as const;
 type HouseholdSetting = (typeof HOUSEHOLD_SETTINGS)[number];
 
+/** Whether `update` touches the due-soon window, which only the Household's Owner can change. */
+export function changesOwnerOnlySetting(update: PreferencesUpdate) {
+  return "dueSoonDays" in update || "dueSoonMiles" in update;
+}
+
 /** A user's preferences, with the settings of their Household among them; null for any not set. */
 export async function getPreferences(db: Database, userId: string): Promise<Preferences> {
   const saved = await savedPreferences(db, userId);

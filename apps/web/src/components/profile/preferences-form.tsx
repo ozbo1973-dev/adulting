@@ -26,7 +26,14 @@ import { browserTimeZone } from "@/lib/time-zone";
  * Every preference in one form, saved together. A new preference adds its field below and its key to
  * the form data read in `onSubmit`; the contract (`preferencesUpdateSchema`) validates them all.
  */
-export function PreferencesForm({ preferences }: { preferences: Preferences }) {
+export function PreferencesForm({
+  preferences,
+  canChangeHouseholdSettings,
+}: {
+  preferences: Preferences;
+  /** Only the Household's Owner can change the due-soon window; Partners see it read-only. */
+  canChangeHouseholdSettings: boolean;
+}) {
   const { submit, error, pending, saved } = useApiAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -35,8 +42,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     const { text, whole } = formFields(form);
     const input = {
       timeZone: text("timeZone"),
-      dueSoonDays: whole("dueSoonDays"),
-      dueSoonMiles: whole("dueSoonMiles"),
+      ...(canChangeHouseholdSettings ? { dueSoonDays: whole("dueSoonDays"), dueSoonMiles: whole("dueSoonMiles") } : {}),
       appointmentReminderMinutes: reminderMinutesFrom(form),
       appointmentReminderEmails: text("appointmentReminderEmails") === "on",
       reminderSendTime: text("reminderSendTime"),
@@ -49,7 +55,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <TimeZoneField value={preferences.timeZone} />
-      <DueSoonFields days={preferences.dueSoonDays} miles={preferences.dueSoonMiles} />
+      <DueSoonFields days={preferences.dueSoonDays} miles={preferences.dueSoonMiles} readOnly={!canChangeHouseholdSettings} />
       <div className="flex flex-col gap-2">
         <Label htmlFor="reminderSendTime">Send maintenance and due date reminders at</Label>
         <Input
@@ -148,7 +154,7 @@ function TimeZoneField({ value }: { value: string | null }) {
 }
 
 /** The due-soon window, showing the default until the user sets their own. */
-function DueSoonFields({ days, miles }: { days: number | null; miles: number | null }) {
+function DueSoonFields({ days, miles, readOnly }: { days: number | null; miles: number | null; readOnly: boolean }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">Due soon</legend>
@@ -159,6 +165,7 @@ function DueSoonFields({ days, miles }: { days: number | null; miles: number | n
             id="dueSoonDays"
             name="dueSoonDays"
             inputMode="numeric"
+            readOnly={readOnly}
             defaultValue={days ?? DEFAULT_DUE_SOON_WINDOW.days}
           />
         </div>
@@ -168,12 +175,14 @@ function DueSoonFields({ days, miles }: { days: number | null; miles: number | n
             id="dueSoonMiles"
             name="dueSoonMiles"
             inputMode="numeric"
+            readOnly={readOnly}
             defaultValue={miles ?? DEFAULT_DUE_SOON_WINDOW.miles}
           />
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
         A maintenance item shows as due soon within either of these of its next due date or mileage.
+        {readOnly && " Only your Household's Owner can change these."}
       </p>
     </fieldset>
   );
