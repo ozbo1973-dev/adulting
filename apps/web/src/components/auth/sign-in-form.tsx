@@ -12,11 +12,14 @@ export function SignInForm({
   notice,
   initialError,
   socialSignIn,
+  destination = "/",
 }: {
   notice?: string;
   /** E.g. a failed Google or Microsoft sign-in, which comes back to this page as ?error=. */
   initialError?: string;
   socialSignIn?: React.ReactNode;
+  /** Where signing in leads; an invite's page when they came from its link. */
+  destination?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState(initialError);
@@ -30,6 +33,8 @@ export function SignInForm({
     const { error } = await authClient.signIn.email({
       email: String(form.get("email")),
       password: String(form.get("password")),
+      // Also where a fresh verification link would lead; left off for the dashboard, as Better Auth then doesn't redirect.
+      ...(destination === "/" ? {} : { callbackURL: destination }),
     });
     setPending(false);
     if (error) {
@@ -41,7 +46,7 @@ export function SignInForm({
       );
       return;
     }
-    router.replace("/");
+    router.replace(destination);
     router.refresh();
   }
 
@@ -60,7 +65,7 @@ export function SignInForm({
         <Link href="/forgot-password" className="text-muted-foreground underline-offset-4 hover:underline">
           Forgot password?
         </Link>
-        <Link href="/sign-up" className="underline-offset-4 hover:underline">
+        <Link href={destination === "/" ? "/sign-up" : `/sign-up?next=${encodeURIComponent(destination)}`} className="underline-offset-4 hover:underline">
           Create an account
         </Link>
       </div>

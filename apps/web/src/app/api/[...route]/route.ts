@@ -1,7 +1,7 @@
 import { createApp } from "@adulting/api";
 import { getAuth } from "@/server/auth";
 import { getDb } from "@/server/db";
-import { getReminderMailer } from "@/server/email";
+import { getInviteMail, getReminderMailer } from "@/server/email";
 import { getServerEnv } from "@/server/env";
 
 export const runtime = "nodejs";
@@ -12,6 +12,7 @@ const app = createApp({
   getAuth,
   getQStashSigningKeys: () => getServerEnv().qstashSigningKeys,
   getReminderMailer,
+  getInviteMail,
   isGoogleCalendarEnabled: () => getServerEnv().googleCalendarEnabled,
   isOutlookCalendarEnabled: () => getServerEnv().outlookCalendarEnabled,
 });

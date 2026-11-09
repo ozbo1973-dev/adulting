@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createEmailVerificationToken } from "better-auth/api";
@@ -19,9 +20,28 @@ function env(name: string) {
  * The link the verification email sends `email`. Without a Resend key the app only prints its emails, so the test
  * signs the same token Better Auth does instead of reading one.
  */
-export async function verificationLink(email: string) {
+export async function verificationLink(email: string, callbackURL = "/") {
   const token = await createEmailVerificationToken(env("BETTER_AUTH_SECRET"), email);
-  return `/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent("/")}`;
+  return `/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent(callbackURL)}`;
+}
+
+/**
+ * A working link for the pending invite to `email`. Only an invite's hash is kept and the app only prints its emails,
+ * so the test gives the invite a token of its own.
+ */
+export async function inviteLink(email: string) {
+  const token = randomBytes(32).toString("base64url");
+  const sql = postgres(env("DATABASE_URL"), { onnotice: () => {} });
+  try {
+    const hash = createHash("sha256").update(token).digest("hex");
+    const updated = await sql`
+      update household_invite set token_hash = ${hash}
+      where email = ${email} and accepted_at is null and cancelled_at is null`;
+    if (updated.count !== 1) throw new Error(`no pending invite for ${email}`);
+  } finally {
+    await sql.end();
+  }
+  return `/invite/${token}`;
 }
 
 /**

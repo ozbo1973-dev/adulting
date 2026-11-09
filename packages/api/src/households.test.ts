@@ -194,10 +194,10 @@ describe("a Household's Vehicles and Appointments", () => {
     expect(await (await send(app, "GET", `/api/v1/vehicles/${vehicle.id}`, avery.cookie)).json()).toMatchObject({ name: "Blue Civic" });
   });
 
-  it("send their Reminders by the Household's due-soon window, whoever in it changes that", async () => {
+  it("send their Reminders by the Household's due-soon window, as the Owner changes it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
-    const { app, db, avery, blake } = await sharedHousehold();
+    const { app, db, avery } = await sharedHousehold();
     const mailer = { appUrl: origin, sendEmail: async () => "sent" as const };
     /** Avery's Reminders after a sweep at \`instant\`, signing in again as the session has expired by then. */
     async function remindersSweptAt(instant: string) {
@@ -215,7 +215,7 @@ describe("a Household's Vehicles and Appointments", () => {
       dueDate: "2026-12-30",
     });
 
-    await patchPreferences(app, { dueSoonDays: 3 }, blake.cookie);
+    await patchPreferences(app, { dueSoonDays: 3 }, avery.cookie);
 
     expect(await remindersSweptAt("2026-12-01T12:00:00Z")).toEqual([]);
     expect(await remindersSweptAt("2026-12-28T12:00:00Z")).toMatchObject([{ dueStatus: "due_soon" }]);

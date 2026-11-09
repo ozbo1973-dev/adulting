@@ -8,7 +8,14 @@ import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
-export function SignUpForm({ socialSignIn }: { socialSignIn?: React.ReactNode }) {
+export function SignUpForm({
+  socialSignIn,
+  destination = "/",
+}: {
+  socialSignIn?: React.ReactNode;
+  /** Where the verification link leads; an invite's page when they came from its link. */
+  destination?: string;
+}) {
   const [error, setError] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -28,7 +35,7 @@ export function SignUpForm({ socialSignIn }: { socialSignIn?: React.ReactNode })
       name: String(form.get("name")),
       email,
       password: password.data,
-      callbackURL: "/",
+      callbackURL: destination,
     });
     setPending(false);
     if (error) {
@@ -68,7 +75,7 @@ export function SignUpForm({ socialSignIn }: { socialSignIn?: React.ReactNode })
       </Button>
       <p className="text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/sign-in" className="text-foreground underline-offset-4 hover:underline">
+        <Link href={destination === "/" ? "/sign-in" : `/sign-in?next=${encodeURIComponent(destination)}`} className="text-foreground underline-offset-4 hover:underline">
           Sign in
         </Link>
       </p>

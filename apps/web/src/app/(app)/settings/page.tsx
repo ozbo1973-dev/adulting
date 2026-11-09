@@ -1,4 +1,4 @@
-import { enabledCalendarProviders, getPreferences, listCalendarConnections, listSignInMethods } from "@adulting/api";
+import { enabledCalendarProviders, getHouseholdDetails, getPreferences, listCalendarConnections, listSignInMethods } from "@adulting/api";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
@@ -6,6 +6,7 @@ import { PreferencesForm } from "@/components/profile/preferences-form";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CalendarSettings } from "@/components/settings/calendar-settings";
+import { HouseholdSettings } from "@/components/settings/household-settings";
 import { SignInMethods } from "@/components/settings/sign-in-methods";
 import { connectErrorMessage } from "@/lib/social-providers";
 import { getAuth, getSocialProviders } from "@/server/auth";
@@ -14,16 +15,17 @@ import { getServerEnv } from "@/server/env";
 import { requireSession } from "@/server/session";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
-  const { user } = await requireSession();
+  const { user, household } = await requireSession();
   const { error, calendar } = await searchParams;
   const { BETTER_AUTH_SECRET, googleCalendarEnabled, outlookCalendarEnabled } = getServerEnv();
   const switches = { googleCalendarEnabled, outlookCalendarEnabled };
   const calendarProviders = enabledCalendarProviders(switches);
-  const [methods, preferences, calendars] = await Promise.all([
+  const [methods, preferences, calendars, householdDetails] = await Promise.all([
     listSignInMethods(getDb(), BETTER_AUTH_SECRET, user.id, switches),
     getPreferences(getDb(), user.id),
     // Asks each provider for its connected accounts' calendars, so only while some provider's are switched on.
     calendarProviders.length > 0 ? listCalendarConnections(getDb(), getAuth(), user.id, switches) : undefined,
+    getHouseholdDetails(getDb(), household),
   ]);
 
   return (
@@ -52,7 +54,19 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {/* Keyed on the saved values so the form resets to them after a save, or once the default time zone lands. */}
-          <PreferencesForm key={JSON.stringify(preferences)} preferences={preferences} />
+          <PreferencesForm key={JSON.stringify(preferences)} preferences={preferences} canChangeHouseholdSettings={household.role === "owner"} />
+        </CardContent>
+      </Card>
+      <Card role="region" aria-labelledby="settings-household">
+        <CardHeader>
+          <CardTitle>
+            <h2 id="settings-household" className="text-lg">
+              Household
+            </h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <HouseholdSettings details={householdDetails} timeZone={preferences.timeZone} />
         </CardContent>
       </Card>
       <Card role="region" aria-labelledby="settings-calendars">

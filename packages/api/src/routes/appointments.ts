@@ -11,14 +11,11 @@ import {
   updateAppointment,
   type AppointmentFailure,
 } from "../appointments";
-import type { CalendarProviders } from "../calendar-sync";
 import { isFailure } from "../failure";
-import { calendarSwitchesOf, enabledCalendarProviders } from "../calendar-connections";
-import { googleCalendarProvider } from "../google-calendar";
 import { idParam } from "../id-param";
 import { jsonBody, queryParams } from "../contract-params";
 import { callerOf, type SessionEnv } from "../middleware/require-session";
-import { outlookCalendarProvider } from "../outlook-calendar";
+import { calendarProvidersOf } from "./calendar-providers";
 import { refuseWith, type Refusal } from "./refusal";
 
 /** How each failure of a change to an Appointment is answered. */
@@ -45,14 +42,8 @@ const appointmentFailureResponse = refuseWith(refusalFor);
  * are switched on, each is kept in step with its event on the calendar it's added to.
  */
 export function appointmentsRoutes(deps: AppDeps) {
-  const { getDb, getAuth } = deps;
-  const providerOf = { google: googleCalendarProvider, microsoft: outlookCalendarProvider };
-  /** The providers switched on, by Better Auth provider id; undefined while none is. */
-  const calendarProviders = (): CalendarProviders | undefined => {
-    const enabled = enabledCalendarProviders(calendarSwitchesOf(deps));
-    if (enabled.length === 0) return undefined;
-    return Object.fromEntries(enabled.map((provider) => [provider, providerOf[provider](getAuth())]));
-  };
+  const { getDb } = deps;
+  const calendarProviders = () => calendarProvidersOf(deps);
 
   return new Hono<SessionEnv>()
     .get("/", queryParams(appointmentFilterSchema), async (c) => {
