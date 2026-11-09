@@ -523,7 +523,8 @@ describe("Calendar Events on joining", () => {
     expect(google.events()).toEqual([expect.objectContaining({ status: "cancelled" })]);
   });
 
-  it("a Partner leaving keeps the event on their calendar, and it stops following the Appointment", async () => {
+  /** Blake, a Partner of Avery's with an Appointment of hers on his calendar, invited by Carol. */
+  async function partnerOnCalendar() {
     const context = await setup();
     const google = fakeGoogle();
     google.willGrant(GOOGLE_CALENDAR_SCOPES);
@@ -539,12 +540,34 @@ describe("Calendar Events on joining", () => {
     ).json() as Appointment;
     const carol = await context.signUp("Carol", "carol@example.com");
     const token = await context.invited(carol, "blake@example.com");
+    return { ...context, google, blake, carol, appointment, token };
+  }
 
-    await context.accept(blake.cookie, token, true);
+  it("deletes a leaving Partner's event through the provider, leaving the Appointment on no calendar", async () => {
+    const { google, blake, avery, appointment, token, accept, request, db } = await partnerOnCalendar();
 
-    expect(await context.db.select().from(schema.calendarEvent)).toEqual([]);
-    expect(google.events()).toEqual([expect.objectContaining({ status: "confirmed", summary: "Haircut" })]);
-    await context.request("PATCH", `/api/v1/appointments/${appointment.id}`, context.avery.cookie, { title: "Haircut 2" });
-    expect(google.events()).toEqual([expect.objectContaining({ summary: "Haircut" })]);
+    await accept(blake.cookie, token, true);
+
+    expect(google.events()).toEqual([expect.objectContaining({ status: "cancelled", summary: "Haircut" })]);
+    expect(await db.select().from(schema.calendarEvent)).toEqual([]);
+    const edited = (await (await request("PATCH", `/api/v1/appointments/${appointment.id}`, avery.cookie, { title: "Haircut 2" })).json()) as Appointment;
+    expect(edited.calendar).toBeNull();
+  });
+
+  it("keeps track of a leaving Partner's event the provider failed to delete, and retries it", async () => {
+    const { google, blake, carol, token, accept, request, db } = await partnerOnCalendar();
+    google.failNextEventRequests(500);
+
+    await accept(blake.cookie, token, true);
+
+    expect(await db.select().from(schema.calendarEvent)).toEqual([expect.objectContaining({ state: "failed", op: "delete", wanted: false })]);
+    expect(google.events()).toEqual([expect.objectContaining({ status: "confirmed" })]);
+
+    // Any later change among the Appointments of the Household they're in now.
+    const added = (await (await request("POST", "/api/v1/appointments", carol.cookie, { title: "Dentist", ...farAway })).json()) as { id: string };
+    await request("DELETE", `/api/v1/appointments/${added.id}`, blake.cookie);
+
+    expect(google.events()).toEqual([expect.objectContaining({ status: "cancelled" })]);
+    expect(await db.select().from(schema.calendarEvent)).toEqual([]);
   });
 });

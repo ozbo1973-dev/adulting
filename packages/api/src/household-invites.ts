@@ -260,13 +260,13 @@ async function join(tx: Writer, userId: string, own: CallersHousehold, row: Invi
       await tx.delete(event).where(and(inArray(event.appointmentId, appointmentIds), eq(event.op, "delete"), eq(event.state, "done")));
     }
   } else {
-    // The Household goes on, so what stays is what's the Household's: the leaver's Reminders of it go, and their
-    // Calendar Events stay on their calendar but stop following its Appointments.
+    // The Household and its Appointments go on, without the leaver: their Reminders of it go, and their Calendar
+    // Events are deleted from their calendar. Each row stays, not wanted, until the provider has done that.
     await tx.delete(schema.reminder).where(and(eq(schema.reminder.userId, userId), eq(schema.reminder.householdId, own.id)));
     await tx
       .delete(schema.reminderDelivery)
       .where(and(eq(schema.reminderDelivery.userId, userId), eq(schema.reminderDelivery.householdId, own.id)));
-    await tx.delete(event).where(
+    await tx.update(event).set({ wanted: false, op: "delete", state: "pending", revision: sql`${event.revision} + 1` }).where(
       and(
         eq(event.userId, userId),
         inArray(
@@ -289,13 +289,12 @@ async function join(tx: Writer, userId: string, own: CallersHousehold, row: Invi
   await scheduleAppointmentReminders(tx, row.householdId, "all");
   await scheduleMaintenanceReminders(tx, row.householdId, "all", { reading: false });
   await scheduleDueDateReminders(tx, row.householdId, "all");
-  return appointmentIds;
 }
 
 /**
  * Accepts an invite for `user`, moving them into its Household after checking the link and, if they'd lose anything,
- * that they've confirmed. Their own Household and records are deleted if they're its only person; the Calendar Events
- * of its Appointments are then deleted from their calendars.
+ * that they've confirmed. Their own Household and records are deleted if they're its only person. Either way the
+ * Calendar Events of the Appointments they no longer have are then deleted from their calendars.
  */
 export async function acceptInvite(
   db: Database,
@@ -304,7 +303,7 @@ export async function acceptInvite(
   providers?: CalendarProviders,
 ): Promise<{ joined: true; householdId: string } | InviteAcceptFailure> {
   await ensureHousehold(db, user.id);
-  const outcome = await db.transaction(async (tx): Promise<InviteAcceptFailure | { householdId: string; deleted: string[] }> => {
+  const outcome = await db.transaction(async (tx): Promise<InviteAcceptFailure | { householdId: string }> => {
     const [row] = await tx.select().from(invite).where(eq(invite.tokenHash, hashOf(token))).for("update");
     if (!row || !isUsable(row)) return { error: "invite_unusable" };
     const own = (await householdOf(tx, user.id))!;
@@ -319,18 +318,18 @@ export async function acceptInvite(
     const assessed = await assess(tx, row, user, current);
     if (!("warning" in assessed)) return assessed;
     if (assessed.warning !== null && !confirmed) return { error: "confirmation_required", warning: assessed.warning };
-    return { householdId: row.householdId, deleted: await join(tx, user.id, current, row) };
+    await join(tx, user.id, current, row);
+    return { householdId: row.householdId };
   });
   if ("error" in outcome) return outcome;
 
   if (providers) {
-    for (const id of outcome.deleted) {
-      try {
-        await syncCalendarEvents(db, providers, outcome.householdId, id, null);
-      } catch (error) {
-        // They've joined; a delete left undone is retried with the Household's next Appointment change.
-        console.error("Couldn't delete a Calendar Event on joining a Household", error);
-      }
+    try {
+      // The deletes just recorded, now theirs as someone in the Household they've joined.
+      await syncCalendarEvents(db, providers, outcome.householdId, null, null);
+    } catch (error) {
+      // They've joined; a delete left undone is retried with the Household's next Appointment change.
+      console.error("Couldn't delete a Calendar Event on joining a Household", error);
     }
   }
   return { joined: true, householdId: outcome.householdId };
