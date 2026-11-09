@@ -7,7 +7,6 @@ import {
   APPOINTMENT_TITLE_MAX_LENGTH,
   appointmentCreateSchema,
   appointmentUpdateSchema,
-  type CalendarChoice,
 } from "@adulting/validation";
 import { appointmentLinkLabel, appointmentWhen, reminderOffsetLabel } from "@adulting/shared";
 import Link from "next/link";
@@ -28,9 +27,12 @@ import { getApiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import {
   appointmentFields,
+  calendarLabel,
+  calendarName,
   calendarValue,
   linkOptions,
   linkValue,
+  reconnectMessage,
   type AppointmentDraft,
   type CalendarOptions,
   type LinkGroup,
@@ -191,7 +193,7 @@ function AppointmentRow({
             <DeleteButton
               confirmation={
                 appointment.calendar
-                  ? `Delete ${appointment.title}? Its event is deleted from your calendar too.`
+                  ? `Delete ${appointment.title}? Its event is deleted from ${appointment.calendar.owner.isCaller ? "your calendar" : `${appointment.calendar.owner.name}'s calendar`} too.`
                   : `Delete ${appointment.title}? A calendar you imported its .ics file into keeps its copy.`
               }
               disabled={pending}
@@ -223,12 +225,6 @@ function AppointmentRow({
 }
 
 type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
-
-/** The name a calendar is offered by, or its id when it isn't offered (its account can't list it now). */
-function calendarLabel(calendars: CalendarOptions | undefined, calendar: CalendarChoice) {
-  const value = calendarValue(calendar);
-  return calendars?.options.find((option) => option.value === value)?.label ?? calendar.calendarId;
-}
 
 /** Whether an Appointment's event is on its calendar, with a retry when a write didn't go through. */
 function CalendarStatus({
@@ -270,10 +266,12 @@ function CalendarStatus({
     case "reconnect":
       return (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <CalendarBadge variant="destructive">Reconnect this calendar&apos;s account to update {label}.</CalendarBadge>
-          <Link href="/settings" className="underline underline-offset-4">
-            Reconnect
-          </Link>
+          <CalendarBadge variant="destructive">{reconnectMessage(calendar, label)}</CalendarBadge>
+          {calendar.owner.isCaller && (
+            <Link href="/settings" className="underline underline-offset-4">
+              Reconnect
+            </Link>
+          )}
           {retry}
         </span>
       );
@@ -449,6 +447,8 @@ function CalendarInputs({
   calendars: CalendarOptions;
 }) {
   const currentCalendar = appointment?.calendar ?? null;
+  // Someone else's calendar: only they can move it or take it off, so saving the form leaves it alone.
+  if (currentCalendar && !currentCalendar.owner.isCaller) return null;
   const current = currentCalendar ? calendarValue(currentCalendar) : undefined;
   const offered = calendars.options.map((option) => option.value);
   if (offered.length === 0 && current === undefined) return null;
@@ -469,7 +469,7 @@ function CalendarInputs({
         <NativeSelect id={`${idPrefix}-calendar`} name="calendar" defaultValue={current ?? calendars.defaultValue}>
           {/* Its calendar, kept when its account can't list it now. */}
           {currentCalendar && current !== undefined && !offered.includes(current) && (
-            <option value={current}>{calendarLabel(calendars, currentCalendar)}</option>
+            <option value={current}>{calendarName(calendars, currentCalendar)}</option>
           )}
           {calendars.options.map((option) => (
             <option key={option.value} value={option.value}>

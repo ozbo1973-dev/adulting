@@ -1,4 +1,4 @@
-import type { CalendarConnections, MaintenanceItem, Vehicle } from "@adulting/api";
+import type { AppointmentCalendar, CalendarConnections, MaintenanceItem, Vehicle } from "@adulting/api";
 import type { CalendarChoice, CalendarProviderId } from "@adulting/validation";
 import { appointmentLinkLabel } from "@adulting/shared";
 // Relative, not "@/lib/form-fields": Vitest doesn't resolve the "@/" alias, and this module's tests import it.
@@ -85,6 +85,24 @@ export function calendarValue(choice: CalendarChoice) {
 export function calendarFromValue(value: string): CalendarChoice {
   const [accountId, calendarId] = JSON.parse(value) as [string, string];
   return { accountId, calendarId };
+}
+
+/** The calendar an event is on, for its text: the viewer's own by name (see `calendarName`), or whose it is. */
+export function calendarLabel(calendars: CalendarOptions | undefined, calendar: AppointmentCalendar) {
+  return calendar.owner.isCaller ? calendarName(calendars, calendar) : `${calendar.owner.name}'s calendar`;
+}
+
+/** The name a calendar is offered by, or its id when it isn't offered (its account can't list it now). */
+export function calendarName(calendars: CalendarOptions | undefined, calendar: CalendarChoice) {
+  const value = calendarValue(calendar);
+  return calendars?.options.find((option) => option.value === value)?.label ?? calendar.calendarId;
+}
+
+/** Who has to reconnect a calendar's account, and so what its event's status says when its tokens are refused. */
+export function reconnectMessage(calendar: AppointmentCalendar, label: string) {
+  return calendar.owner.isCaller
+    ? `Reconnect this calendar's account to update ${label}.`
+    : `${calendar.owner.name} needs to reconnect their calendar's account to update it.`;
 }
 
 /** What an account is called when its provider gave no email. */

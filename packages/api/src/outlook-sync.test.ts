@@ -84,7 +84,7 @@ describe("adding an Appointment to an Outlook calendar", () => {
 
     const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
 
-    expect(appointment.calendar).toEqual({ accountId, calendarId: family.id, status: "added" });
+    expect(appointment.calendar).toEqual({ accountId, calendarId: family.id, status: "added", owner: { name: "Avery", isCaller: true } });
     expect(microsoft.events()).toEqual([
       expect.objectContaining({
         calendarId: family.id,
@@ -120,7 +120,7 @@ describe("keeping the Outlook event in step with its Appointment", () => {
 
     const moved = await patch(app, cookie, appointment.id, { calendar: { accountId, calendarId: calendar.id } });
 
-    expect(moved.calendar).toEqual({ accountId, calendarId: calendar.id, status: "added" });
+    expect(moved.calendar).toEqual({ accountId, calendarId: calendar.id, status: "added", owner: { name: "Avery", isCaller: true } });
     expect(microsoft.events()).toMatchObject([{ calendarId: calendar.id, subject: "Oil change" }]);
   });
 
@@ -145,9 +145,9 @@ describe("cancelling and deleting on Outlook", () => {
     const cancelledEvents = microsoft.events();
     const restored = await patch(app, cookie, appointment.id, { cancelled: false });
 
-    expect(cancelled.calendar).toEqual({ accountId, calendarId: family.id, status: "removed" });
+    expect(cancelled.calendar).toEqual({ accountId, calendarId: family.id, status: "removed", owner: { name: "Avery", isCaller: true } });
     expect(cancelledEvents).toEqual([]);
-    expect(restored.calendar).toEqual({ accountId, calendarId: family.id, status: "added" });
+    expect(restored.calendar).toEqual({ accountId, calendarId: family.id, status: "added", owner: { name: "Avery", isCaller: true } });
     expect(microsoft.events()).toMatchObject([{ subject: "Oil change" }]);
   });
 
