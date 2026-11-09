@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, check, date, foreignKey, index, integer, pgTable, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
+import { user } from "./auth";
 import { household } from "./households";
 import { maintenanceItem, vehicle } from "./vehicles";
 
@@ -36,6 +37,11 @@ export const appointment = pgTable(
      * defaults when it's added, so changing them later leaves existing Appointments as they were.
      */
     reminderMinutes: integer("reminder_minutes").array().notNull(),
+    /**
+     * Whose lead times `reminder_minutes` are: whoever chose them for this Appointment. Everyone else in the Household
+     * is reminded at their own Appointment Reminder lead time.
+     */
+    remindersSetBy: text("reminders_set_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Creation order, to list Appointments at the same time: created_at can tie, and ids are random.
     seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),

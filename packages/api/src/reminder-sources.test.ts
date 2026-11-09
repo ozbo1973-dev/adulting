@@ -198,10 +198,13 @@ describe("A Reminder of an Appointment moved while a sweep has its send claimed"
     await send(app, "PATCH", `/api/v1/appointments/${id}`, cookie, { date: "2026-10-29" });
 
     // The move can't drop a send a sweep has claimed, so its send for the old time is still there for that sweep.
-    const [member] = await db.select({ userId: schema.householdMember.userId }).from(schema.householdMember);
+    const [member] = await db
+      .select({ userId: schema.householdMember.userId, householdId: schema.householdMember.householdId })
+      .from(schema.householdMember);
     const startsAt = Date.parse("2026-10-22T15:30:00Z");
     await db.insert(schema.reminderDelivery).values({
       userId: member!.userId,
+      householdId: member!.householdId,
       appointmentId: id,
       deliveryKey: `appointment:${id}:${startsAt}:120`,
       sendAt: new Date(startsAt - 120 * 60_000),

@@ -1,6 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import { preferencesUpdateSchema, type Preferences, type PreferencesUpdate } from "@adulting/validation";
 import { eq } from "drizzle-orm";
+import { scheduleAppointmentReminders } from "./appointment-reminders";
 import { scheduleDueDateReminders } from "./due-date-reminders";
 import { savedPreferences } from "./effective-preferences";
 import { householdOf } from "./households";
@@ -34,7 +35,8 @@ function divide(update: PreferencesUpdate) {
 
 /**
  * Saves the preferences in `update`, each where it belongs, leaving the rest as they were, and returns them all. A
- * change to when date-based Reminders are sent works out every Maintenance Item's and Due Date's again.
+ * change to when date-based Reminders are sent works out every Maintenance Item's and Due Date's again, and one to
+ * the user's Appointment lead time every Appointment's they didn't set the Reminders of.
  */
 export async function updatePreferences(db: Database, userId: string, update: PreferencesUpdate): Promise<Preferences> {
   const { settings, personal } = divide(update);
@@ -55,6 +57,7 @@ export async function updatePreferences(db: Database, userId: string, update: Pr
         await scheduleMaintenanceReminders(tx, household.id, "all", { reading: false });
         await scheduleDueDateReminders(tx, household.id, "all");
       }
+      if ("appointmentReminderMinutes" in update) await scheduleAppointmentReminders(tx, household.id, "all");
     });
   }
   return getPreferences(db, userId);

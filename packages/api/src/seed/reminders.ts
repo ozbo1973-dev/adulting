@@ -22,6 +22,7 @@ export const seedReminders: SeedPart = async ({ db, userId, householdId }) => {
     .flatMap((appointment) =>
       appointmentReminderSends({ ...appointment, startsAt: new Date(appointment.startsAt) }).map((send) => ({
         userId,
+        householdId,
         appointmentId: appointment.id,
         ...send,
       })),

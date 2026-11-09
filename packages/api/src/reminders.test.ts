@@ -320,7 +320,7 @@ describe("Reminder emails", () => {
         to: "avery@example.com",
         subject: "Reminder: Dentist cleaning",
         text: expect.stringContaining("Thu, Oct 22, 2026, 9:30 AM at Elm Street Dental"),
-        idempotencyKey: `reminder-email/appointment:${id}:${Date.parse("2026-10-22T15:30:00Z")}:1440`,
+        idempotencyKey: expect.stringMatching(new RegExp(`^reminder-email/[^/]+/appointment:${id}:${Date.parse("2026-10-22T15:30:00Z")}:1440$`)),
       },
     ]);
     expect(mail.sent[0]!.text).toContain(`${origin}/appointments#appointment-${id}`);

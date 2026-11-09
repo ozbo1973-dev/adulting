@@ -3,13 +3,13 @@ import { createReminderMailer, isTooLateToEmail, reminderEmailIdempotencyKey } f
 
 describe("reminderEmailIdempotencyKey", () => {
   it("is the delivery key under a prefix of its own, so a retried send is one email to Resend", () => {
-    expect(reminderEmailIdempotencyKey("appointment:5f0c6b1e-3a3d-4b8e-9d55-0e7a3f1c2b4d:1792078200000:120")).toBe(
-      "reminder-email/appointment:5f0c6b1e-3a3d-4b8e-9d55-0e7a3f1c2b4d:1792078200000:120",
+    expect(reminderEmailIdempotencyKey("appointment:5f0c6b1e-3a3d-4b8e-9d55-0e7a3f1c2b4d:1792078200000:120", "u1")).toBe(
+      "reminder-email/u1/appointment:5f0c6b1e-3a3d-4b8e-9d55-0e7a3f1c2b4d:1792078200000:120",
     );
   });
 
   it("differs for each send of the same Appointment", () => {
-    const at = (minutes: number) => reminderEmailIdempotencyKey(`appointment:a1:1792078200000:${minutes}`);
+    const at = (minutes: number) => reminderEmailIdempotencyKey(`appointment:a1:1792078200000:${minutes}`, "u1");
 
     expect(at(1440)).not.toBe(at(120));
   });

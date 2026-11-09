@@ -1,5 +1,5 @@
 import { schema } from "@adulting/database";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Writer } from "./writer";
 
 /** The Household a user is in, and their role in it. */
@@ -7,16 +7,6 @@ export type CallersHousehold = { id: string; role: schema.HouseholdRole };
 
 /** Who's asking, where it takes both: their Household's records, seen on their own calendar. */
 export type Caller = { userId: string; householdId: string };
-
-/** The user who is the Household's Owner. */
-export async function ownerOf(db: Writer, householdId: string): Promise<string> {
-  const [owner] = await db
-    .select({ userId: schema.householdMember.userId })
-    .from(schema.householdMember)
-    .where(and(eq(schema.householdMember.householdId, householdId), eq(schema.householdMember.role, "owner")));
-  if (!owner) throw new Error(`household ${householdId} has no Owner`);
-  return owner.userId;
-}
 
 /** The Household the user is in, or undefined before they've been given one. */
 export async function householdOf(db: Writer, userId: string): Promise<CallersHousehold | undefined> {
@@ -39,7 +29,8 @@ export async function ensureHousehold(db: Writer, userId: string): Promise<Calle
     const [household] = await tx.insert(schema.household).values({}).returning({ id: schema.household.id });
     const [member] = await tx
       .insert(schema.householdMember)
-      .values({ userId, householdId: household!.id, role: "owner" })
+      // Stamped here, not by the database, as it's the clock Reminders' send times are worked out on.
+      .values({ userId, householdId: household!.id, role: "owner", createdAt: new Date() })
       .onConflictDoNothing()
       .returning({ id: schema.householdMember.householdId, role: schema.householdMember.role });
     if (member) return member;

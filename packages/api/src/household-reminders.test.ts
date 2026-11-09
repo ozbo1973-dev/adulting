@@ -1,0 +1,315 @@
+import { schema } from "@adulting/database";
+import { createTestDb } from "@adulting/database/testing";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "./app";
+import { createAuth } from "./auth";
+import type { Email, SendEmailOptions } from "./email";
+import { householdOf } from "./households";
+import type { ReminderMailer } from "./reminder-email";
+import { sweepReminders } from "./reminders";
+import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+
+type Inbox = { id: string; title: string; read: boolean }[];
+
+async function setup() {
+  const db = await createTestDb();
+  const outbox: Email[] = [];
+  const auth = createAuth({
+    db,
+    baseURL: origin,
+    secret: testSecret,
+    sendEmail: async (email) => {
+      outbox.push(email);
+    },
+  });
+  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const mail = { sent: [] as (Email & SendEmailOptions)[] };
+  const mailer: ReminderMailer = {
+    appUrl: origin,
+    sendEmail: async (email, options) => {
+      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey)) mail.sent.push({ ...email, ...options });
+      return "sent";
+    },
+  };
+  const password = "correct horse battery";
+  const signIn = async (email: string) => cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+
+  async function request(cookie: string, method: string, path: string, body?: unknown) {
+    const res = await app.request(path, {
+      method,
+      headers: { "content-type": "application/json", origin, cookie },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    expect(res.status).toBeLessThan(300);
+    return (res.status === 204 ? undefined : await res.json()) as { id: string };
+  }
+
+  async function signUp(name: string) {
+    const email = `${name}@example.com`;
+    await post(app, "/api/auth/sign-up/email", { name, email, password });
+    await app.request(linkIn(outbox.at(-1)));
+    const cookie = await signIn(email);
+    await request(cookie, "PATCH", "/api/v1/preferences", { timeZone: "America/Denver" });
+    return { cookie, email };
+  }
+
+  const inbox = async (cookie: string) =>
+    (await (await app.request("/api/v1/reminders", { headers: { origin, cookie } })).json()) as Inbox;
+
+  const unread = async (cookie: string) =>
+    (await (await app.request("/api/v1/reminders/unread-count", { headers: { origin, cookie } })).json()) as { count: number };
+
+  async function userIdOf(email: string) {
+    const [row] = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, email));
+    return row!.id;
+  }
+
+  /** Moves the Partner into the Owner's Household now, as joining will (#133). */
+  async function joinHousehold(partnerEmail: string, ownerEmail: string) {
+    const household = (await householdOf(db, await userIdOf(ownerEmail)))!;
+    await db
+      .update(schema.householdMember)
+      .set({ householdId: household.id, role: "partner", createdAt: new Date() })
+      .where(eq(schema.householdMember.userId, await userIdOf(partnerEmail)));
+  }
+
+  return { db, signUp, signIn, request, inbox, unread, mail, userIdOf, joinHousehold, sweep: () => sweepReminders(db, mailer) };
+}
+
+function at(instant: string) {
+  vi.setSystemTime(new Date(instant));
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at("2026-10-20T12:00:00Z");
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function household() {
+  const context = await setup();
+  const owner = await context.signUp("owner");
+  const partner = await context.signUp("partner");
+  await context.joinHousehold(partner.email, owner.email);
+  at("2026-10-20T12:01:00Z"); // A moment after joining: what falls due from now on is theirs too.
+  return { ...context, owner, partner };
+}
+
+const dentist = { title: "Dentist", date: "2026-10-22", time: "09:30" };
+const rent = { title: "Rent", date: "2026-10-24" };
+const titles = (list: Inbox) => list.map((each) => each.title).sort();
+const recipients = (mail: { sent: Email[] }) => mail.sent.map((each) => each.to).sort();
+
+describe("a Household's Reminders", () => {
+  it("appear in everyone's inbox", async () => {
+    const { request, sweep, inbox, owner, partner } = await household();
+    await request(partner.cookie, "PATCH", "/api/v1/preferences", { appointmentReminderMinutes: [120] });
+    await request(owner.cookie, "POST", "/api/v1/due-dates", rent);
+    await request(owner.cookie, "POST", "/api/v1/appointments", { ...dentist, reminderMinutes: [120] });
+
+    at("2026-10-22T18:00:00Z");
+    await sweep();
+
+    expect(titles(await inbox(owner.cookie))).toEqual(["Dentist", "Rent is due"]);
+    expect(titles(await inbox(partner.cookie))).toEqual(["Dentist", "Rent is due"]);
+  });
+
+  it("includes a Maintenance Item's, in both inboxes", async () => {
+    const { request, sweep, inbox, owner, partner } = await household();
+    const vehicle = await request(owner.cookie, "POST", "/api/v1/vehicles", { name: "Blue Civic" });
+    await request(partner.cookie, "POST", "/api/v1/maintenance-items", {
+      vehicleId: vehicle.id,
+      name: "Registration",
+      repeat: "fixed_date",
+      intervalMonths: 12,
+      dueDate: "2026-11-01",
+    });
+
+    at("2026-10-20T15:05:00Z");
+    await sweep();
+
+    expect(await inbox(owner.cookie)).toHaveLength(1);
+    expect(await inbox(partner.cookie)).toHaveLength(1);
+  });
+
+  it("keeps read state, and the unread count, per person", async () => {
+    const { request, sweep, inbox, unread, owner, partner } = await household();
+    await request(owner.cookie, "POST", "/api/v1/due-dates", rent);
+    at("2026-10-21T14:05:00Z");
+    await sweep();
+
+    const [reminder] = await inbox(owner.cookie);
+    await request(owner.cookie, "PATCH", `/api/v1/reminders/${reminder!.id}`, { read: true });
+
+    expect(await unread(owner.cookie)).toEqual({ count: 0 });
+    expect(await unread(partner.cookie)).toEqual({ count: 1 });
+    expect((await inbox(partner.cookie))[0]!.read).toBe(false);
+  });
+
+  it("emails only those who have that source's emails on", async () => {
+    const { request, sweep, mail, inbox, owner, partner } = await household();
+    await request(partner.cookie, "PATCH", "/api/v1/preferences", { dueDateReminderEmails: false });
+    await request(owner.cookie, "POST", "/api/v1/due-dates", rent);
+
+    at("2026-10-21T14:05:00Z");
+    await sweep();
+
+    expect(recipients(mail)).toEqual([owner.email]);
+    expect(await inbox(partner.cookie)).toHaveLength(1);
+  });
+
+  it("emails each person at their own send time and time zone", async () => {
+    const { request, sweep, mail, inbox, owner, partner } = await household();
+    await request(partner.cookie, "PATCH", "/api/v1/preferences", { timeZone: "Asia/Tokyo", reminderSendTime: "20:00" });
+    await request(owner.cookie, "POST", "/api/v1/due-dates", rent); // Reminded 3 days before, on Oct 21.
+
+    at("2026-10-21T12:00:00Z"); // 21:00 in Tokyo; 06:00 in Denver, before the Owner's 08:00.
+    await sweep();
+    expect(recipients(mail)).toEqual([partner.email]);
+
+    at("2026-10-21T14:05:00Z"); // 08:05 in Denver.
+    await sweep();
+    expect(recipients(mail)).toEqual([owner.email, partner.email]);
+    expect(await inbox(owner.cookie)).toHaveLength(1);
+  });
+
+  it("reminds each person at their own Appointment lead time", async () => {
+    const { request, sweep, signIn, inbox, owner, partner } = await household();
+    await request(owner.cookie, "PATCH", "/api/v1/preferences", { appointmentReminderMinutes: [120] });
+    await request(partner.cookie, "PATCH", "/api/v1/preferences", { appointmentReminderMinutes: [1440] });
+    await request(owner.cookie, "POST", "/api/v1/appointments", dentist); // 15:30 UTC on Oct 22.
+
+    at("2026-10-21T16:00:00Z"); // A day before: the Partner's.
+    await sweep();
+    expect(await inbox(partner.cookie)).toHaveLength(1);
+    expect(await inbox(owner.cookie)).toEqual([]);
+
+    at("2026-10-22T13:35:00Z"); // 2 hours before: the Owner's.
+    await sweep();
+    const ownerAgain = await signIn(owner.email);
+    expect(await inbox(ownerAgain)).toHaveLength(1);
+  });
+
+  it("follows a Partner's lead time when they change it for Appointments they didn't set", async () => {
+    const { request, sweep, inbox, owner, partner } = await household();
+    await request(owner.cookie, "POST", "/api/v1/appointments", { ...dentist, reminderMinutes: [120] });
+    await request(partner.cookie, "PATCH", "/api/v1/preferences", { appointmentReminderMinutes: [60] });
+
+    at("2026-10-22T14:35:00Z"); // An hour before.
+    await sweep();
+
+    expect(await inbox(partner.cookie)).toHaveLength(1);
+  });
+
+  it("keeps the lead times of whoever chose them when someone else saves the Appointment unchanged", async () => {
+    const { request, sweep, inbox, owner, partner } = await household();
+    await request(partner.cookie, "PATCH", "/api/v1/preferences", { appointmentReminderMinutes: [60] });
+    const appointment = await request(owner.cookie, "POST", "/api/v1/appointments", { ...dentist, reminderMinutes: [120] });
+    await request(partner.cookie, "PATCH", `/api/v1/appointments/${appointment.id}`, { reminderMinutes: [120] });
+
+    at("2026-10-22T13:35:00Z");
+    await sweep();
+
+    expect(await inbox(owner.cookie)).toHaveLength(1);
+    expect(await inbox(partner.cookie)).toEqual([]);
+  });
+
+  it("withdraws pending sends for everyone, whoever cancels", async () => {
+    const { request, sweep, inbox, mail, owner, partner } = await household();
+    const appointment = await request(owner.cookie, "POST", "/api/v1/appointments", { ...dentist, reminderMinutes: [120] });
+    await request(partner.cookie, "PATCH", `/api/v1/appointments/${appointment.id}`, { cancelled: true });
+
+    at("2026-10-22T13:35:00Z");
+    await sweep();
+
+    expect(await inbox(owner.cookie)).toEqual([]);
+    expect(await inbox(partner.cookie)).toEqual([]);
+    expect(mail.sent).toEqual([]);
+  });
+
+  it("withdraws a Due Date's sends for everyone once its date is marked paid", async () => {
+    const { request, sweep, inbox, owner, partner } = await household();
+    const dueDate = await request(owner.cookie, "POST", "/api/v1/due-dates", rent);
+    at("2026-10-21T14:05:00Z");
+    await sweep(); // Its Reminder before the date.
+    await request(partner.cookie, "PUT", `/api/v1/due-dates/${dueDate.id}/paid/2026-10-24`);
+
+    at("2026-10-25T15:00:00Z"); // The day after: an unpaid date's Overdue Reminder would be sent by now.
+    await sweep();
+
+    expect(titles(await inbox(owner.cookie))).toEqual(["Rent is due"]);
+    expect(titles(await inbox(partner.cookie))).toEqual(["Rent is due"]);
+  });
+
+  it("sends each person each Reminder once, however many sweeps run", async () => {
+    const { request, sweep, inbox, mail, owner, partner } = await household();
+    await request(owner.cookie, "POST", "/api/v1/due-dates", rent);
+
+    at("2026-10-21T14:05:00Z");
+    await Promise.all([sweep(), sweep()]);
+    await sweep();
+
+    expect(await inbox(owner.cookie)).toHaveLength(1);
+    expect(await inbox(partner.cookie)).toHaveLength(1);
+    expect(recipients(mail)).toEqual([owner.email, partner.email]);
+  });
+
+  it("gives someone removed none of its Reminders and no more of its emails", async () => {
+    const { db, request, sweep, inbox, unread, mail, userIdOf, owner, partner } = await household();
+    await request(owner.cookie, "POST", "/api/v1/due-dates", rent);
+    await request(owner.cookie, "POST", "/api/v1/due-dates", { title: "Water", date: "2026-11-20" });
+    at("2026-10-21T14:05:00Z");
+    await sweep();
+    expect(await inbox(partner.cookie)).toHaveLength(1);
+
+    // Removed, into a Household of their own, as leaving will (#134).
+    const [own] = await db.insert(schema.household).values({}).returning({ id: schema.household.id });
+    await db
+      .update(schema.householdMember)
+      .set({ householdId: own!.id, role: "owner" })
+      .where(eq(schema.householdMember.userId, await userIdOf(partner.email)));
+
+    expect(await inbox(partner.cookie)).toEqual([]);
+    expect(await unread(partner.cookie)).toEqual({ count: 0 });
+
+    mail.sent.length = 0;
+    at("2026-11-17T18:00:00Z");
+    await sweep();
+    expect(recipients(mail)).toEqual([owner.email]);
+  });
+
+  it("sends a Partner only what falls due after they joined", async () => {
+    const { signUp, request, sweep, inbox, joinHousehold } = await setup();
+    const owner = await signUp("owner");
+    const partner = await signUp("partner");
+    await request(owner.cookie, "POST", "/api/v1/due-dates", { title: "Water", date: "2026-10-22" });
+    // Its Reminder was due and sent the day before the Partner joins.
+    at("2026-10-21T14:05:00Z");
+    await sweep();
+    at("2026-10-23T18:00:00Z");
+    await joinHousehold(partner.email, owner.email);
+    await request(owner.cookie, "PATCH", "/api/v1/preferences", { reminderSendTime: "09:00" });
+
+    at("2026-10-24T18:00:00Z");
+    await sweep();
+
+    expect(await inbox(partner.cookie)).toEqual([]);
+  });
+
+  it("works as before for one person", async () => {
+    const context = await setup();
+    const { request, sweep, inbox, mail, signUp } = context;
+    const owner = await signUp("owner");
+    await request(owner.cookie, "POST", "/api/v1/due-dates", rent);
+
+    at("2026-10-21T14:05:00Z");
+    await sweep();
+
+    expect(await inbox(owner.cookie)).toHaveLength(1);
+    expect(recipients(mail)).toEqual([owner.email]);
+  });
+});

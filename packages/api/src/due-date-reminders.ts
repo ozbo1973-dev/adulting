@@ -19,7 +19,8 @@ import {
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { withPaidDates } from "./due-date-paid-dates";
 import { effectivePreferences } from "./effective-preferences";
-import { householdOf, ownerOf } from "./households";
+import { householdOf } from "./households";
+import { dueBeforeTheyJoined, reminderRecipients, receives, recipientKey } from "./reminder-recipients";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
@@ -92,8 +93,7 @@ export const dueDateReminderSource: ReminderSource = {
         },
       ]),
     ),
-  // By each record's own Household, not by whom the send was for: that can't tell which Household's it is.
-  afterSent: async (tx, _userId, ids) => {
+  afterSent: async (tx, ids) => {
     const households = await tx
       .selectDistinct({ id: schema.dueDate.householdId })
       .from(schema.dueDate)
@@ -117,8 +117,8 @@ export const dueDateReminderSource: ReminderSource = {
 };
 
 /**
- * Works out the sends of some of the Household's Due Dates again, or every one, after they or its Owner's preferences
- * change, a date is marked paid or that's undone, or a sweep sends one of their Reminders: the ones before each date
+ * Works out the sends of some of the Household's Due Dates again, or every one, for everyone in it, each at their own
+ * time, after they or someone's preferences change, a date is marked paid or that's undone, or a sweep sends one of their Reminders: the ones before each date
  * (see `dueDateReminderSends`), the Overdue ones after (see `dueDateOverdueReminderSends`), and the Autopay ones on
  * each (see `dueDateAutopayReminderSends`). An occurrence already
  * reminded of is passed over, so it isn't sent twice and the one after is scheduled. A pending send a Due Date no longer makes is
@@ -135,12 +135,11 @@ export async function scheduleDueDateReminders(db: Writer, householdId: string, 
     ),
   );
   if (dueDates.length === 0) return;
-  // Until Partners exist (#131), a Household's Due Date Reminders go to its Owner, at the Owner's time.
-  const userId = await ownerOf(db, householdId);
-  const preferences = await effectivePreferences(db, userId);
+  const recipients = await reminderRecipients(db, householdId);
   const existing = await db
     .select({
       id: delivery.id,
+      userId: delivery.userId,
       deliveryKey: delivery.deliveryKey,
       dueDateId: delivery.dueDateId,
       sendAt: delivery.sendAt,
@@ -154,25 +153,33 @@ export async function scheduleDueDateReminders(db: Writer, householdId: string, 
       ),
     );
   const now = new Date();
-  const options = {
-    now,
-    timeZone: preferences.timeZone,
-    sendTime: preferences.reminderSendTime,
-    sent: new Set(existing.flatMap((row) => (row.sentAt === null ? [] : [row.deliveryKey]))),
-  };
-  const sends = dueDates.flatMap((dueDate) =>
-    [
-      ...dueDateReminderSends(dueDate, options),
-      ...dueDateOverdueReminderSends(dueDate, options),
-      ...dueDateAutopayReminderSends(dueDate, options),
-    ].map(
-      ({ deliveryKey, sendAt }) => ({ userId, dueDateId: dueDate.id, deliveryKey, sendAt }),
-    ),
-  );
+  const sends = recipients.flatMap((recipient) => {
+    const { userId, preferences } = recipient;
+    const options = {
+      now,
+      timeZone: preferences.timeZone,
+      sendTime: preferences.reminderSendTime,
+      sent: new Set([
+        ...existing.flatMap((row) => (row.sentAt !== null && row.userId === userId ? [row.deliveryKey] : [])),
+        ...dueBeforeTheyJoined(recipient, existing),
+      ]),
+    };
+    return dueDates.flatMap((dueDate) =>
+      [
+        ...dueDateReminderSends(dueDate, options),
+        ...dueDateOverdueReminderSends(dueDate, options),
+        ...dueDateAutopayReminderSends(dueDate, options),
+      ]
+        .filter(({ sendAt }) => receives(recipient, sendAt))
+        .map(({ deliveryKey, sendAt }) => ({ userId, householdId, dueDateId: dueDate.id, deliveryKey, sendAt })),
+    );
+  });
 
-  const keys = new Set(sends.map((send) => send.deliveryKey));
+  const keys = new Set(sends.map((send) => recipientKey(send.userId, send.deliveryKey)));
+  const members = new Set(recipients.map((recipient) => recipient.userId));
   const dropped = existing.filter((row) => {
-    if (row.sentAt !== null || keys.has(row.deliveryKey)) return false;
+    if (row.sentAt !== null || keys.has(recipientKey(row.userId, row.deliveryKey))) return false;
+    if (!members.has(row.userId)) return true;
     const dueDate = dueDates.find((each) => each.id === row.dueDateId);
     return !(row.sendAt <= now && dueDate !== undefined && dueDateReminderText(dueDate, row.deliveryKey) !== undefined);
   });
@@ -193,7 +200,7 @@ export async function scheduleDueDateReminders(db: Writer, householdId: string, 
       .insert(delivery)
       .values(sends)
       .onConflictDoUpdate({
-        target: delivery.deliveryKey,
+        target: [delivery.deliveryKey, delivery.userId],
         set: { sendAt: sql`excluded.send_at` },
         setWhere: isNull(delivery.sentAt),
       });
