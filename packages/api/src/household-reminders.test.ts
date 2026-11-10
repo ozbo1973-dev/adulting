@@ -69,9 +69,10 @@ async function setup() {
   /** Moves the Partner into the Owner's Household now, as joining will (#133). */
   async function joinHousehold(partnerEmail: string, ownerEmail: string) {
     const household = (await householdOf(db, await userIdOf(ownerEmail)))!;
+    const joinedAt = new Date();
     await db
       .update(schema.householdMember)
-      .set({ householdId: household.id, role: "partner", createdAt: new Date() })
+      .set({ householdId: household.id, role: "partner", joinedAt, createdAt: joinedAt })
       .where(eq(schema.householdMember.userId, await userIdOf(partnerEmail)));
   }
 
@@ -397,5 +398,81 @@ describe("a Household's Reminders", () => {
 
     expect(await inbox(owner.cookie)).toHaveLength(1);
     expect(recipients(mail)).toEqual([owner.email]);
+  });
+});
+
+describe("Reminders after the Owner hands over", () => {
+  async function handOver({ request, userIdOf }: Awaited<ReturnType<typeof setup>>, from: { cookie: string }, toEmail: string) {
+    await request(from.cookie, "POST", `/api/v1/household/partners/${await userIdOf(toEmail)}/make-owner`);
+  }
+
+  it("gives the new Owner no send due before they joined", async () => {
+    const context = await setup();
+    const { signUp, request, sweep, inbox, joinHousehold } = context;
+    const owner = await signUp("owner");
+    const partner = await signUp("partner");
+    const water = await request(owner.cookie, "POST", "/api/v1/due-dates", { title: "Water", date: "2026-10-22" });
+    at("2026-10-21T14:05:00Z");
+    await sweep();
+
+    // Its Overdue Reminder falls due at 14:00 UTC on Oct 23, and no sweep sends it before the Partner joins.
+    at("2026-10-23T18:00:00Z");
+    await joinHousehold(partner.email, owner.email);
+    at("2026-10-23T18:30:00Z");
+    await handOver(context, owner, partner.email);
+    // A save catches everyone's sends up to now.
+    await request(partner.cookie, "PATCH", `/api/v1/due-dates/${water.id}`, { amountCents: 1000 });
+
+    at("2026-10-23T20:00:00Z");
+    await sweep();
+
+    expect(await inbox(partner.cookie)).toEqual([]);
+    expect(titles(await inbox(owner.cookie))).toEqual(["Water is due", "Water is overdue"]);
+  });
+
+  it("still gives the old Owner a send due before the new one joined", async () => {
+    const context = await setup();
+    const { signUp, request, sweep, inbox, joinHousehold } = context;
+    const owner = await signUp("owner");
+    const partner = await signUp("partner");
+    // Its Reminder falls due at 14:00 UTC on Oct 21, and no sweep sends it before the handover.
+    const water = await request(owner.cookie, "POST", "/api/v1/due-dates", { title: "Water", date: "2026-10-24" });
+
+    at("2026-10-21T18:00:00Z");
+    await joinHousehold(partner.email, owner.email);
+    at("2026-10-21T18:30:00Z");
+    await handOver(context, owner, partner.email);
+    await request(partner.cookie, "PATCH", `/api/v1/due-dates/${water.id}`, { amountCents: 1000 });
+
+    at("2026-10-21T20:00:00Z");
+    await sweep();
+
+    expect(titles(await inbox(owner.cookie))).toEqual(["Water is due"]);
+    expect(await inbox(partner.cookie)).toEqual([]);
+  });
+
+  it("gives an old Owner whose Household was a copy nothing due before it was copied", async () => {
+    const context = await setup();
+    const { signUp, request, sweep, inbox, joinHousehold } = context;
+    const owner = await signUp("owner");
+    const leaver = await signUp("leaver");
+    const partner = await signUp("partner");
+    await joinHousehold(leaver.email, owner.email);
+    // Its Reminder falls due at 14:00 UTC on Oct 21, and no sweep sends it before the copy is made.
+    await request(owner.cookie, "POST", "/api/v1/due-dates", { title: "Water", date: "2026-10-24" });
+
+    at("2026-10-21T18:00:00Z");
+    await request(leaver.cookie, "POST", "/api/v1/household/leave");
+    at("2026-10-21T18:10:00Z");
+    await joinHousehold(partner.email, leaver.email);
+    await handOver(context, leaver, partner.email);
+    const [copy] = (await request(partner.cookie, "GET", "/api/v1/due-dates")) as unknown as { id: string }[];
+    await request(partner.cookie, "PATCH", `/api/v1/due-dates/${copy!.id}`, { amountCents: 1000 });
+
+    at("2026-10-21T20:00:00Z");
+    await sweep();
+
+    expect(await inbox(leaver.cookie)).toEqual([]);
+    expect(await inbox(partner.cookie)).toEqual([]);
   });
 });

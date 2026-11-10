@@ -4,7 +4,7 @@ import { getTableConfig, PgTable, type PgColumn } from "drizzle-orm/pg-core";
 import { randomUUID } from "node:crypto";
 import { scheduleAppointmentReminders } from "./appointment-reminders";
 import { scheduleDueDateReminders } from "./due-date-reminders";
-import { householdOf, withdrawRemindersOf, type CallersHousehold } from "./households";
+import { householdOf, lockHousehold, withdrawRemindersOf, type CallersHousehold } from "./households";
 import type { InviteMail } from "./household-invites";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import type { Writer } from "./writer";
@@ -123,10 +123,11 @@ async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
   const [source] = await tx.select().from(schema.household).where(eq(schema.household.id, sourceId));
   // Every column but these is a setting, so a new one is copied unlisted.
   const settings = Object.fromEntries(Object.entries(source!).filter(([key]) => !["id", "createdAt", "updatedAt"].includes(key)));
+  // Stamped here, not by the database, as it's the clock Reminders' send times are worked out on.
+  const copiedAt = new Date();
   const [created] = await tx
     .insert(schema.household)
-    // Stamped here, not by the database, as it's the clock Reminders' send times are worked out on.
-    .values({ ...settings, copiedAt: new Date() } as never)
+    .values({ ...settings, copiedAt } as never)
     .returning({ id: schema.household.id });
   const householdId = created!.id;
 
@@ -152,7 +153,7 @@ async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
       await tx.insert(table).values(copiesOfRows.slice(start, start + COPY_BATCH_SIZE) as never);
     }
   }
-  return { householdId, copies };
+  return { householdId, copiedAt, copies };
 }
 
 // Leaving.
@@ -163,7 +164,7 @@ async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
  * and Reminders of the old one go. A Calendar Event of theirs keeps its row, so nothing is deleted from their calendar.
  */
 async function departFrom(tx: Writer, userId: string, own: CallersHousehold) {
-  const { householdId, copies } = await copyHousehold(tx, own.id, userId);
+  const { householdId, copiedAt, copies } = await copyHousehold(tx, own.id, userId);
 
   await withdrawRemindersOf(tx, userId, own.id);
 
@@ -180,10 +181,10 @@ async function departFrom(tx: Writer, userId: string, own: CallersHousehold) {
     await tx.update(event).set({ appointmentId: copies.get(appointmentId)! }).where(eq(event.id, id));
   }
 
-  // Stamped here, not by the database, as it's the clock Reminders' send times are worked out on.
+  // They join the copy as it's made, so get none of what was due before; that was theirs in the original.
   await tx
     .update(schema.householdMember)
-    .set({ householdId, role: "owner", createdAt: new Date() })
+    .set({ householdId, role: "owner", joinedAt: copiedAt, createdAt: copiedAt })
     .where(eq(schema.householdMember.userId, userId));
 
   // The sends due only from now on, as they're the new Household's only person.
@@ -192,10 +193,6 @@ async function departFrom(tx: Writer, userId: string, own: CallersHousehold) {
   await scheduleDueDateReminders(tx, householdId, "all");
 
   return householdId;
-}
-
-async function lockHousehold(tx: Writer, householdId: string) {
-  await tx.select({ id: schema.household.id }).from(schema.household).where(eq(schema.household.id, householdId)).for("update");
 }
 
 export type LeaveFailure = { error: "not_found" } | { error: "has_partners" };

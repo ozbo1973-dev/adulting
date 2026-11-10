@@ -7,8 +7,9 @@ import type { Writer } from "./writer";
 export type ReminderRecipient = {
   userId: string;
   /**
-   * When a Partner joined, or an Owner's Household was copied for them, as they get only what's due after it; null for
-   * any other Owner, who gets every send.
+   * When they joined the Household, by invite or by its being copied for them, as they get only what's due after it;
+   * null for whoever started it, who gets every send. Handing over the Owner role leaves it as it was, so a Partner
+   * made Owner doesn't catch up on what was due before they joined, and the old Owner keeps what was already theirs.
    */
   joinedAt: Date | null;
   preferences: EffectivePreferencesToday;
@@ -17,19 +18,13 @@ export type ReminderRecipient = {
 /** Everyone in the Household, each with the settings their Reminders go by. */
 export async function reminderRecipients(db: Writer, householdId: string): Promise<ReminderRecipient[]> {
   const members = await db
-    .select({
-      userId: schema.householdMember.userId,
-      role: schema.householdMember.role,
-      createdAt: schema.householdMember.createdAt,
-      copiedAt: schema.household.copiedAt,
-    })
+    .select({ userId: schema.householdMember.userId, joinedAt: schema.householdMember.joinedAt })
     .from(schema.householdMember)
-    .innerJoin(schema.household, eq(schema.household.id, schema.householdMember.householdId))
     .where(eq(schema.householdMember.householdId, householdId));
   return Promise.all(
     members.map(async (member) => ({
       userId: member.userId,
-      joinedAt: member.role === "owner" ? member.copiedAt : member.createdAt,
+      joinedAt: member.joinedAt,
       preferences: await effectivePreferences(db, member.userId),
     })),
   );

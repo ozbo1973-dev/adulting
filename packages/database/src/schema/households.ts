@@ -19,8 +19,8 @@ export const household = pgTable("household", {
   /** How many miles before its due mileage a Maintenance Item is Due Soon. */
   dueSoonMiles: integer("due_soon_miles"),
   /**
-   * When it was started as a copy of another Household, for someone leaving that one; null for any other. Its Owner
-   * gets only what's due after this, as what was due before it was already reminded of in the original.
+   * When it was started as a copy of another Household, for someone leaving that one; null for any other. The person
+   * it was copied for joined it then (`householdMember.joinedAt`), as what was due before was reminded of in the original.
    */
   copiedAt: timestamp("copied_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -41,6 +41,11 @@ export const householdMember = pgTable(
       .notNull()
       .references(() => household.id, { onDelete: "cascade" }),
     role: householdRole("role").notNull(),
+    /**
+     * When they came into the Household: by invite, or by its being copied for them as they left another. Null for
+     * whoever started it. They get only the Reminders due after it, and it stays with them whatever their role becomes.
+     */
+    joinedAt: timestamp("joined_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

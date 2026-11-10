@@ -430,3 +430,35 @@ describe("the Reminders-per-person migration", () => {
     expect((await client.query(`SELECT 1 FROM reminder_delivery`)).rows).toHaveLength(2);
   });
 });
+
+describe("the migration recording when each person joined their Household", () => {
+  it("gives a Partner when they joined, the Owner of a copy when it was copied, and any other Owner nothing", async () => {
+    const client = new PGlite();
+    onTestFinished(() => client.close());
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: await migrationsUpTo("0033_household_copied_at") });
+    for (const id of ["avery", "blake", "casey"]) await seedUser(client, id);
+    const original = "11111111-1111-4111-8111-111111111111";
+    const copy = "22222222-2222-4222-8222-222222222222";
+    await client.query(`INSERT INTO household (id) VALUES ($1)`, [original]);
+    await client.query(`INSERT INTO household (id, copied_at) VALUES ($1, '2026-10-05T09:00:00Z')`, [copy]);
+    await client.query(
+      `INSERT INTO household_member (user_id, household_id, role, created_at) VALUES
+        ('avery', $1, 'owner', '2026-10-01T09:00:00Z'),
+        ('blake', $1, 'partner', '2026-10-03T09:00:00Z'),
+        ('casey', $2, 'owner', '2026-10-05T09:00:00Z')`,
+      [original, copy],
+    );
+
+    await migrate(db, { migrationsFolder });
+
+    const joined = await client.query<{ user_id: string; joined_at: Date | null }>(
+      `SELECT user_id, joined_at FROM household_member ORDER BY user_id`,
+    );
+    expect(joined.rows).toEqual([
+      { user_id: "avery", joined_at: null },
+      { user_id: "blake", joined_at: new Date("2026-10-03T09:00:00Z") },
+      { user_id: "casey", joined_at: new Date("2026-10-05T09:00:00Z") },
+    ]);
+  });
+});
