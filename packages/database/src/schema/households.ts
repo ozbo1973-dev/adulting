@@ -18,6 +18,11 @@ export const household = pgTable("household", {
   dueSoonDays: integer("due_soon_days"),
   /** How many miles before its due mileage a Maintenance Item is Due Soon. */
   dueSoonMiles: integer("due_soon_miles"),
+  /**
+   * When it was started as a copy of another Household, for someone leaving that one; null for any other. Its Owner
+   * gets only what's due after this, as what was due before it was already reminded of in the original.
+   */
+  copiedAt: timestamp("copied_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

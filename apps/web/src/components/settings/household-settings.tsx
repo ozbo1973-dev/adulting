@@ -1,6 +1,6 @@
 "use client";
 
-import type { HouseholdDetails, PendingInvite } from "@adulting/api";
+import type { HouseholdDetails, HouseholdPerson, PendingInvite } from "@adulting/api";
 import { householdInviteCreateSchema } from "@adulting/validation";
 import { useRef } from "react";
 import { Field } from "@/components/auth/form-parts";
@@ -14,15 +14,21 @@ const roleNames = { owner: "Owner", partner: "Partner" } as const;
 /** Settings' Household section: everyone sees who's in it and who's invited; only the Owner gets the controls. */
 export function HouseholdSettings({ details, timeZone }: { details: HouseholdDetails; timeZone: string | null }) {
   const isOwner = details.role === "owner";
+  const hasPartners = details.members.length > 1;
   return (
     <div className="flex flex-col gap-4">
       <ul className="flex flex-col gap-2" aria-label="People in your Household">
         {details.members.map((person) => (
-          <li key={person.email} className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
-            <span>
-              {person.name} <span className="text-muted-foreground">{person.email}</span>
-            </span>
-            <span className="text-muted-foreground">{roleNames[person.role]}</span>
+          <li key={person.userId} className="flex flex-col gap-1 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <span>
+                {person.name} <span className="text-muted-foreground">{person.email}</span>
+              </span>
+              <span className="flex items-baseline gap-2">
+                <span className="text-muted-foreground">{roleNames[person.role]}</span>
+                {isOwner && person.role === "partner" && <RemoveButton person={person} />}
+              </span>
+            </div>
           </li>
         ))}
       </ul>
@@ -37,6 +43,47 @@ export function HouseholdSettings({ details, timeZone }: { details: HouseholdDet
         </div>
       )}
       {isOwner && <InviteForm />}
+      <LeaveHousehold blockedByPartners={isOwner && hasPartners} />
+    </div>
+  );
+}
+
+const copyExplanation = "own Household with a copy of the records as they are now";
+
+function RemoveButton({ person }: { person: HouseholdPerson }) {
+  const { run, error, pending } = useApiAction();
+
+  function remove() {
+    if (!confirm(`Remove ${person.name}? They'll get their ${copyExplanation}, and lose access to this one straight away.`)) return;
+    void run(() => getApiClient().api.v1.household.partners[":userId"].$delete({ param: { userId: person.userId } }));
+  }
+
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" disabled={pending} onClick={remove} aria-label={`Remove ${person.name}`}>
+        Remove
+      </Button>
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </>
+  );
+}
+
+/** Leaving, for a Partner or an Owner on their own; an Owner with Partners is told what to do first. */
+function LeaveHousehold({ blockedByPartners }: { blockedByPartners: boolean }) {
+  const { run, error, pending } = useApiAction();
+
+  function leave() {
+    if (!confirm(`Leave this Household? You'll get your ${copyExplanation}, and lose access to this one straight away.`)) return;
+    void run(() => getApiClient().api.v1.household.leave.$post());
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Button type="button" variant="outline" className="self-start" disabled={pending || blockedByPartners} onClick={leave}>
+        Leave Household
+      </Button>
+      {blockedByPartners && <p className="text-muted-foreground text-sm">Hand the Household over or remove your Partners before you leave.</p>}
+      {error && <FormMessage tone="error">{error}</FormMessage>}
     </div>
   );
 }

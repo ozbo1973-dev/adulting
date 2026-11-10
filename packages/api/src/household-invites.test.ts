@@ -23,7 +23,7 @@ afterEach(() => {
 
 type HouseholdBody = {
   role: "owner" | "partner";
-  members: { name: string; email: string; role: "owner" | "partner" }[];
+  members: { userId: string; name: string; email: string; role: "owner" | "partner" }[];
   invites: { id: string; email: string; expiresAt: string }[];
 };
 
@@ -179,8 +179,8 @@ describe("inviting a Partner", () => {
     const seen = await householdSeenBy(blake.cookie);
     expect(seen).toMatchObject({ role: "partner", invites: [{ email: "carol@example.com" }] });
     expect(seen.members).toEqual([
-      { name: "Avery", email: "avery@example.com", role: "owner" },
-      { name: "Blake", email: "blake@example.com", role: "partner" },
+      { userId: expect.any(String), name: "Avery", email: "avery@example.com", role: "owner" },
+      { userId: expect.any(String), name: "Blake", email: "blake@example.com", role: "partner" },
     ]);
   });
 });

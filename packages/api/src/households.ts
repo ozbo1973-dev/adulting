@@ -1,5 +1,5 @@
 import { schema } from "@adulting/database";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Writer } from "./writer";
 
 /** The Household a user is in, and their role in it. */
@@ -7,6 +7,14 @@ export type CallersHousehold = { id: string; role: schema.HouseholdRole };
 
 /** Who's asking, where it takes both: their Household's records, seen on their own calendar. */
 export type Caller = { userId: string; householdId: string };
+
+/** Takes the person out of a Household's Reminders: those they've had of it, and its sends still to come. */
+export async function withdrawRemindersOf(tx: Writer, userId: string, householdId: string) {
+  await tx.delete(schema.reminder).where(and(eq(schema.reminder.userId, userId), eq(schema.reminder.householdId, householdId)));
+  await tx
+    .delete(schema.reminderDelivery)
+    .where(and(eq(schema.reminderDelivery.userId, userId), eq(schema.reminderDelivery.householdId, householdId)));
+}
 
 /** The Household the user is in, or undefined before they've been given one. */
 export async function householdOf(db: Writer, userId: string): Promise<CallersHousehold | undefined> {
