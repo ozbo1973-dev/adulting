@@ -275,9 +275,10 @@ async function join(tx: Writer, userId: string, own: CallersHousehold, row: Invi
   }
 
   // Stamped here, not by the database, as it's the clock Reminders' send times are worked out on.
+  const joinedAt = new Date();
   await tx
     .update(schema.householdMember)
-    .set({ householdId: row.householdId, role: "partner", createdAt: new Date() })
+    .set({ householdId: row.householdId, role: "partner", joinedAt, createdAt: joinedAt })
     .where(eq(schema.householdMember.userId, userId));
   if (ownersOwn) await tx.delete(schema.household).where(eq(schema.household.id, own.id));
   await tx.update(invite).set({ acceptedAt: new Date() }).where(eq(invite.id, row.id));

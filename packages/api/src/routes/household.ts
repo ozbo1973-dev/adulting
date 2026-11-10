@@ -13,6 +13,7 @@ import {
   type InviteAcceptFailure,
   type InviteFailure,
 } from "../household-invites";
+import { handOver } from "../household-handover";
 import { leaveHousehold, removePartner, type LeaveFailure } from "../household-leaving";
 import { idParam } from "../id-param";
 import { callerOf, type SessionEnv } from "../middleware/require-session";
@@ -90,6 +91,11 @@ export function householdRoutes(deps: AppDeps) {
         c.req.param("userId"),
         getInviteMail?.(),
       );
+      if (isFailure(result)) return c.json({ error: result.error }, 404);
+      return c.body(null, 204);
+    })
+    .post("/partners/:userId/make-owner", ownerOnly, async (c) => {
+      const result = await handOver(getDb(), callerOf(c), c.req.param("userId"));
       if (isFailure(result)) return c.json({ error: result.error }, 404);
       return c.body(null, 204);
     })

@@ -26,7 +26,12 @@ export function HouseholdSettings({ details, timeZone }: { details: HouseholdDet
               </span>
               <span className="flex items-baseline gap-2">
                 <span className="text-muted-foreground">{roleNames[person.role]}</span>
-                {isOwner && person.role === "partner" && <RemoveButton person={person} />}
+                {isOwner && person.role === "partner" && (
+                  <>
+                    <MakeOwnerButton person={person} />
+                    <RemoveButton person={person} />
+                  </>
+                )}
               </span>
             </div>
           </li>
@@ -62,6 +67,31 @@ function RemoveButton({ person }: { person: HouseholdPerson }) {
     <>
       <Button type="button" variant="outline" size="sm" disabled={pending} onClick={remove} aria-label={`Remove ${person.name}`}>
         Remove
+      </Button>
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+    </>
+  );
+}
+
+/** Hands the Owner role to a Partner, the Owner becoming a Partner. */
+function MakeOwnerButton({ person }: { person: HouseholdPerson }) {
+  const { run, error, pending } = useApiAction();
+
+  function makeOwner() {
+    if (
+      !confirm(
+        `Make ${person.name} the Owner? You'll become a Partner, and lose the Owner's controls: changing the Household's settings, inviting, removing and handing over.`,
+      )
+    ) {
+      return;
+    }
+    void run(() => getApiClient().api.v1.household.partners[":userId"]["make-owner"].$post({ param: { userId: person.userId } }));
+  }
+
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" disabled={pending} onClick={makeOwner} aria-label={`Make ${person.name} the Owner`}>
+        Make Owner
       </Button>
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </>

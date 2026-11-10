@@ -239,6 +239,13 @@
       "when": 1794202180991,
       "tag": "0033_household_copied_at",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1794312991801,
+      "tag": "0034_household_member_joined_at",
+      "breakpoints": true
     }
   ]
 }

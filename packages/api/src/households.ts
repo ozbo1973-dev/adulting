@@ -16,6 +16,11 @@ export async function withdrawRemindersOf(tx: Writer, userId: string, householdI
     .where(and(eq(schema.reminderDelivery.userId, userId), eq(schema.reminderDelivery.householdId, householdId)));
 }
 
+/** Locks the Household's row in `tx`, so that who's in it and as what can't change until it commits. */
+export async function lockHousehold(tx: Writer, householdId: string) {
+  await tx.select({ id: schema.household.id }).from(schema.household).where(eq(schema.household.id, householdId)).for("update");
+}
+
 /** The Household the user is in, or undefined before they've been given one. */
 export async function householdOf(db: Writer, userId: string): Promise<CallersHousehold | undefined> {
   const [member] = await db
