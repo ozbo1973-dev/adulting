@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app";
 import { createAuth } from "../auth";
 import type { Email } from "../email";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "../test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "../test-helpers";
 import { DEMO_USER, seed } from ".";
 
 async function setup() {
@@ -18,7 +18,7 @@ async function setup() {
       outbox.push(email);
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
   return { app, db, outbox };
 }
 

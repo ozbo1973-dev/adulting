@@ -197,6 +197,55 @@
       "when": 1794100489233,
       "tag": "0027_due_date_paid_date_transaction",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794175213569,
+      "tag": "0028_households",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794177111960,
+      "tag": "0029_budget_household",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794177132462,
+      "tag": "0030_vehicles_appointments_household",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794183091813,
+      "tag": "0031_reminders_per_person",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794190972885,
+      "tag": "0032_household_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794202180991,
+      "tag": "0033_household_copied_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1794312991801,
+      "tag": "0034_household_member_joined_at",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ import { createAuth } from "./auth";
 import type { Email, SendEmailOptions } from "./email";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 async function setup() {
   const db = await createTestDb();
@@ -18,7 +18,7 @@ async function setup() {
       outbox.push(email);
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
 
   // Reminder emails as Resend would take them: one per idempotency key, as a retry with the same key sends nothing.
   // While `failing`, every send throws, as when Resend is down; while `printing`, each is only printed, as without a
@@ -320,7 +320,7 @@ describe("Reminder emails", () => {
         to: "avery@example.com",
         subject: "Reminder: Dentist cleaning",
         text: expect.stringContaining("Thu, Oct 22, 2026, 9:30 AM at Elm Street Dental"),
-        idempotencyKey: `reminder-email/appointment:${id}:${Date.parse("2026-10-22T15:30:00Z")}:1440`,
+        idempotencyKey: expect.stringMatching(new RegExp(`^reminder-email/[^/]+/appointment:${id}:${Date.parse("2026-10-22T15:30:00Z")}:1440$`)),
       },
     ]);
     expect(mail.sent[0]!.text).toContain(`${origin}/appointments#appointment-${id}`);

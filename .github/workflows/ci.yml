@@ -28,6 +28,9 @@ jobs:
   # Builds the app and drives its pages in a browser, so a request that never reaches the API fails here.
   e2e:
     runs-on: ubuntu-latest
+    # Chromium and its OS packages come baked into the image, so no apt mirror is needed at runtime.
+    # Keep the tag in step with @playwright/test in pnpm-lock.yaml.
+    container: mcr.microsoft.com/playwright:v1.64.1-noble
     services:
       postgres:
         image: postgres:17-alpine
@@ -35,15 +38,14 @@ jobs:
           POSTGRES_USER: adulting
           POSTGRES_PASSWORD: adulting
           POSTGRES_DB: adulting
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U adulting -d adulting"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 15
     env:
-      DATABASE_URL: postgres://adulting:adulting@localhost:5432/adulting
+      # Inside a job container, a service is reached by its name rather than localhost.
+      DATABASE_URL: postgres://adulting:adulting@postgres:5432/adulting
       BETTER_AUTH_SECRET: ci-only-secret-that-is-32-chars-long
       BETTER_AUTH_URL: http://localhost:3000
     steps:
@@ -54,7 +56,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @adulting/web exec playwright install --with-deps chromium
+      # A no-op when the image matches the lockfile; after a version bump it fetches the browser from Playwright's CDN, not apt.
+      - run: pnpm --filter @adulting/web exec playwright install chromium
       # Migrates, seeds the demo user, then builds and starts the app (apps/web/playwright.config.ts).
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4

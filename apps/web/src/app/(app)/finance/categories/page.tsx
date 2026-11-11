@@ -7,8 +7,8 @@ import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 export default async function CategoriesPage() {
-  const { user } = await requireSession();
-  const categories = await listCategoriesWithUse(getDb(), user.id);
+  const { user, household } = await requireSession();
+  const categories = await listCategoriesWithUse(getDb(), { userId: user.id, householdId: household.id });
 
   return (
     <PageContent>

@@ -15,8 +15,8 @@ const month: SeededTransfer[] = [
 ];
 
 /** Transfers over the last three months ending today (matching the seeded Budget Months). */
-export const seedTransfers: SeedPart = async ({ db, userId, today, thisMonth }) => {
-  const accounts = (await getBudget(db, userId)).collections.flatMap((collection) => collection.accounts);
+export const seedTransfers: SeedPart = async ({ db, householdId, today, thisMonth }) => {
+  const accounts = (await getBudget(db, householdId)).collections.flatMap((collection) => collection.accounts);
   const accountId = (name: string) => {
     const account = accounts.find((candidate) => candidate.name === name);
     if (!account) throw new Error(`no seeded account "${name}"`);
@@ -28,7 +28,7 @@ export const seedTransfers: SeedPart = async ({ db, userId, today, thisMonth }) 
     for (const transfer of month) {
       // Nothing yet for the rest of this month.
       if (seededMonth === thisMonth && transfer.day > today.getDate()) continue;
-      const result = await createTransfer(db, userId, {
+      const result = await createTransfer(db, householdId, {
         date: `${seededMonth}-${String(transfer.day).padStart(2, "0")}`,
         amountCents: transfer.amountCents,
         description: transfer.description,

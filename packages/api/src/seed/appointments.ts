@@ -36,19 +36,20 @@ const appointments: SeededAppointment[] = [
  * The demo user's Appointments, in their Denver time zone: an upcoming oil change for the Civic's Maintenance
  * Item, one for no Vehicle, a cancelled one and two past ones, each with one Reminder (see seedReminders).
  */
-export const seedAppointments: SeedPart = async ({ db, userId, today }) => {
-  const vehicles = await listVehicles(db, userId, { archived: false });
-  const items = await listMaintenanceItems(db, userId, {});
+export const seedAppointments: SeedPart = async ({ db, userId, householdId, today }) => {
+  const caller = { userId, householdId };
+  const vehicles = await listVehicles(db, caller, { archived: false });
+  const items = await listMaintenanceItems(db, caller, {});
   for (const { daysAgo, vehicle: vehicleName, item: itemName, cancelled, ...appointment } of appointments) {
     const vehicle = vehicles.find((each) => each.name === vehicleName);
     const item = items.find((each) => each.vehicleId === vehicle?.id && each.name === itemName);
-    const created = await createAppointment(db, userId, {
+    const created = await createAppointment(db, caller, {
       ...appointment,
       date: daysBefore(today, daysAgo),
       vehicleId: vehicle?.id ?? null,
       maintenanceItemId: item?.id ?? null,
     });
     if (isFailure(created)) throw new Error(`Seeding ${appointment.title}: ${created.error}`);
-    if (cancelled) await updateAppointment(db, userId, created.id, { cancelled: true });
+    if (cancelled) await updateAppointment(db, caller, created.id, { cancelled: true });
   }
 };

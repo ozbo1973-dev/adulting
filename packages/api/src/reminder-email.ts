@@ -11,9 +11,9 @@ const HOUR = 60 * 60_000;
  */
 const EMAIL_LATE_LIMIT = 24 * HOUR;
 
-/** The Resend idempotency key of a Reminder's email: its delivery key, so however often it's retried, it's one email. */
-export function reminderEmailIdempotencyKey(deliveryKey: string) {
-  return `reminder-email/${deliveryKey}`;
+/** The Resend idempotency key of a Reminder's email to one person: however often it's retried, it's one email to them. */
+export function reminderEmailIdempotencyKey(deliveryKey: string, userId: string) {
+  return `reminder-email/${userId}/${deliveryKey}`;
 }
 
 /** Whether a Reminder due at `sendAt` is too late at `now` to email: more than 24 hours late. */

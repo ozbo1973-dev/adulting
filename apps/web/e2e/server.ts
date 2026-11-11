@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { hashOfInviteToken, newInviteToken } from "@adulting/api/invite-token";
 import { createEmailVerificationToken } from "better-auth/api";
 import postgres from "postgres";
 
@@ -19,9 +20,27 @@ function env(name: string) {
  * The link the verification email sends `email`. Without a Resend key the app only prints its emails, so the test
  * signs the same token Better Auth does instead of reading one.
  */
-export async function verificationLink(email: string) {
+export async function verificationLink(email: string, callbackURL = "/") {
   const token = await createEmailVerificationToken(env("BETTER_AUTH_SECRET"), email);
-  return `/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent("/")}`;
+  return `/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent(callbackURL)}`;
+}
+
+/**
+ * A working link for the pending invite to `email`. Only an invite's hash is kept and the app only prints its emails,
+ * so the test gives the invite a token of its own.
+ */
+export async function inviteLink(email: string) {
+  const token = newInviteToken();
+  const sql = postgres(env("DATABASE_URL"), { onnotice: () => {} });
+  try {
+    const updated = await sql`
+      update household_invite set token_hash = ${hashOfInviteToken(token)}
+      where email = ${email} and accepted_at is null and cancelled_at is null`;
+    if (updated.count !== 1) throw new Error(`no pending invite for ${email}`);
+  } finally {
+    await sql.end();
+  }
+  return `/invite/${token}`;
 }
 
 /**
@@ -34,7 +53,9 @@ export async function bringAppointmentRemindersDue(email: string, title: string)
     const moved = await sql`
       update reminder_delivery set send_at = now()
       where sent_at is null and appointment_id in (
-        select appointment.id from appointment join "user" on "user".id = appointment.user_id
+        select appointment.id from appointment
+        join household_member on household_member.household_id = appointment.household_id
+        join "user" on "user".id = household_member.user_id
         where "user".email = ${email} and appointment.title = ${title}
       )`;
     if (moved.count === 0) throw new Error(`no pending Reminders for "${title}"`);

@@ -8,24 +8,24 @@ import type { SessionEnv } from "../middleware/require-session";
 import { createTransfer, deleteTransfer, listTransfers, updateTransfer } from "../transfers";
 import { failureResponse } from "./budget-failure";
 
-/** The signed-in user's Transfers; another user's answer 404, as if they didn't exist. */
+/** The Household's Transfers; another Household's answer 404, as if they didn't exist. */
 export function transfersRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", queryParams(transferFilterSchema), async (c) => {
-      return c.json(await listTransfers(getDb(), c.get("user").id, c.req.valid("query")), 200);
+      return c.json(await listTransfers(getDb(), c.get("household").id, c.req.valid("query")), 200);
     })
     .post("/", jsonBody(transferCreateSchema), async (c) => {
-      const result = await createTransfer(getDb(), c.get("user").id, c.req.valid("json"));
+      const result = await createTransfer(getDb(), c.get("household").id, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 201);
     })
     .patch("/:id", idParam(), jsonBody(transferUpdateSchema), async (c) => {
-      const result = await updateTransfer(getDb(), c.get("user").id, c.req.valid("param").id, c.req.valid("json"));
+      const result = await updateTransfer(getDb(), c.get("household").id, c.req.valid("param").id, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })
     .delete("/:id", idParam(), async (c) => {
-      const result = await deleteTransfer(getDb(), c.get("user").id, c.req.valid("param").id);
+      const result = await deleteTransfer(getDb(), c.get("household").id, c.req.valid("param").id);
       if (isFailure(result)) return failureResponse(c, result);
       return c.body(null, 204);
     });

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 async function setup() {
   const db = await createTestDb();
@@ -17,7 +17,7 @@ async function setup() {
       outbox.push(email);
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
 
   /** Signs up and verifies a user, returning their session cookie. */
   async function signUp(name: string, email: string) {
@@ -238,7 +238,7 @@ describe("baseline", () => {
     expect((await send(app, "GET", "/api/v1/baseline", blake.cookie)).status).toBe(404);
   });
 
-  it("is deleted with its user", async () => {
+  it("is deleted with its Household", async () => {
     const context = await setup();
     const { app, db } = context;
     const { cookie, checking } = await withAccounts("Avery", "avery@example.com", context);
@@ -249,7 +249,7 @@ describe("baseline", () => {
       balances: [{ accountId: checking.id, amountCents: 450_000 }],
     });
 
-    await db.delete(schema.user);
+    await db.delete(schema.household);
 
     expect(await db.select().from(schema.baseline)).toEqual([]);
     expect(await db.select().from(schema.balanceSnapshot)).toEqual([]);

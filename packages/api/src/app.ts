@@ -1,6 +1,7 @@
 import type { Database } from "@adulting/database";
 import { Hono } from "hono";
 import type { Auth } from "./auth";
+import type { InviteMail } from "./household-invites";
 import type { ReminderMailer } from "./reminder-email";
 import { requireSession } from "./middleware/require-session";
 import { accountsRoutes } from "./routes/accounts";
@@ -16,6 +17,7 @@ import { connectedAccountsRoutes } from "./routes/connected-accounts";
 import { dashboardRoutes } from "./routes/dashboard";
 import { dueDatesRoutes } from "./routes/due-dates";
 import { healthRoutes } from "./routes/health";
+import { householdRoutes } from "./routes/household";
 import { investmentsRoutes } from "./routes/investments";
 import { maintenanceItemsRoutes } from "./routes/maintenance-items";
 import { meRoutes } from "./routes/me";
@@ -38,6 +40,8 @@ export type AppDeps = {
   getQStashSigningKeys?: () => QStashSigningKeys | undefined;
   /** What the reminder sweep emails Reminders with; without it, as without the signing keys, it can't be triggered. */
   getReminderMailer?: () => ReminderMailer;
+  /** What Household invites, and word of a Partner's removal, are emailed with. */
+  getInviteMail: () => InviteMail;
   /** Whether Google Calendar is switched on; off, its endpoints answer 404 and no account is labelled for calendars. */
   isGoogleCalendarEnabled?: () => boolean;
   /** Whether Outlook calendars are switched on; off, likewise for Microsoft accounts. */
@@ -51,11 +55,12 @@ export function createApp(deps: AppDeps) {
     .route("/health", healthRoutes(deps))
     // Public too, for QStash, which signs each request instead.
     .route("/reminder-sweep", reminderSweepRoutes(deps))
-    .use(requireSession(deps.getAuth))
+    .use(requireSession(deps.getAuth, deps.getDb))
     .route("/me", meRoutes(deps))
     .route("/dashboard", dashboardRoutes(deps))
     .route("/connected-accounts", connectedAccountsRoutes(deps))
     .route("/preferences", preferencesRoutes(deps))
+    .route("/household", householdRoutes(deps))
     .route("/calendars", calendarsRoutes(deps))
     .route("/budget", budgetRoutes(deps))
     .route("/collections", collectionsRoutes(deps))

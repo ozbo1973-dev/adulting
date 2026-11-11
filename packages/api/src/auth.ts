@@ -5,6 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
 import type { SendEmail } from "./email";
 import { checkCalendarLinkRequest } from "./calendar-connections";
+import { ensureHousehold } from "./households";
 import { encryptIdToken } from "./id-token";
 
 export type AuthConfig = {
@@ -57,6 +58,14 @@ export function createAuth({
       accountLinking: { enabled: true, allowDifferentEmails: true },
     },
     databaseHooks: {
+      // Every way of signing up comes through here.
+      user: {
+        create: {
+          after: async (user) => {
+            await ensureHousehold(db, user.id);
+          },
+        },
+      },
       account: {
         create: { before: async (account) => ({ data: await encryptIdToken(account, secret) }) },
         update: { before: async (account) => ({ data: await encryptIdToken(account, secret) }) },

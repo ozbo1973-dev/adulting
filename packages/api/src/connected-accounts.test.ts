@@ -6,7 +6,8 @@ import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { householdOf } from "./households";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 type Provider = "google" | "microsoft";
 
@@ -67,7 +68,7 @@ async function setup() {
       microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" },
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
   return { app, db, outbox, providers: fakeProviders() };
 }
 
@@ -106,6 +107,16 @@ describe("Sign in with Google", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ name: "Avery", email: "avery@gmail.com" });
     expect(outbox).toEqual([]);
+  });
+
+  it("creates a Household with the new user as its Owner", async () => {
+    const { app, db, providers } = await setup();
+    providers.willSignInAs("google", googleUser);
+
+    await signInWith(app, "google");
+
+    const [user] = await db.select().from(schema.user).where(eq(schema.user.email, googleUser.email));
+    expect(await householdOf(db, user!.id)).toEqual({ id: expect.any(String), role: "owner" });
   });
 });
 

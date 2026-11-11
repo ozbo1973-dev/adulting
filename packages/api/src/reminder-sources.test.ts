@@ -6,7 +6,7 @@ import { createAuth } from "./auth";
 import type { Email, SendEmailOptions } from "./email";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 async function setup() {
   const db = await createTestDb();
@@ -19,7 +19,7 @@ async function setup() {
       outbox.push(email);
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
 
   // Reminder emails as Resend would take them, one per idempotency key; while `failing`, every send throws.
   const mail = { sent: [] as (Email & SendEmailOptions)[], failing: false };
@@ -198,10 +198,13 @@ describe("A Reminder of an Appointment moved while a sweep has its send claimed"
     await send(app, "PATCH", `/api/v1/appointments/${id}`, cookie, { date: "2026-10-29" });
 
     // The move can't drop a send a sweep has claimed, so its send for the old time is still there for that sweep.
-    const [appointment] = await db.select({ userId: schema.appointment.userId }).from(schema.appointment);
+    const [member] = await db
+      .select({ userId: schema.householdMember.userId, householdId: schema.householdMember.householdId })
+      .from(schema.householdMember);
     const startsAt = Date.parse("2026-10-22T15:30:00Z");
     await db.insert(schema.reminderDelivery).values({
-      userId: appointment!.userId,
+      userId: member!.userId,
+      householdId: member!.householdId,
       appointmentId: id,
       deliveryKey: `appointment:${id}:${startsAt}:120`,
       sendAt: new Date(startsAt - 120 * 60_000),

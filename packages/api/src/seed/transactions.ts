@@ -73,9 +73,9 @@ const variation = [1, 1.08, 0.94];
  * Transactions over the last three months ending today (matching the seeded Budget Months), with
  * mortgage and card payments linked to the liability Accounts they paid.
  */
-export const seedTransactions: SeedPart = async ({ db, userId, today, thisMonth }) => {
-  const accounts = (await getBudget(db, userId)).collections.flatMap((collection) => collection.accounts);
-  const categories = await listCategories(db, userId);
+export const seedTransactions: SeedPart = async ({ db, householdId, today, thisMonth }) => {
+  const accounts = (await getBudget(db, householdId)).collections.flatMap((collection) => collection.accounts);
+  const categories = await listCategories(db, householdId);
   const accountId = (name: string) => {
     const account = accounts.find((candidate) => candidate.name === name);
     if (!account) throw new Error(`no seeded account "${name}"`);
@@ -92,7 +92,7 @@ export const seedTransactions: SeedPart = async ({ db, userId, today, thisMonth 
     for (const transaction of month) {
       // Nothing yet for the rest of this month, nor at all in the archived Category.
       if (seededMonth === thisMonth && (transaction.day > today.getDate() || transaction.pastOnly)) continue;
-      const result = await createTransaction(db, userId, {
+      const result = await createTransaction(db, householdId, {
         date: `${seededMonth}-${String(transaction.day).padStart(2, "0")}`,
         amountCents: transaction.varies ? Math.round(transaction.amountCents * factor) : transaction.amountCents,
         description: transaction.description,

@@ -52,6 +52,17 @@ export {
 } from "./calendar-connections";
 export type { OwnedCalendar } from "./calendar-access";
 export { isFailure } from "./failure";
+export { ensureHousehold, type Caller } from "./households";
+export {
+  describeInvite,
+  getHouseholdDetails,
+  type HouseholdDetails,
+  type HouseholdPerson,
+  type InviteMail,
+  type InviteView,
+  type JoinWarning,
+  type PendingInvite,
+} from "./household-invites";
 export { getInvestments } from "./investments";
 export { listMaintenanceItems, type MaintenanceItem } from "./maintenance-items";
 export { getMonthlySummary } from "./monthly-summary";

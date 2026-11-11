@@ -10,12 +10,12 @@ import { requireSession } from "@/server/session";
 import { filtersFrom, type SearchParams } from "@/lib/url-filters";
 
 export default async function TransfersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { user } = await requireSession();
+  const { user, household } = await requireSession();
   const db = getDb();
   const { today } = await effectivePreferences(db, user.id);
   const filters = filtersFrom(transferFilterSchema, await searchParams, monthOf(today));
   if (!filters.success) notFound();
-  const [transfers, budget] = await Promise.all([listTransfers(db, user.id, filters.data), getBudget(db, user.id)]);
+  const [transfers, budget] = await Promise.all([listTransfers(db, household.id, filters.data), getBudget(db, household.id)]);
 
   return (
     <PageContent>

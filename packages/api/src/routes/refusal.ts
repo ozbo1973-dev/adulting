@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 
 /** How a route answers one refused change: its status, and what to tell the user unless it's a 404. */
-export type Refusal = { status: 400 | 404 | 409; message?: string };
+export type Refusal = { status: 400 | 403 | 404 | 409 | 410 | 502; message?: string };
 
 /**
  * The response handler for a domain's refused changes, from its wording function. A 404 carries no message, as if
