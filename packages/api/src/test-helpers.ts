@@ -7,6 +7,9 @@ export const testSecret = "test-secret-that-is-at-least-32-characters";
 
 type App = ReturnType<typeof createApp>;
 
+/** Household email for a test that sends none: it drops what it's given. */
+export const unsentInviteMail = () => ({ sendEmail: async () => undefined, appUrl: origin });
+
 export function post(app: App, path: string, body: unknown, headers: Record<string, string> = {}) {
   return app.request(path, {
     method: "POST",

@@ -1,21 +1,27 @@
 import { schema, type Database } from "@adulting/database";
-import { and, asc, eq, getTableColumns, inArray, is, isNull, gt, sql, type SQL } from "drizzle-orm";
-import { getTableConfig, PgTable, type PgColumn } from "drizzle-orm/pg-core";
+import { and, asc, eq, getTableColumns, inArray, sql, type SQL } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { randomUUID } from "node:crypto";
-import { scheduleAppointmentReminders } from "./appointment-reminders";
-import { scheduleDueDateReminders } from "./due-date-reminders";
-import { householdOf, lockHousehold, withdrawRemindersOf, type CallersHousehold } from "./households";
-import type { InviteMail } from "./household-invites";
-import { scheduleMaintenanceReminders } from "./maintenance-reminders";
+import { isPending, type InviteMail } from "./household-invites";
+import { HOUSEHOLD_SETTINGS } from "./household-settings";
+import { allTables, foreignKeysOf, householdColumnOf, NOT_RECORDS, recordTables } from "./household-tables";
+import {
+  householdOf,
+  joiningTime,
+  lockForOwnerAndPartner,
+  lockHousehold,
+  peopleIn,
+  withdrawRemindersOf,
+  type CallersHousehold,
+  type NamedCaller,
+} from "./households";
+import { scheduleHouseholdReminders } from "./reminders";
 import type { Writer } from "./writer";
 
 const event = schema.calendarEvent;
 const invite = schema.householdInvite;
 
 // Copying a Household.
-
-/** Tables with a Household's rows that a copy leaves out: its people, its invites, and Reminders and their sends. */
-const NOT_COPIED: PgTable[] = [schema.householdMember, schema.householdInvite, schema.reminder, schema.reminderDelivery];
 
 /** One table's part in a copy, worked out from the schema so that a new table of records is included unlisted. */
 type CopyStep = {
@@ -27,7 +33,7 @@ type CopyStep = {
   householdKey: string | undefined;
   /** Properties that reference another copied row, and so take the copy's id. */
   referenceKeys: string[];
-  /** Properties that reference a person: the copy keeps only the one it's for. */
+  /** Properties that reference a person: in the copy, whatever someone did is the leaver's, as they're its only person. */
   personKeys: string[];
   /** The tables this one's references need copied first. */
   dependsOn: PgTable[];
@@ -36,26 +42,15 @@ type CopyStep = {
   generatedKeys: Set<string>;
 };
 
-const allTables = (Object.values(schema) as unknown[]).filter((value): value is PgTable => is(value, PgTable));
-
-function foreignKeysOf(table: PgTable) {
-  return getTableConfig(table).foreignKeys.map((fk) => fk.reference());
-}
-
-function householdColumnOf(table: PgTable) {
-  const { columns } = getTableConfig(table);
-  const column = columns.find(({ name }) => name === "household_id");
-  return column && foreignKeysOf(table).some((fk) => fk.foreignTable === schema.household) ? column : undefined;
-}
-
 // By name, as a foreign key's columns aren't the same objects as the table's.
 const keyOf = (table: PgTable, column: PgColumn) => Object.entries(getTableColumns(table)).find(([, each]) => each.name === column.name)![0];
 
-const householdTables = allTables.filter((table) => !NOT_COPIED.includes(table) && householdColumnOf(table));
+// Only records are copied: the copy's only person is the leaver, and Reminders and their sends stay with the original.
+const householdTables = recordTables.map(({ table }) => table);
 /** Tables owned through one that has the Household's id, as a Due Date's paid dates are. */
 const ownedTables = allTables.filter(
   (table) =>
-    !NOT_COPIED.includes(table) &&
+    !NOT_RECORDS.includes(table) &&
     !householdTables.includes(table) &&
     foreignKeysOf(table).some((fk) => householdTables.includes(fk.foreignTable)),
 );
@@ -116,15 +111,14 @@ const COPY_BATCH_SIZE = 500;
 
 /**
  * Starts a new Household from a copy of `sourceId`'s settings and records in `tx`, each row with a new id and each
- * reference between them onto the copy, keeping their dates and creation order. A reference to someone other than
- * `userId` is cleared, as the copy has only them. Answers the new Household and the copy of each row by original id.
+ * reference between them onto the copy, keeping their dates and creation order. A reference to anyone becomes one to
+ * `userId`, as the copy has only them: an Appointment's lead times, whoever set them, are theirs in the copy, so it
+ * keeps them. Answers the new Household and the copy of each row by original id.
  */
 async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
   const [source] = await tx.select().from(schema.household).where(eq(schema.household.id, sourceId));
-  // Every column but these is a setting, so a new one is copied unlisted.
-  const settings = Object.fromEntries(Object.entries(source!).filter(([key]) => !["id", "createdAt", "updatedAt"].includes(key)));
-  // Stamped here, not by the database, as it's the clock Reminders' send times are worked out on.
-  const copiedAt = new Date();
+  const settings = Object.fromEntries(HOUSEHOLD_SETTINGS.map((key) => [key, source![key]]));
+  const copiedAt = joiningTime();
   const [created] = await tx
     .insert(schema.household)
     .values({ ...settings, copiedAt } as never)
@@ -146,7 +140,7 @@ async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
       }
       if (householdKey) copy[householdKey] = householdId;
       for (const key of referenceKeys) if (row[key] !== null) copy[key] = copies.get(row[key] as string) ?? null;
-      for (const key of personKeys) if (row[key] !== userId) copy[key] = null;
+      for (const key of personKeys) if (row[key] !== null) copy[key] = userId;
       return copy;
     });
     for (let start = 0; start < copiesOfRows.length; start += COPY_BATCH_SIZE) {
@@ -166,7 +160,7 @@ async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
 async function departFrom(tx: Writer, userId: string, own: CallersHousehold) {
   const { householdId, copiedAt, copies } = await copyHousehold(tx, own.id, userId);
 
-  await withdrawRemindersOf(tx, userId, own.id);
+  await withdrawRemindersOf(tx, { userId, householdId: own.id });
 
   const theirEvents = await tx
     .select({ id: event.id, appointmentId: event.appointmentId })
@@ -188,9 +182,7 @@ async function departFrom(tx: Writer, userId: string, own: CallersHousehold) {
     .where(eq(schema.householdMember.userId, userId));
 
   // The sends due only from now on, as they're the new Household's only person.
-  await scheduleAppointmentReminders(tx, householdId, "all");
-  await scheduleMaintenanceReminders(tx, householdId, "all", { reading: false });
-  await scheduleDueDateReminders(tx, householdId, "all");
+  await scheduleHouseholdReminders(tx, householdId);
 
   return householdId;
 }
@@ -205,13 +197,12 @@ export async function leaveHousehold(db: Database, userId: string, { id }: Pick<
     // Already gone since the request began, as a second click of Leave would find.
     if (!current || current.id !== id) return { error: "not_found" } as const;
     if (current.role === "owner") {
-      const people = await tx.select({ userId: schema.householdMember.userId }).from(schema.householdMember).where(eq(schema.householdMember.householdId, id));
-      if (people.length > 1) return { error: "has_partners" } as const;
+      if ((await peopleIn(tx, id)) > 1) return { error: "has_partners" } as const;
       // Nobody is left to run this Household, so its invites can't let anyone in.
       await tx
         .update(invite)
         .set({ cancelledAt: new Date() })
-        .where(and(eq(invite.householdId, id), isNull(invite.acceptedAt), isNull(invite.cancelledAt), gt(invite.expiresAt, new Date())));
+        .where(and(eq(invite.householdId, id), isPending()));
     }
     return { left: true, householdId: await departFrom(tx, userId, current) } as const;
   });
@@ -233,21 +224,18 @@ async function sendRemovedEmail(mail: InviteMail, email: string, ownerName: stri
 /** The Owner removes a Partner from their Household, the Partner keeping a copy of its records, and tells them by email. */
 export async function removePartner(
   db: Database,
-  owner: { userId: string; name: string; householdId: string },
+  owner: NamedCaller,
   partnerId: string,
-  mail: InviteMail | undefined,
+  mail: InviteMail,
 ): Promise<{ removed: true } | RemoveFailure> {
   const email = await db.transaction(async (tx) => {
-    await lockHousehold(tx, owner.householdId);
-    const ownersNow = await householdOf(tx, owner.userId);
-    if (ownersNow?.id !== owner.householdId || ownersNow.role !== "owner") return undefined;
-    const partner = await householdOf(tx, partnerId);
-    if (partner?.id !== owner.householdId || partner.role !== "partner") return undefined;
+    const partner = await lockForOwnerAndPartner(tx, owner, partnerId);
+    if (!partner) return undefined;
     await departFrom(tx, partnerId, partner);
     const [row] = await tx.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, partnerId));
     return row!.email;
   });
   if (email === undefined) return { error: "not_found" };
-  if (mail) await sendRemovedEmail(mail, email, owner.name);
+  await sendRemovedEmail(mail, email, owner.name);
   return { removed: true };
 }

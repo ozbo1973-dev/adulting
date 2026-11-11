@@ -185,6 +185,18 @@ describe("inviting a Partner", () => {
   });
 });
 
+describe("the Household's people", () => {
+  it("are listed with the Owner first, then by name", async () => {
+    const { avery, signUp, invited, accept, householdSeenBy } = await withPartner();
+    const aaron = await signUp("Aaron", "aaron@example.com");
+    expect((await accept(aaron.cookie, await invited(avery, "aaron@example.com"))).status).toBe(200);
+
+    const { members } = await householdSeenBy(aaron.cookie);
+
+    expect(members.map(({ name }) => name)).toEqual(["Avery", "Aaron", "Blake"]);
+  });
+});
+
 describe("resending and cancelling an invite", () => {
   it("resending sends a new link, restarts the 7 days and stops the old link", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-01T12:00:00Z") });
@@ -310,6 +322,19 @@ describe("joining", () => {
 
     expect((await accept(blake.cookie, token)).status).toBe(200);
     expect(await db.select().from(schema.household).where(eq(schema.household.id, own))).toEqual([]);
+  });
+
+  it("gives no warning for an invitee whose Household holds only past Reminders", async () => {
+    const { avery, invited, signUp, db } = await setup();
+    const blake = await signUp("Blake", "blake@example.com");
+    const own = (await householdOf(db, blake.id))!.id;
+    await db.insert(schema.reminder).values({ userId: blake.id, householdId: own, deliveryKey: "past", title: "Past", body: "..." });
+    const token = await invited(avery, "blake@example.com");
+
+    expect(await describeInvite(db, token, { id: blake.id, email: "blake@example.com", emailVerified: true })).toMatchObject({
+      status: "ready",
+      warning: null,
+    });
   });
 
   it("asks an invitee with records to confirm, and only then deletes them", async () => {

@@ -5,7 +5,7 @@ import { createAuth } from "./auth";
 import type { Email, SendEmailOptions } from "./email";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 async function setup() {
   const db = await createTestDb();
@@ -18,7 +18,7 @@ async function setup() {
       outbox.push(email);
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
 
   // Reminder emails as Resend would take them: one per idempotency key, as a retry with the same key sends nothing.
   // While `failing`, every send throws, as when Resend is down; while `printing`, each is only printed, as without a

@@ -7,7 +7,7 @@ import { createAuth } from "./auth";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
 import { householdOf } from "./households";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 type Provider = "google" | "microsoft";
 
@@ -68,7 +68,7 @@ async function setup() {
       microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" },
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
   return { app, db, outbox, providers: fakeProviders() };
 }
 

@@ -4,7 +4,7 @@ import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
 import { effectivePreferences } from "./effective-preferences";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 async function setup() {
   const db = await createTestDb();
@@ -17,7 +17,7 @@ async function setup() {
       outbox.push(email);
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
 
   /** Signs up and verifies a user, returning their session cookie. */
   async function signUp(name: string, email: string) {

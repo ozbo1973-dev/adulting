@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { hashOfInviteToken, newInviteToken } from "@adulting/api/invite-token";
 import { createEmailVerificationToken } from "better-auth/api";
 import postgres from "postgres";
 
@@ -30,12 +30,11 @@ export async function verificationLink(email: string, callbackURL = "/") {
  * so the test gives the invite a token of its own.
  */
 export async function inviteLink(email: string) {
-  const token = randomBytes(32).toString("base64url");
+  const token = newInviteToken();
   const sql = postgres(env("DATABASE_URL"), { onnotice: () => {} });
   try {
-    const hash = createHash("sha256").update(token).digest("hex");
     const updated = await sql`
-      update household_invite set token_hash = ${hash}
+      update household_invite set token_hash = ${hashOfInviteToken(token)}
       where email = ${email} and accepted_at is null and cancelled_at is null`;
     if (updated.count !== 1) throw new Error(`no pending invite for ${email}`);
   } finally {

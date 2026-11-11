@@ -2,8 +2,9 @@ import { preferencesUpdateSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import type { AppDeps } from "../app";
 import type { SessionEnv } from "../middleware/require-session";
-import { changesOwnerOnlySetting, getPreferences, updatePreferences } from "../preferences";
 import { jsonBody } from "../contract-params";
+import { changesOwnerOnlySetting } from "../household-settings";
+import { getPreferences, updatePreferences } from "../preferences";
 
 /** The signed-in user's own preferences; there is no way to address another user's. */
 export function preferencesRoutes({ getDb }: AppDeps) {

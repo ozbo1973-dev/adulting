@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 const signingKeys = { currentSigningKey: "sig_current_test_key", nextSigningKey: "sig_next_test_key" };
 
@@ -26,6 +26,7 @@ async function setup(keys: typeof signingKeys | null = signingKeys, { mailer = t
   const app = createApp({
     getDb: () => db,
     getAuth: () => auth,
+    getInviteMail: unsentInviteMail,
     getQStashSigningKeys: () => keys ?? undefined,
     getReminderMailer: mailer
       ? () => ({

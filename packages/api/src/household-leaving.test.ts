@@ -322,13 +322,20 @@ describe("the copy", () => {
     expect(appointment!.remindersSetBy).toBe(blake.id);
   });
 
-  it("clears who set an Appointment's lead times if it was someone who stayed", async () => {
-    const { db, avery, oldHouseholdId, newHouseholdId } = await afterBlakeLeaves(({ avery: stays }) => stays);
+  it("keeps an Appointment's lead times, as the leaver's, if someone who stayed set them", async () => {
+    const { db, blake, avery, oldHouseholdId, newHouseholdId } = await afterBlakeLeaves(({ avery: stays }) => stays);
+
+    const [copy] = await rowsOf(db, schema.appointment, newHouseholdId);
+    expect(copy).toMatchObject({ remindersSetBy: blake.id, reminderMinutes: [60] });
+    const [original] = await rowsOf(db, schema.appointment, oldHouseholdId);
+    expect(original!.remindersSetBy).toBe(avery.id);
+  });
+
+  it("leaves an Appointment's lead times unset if nobody set them", async () => {
+    const { db, newHouseholdId } = await afterBlakeLeaves(() => null);
 
     const [copy] = await rowsOf(db, schema.appointment, newHouseholdId);
     expect(copy!.remindersSetBy).toBeNull();
-    const [original] = await rowsOf(db, schema.appointment, oldHouseholdId);
-    expect(original!.remindersSetBy).toBe(avery.id);
   });
 
   it("leaves out past Reminders, pending invites and the other people", async () => {

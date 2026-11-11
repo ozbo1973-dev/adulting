@@ -8,7 +8,7 @@ import type { Email, SendEmailOptions } from "./email";
 import { householdOf } from "./households";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 type Inbox = { id: string; title: string; read: boolean }[];
 
@@ -23,7 +23,7 @@ async function setup() {
       outbox.push(email);
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
   const mail = { sent: [] as (Email & SendEmailOptions)[], failing: false };
   const mailer: ReminderMailer = {
     appUrl: origin,
