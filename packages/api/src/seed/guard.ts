@@ -1,4 +1,5 @@
-const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+// `postgres` is CI's database service, which the e2e job's container reaches by name (.github/workflows/ci.yml).
+const localHosts = new Set(["localhost", "127.0.0.1", "[::1]", "postgres"]);
 
 /** The seed resets data, so it only runs against a local database unless `--allow-remote` is passed. */
 export function assertLocalDatabase(databaseUrl: string, { allowRemote }: { allowRemote: boolean }) {

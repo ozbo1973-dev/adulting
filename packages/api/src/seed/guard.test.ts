@@ -6,6 +6,7 @@ describe("the seed's database guard", () => {
     "postgres://adulting:adulting@localhost:5432/adulting",
     "postgresql://adulting:adulting@127.0.0.1:5432/adulting",
     "postgres://adulting:adulting@[::1]:5432/adulting",
+    "postgres://adulting:adulting@postgres:5432/adulting",
   ])("allows a local database (%s)", (url) => {
     expect(() => assertLocalDatabase(url, { allowRemote: false })).not.toThrow();
   });
