@@ -2,10 +2,10 @@ import { schema, type Database } from "@adulting/database";
 import type { DueSoonOrOverdue } from "@adulting/shared";
 import type { ReminderUpdate } from "@adulting/validation";
 import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
-import { appointmentReminderSource } from "./appointment-reminders";
-import { dueDateReminderSource } from "./due-date-reminders";
+import { appointmentReminderSource, scheduleAppointmentReminders } from "./appointment-reminders";
+import { dueDateReminderSource, scheduleDueDateReminders } from "./due-date-reminders";
 import { isId } from "./id-param";
-import { maintenanceReminderSource } from "./maintenance-reminders";
+import { maintenanceReminderSource, scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { isTooLateToEmail, reminderEmail, reminderEmailIdempotencyKey, type ReminderMailer } from "./reminder-email";
 import type { RemindedRecord, ReminderDueStatus, ReminderPreferences, ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
@@ -32,6 +32,16 @@ type ReminderEmailStatus = NonNullable<(typeof delivery.$inferSelect)["emailStat
 
 /** Every Reminder Source the sweep sends for. */
 const REMINDER_SOURCES: ReminderSource[] = [appointmentReminderSource, maintenanceReminderSource, dueDateReminderSource];
+
+/**
+ * Works out every send of the Household's records again, for each person in it, as a change in who that is needs:
+ * someone who's just come in gets only what falls due after they joined.
+ */
+export async function scheduleHouseholdReminders(tx: Writer, householdId: string) {
+  await scheduleAppointmentReminders(tx, householdId, "all");
+  await scheduleMaintenanceReminders(tx, householdId, "all", { reading: false });
+  await scheduleDueDateReminders(tx, householdId, "all");
+}
 
 /** The `reminder_delivery` columns naming its record, one per Reminder Source (each a nullable id). */
 const sourceColumns = Object.fromEntries(REMINDER_SOURCES.map((source) => [source.column, delivery[source.column]])) as Record<

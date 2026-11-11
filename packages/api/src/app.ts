@@ -40,8 +40,8 @@ export type AppDeps = {
   getQStashSigningKeys?: () => QStashSigningKeys | undefined;
   /** What the reminder sweep emails Reminders with; without it, as without the signing keys, it can't be triggered. */
   getReminderMailer?: () => ReminderMailer;
-  /** What Household invites are emailed with; without it, invites can't be sent or resent. */
-  getInviteMail?: () => InviteMail;
+  /** What Household invites, and word of a Partner's removal, are emailed with. */
+  getInviteMail: () => InviteMail;
   /** Whether Google Calendar is switched on; off, its endpoints answer 404 and no account is labelled for calendars. */
   isGoogleCalendarEnabled?: () => boolean;
   /** Whether Outlook calendars are switched on; off, likewise for Microsoft accounts. */

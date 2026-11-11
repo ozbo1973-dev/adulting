@@ -1,6 +1,6 @@
 import { schema, type Database } from "@adulting/database";
 import { eq } from "drizzle-orm";
-import { householdOf, lockHousehold, type Caller } from "./households";
+import { lockForOwnerAndPartner, type Caller } from "./households";
 
 export type HandOverFailure = { error: "not_found" };
 
@@ -11,11 +11,7 @@ export type HandOverFailure = { error: "not_found" };
  */
 export async function handOver(db: Database, owner: Caller, partnerId: string): Promise<{ handedOver: true } | HandOverFailure> {
   return db.transaction(async (tx) => {
-    await lockHousehold(tx, owner.householdId);
-    const ownersNow = await householdOf(tx, owner.userId);
-    if (ownersNow?.id !== owner.householdId || ownersNow.role !== "owner") return { error: "not_found" } as const;
-    const partner = await householdOf(tx, partnerId);
-    if (partner?.id !== owner.householdId || partner.role !== "partner") return { error: "not_found" } as const;
+    if (!(await lockForOwnerAndPartner(tx, owner, partnerId))) return { error: "not_found" } as const;
     // In this order, as the Household may have only one Owner at any moment (`household_member_one_owner_idx`).
     await tx.update(schema.householdMember).set({ role: "partner" }).where(eq(schema.householdMember.userId, owner.userId));
     await tx.update(schema.householdMember).set({ role: "owner" }).where(eq(schema.householdMember.userId, partnerId));

@@ -10,7 +10,7 @@ import { householdOf } from "./households";
 import { requireSession, type SessionEnv } from "./middleware/require-session";
 import { sweepReminders } from "./reminders";
 import { seed } from "./seed";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 async function setup() {
   const db = await createTestDb();
@@ -23,7 +23,7 @@ async function setup() {
       outbox.push(email);
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
 
   /** Signs up and verifies a user, returning their id and session cookie. */
   async function signUp(name: string, email: string) {

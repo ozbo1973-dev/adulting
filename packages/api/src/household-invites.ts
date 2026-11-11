@@ -1,15 +1,22 @@
 import { schema, type Database } from "@adulting/database";
 import type { HouseholdInviteAccept, HouseholdInviteCreate } from "@adulting/validation";
-import { and, asc, eq, gt, inArray, is, isNull, lte, sql } from "drizzle-orm";
-import { getTableConfig, PgTable, type PgColumn } from "drizzle-orm/pg-core";
-import { createHash, randomBytes } from "node:crypto";
-import { scheduleAppointmentReminders } from "./appointment-reminders";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { recordCalendarWrites, syncCalendarEvents, type CalendarProviders } from "./calendar-sync";
-import { scheduleDueDateReminders } from "./due-date-reminders";
 import type { SendEmail } from "./email";
 import { unlessTaken } from "./failure";
-import { ensureHousehold, householdOf, withdrawRemindersOf, type Caller, type CallersHousehold } from "./households";
-import { scheduleMaintenanceReminders } from "./maintenance-reminders";
+import { recordTables } from "./household-tables";
+import {
+  ensureHousehold,
+  householdOf,
+  joiningTime,
+  peopleIn,
+  withdrawRemindersOf,
+  type Caller,
+  type CallersHousehold,
+  type NamedCaller,
+} from "./households";
+import { hashOfInviteToken, newInviteToken } from "./invite-token";
+import { scheduleHouseholdReminders } from "./reminders";
 import type { Writer } from "./writer";
 
 const invite = schema.householdInvite;
@@ -33,17 +40,15 @@ export type InviteFailure =
   | { error: "already_invited" }
   | { error: "email_failed" };
 
-const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
-
 /** An invite whose link still works: neither accepted nor cancelled, and not past its expiry. */
-const isPending = () => and(isNull(invite.acceptedAt), isNull(invite.cancelledAt), gt(invite.expiresAt, new Date()));
+export const isPending = () => and(isNull(invite.acceptedAt), isNull(invite.cancelledAt), gt(invite.expiresAt, new Date()));
 
 function newToken() {
-  const token = randomBytes(32).toString("base64url");
-  return { token, tokenHash: hashOf(token), expiresAt: new Date(Date.now() + INVITE_LIFETIME_MS) };
+  const token = newInviteToken();
+  return { token, tokenHash: hashOfInviteToken(token), expiresAt: new Date(Date.now() + INVITE_LIFETIME_MS) };
 }
 
-/** Everyone in the Household, the Owner first, and its pending invites. */
+/** Everyone in the Household, the Owner first and then by name, and its pending invites. */
 export async function getHouseholdDetails(db: Database, household: CallersHousehold): Promise<HouseholdDetails> {
   const [members, invites] = await Promise.all([
     db
@@ -51,7 +56,7 @@ export async function getHouseholdDetails(db: Database, household: CallersHouseh
       .from(schema.householdMember)
       .innerJoin(schema.user, eq(schema.user.id, schema.householdMember.userId))
       .where(eq(schema.householdMember.householdId, household.id))
-      .orderBy(asc(schema.householdMember.role), asc(schema.user.name), asc(schema.user.id)),
+      .orderBy(desc(eq(schema.householdMember.role, "owner")), asc(schema.user.name), asc(schema.user.id)),
     db
       .select({ id: invite.id, email: invite.email, expiresAt: invite.expiresAt })
       .from(invite)
@@ -86,8 +91,7 @@ async function sendInvite(mail: InviteMail, to: string, inviterName: string, tok
 /** Invites `email` to the Household and emails them its link. */
 export async function inviteToHousehold(
   db: Database,
-  { householdId }: Pick<Caller, "householdId">,
-  inviterName: string,
+  { householdId, name: inviterName }: Pick<NamedCaller, "householdId" | "name">,
   { email }: HouseholdInviteCreate,
   mail: InviteMail,
 ): Promise<PendingInvite | InviteFailure> {
@@ -122,8 +126,7 @@ export async function inviteToHousehold(
 /** Sends a new link for a pending invite, restarting its 7 days; the old link stops working. */
 export async function resendInvite(
   db: Database,
-  { householdId }: Pick<Caller, "householdId">,
-  inviterName: string,
+  { householdId, name: inviterName }: Pick<NamedCaller, "householdId" | "name">,
   id: string,
   mail: InviteMail,
 ): Promise<PendingInvite | InviteFailure> {
@@ -177,21 +180,14 @@ export type InviteView =
 
 type InviteRow = typeof invite.$inferSelect;
 
-/** Tables with a Household's rows that aren't records of its own: its people and invites, the empty Budget everyone gets on first look, and sends derived from its records. */
-const NOT_RECORDS: PgTable[] = [schema.householdMember, schema.householdInvite, schema.budget, schema.reminderDelivery];
-
-/** The `household_id` column of every table holding a Household's records. A new such table is included without being listed here. */
-const recordColumns = (Object.values(schema) as unknown[])
-  .filter((value): value is PgTable => is(value, PgTable))
-  .filter((table) => !NOT_RECORDS.includes(table))
-  .flatMap((table) => {
-    const { foreignKeys, columns } = getTableConfig(table);
-    const column = columns.find(({ name }) => name === "household_id");
-    return column && foreignKeys.some((fk) => fk.reference().foreignTable === schema.household) ? [{ table, column: column as PgColumn }] : [];
-  });
+/**
+ * The tables an invitee's records are in, whose rows they're warned will be deleted. Not the Budget, which everyone
+ * gets, empty, on first looking at it: what's in it is in tables of its own.
+ */
+const warnedOfTables = recordTables.filter(({ table }) => table !== schema.budget);
 
 async function hasRecords(db: Writer, householdId: string) {
-  for (const { table, column } of recordColumns) {
+  for (const { table, column } of warnedOfTables) {
     const [row] = await db.select({ found: sql`1` }).from(table).where(eq(column, householdId)).limit(1);
     if (row) return true;
   }
@@ -211,17 +207,13 @@ async function assess(
   if (!invitee.emailVerified) return { error: "email_not_verified" };
   if (own.id === row.householdId) return { error: "invite_unusable" };
   if (own.role === "partner") return { warning: "leave_household" };
-  const people = await db
-    .select({ userId: schema.householdMember.userId })
-    .from(schema.householdMember)
-    .where(eq(schema.householdMember.householdId, own.id));
-  if (people.length > 1) return { error: "has_partners" };
+  if ((await peopleIn(db, own.id)) > 1) return { error: "has_partners" };
   return { warning: (await hasRecords(db, own.id)) ? "delete_records" : null };
 }
 
 /** What the invite page shows for `token`, to the signed-in `invitee` or to someone signed out. */
 export async function describeInvite(db: Database, token: string, invitee: Invitee | undefined): Promise<InviteView> {
-  const [row] = await db.select().from(invite).where(eq(invite.tokenHash, hashOf(token)));
+  const [row] = await db.select().from(invite).where(eq(invite.tokenHash, hashOfInviteToken(token)));
   if (!row || !isUsable(row)) return { status: "unusable" };
   const [owner] = await db
     .select({ name: schema.user.name })
@@ -262,7 +254,7 @@ async function join(tx: Writer, userId: string, own: CallersHousehold, row: Invi
   } else {
     // The Household and its Appointments go on, without the leaver: their Reminders of it go, and their Calendar
     // Events are deleted from their calendar. Each row stays, not wanted, until the provider has done that.
-    await withdrawRemindersOf(tx, userId, own.id);
+    await withdrawRemindersOf(tx, { userId, householdId: own.id });
     await tx.update(event).set({ wanted: false, op: "delete", state: "pending", revision: sql`${event.revision} + 1` }).where(
       and(
         eq(event.userId, userId),
@@ -274,8 +266,7 @@ async function join(tx: Writer, userId: string, own: CallersHousehold, row: Invi
     );
   }
 
-  // Stamped here, not by the database, as it's the clock Reminders' send times are worked out on.
-  const joinedAt = new Date();
+  const joinedAt = joiningTime();
   await tx
     .update(schema.householdMember)
     .set({ householdId: row.householdId, role: "partner", joinedAt, createdAt: joinedAt })
@@ -284,9 +275,7 @@ async function join(tx: Writer, userId: string, own: CallersHousehold, row: Invi
   await tx.update(invite).set({ acceptedAt: new Date() }).where(eq(invite.id, row.id));
 
   // The new person's sends, due only after the moment they joined.
-  await scheduleAppointmentReminders(tx, row.householdId, "all");
-  await scheduleMaintenanceReminders(tx, row.householdId, "all", { reading: false });
-  await scheduleDueDateReminders(tx, row.householdId, "all");
+  await scheduleHouseholdReminders(tx, row.householdId);
 }
 
 /**
@@ -302,7 +291,7 @@ export async function acceptInvite(
 ): Promise<{ joined: true; householdId: string } | InviteAcceptFailure> {
   await ensureHousehold(db, user.id);
   const outcome = await db.transaction(async (tx): Promise<InviteAcceptFailure | { householdId: string }> => {
-    const [row] = await tx.select().from(invite).where(eq(invite.tokenHash, hashOf(token))).for("update");
+    const [row] = await tx.select().from(invite).where(eq(invite.tokenHash, hashOfInviteToken(token))).for("update");
     if (!row || !isUsable(row)) return { error: "invite_unusable" };
     const own = (await householdOf(tx, user.id))!;
     // Both Households, in a fixed order: neither can be deleted, or gain a Partner, while this is decided.

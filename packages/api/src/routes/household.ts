@@ -16,7 +16,7 @@ import {
 import { handOver } from "../household-handover";
 import { leaveHousehold, removePartner, type LeaveFailure } from "../household-leaving";
 import { idParam } from "../id-param";
-import { callerOf, type SessionEnv } from "../middleware/require-session";
+import { callerOf, namedCallerOf, type SessionEnv } from "../middleware/require-session";
 import { calendarProvidersOf } from "./calendar-providers";
 import { refuseWith, type Refusal } from "./refusal";
 
@@ -85,12 +85,7 @@ export function householdRoutes(deps: AppDeps) {
       return c.json(result, 200);
     })
     .delete("/partners/:userId", ownerOnly, async (c) => {
-      const result = await removePartner(
-        getDb(),
-        { ...callerOf(c), name: c.get("user").name },
-        c.req.param("userId"),
-        getInviteMail?.(),
-      );
+      const result = await removePartner(getDb(), namedCallerOf(c), c.req.param("userId"), getInviteMail());
       if (isFailure(result)) return c.json({ error: result.error }, 404);
       return c.body(null, 204);
     })
@@ -105,16 +100,12 @@ export function householdRoutes(deps: AppDeps) {
       return c.json(result, 200);
     })
     .post("/invites", ownerOnly, jsonBody(householdInviteCreateSchema), async (c) => {
-      const mail = getInviteMail?.();
-      if (!mail) return c.json({ error: "not_found" } as const, 404);
-      const result = await inviteToHousehold(getDb(), callerOf(c), c.get("user").name, c.req.valid("json"), mail);
+      const result = await inviteToHousehold(getDb(), namedCallerOf(c), c.req.valid("json"), getInviteMail());
       if (isFailure(result)) return inviteFailureResponse(c, result);
       return c.json(result, 201);
     })
     .post("/invites/:id/resend", ownerOnly, idParam(), async (c) => {
-      const mail = getInviteMail?.();
-      if (!mail) return c.json({ error: "not_found" } as const, 404);
-      const result = await resendInvite(getDb(), callerOf(c), c.get("user").name, c.req.valid("param").id, mail);
+      const result = await resendInvite(getDb(), namedCallerOf(c), c.req.valid("param").id, getInviteMail());
       if (isFailure(result)) return inviteFailureResponse(c, result);
       return c.json(result, 200);
     })

@@ -7,7 +7,7 @@ import { createAuth } from "./auth";
 import type { CalendarConnections } from "./calendar-connections";
 import type { Email } from "./email";
 import { connectOutlook, fakeMicrosoft } from "./fake-microsoft";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 const avery = { name: "Avery", address: "avery@outlook.com" };
 const calendar = { id: "AAMkADcal1/Q=", name: "Calendar", isDefaultCalendar: true, canEdit: true, owner: avery };
@@ -31,7 +31,7 @@ async function connected() {
     socialProviders: { microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" } },
     outlookCalendarEnabled: true,
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, isOutlookCalendarEnabled: () => true });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isOutlookCalendarEnabled: () => true });
   const microsoft = fakeMicrosoft();
 
   const password = "correct horse battery";
@@ -222,7 +222,7 @@ describe("a revoked Outlook connection", () => {
 describe("Outlook calendars switched off", () => {
   it("refuses an Outlook calendar, and offers no retry", async () => {
     const { db, auth, cookie, accountId } = await connected();
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, isOutlookCalendarEnabled: () => false });
+    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isOutlookCalendarEnabled: () => false });
 
     const res = await send(switchedOff, "POST", "/api/v1/appointments", cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
     const appointment = await addAppointment(switchedOff, cookie, { ...oilChange, calendar: null });
@@ -234,7 +234,7 @@ describe("Outlook calendars switched off", () => {
 
   it("refuses an Outlook calendar while only Google Calendar is switched on", async () => {
     const { db, auth, cookie, accountId } = await connected();
-    const googleOnly = createApp({ getDb: () => db, getAuth: () => auth, isGoogleCalendarEnabled: () => true });
+    const googleOnly = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isGoogleCalendarEnabled: () => true });
 
     const res = await send(googleOnly, "POST", "/api/v1/appointments", cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
 

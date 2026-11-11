@@ -1,6 +1,7 @@
 import { schema } from "@adulting/database";
 import { calendarDateIn, withDefaults, type EffectivePreferences, type SavedPreferences } from "@adulting/shared";
 import { eq, getTableColumns } from "drizzle-orm";
+import { householdSettingColumns } from "./household-settings";
 import type { Writer } from "./writer";
 
 /** Every preference with its default filled in, and today's date in the user's time zone. */
@@ -11,9 +12,7 @@ export async function savedPreferences(db: Writer, userId: string): Promise<NonN
   const [row] = await db
     .select({
       personal: getTableColumns(schema.userPreferences),
-      baselinePromptDismissed: schema.household.baselinePromptDismissed,
-      dueSoonDays: schema.household.dueSoonDays,
-      dueSoonMiles: schema.household.dueSoonMiles,
+      ...householdSettingColumns,
     })
     .from(schema.user)
     .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, schema.user.id))

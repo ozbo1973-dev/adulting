@@ -10,7 +10,7 @@ import type { CalendarConnections } from "./calendar-connections";
 import type { Email } from "./email";
 import { connectCalendar, fakeGoogle } from "./fake-google";
 import { householdOf } from "./households";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
 
 const averysCalendar = { id: "avery@gmail.com", summary: "Avery", accessRole: "owner", primary: true };
 const blakesCalendar = { id: "blake@gmail.com", summary: "Blake", accessRole: "owner", primary: true };
@@ -34,7 +34,7 @@ async function household({ partnerConnected = false } = {}) {
     socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } },
     googleCalendarEnabled: true,
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, isGoogleCalendarEnabled: () => true });
+  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isGoogleCalendarEnabled: () => true });
   const google = fakeGoogle();
   google.willGrant(GOOGLE_CALENDAR_SCOPES);
   const password = "correct horse battery";
