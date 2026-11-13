@@ -44,6 +44,10 @@ _Avoid_: Account group, class, category
 A user-entered balance for an account as of a date; the only source of account balances and net worth. Liability balances are entered as positive amounts owed.
 _Avoid_: Statement, reading, valuation
 
+**Net Worth**:
+What the Household's Accounts are worth less what they owe, as of a date, from each Account's latest Balance Snapshot by then; an Account with none by then isn't counted. Estimated from entered balances only, never from Transactions or live prices.
+_Avoid_: Balance, total, wealth
+
 **Budget Month**:
 One calendar month of the budget, holding its own copy of categories and planned amounts; a new month starts as a copy of the latest one.
 _Avoid_: Period, cycle
