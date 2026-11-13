@@ -11,12 +11,22 @@ The people who share one set of Adulting records: its Budget, Vehicles, Appointm
 _Avoid_: Account, team, organization, family, shared account
 
 **Owner**:
-The user who runs a Household: the only one who can change its settings, invite and remove Partners, or hand the role to a Partner. Each Household has exactly one, who can leave only once they've handed it over or have no Partners.
+The user who runs a Household: the only one who can change its settings, invite and remove Partners, or hand the role to a Partner (an Administrator can also hand it on, for an Owner who is gone). Each Household has exactly one, who can leave only once they've handed it over or have no Partners.
 _Avoid_: Admin, primary user, main user
 
 **Partner**:
 A user who joined a Household by an invite sent to their email; a Household can have any number. Joining deletes the Household and records the user had before, once they confirm.
 _Avoid_: Spouse, guest, collaborator
+
+### Administration
+
+**Administrator**:
+A person who runs Adulting itself rather than a Household: they manage every user and Household, and aren't in one, so they have no records of their own. Their email can't be any user's. Distinct from a Household's **Owner**.
+_Avoid_: Admin, superuser, staff, Owner
+
+**Support Access**:
+A user's permission for an Administrator to use Adulting as them, switched on by the user for 24 hours and off sooner if they choose. While using it, an Administrator can do what the user can, except change how they sign in or who is in their Household.
+_Avoid_: Impersonation consent, sharing, delegation
 
 ### Finance
 
