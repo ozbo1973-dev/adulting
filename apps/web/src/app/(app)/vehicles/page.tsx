@@ -12,8 +12,7 @@ import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 export default async function VehiclesPage() {
-  const { user, household } = await requireSession();
-  const caller = { userId: user.id, householdId: household.id };
+  const { caller } = await requireSession();
   const db = getDb();
   const [active, archived] = await Promise.all([
     listVehicles(db, caller, { archived: false }),

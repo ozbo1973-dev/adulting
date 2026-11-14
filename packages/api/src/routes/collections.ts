@@ -12,15 +12,15 @@ import { failureResponse } from "./budget-failure";
 export function collectionsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .post("/", jsonBody(collectionInputSchema), async (c) => {
-      return c.json(await createCollection(getDb(), c.get("household").id, c.req.valid("json")), 201);
+      return c.json(await createCollection(getDb(), c.get("caller").householdId, c.req.valid("json")), 201);
     })
     .patch("/:id", idParam(), jsonBody(collectionInputSchema), async (c) => {
-      const result = await renameCollection(getDb(), c.get("household").id, c.req.valid("param").id, c.req.valid("json"));
+      const result = await renameCollection(getDb(), c.get("caller").householdId, c.req.valid("param").id, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })
     .delete("/:id", idParam(), async (c) => {
-      const result = await deleteCollection(getDb(), c.get("household").id, c.req.valid("param").id);
+      const result = await deleteCollection(getDb(), c.get("caller").householdId, c.req.valid("param").id);
       if (isFailure(result)) return failureResponse(c, result);
       return c.body(null, 204);
     });

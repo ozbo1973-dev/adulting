@@ -2,14 +2,14 @@ import { schema, type Database } from "@adulting/database";
 import { and, eq } from "drizzle-orm";
 import { isPending, type InviteMail } from "./household-invites";
 import { moveMember } from "./household-move";
-import { householdOf, lockForOwnerAndPartner, lockHousehold, peopleIn, type CallersHousehold, type NamedCaller } from "./households";
+import { householdOf, lockForOwnerAndPartner, lockHousehold, peopleIn, type Caller, type PartnerActFailure } from "./households";
 
 const invite = schema.householdInvite;
 
 export type LeaveFailure = { error: "not_found" } | { error: "has_partners" };
 
 /** The user leaves the Household they're in, keeping a copy of its records. The Owner can only once no Partners remain. */
-export async function leaveHousehold(db: Database, userId: string, { id }: Pick<CallersHousehold, "id">): Promise<{ left: true; householdId: string } | LeaveFailure> {
+export async function leaveHousehold(db: Database, { userId, householdId: id }: Caller): Promise<{ left: true; householdId: string } | LeaveFailure> {
   return db.transaction(async (tx) => {
     await lockHousehold(tx, id);
     const current = await householdOf(tx, userId);
@@ -27,7 +27,7 @@ export async function leaveHousehold(db: Database, userId: string, { id }: Pick<
   });
 }
 
-export type RemoveFailure = { error: "not_found" };
+export type RemoveFailure = PartnerActFailure;
 
 /** Tells `email` they've been removed and that they now have their own Household. */
 async function sendRemovedEmail(mail: InviteMail, email: string, ownerName: string) {
@@ -43,18 +43,18 @@ async function sendRemovedEmail(mail: InviteMail, email: string, ownerName: stri
 /** The Owner removes a Partner from their Household, the Partner keeping a copy of its records, and tells them by email. */
 export async function removePartner(
   db: Database,
-  owner: NamedCaller,
+  owner: Caller,
   partnerId: string,
   mail: InviteMail,
 ): Promise<{ removed: true } | RemoveFailure> {
-  const email = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx): Promise<{ email: string } | RemoveFailure> => {
     const partner = await lockForOwnerAndPartner(tx, owner, partnerId);
-    if (!partner) return undefined;
+    if ("error" in partner) return partner;
     await moveMember(tx, partnerId, partner, "own copy");
     const [row] = await tx.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, partnerId));
-    return row!.email;
+    return { email: row!.email };
   });
-  if (email === undefined) return { error: "not_found" };
-  await sendRemovedEmail(mail, email, owner.name);
+  if ("error" in result) return result;
+  await sendRemovedEmail(mail, result.email, owner.name);
   return { removed: true };
 }

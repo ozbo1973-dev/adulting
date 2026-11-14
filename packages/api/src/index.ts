@@ -52,7 +52,7 @@ export {
 } from "./calendar-connections";
 export type { OwnedCalendar } from "./calendar-access";
 export { isFailure } from "./failure";
-export { ensureHousehold, type Caller } from "./households";
+export { callerFor, ensureHousehold, type Caller } from "./households";
 export {
   describeInvite,
   getHouseholdDetails,

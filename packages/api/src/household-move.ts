@@ -4,7 +4,7 @@ import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { randomUUID } from "node:crypto";
 import { HOUSEHOLD_SETTINGS } from "./household-settings";
 import { columnPairsOf, copiedTables, foreignKeysOf, householdColumnOf, householdRowsOf, idsInHousehold } from "./household-tables";
-import { joiningTime, type Caller, type CallersHousehold } from "./households";
+import { joiningTime, type CallersHousehold } from "./households";
 import { scheduleHouseholdReminders } from "./reminders";
 import type { Writer } from "./writer";
 
@@ -115,8 +115,11 @@ async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
 
 // Moving.
 
+/** A person in a Household, whether or not they are who is asking. */
+type Membership = { userId: string; householdId: string };
+
 /** Takes the person out of a Household's Reminders: those they've had of it, and its sends still to come. */
-async function withdrawRemindersOf(tx: Writer, { userId, householdId }: Caller) {
+async function withdrawRemindersOf(tx: Writer, { userId, householdId }: Membership) {
   await tx.delete(schema.reminder).where(and(eq(schema.reminder.userId, userId), eq(schema.reminder.householdId, householdId)));
   await tx
     .delete(schema.reminderDelivery)
@@ -124,7 +127,7 @@ async function withdrawRemindersOf(tx: Writer, { userId, householdId }: Caller) 
 }
 
 /** Matches the person's Calendar Events of a Household's Appointments. */
-function isTheirEventOf({ userId, householdId }: Caller) {
+function isTheirEventOf({ userId, householdId }: Membership) {
   return and(eq(event.userId, userId), inArray(event.appointmentId, idsInHousehold(schema.appointment.id, schema.appointment.householdId, householdId)))!;
 }
 

@@ -15,7 +15,7 @@ import { getServerEnv } from "@/server/env";
 import { requireSession } from "@/server/session";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
-  const { user, household } = await requireSession();
+  const { user, caller } = await requireSession();
   const { error, calendar } = await searchParams;
   const { BETTER_AUTH_SECRET, googleCalendarEnabled, outlookCalendarEnabled } = getServerEnv();
   const switches = { googleCalendarEnabled, outlookCalendarEnabled };
@@ -25,7 +25,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     getPreferences(getDb(), user.id),
     // Asks each provider for its connected accounts' calendars, so only while some provider's are switched on.
     calendarProviders.length > 0 ? listCalendarConnections(getDb(), getAuth(), user.id, switches) : undefined,
-    getHouseholdDetails(getDb(), household),
+    getHouseholdDetails(getDb(), caller),
   ]);
 
   return (
@@ -54,7 +54,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {/* Keyed on the saved values so the form resets to them after a save, or once the default time zone lands. */}
-          <PreferencesForm key={JSON.stringify(preferences)} preferences={preferences} canChangeHouseholdSettings={household.role === "owner"} />
+          <PreferencesForm key={JSON.stringify(preferences)} preferences={preferences} canChangeHouseholdSettings={caller.role === "owner"} />
         </CardContent>
       </Card>
       <Card role="region" aria-labelledby="settings-household">

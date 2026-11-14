@@ -14,7 +14,7 @@ import {
 import { isFailure } from "../failure";
 import { idParam } from "../id-param";
 import { jsonBody, queryParams } from "../contract-params";
-import { callerOf, type SessionEnv } from "../middleware/require-session";
+import type { SessionEnv } from "../middleware/require-session";
 import { calendarProvidersOf } from "./calendar-providers";
 import { refuseWith, type Refusal } from "./refusal";
 
@@ -47,15 +47,15 @@ export function appointmentsRoutes(deps: AppDeps) {
 
   return new Hono<SessionEnv>()
     .get("/", queryParams(appointmentFilterSchema), async (c) => {
-      return c.json(await listAppointments(getDb(), callerOf(c), c.req.valid("query")), 200);
+      return c.json(await listAppointments(getDb(), c.get("caller"), c.req.valid("query")), 200);
     })
     .get("/:id", idParam(), async (c) => {
-      const appointment = await getAppointment(getDb(), callerOf(c), c.req.valid("param").id);
+      const appointment = await getAppointment(getDb(), c.get("caller"), c.req.valid("param").id);
       if (!appointment) return c.json({ error: "not_found" } as const, 404);
       return c.json(appointment, 200);
     })
     .get("/:id/ics", idParam(), async (c) => {
-      const file = await appointmentCalendarFile(getDb(), callerOf(c), c.req.valid("param").id);
+      const file = await appointmentCalendarFile(getDb(), c.get("caller"), c.req.valid("param").id);
       if (!file) return c.json({ error: "not_found" } as const, 404);
       return c.body(file.ics, 200, {
         "content-type": "text/calendar; charset=utf-8",
@@ -63,14 +63,14 @@ export function appointmentsRoutes(deps: AppDeps) {
       });
     })
     .post("/", jsonBody(appointmentCreateSchema), async (c) => {
-      const result = await createAppointment(getDb(), callerOf(c), c.req.valid("json"), calendarProviders());
+      const result = await createAppointment(getDb(), c.get("caller"), c.req.valid("json"), calendarProviders());
       if (isFailure(result)) return appointmentFailureResponse(c, result);
       return c.json(result, 201);
     })
     .patch("/:id", idParam(), jsonBody(appointmentUpdateSchema), async (c) => {
       const result = await updateAppointment(
         getDb(),
-        callerOf(c),
+        c.get("caller"),
         c.req.valid("param").id,
         c.req.valid("json"),
         calendarProviders(),
@@ -81,12 +81,12 @@ export function appointmentsRoutes(deps: AppDeps) {
     .post("/:id/calendar/retry", idParam(), async (c) => {
       const providers = calendarProviders();
       if (!providers) return c.json({ error: "not_found" } as const, 404);
-      const result = await retryAppointmentCalendar(getDb(), providers, callerOf(c), c.req.valid("param").id);
+      const result = await retryAppointmentCalendar(getDb(), providers, c.get("caller"), c.req.valid("param").id);
       if (isFailure(result)) return appointmentFailureResponse(c, result);
       return c.json(result, 200);
     })
     .delete("/:id", idParam(), async (c) => {
-      const result = await deleteAppointment(getDb(), callerOf(c), c.req.valid("param").id, calendarProviders());
+      const result = await deleteAppointment(getDb(), c.get("caller"), c.req.valid("param").id, calendarProviders());
       if (isFailure(result)) return appointmentFailureResponse(c, result);
       return c.body(null, 204);
     });

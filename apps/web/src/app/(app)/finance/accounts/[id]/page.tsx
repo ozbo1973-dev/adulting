@@ -9,9 +9,9 @@ import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 export default async function AccountPage({ params }: { params: Promise<{ id: string }> }) {
-  const { user, household } = await requireSession();
+  const { user, caller } = await requireSession();
   const db = getDb();
-  const account = await getAccount(db, household.id, (await params).id);
+  const account = await getAccount(db, caller.householdId, (await params).id);
   if (!account) notFound();
   const { today } = await effectivePreferences(db, user.id);
 

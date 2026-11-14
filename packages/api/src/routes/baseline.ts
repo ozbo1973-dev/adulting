@@ -11,17 +11,17 @@ import { failureResponse } from "./budget-failure";
 export function baselineRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {
-      const baseline = await getBaseline(getDb(), c.get("household").id);
+      const baseline = await getBaseline(getDb(), c.get("caller").householdId);
       if (!baseline) return c.json({ error: "not_found" } as const, 404);
       return c.json(baseline, 200);
     })
     .put("/", jsonBody(baselineInputSchema), async (c) => {
-      const result = await saveBaseline(getDb(), c.get("household").id, c.req.valid("json"));
+      const result = await saveBaseline(getDb(), c.get("caller").householdId, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })
     .delete("/", async (c) => {
-      const result = await deleteBaseline(getDb(), c.get("household").id);
+      const result = await deleteBaseline(getDb(), c.get("caller").householdId);
       if (isFailure(result)) return failureResponse(c, result);
       return c.body(null, 204);
     });

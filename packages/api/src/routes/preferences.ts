@@ -14,7 +14,7 @@ export function preferencesRoutes({ getDb }: AppDeps) {
     })
     .patch("/", jsonBody(preferencesUpdateSchema), async (c) => {
       const update = c.req.valid("json");
-      if (c.get("household").role !== "owner" && changesOwnerOnlySetting(update)) {
+      if (c.get("caller").role !== "owner" && changesOwnerOnlySetting(update)) {
         return c.json({ error: "owner_only", message: "Only the Household's Owner can change the due-soon window." } as const, 403);
       }
       return c.json(await updatePreferences(getDb(), c.get("user").id, update), 200);

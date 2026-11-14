@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handOver } from "./household-handover";
-import { householdOf } from "./households";
+import { cancelInvite, inviteToHousehold, resendInvite } from "./household-invites";
+import { householdOf, type Caller } from "./households";
 import { linkIn, testApp } from "./test-helpers";
 
 function at(instant: string) {
@@ -53,6 +54,14 @@ async function household() {
   const { id: householdId } = (await householdOf(context.db, avery.id))!;
   return { ...context, avery, blake, carol, householdId };
 }
+
+/** Avery as the request found her: her Household's Owner. */
+const averyAsOwner = (avery: Person, householdId: string): Caller => ({ userId: avery.id, householdId, role: "owner", name: "Avery" });
+
+/** Emailing that goes nowhere, for what's called directly. */
+const mail = { sendEmail: async () => {}, appUrl: "http://localhost:3000" };
+
+type Invites = { invites: { id: string; email: string; expiresAt: string }[] };
 
 const rolesOf = (details: Details) => Object.fromEntries(details.members.map(({ email, role }) => [email, role]));
 
@@ -124,11 +133,11 @@ describe("making a Partner the Owner", () => {
 
   it("makes only the first of two handovers made at once by an Owner both found as the Owner", async () => {
     const { db, get, avery, blake, carol, householdId } = await household();
-    const caller = { userId: avery.id, householdId };
+    const caller = averyAsOwner(avery, householdId);
 
     const results = await Promise.all([handOver(db, caller, blake.id), handOver(db, caller, carol.id)]);
 
-    expect(results).toEqual([{ handedOver: true }, { error: "not_found" }]);
+    expect(results).toEqual([{ handedOver: true }, { error: "owner_only" }]);
     expect(rolesOf(await get<Details>("/api/v1/household", avery.cookie))).toEqual({
       "avery@example.com": "partner",
       "blake@example.com": "owner",
@@ -158,5 +167,39 @@ describe("making a Partner the Owner", () => {
 
     expect((await request("POST", "/api/v1/household/invites/accept", dana.cookie, { token, confirmed: true })).status).toBe(200);
     expect(await householdOf(db, dana.id)).toEqual({ id: householdId, role: "partner" });
+  });
+});
+
+describe("an Owner who hands over while an invite act is still running", () => {
+  it("has their invite refused", async () => {
+    const { db, get, makeOwner, avery, blake, householdId } = await household();
+    const stale = averyAsOwner(avery, householdId);
+    expect((await makeOwner(avery, blake.id)).status).toBe(204);
+
+    expect(await inviteToHousehold(db, stale, { email: "dana@example.com" }, mail)).toEqual({ error: "owner_only" });
+    expect((await get<Invites>("/api/v1/household", blake.cookie)).invites).toEqual([]);
+  });
+
+  it("has their resend refused, the invite's link and expiry left as they were", async () => {
+    const { db, get, invite, makeOwner, avery, blake, householdId } = await household();
+    await invite(avery, "dana@example.com");
+    const before = (await get<Invites>("/api/v1/household", avery.cookie)).invites;
+    const stale = averyAsOwner(avery, householdId);
+    expect((await makeOwner(avery, blake.id)).status).toBe(204);
+    at("2026-10-21T12:00:00Z");
+
+    expect(await resendInvite(db, stale, before[0]!.id, mail)).toEqual({ error: "owner_only" });
+    expect((await get<Invites>("/api/v1/household", blake.cookie)).invites).toEqual(before);
+  });
+
+  it("has their cancel refused, the invite left pending", async () => {
+    const { db, get, invite, makeOwner, avery, blake, householdId } = await household();
+    await invite(avery, "dana@example.com");
+    const before = (await get<Invites>("/api/v1/household", avery.cookie)).invites;
+    const stale = averyAsOwner(avery, householdId);
+    expect((await makeOwner(avery, blake.id)).status).toBe(204);
+
+    expect(await cancelInvite(db, stale, before[0]!.id)).toEqual({ error: "owner_only" });
+    expect((await get<Invites>("/api/v1/household", blake.cookie)).invites).toEqual(before);
   });
 });

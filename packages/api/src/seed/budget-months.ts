@@ -51,8 +51,8 @@ export const seedBudgetMonths: SeedPart = async ({ db, householdId, thisMonth })
 };
 
 /** Archives the Category the demo user stopped using; its past planned amounts and Transactions stay. */
-export const seedArchivedCategory: SeedPart = async ({ db, userId, householdId }) => {
-  const category = (await listCategories(db, householdId)).find((candidate) => candidate.name === ARCHIVED_CATEGORY);
+export const seedArchivedCategory: SeedPart = async ({ db, caller }) => {
+  const category = (await listCategories(db, caller.householdId)).find((candidate) => candidate.name === ARCHIVED_CATEGORY);
   if (!category) throw new Error(`no seeded category "${ARCHIVED_CATEGORY}"`);
-  await updateCategory(db, { userId, householdId }, category.id, { archived: true });
+  await updateCategory(db, caller, category.id, { archived: true });
 };

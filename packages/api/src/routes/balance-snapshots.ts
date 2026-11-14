@@ -12,17 +12,17 @@ import { failureResponse } from "./budget-failure";
 export function balanceSnapshotsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .post("/", jsonBody(balanceSnapshotCreateSchema), async (c) => {
-      const result = await createBalanceSnapshot(getDb(), c.get("household").id, c.req.valid("json"));
+      const result = await createBalanceSnapshot(getDb(), c.get("caller").householdId, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 201);
     })
     .patch("/:id", idParam(), jsonBody(balanceSnapshotUpdateSchema), async (c) => {
-      const result = await updateBalanceSnapshot(getDb(), c.get("household").id, c.req.valid("param").id, c.req.valid("json"));
+      const result = await updateBalanceSnapshot(getDb(), c.get("caller").householdId, c.req.valid("param").id, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })
     .delete("/:id", idParam(), async (c) => {
-      const result = await deleteBalanceSnapshot(getDb(), c.get("household").id, c.req.valid("param").id);
+      const result = await deleteBalanceSnapshot(getDb(), c.get("caller").householdId, c.req.valid("param").id);
       if (isFailure(result)) return failureResponse(c, result);
       return c.body(null, 204);
     });

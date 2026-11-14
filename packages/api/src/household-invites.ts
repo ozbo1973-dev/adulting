@@ -6,7 +6,7 @@ import type { SendEmail } from "./email";
 import { unlessTaken } from "./failure";
 import { moveMember } from "./household-move";
 import { recordTables } from "./household-tables";
-import { ensureHousehold, householdOf, peopleIn, type Caller, type CallersHousehold, type NamedCaller } from "./households";
+import { ensureHousehold, householdOf, lockAsOwner, peopleIn, type Caller, type CallersHousehold } from "./households";
 import { hashOfInviteToken, newInviteToken } from "./invite-token";
 import type { Writer } from "./writer";
 
@@ -25,6 +25,7 @@ export type PendingInvite = { id: string; email: string; expiresAt: Date };
 export type HouseholdDetails = { role: schema.HouseholdRole; members: HouseholdPerson[]; invites: PendingInvite[] };
 
 export type InviteFailure =
+  | { error: "owner_only" }
   | { error: "not_found" }
   | { error: "already_in_household" }
   | { error: "already_invited" }
@@ -39,22 +40,22 @@ function newToken() {
 }
 
 /** Everyone in the Household, the Owner first and then by name, and its pending invites. */
-export async function getHouseholdDetails(db: Database, household: CallersHousehold): Promise<HouseholdDetails> {
+export async function getHouseholdDetails(db: Database, { householdId, role }: Caller): Promise<HouseholdDetails> {
   const [members, invites] = await Promise.all([
     db
       .select({ userId: schema.householdMember.userId, name: schema.user.name, email: schema.user.email, role: schema.householdMember.role })
       .from(schema.householdMember)
       .innerJoin(schema.user, eq(schema.user.id, schema.householdMember.userId))
-      .where(eq(schema.householdMember.householdId, household.id))
+      .where(eq(schema.householdMember.householdId, householdId))
       .orderBy(desc(eq(schema.householdMember.role, "owner")), asc(schema.user.name), asc(schema.user.id)),
     db
       .select({ id: invite.id, email: invite.email, expiresAt: invite.expiresAt })
       .from(invite)
-      .where(and(eq(invite.householdId, household.id), isPending()))
+      .where(and(eq(invite.householdId, householdId), isPending()))
       // Unique among a Household's pending invites.
       .orderBy(asc(invite.email)),
   ]);
-  return { role: household.role, members, invites };
+  return { role, members, invites };
 }
 
 async function isInHousehold(db: Writer, householdId: string, email: string) {
@@ -81,12 +82,14 @@ async function sendInvite(mail: InviteMail, to: string, inviterName: string, tok
 /** Invites `email` to the Household and emails them its link. */
 export async function inviteToHousehold(
   db: Database,
-  { householdId, name: inviterName }: Pick<NamedCaller, "householdId" | "name">,
+  caller: Caller,
   { email }: HouseholdInviteCreate,
   mail: InviteMail,
 ): Promise<PendingInvite | InviteFailure> {
+  const { householdId, name: inviterName } = caller;
   const { token, tokenHash, expiresAt } = newToken();
   const result = await db.transaction(async (tx): Promise<PendingInvite | InviteFailure> => {
+    if (!(await lockAsOwner(tx, caller))) return { error: "owner_only" };
     if (await isInHousehold(tx, householdId, email)) return { error: "already_in_household" };
     // An expired invite no longer counts as pending, but the unique index can't know that.
     await tx
@@ -114,34 +117,32 @@ export async function inviteToHousehold(
 }
 
 /** Sends a new link for a pending invite, restarting its 7 days; the old link stops working. */
-export async function resendInvite(
-  db: Database,
-  { householdId, name: inviterName }: Pick<NamedCaller, "householdId" | "name">,
-  id: string,
-  mail: InviteMail,
-): Promise<PendingInvite | InviteFailure> {
+export async function resendInvite(db: Database, caller: Caller, id: string, mail: InviteMail): Promise<PendingInvite | InviteFailure> {
   const { token, tokenHash, expiresAt } = newToken();
-  const [row] = await db
-    .update(invite)
-    .set({ tokenHash, expiresAt })
-    .where(and(eq(invite.id, id), eq(invite.householdId, householdId), isPending()))
-    .returning({ id: invite.id, email: invite.email, expiresAt: invite.expiresAt });
-  if (!row) return { error: "not_found" };
-  return (await sendInvite(mail, row.email, inviterName, token)) ?? row;
+  const result = await db.transaction(async (tx): Promise<PendingInvite | InviteFailure> => {
+    if (!(await lockAsOwner(tx, caller))) return { error: "owner_only" };
+    const [row] = await tx
+      .update(invite)
+      .set({ tokenHash, expiresAt })
+      .where(and(eq(invite.id, id), eq(invite.householdId, caller.householdId), isPending()))
+      .returning({ id: invite.id, email: invite.email, expiresAt: invite.expiresAt });
+    return row ?? { error: "not_found" };
+  });
+  if ("error" in result) return result;
+  return (await sendInvite(mail, result.email, caller.name, token)) ?? result;
 }
 
 /** Cancels a pending invite, after which its link no longer works. */
-export async function cancelInvite(
-  db: Database,
-  { householdId }: Pick<Caller, "householdId">,
-  id: string,
-): Promise<{ cancelled: true } | InviteFailure> {
-  const rows = await db
-    .update(invite)
-    .set({ cancelledAt: new Date() })
-    .where(and(eq(invite.id, id), eq(invite.householdId, householdId), isPending()))
-    .returning({ id: invite.id });
-  return rows.length > 0 ? { cancelled: true } : { error: "not_found" };
+export async function cancelInvite(db: Database, caller: Caller, id: string): Promise<{ cancelled: true } | InviteFailure> {
+  return db.transaction(async (tx): Promise<{ cancelled: true } | InviteFailure> => {
+    if (!(await lockAsOwner(tx, caller))) return { error: "owner_only" };
+    const rows = await tx
+      .update(invite)
+      .set({ cancelledAt: new Date() })
+      .where(and(eq(invite.id, id), eq(invite.householdId, caller.householdId), isPending()))
+      .returning({ id: invite.id });
+    return rows.length > 0 ? { cancelled: true } : { error: "not_found" };
+  });
 }
 
 // Accepting.
@@ -240,16 +241,21 @@ export async function acceptInvite(
 ): Promise<{ joined: true; householdId: string } | InviteAcceptFailure> {
   await ensureHousehold(db, user.id);
   const outcome = await db.transaction(async (tx): Promise<InviteAcceptFailure | { householdId: string }> => {
-    const [row] = await tx.select().from(invite).where(eq(invite.tokenHash, hashOfInviteToken(token))).for("update");
-    if (!row || !isUsable(row)) return { error: "invite_unusable" };
+    const isTheInvite = eq(invite.tokenHash, hashOfInviteToken(token));
+    // An invite's Household never changes, so it can be read before anything is locked.
+    const [found] = await tx.select({ householdId: invite.householdId }).from(invite).where(isTheInvite);
+    if (!found) return { error: "invite_unusable" };
     const own = (await householdOf(tx, user.id))!;
-    // Both Households, in a fixed order: neither can be deleted, or gain a Partner, while this is decided.
+    // Both Households, in a fixed order: neither can be deleted, or gain a Partner, while this is decided. They're
+    // locked before the invite, as resending or cancelling it does, so that neither waits on the other forever.
     await tx
       .select({ id: schema.household.id })
       .from(schema.household)
-      .where(inArray(schema.household.id, [own.id, row.householdId]))
+      .where(inArray(schema.household.id, [own.id, found.householdId]))
       .orderBy(asc(schema.household.id))
       .for("update");
+    const [row] = await tx.select().from(invite).where(isTheInvite).for("update");
+    if (!row || !isUsable(row)) return { error: "invite_unusable" };
     const current = (await householdOf(tx, user.id))!;
     const assessed = await assess(tx, row, user, current);
     if (!("warning" in assessed)) return assessed;

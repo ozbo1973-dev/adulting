@@ -19,8 +19,7 @@ import { getServerEnv } from "@/server/env";
 import { requireSession } from "@/server/session";
 
 export default async function AppointmentsPage({ searchParams }: PageProps<"/appointments">) {
-  const { user, household } = await requireSession();
-  const caller = { userId: user.id, householdId: household.id };
+  const { user, caller } = await requireSession();
   const { schedule } = await searchParams;
   const db = getDb();
   const { googleCalendarEnabled, outlookCalendarEnabled } = getServerEnv();
