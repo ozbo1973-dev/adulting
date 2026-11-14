@@ -3,7 +3,7 @@ import { and, asc, eq, getTableColumns, inArray, sql, type SQL } from "drizzle-o
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { randomUUID } from "node:crypto";
 import { HOUSEHOLD_SETTINGS } from "./household-settings";
-import { allTables, foreignKeysOf, householdColumnOf, NOT_RECORDS, recordTables } from "./household-tables";
+import { columnPairsOf, copiedTables, foreignKeysOf, householdColumnOf, householdRowsOf, idsInHousehold } from "./household-tables";
 import { joiningTime, type Caller, type CallersHousehold } from "./households";
 import { scheduleHouseholdReminders } from "./reminders";
 import type { Writer } from "./writer";
@@ -34,51 +34,25 @@ type CopyStep = {
 // By name, as a foreign key's columns aren't the same objects as the table's.
 const keyOf = (table: PgTable, column: PgColumn) => Object.entries(getTableColumns(table)).find(([, each]) => each.name === column.name)![0];
 
-// Only records are copied: the copy's only person is the leaver, and Reminders and their sends stay with the original.
-const householdTables = recordTables.map(({ table }) => table);
-/** Tables owned through one that has the Household's id, as a Due Date's paid dates are. */
-const ownedTables = allTables.filter(
-  (table) =>
-    !NOT_RECORDS.includes(table) &&
-    !householdTables.includes(table) &&
-    foreignKeysOf(table).some((fk) => householdTables.includes(fk.foreignTable)),
-);
-const copied = [...householdTables, ...ownedTables];
-
 function stepFor(table: PgTable): CopyStep {
   const references = foreignKeysOf(table);
   const householdColumn = householdColumnOf(table);
   const columns = getTableColumns(table);
-  const pairs = references.flatMap(({ columns: from, foreignColumns: to, foreignTable }) =>
-    from.map((column, index) => ({ column, foreign: to[index]!, foreignTable })),
-  );
-  const referenceKeys = pairs.filter(({ foreign, foreignTable }) => copied.includes(foreignTable) && foreign.name === "id").map(({ column }) => keyOf(table, column));
+  const pairs = columnPairsOf(table);
+  const referenceKeys = pairs.filter(({ foreign, foreignTable }) => copiedTables.includes(foreignTable) && foreign.name === "id").map(({ column }) => keyOf(table, column));
   const personKeys = pairs.filter(({ foreignTable }) => foreignTable === schema.user).map(({ column }) => keyOf(table, column));
-
-  function rowsOf(householdId: string): SQL {
-    if (householdColumn) return eq(householdColumn, householdId);
-    // Owned through its required reference to a table with the Household's id.
-    const owner = pairs.find(({ column, foreign, foreignTable }) => householdTables.includes(foreignTable) && foreign.name === "id" && column.notNull)!;
-    const ownerHousehold = householdColumnOf(owner.foreignTable)!;
-    return inArray(owner.column, idsInHousehold(owner.foreign, ownerHousehold, householdId));
-  }
 
   return {
     table,
-    rowsOf,
+    rowsOf: (householdId) => householdRowsOf(table, householdId),
     idKey: columns.id ? "id" : undefined,
     householdKey: householdColumn ? keyOf(table, householdColumn) : undefined,
     referenceKeys: [...new Set(referenceKeys)],
     personKeys,
-    dependsOn: [...new Set(references.map(({ foreignTable }) => foreignTable))].filter((foreign) => foreign !== table && copied.includes(foreign)),
+    dependsOn: [...new Set(references.map(({ foreignTable }) => foreignTable))].filter((foreign) => foreign !== table && copiedTables.includes(foreign)),
     seq: columns.seq as PgColumn | undefined,
     generatedKeys: new Set(Object.entries(columns).filter(([, column]) => column.generatedIdentity !== undefined).map(([key]) => key)),
   };
-}
-
-/** The ids of a table's rows in a Household, as a subquery. */
-function idsInHousehold(id: PgColumn, householdColumn: PgColumn, householdId: string) {
-  return sql`(select ${id} from ${id.table} where ${householdColumn} = ${householdId})`;
 }
 
 /** Puts steps in an order where each table's references are copied before it; a cycle would need deferred links. */
@@ -93,7 +67,7 @@ function inDependencyOrder(steps: CopyStep[]): CopyStep[] {
   return ordered;
 }
 
-const COPY_STEPS = inDependencyOrder(copied.map(stepFor));
+const COPY_STEPS = inDependencyOrder(copiedTables.map(stepFor));
 
 /** How many rows go in one insert, well inside Postgres's limit on a statement's parameters. */
 const COPY_BATCH_SIZE = 500;

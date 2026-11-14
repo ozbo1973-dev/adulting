@@ -5,6 +5,9 @@ import { inviteLink, verificationLink } from "./server";
 // The Owner inviting someone from Settings, then the invitee signing up from the link and joining as a Partner.
 // Starts signed in as the demo user (see sign-in.setup.ts), the Owner of their Household; the global setup reseeds them.
 
+// Two browsers, a sign-up and many first-time page compiles under `pnpm dev`: longer than the default 30s.
+test.describe.configure({ timeout: 90_000 });
+
 const stamp = Date.now();
 const inviteeEmail = `invitee-${stamp}@adulting.local`;
 const cancelledEmail = `cancelled-${stamp}@adulting.local`;

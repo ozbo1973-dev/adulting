@@ -1,8 +1,10 @@
 import { schema, type Database } from "@adulting/database";
 import { and, eq, sql } from "drizzle-orm";
+import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { syncCalendarEvents, type CalendarProvider } from "./calendar-sync";
 import { scheduleDueDateReminders } from "./due-date-reminders";
+import { copiedTables, householdRowsOf } from "./household-tables";
 import { householdOf } from "./households";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
@@ -44,7 +46,7 @@ const CREATED = new Date("2026-08-01T10:00:00Z");
 const UPDATED = new Date("2026-08-02T10:00:00Z");
 const dated = { createdAt: CREATED, updatedAt: UPDATED };
 
-/** One of every kind of record the copy covers, each linked to the others, in the Household. */
+/** A row in every table the copy covers, each linked to the others, in the Household. A new table of records needs one. */
 async function seedRecords(db: Database, householdId: string, remindersSetBy: string | null) {
   await db
     .update(schema.household)
@@ -143,27 +145,6 @@ async function seedRecords(db: Database, householdId: string, remindersSetBy: st
   return { appointment: appointment!, vehicle: vehicle!, rent: rent! };
 }
 
-/** Every kind of record the ticket lists that has its Household's id, by the table holding it. */
-const KINDS = {
-  budget: schema.budget,
-  collection: schema.collection,
-  account: schema.account,
-  baseline: schema.baseline,
-  balanceSnapshot: schema.balanceSnapshot,
-  category: schema.category,
-  budgetMonth: schema.budgetMonth,
-  budgetMonthCategory: schema.budgetMonthCategory,
-  transaction: schema.transaction,
-  transfer: schema.transfer,
-  vehicle: schema.vehicle,
-  mileageReading: schema.mileageReading,
-  maintenanceItem: schema.maintenanceItem,
-  serviceRecord: schema.serviceRecord,
-  serviceRecordItem: schema.serviceRecordItem,
-  appointment: schema.appointment,
-  dueDate: schema.dueDate,
-};
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A row with what differs by design taken out: its ids and references, and its creation number. */
@@ -172,8 +153,9 @@ function contentOf(row: Record<string, unknown>) {
 }
 const sortedContents = (rows: Record<string, unknown>[]) => rows.map((row) => JSON.stringify(contentOf(row))).sort();
 
-async function rowsOf(db: Database, table: (typeof KINDS)[keyof typeof KINDS], householdId: string) {
-  return (await db.select().from(table).where(eq(table.householdId, householdId))) as Record<string, unknown>[];
+/** A copied table's rows in the Household. */
+async function rowsOf(db: Database, table: PgTable, householdId: string) {
+  return (await db.select().from(table).where(householdRowsOf(table, householdId))) as Record<string, unknown>[];
 }
 
 /** Avery and Blake sharing a Household full of records; Blake has just left it. */
@@ -204,15 +186,30 @@ describe("a Partner leaving", () => {
   });
 });
 
+describe("the seeded records", () => {
+  // A new table of records is copied unlisted; this keeps the copy's tests from passing without ever filling it.
+  it("fill every table the copy covers", async () => {
+    const { db, oldHouseholdId } = await withPartner();
+    await seedRecords(db, oldHouseholdId, null);
+
+    const empty = [];
+    for (const table of copiedTables) {
+      if ((await rowsOf(db, table, oldHouseholdId)).length === 0) empty.push(getTableConfig(table).name);
+    }
+    expect(empty, "tables seedRecords leaves empty").toEqual([]);
+  });
+});
+
 describe("the copy", () => {
-  it("matches the old Household, kind by kind, including its settings and dates", async () => {
+  it("matches the old Household, table by table, including its settings and dates", async () => {
     const { db, oldHouseholdId, newHouseholdId } = await afterBlakeLeaves();
 
-    for (const [kind, table] of Object.entries(KINDS)) {
+    for (const table of copiedTables) {
+      const name = getTableConfig(table).name;
       const before = await rowsOf(db, table, oldHouseholdId);
       const after = await rowsOf(db, table, newHouseholdId);
-      expect(before.length, kind).toBeGreaterThan(0);
-      expect(sortedContents(after), kind).toEqual(sortedContents(before));
+      expect(before.length, name).toBeGreaterThan(0);
+      expect(sortedContents(after), name).toEqual(sortedContents(before));
     }
     const [settings] = await db.select().from(schema.household).where(eq(schema.household.id, newHouseholdId));
     expect(settings).toMatchObject({ dueSoonDays: 21, dueSoonMiles: 900, baselinePromptDismissed: true });
