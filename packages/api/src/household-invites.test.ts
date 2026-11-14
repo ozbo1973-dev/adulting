@@ -579,6 +579,18 @@ describe("Calendar Events on joining", () => {
     expect(edited.calendar).toBeNull();
   });
 
+  it("doesn't delete a leaving Partner's event again when it's already gone, and leaves no row behind", async () => {
+    const { google, blake, appointment, token, accept, request, db } = await partnerOnCalendar();
+    await request("PATCH", `/api/v1/appointments/${appointment.id}`, blake.cookie, { cancelled: true });
+    expect(await db.select().from(schema.calendarEvent)).toEqual([expect.objectContaining({ op: "delete", state: "done" })]);
+    const requestsBefore = google.eventRequests.length;
+
+    expect((await accept(blake.cookie, token, true)).status).toBe(200);
+
+    expect(google.eventRequests.length).toBe(requestsBefore);
+    expect(await db.select().from(schema.calendarEvent)).toEqual([]);
+  });
+
   it("keeps track of a leaving Partner's event the provider failed to delete, and retries it", async () => {
     const { google, blake, carol, token, accept, request, db } = await partnerOnCalendar();
     google.failNextEventRequests(500);
