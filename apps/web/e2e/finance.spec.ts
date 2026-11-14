@@ -185,7 +185,11 @@ test("gives an account a Website, shown on the list and the account's page, then
 
 test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await page.goto("/finance/transactions");
-  const form = page.getByRole("form", { name: "Record a transaction" });
+  const form = page.getByRole("dialog", { name: "Record a transaction" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Record a transaction" }).click();
+    await expect(form).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await form.getByLabel("Amount").fill("12.34");
   await form.getByLabel("Description").fill("E2E coffee");
   await form.getByLabel("Category").selectOption({ label: "Dining out" });
@@ -194,10 +198,13 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
 
   const row = page.getByRole("row").filter({ hasText: "E2E coffee" });
   await expect(row).toContainText("$12.34");
+  await expect(form).toHaveCount(0);
   await row.getByRole("button", { name: "Edit" }).click();
-  const edit = page.getByRole("form", { name: "Edit E2E coffee" });
+  const edit = page.getByRole("dialog", { name: "Edit E2E coffee" });
+  await expect(edit.getByLabel("Amount")).toHaveValue("12.34");
   await edit.getByLabel("Amount").fill("15");
   await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$15.00");
 
   await page.getByLabel("Search descriptions").fill("e2e coffee");
