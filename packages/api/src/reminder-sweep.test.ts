@@ -1,10 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
-import { createTestDb } from "@adulting/database/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
 import type { Email } from "./email";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { origin, post, testApp } from "./test-helpers";
 
 const signingKeys = { currentSigningKey: "sig_current_test_key", nextSigningKey: "sig_next_test_key" };
 
@@ -12,40 +9,25 @@ const sweepUrl = `${origin}/api/v1/reminder-sweep`;
 
 /** `keys` null is a deployment without QStash configured; `mailer` false, one without the reminder mailer. */
 async function setup(keys: typeof signingKeys | null = signingKeys, { mailer = true } = {}) {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-  });
   const emailed: Email[] = [];
-  const app = createApp({
-    getDb: () => db,
-    getAuth: () => auth,
-    getInviteMail: unsentInviteMail,
-    getQStashSigningKeys: () => keys ?? undefined,
-    getReminderMailer: mailer
-      ? () => ({
-          appUrl: origin,
-          sendEmail: async (email) => {
-            emailed.push(email);
-            return "sent" as const;
-          },
-        })
-      : undefined,
+  const { app, signUp } = await testApp({
+    app: {
+      getQStashSigningKeys: () => keys ?? undefined,
+      getReminderMailer: mailer
+        ? () => ({
+            appUrl: origin,
+            sendEmail: async (email) => {
+              emailed.push(email);
+              return "sent" as const;
+            },
+          })
+        : undefined,
+    },
   });
 
   /** Signs up a user in Denver with a dentist cleaning whose Reminder is due 2026-10-22 13:30 UTC; their cookie. */
   async function withAppointment() {
-    const email = "avery@example.com";
-    const password = "correct horse battery";
-    await post(app, "/api/auth/sign-up/email", { name: "Avery", email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    const cookie = cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+    const { cookie } = await signUp("Avery", "avery@example.com");
     const headers = { "content-type": "application/json", origin, cookie };
     await app.request("/api/v1/preferences", {
       method: "PATCH",

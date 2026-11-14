@@ -1,32 +1,21 @@
-import { createTestDb } from "@adulting/database/testing";
 import { OUTLOOK_CALENDAR_SCOPES } from "@adulting/validation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
-import { createAuth } from "./auth";
 import type { CalendarConnections } from "./calendar-connections";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
 import { connectOutlook, fakeMicrosoft, startOutlookConnect } from "./fake-microsoft";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testApp, unsentInviteMail } from "./test-helpers";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 async function setup({ outlookCalendarEnabled = true } = {}) {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-    socialProviders: { microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" } },
-    outlookCalendarEnabled,
+  const { app, db, auth, outbox } = await testApp({
+    auth: { socialProviders: { microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" } }, outlookCalendarEnabled },
+    app: { isOutlookCalendarEnabled: () => outlookCalendarEnabled },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isOutlookCalendarEnabled: () => outlookCalendarEnabled });
   return { app, db, auth, outbox, microsoft: fakeMicrosoft() };
 }
 

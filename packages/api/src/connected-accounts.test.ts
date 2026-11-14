@@ -1,13 +1,10 @@
 import { schema } from "@adulting/database";
-import { createTestDb } from "@adulting/database/testing";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
 import { householdOf } from "./households";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testApp } from "./test-helpers";
 
 type Provider = "google" | "microsoft";
 
@@ -54,21 +51,14 @@ afterEach(() => {
 });
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-    socialProviders: {
-      google: { clientId: "google-client", clientSecret: "google-secret" },
-      microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" },
+  const { app, db, outbox } = await testApp({
+    auth: {
+      socialProviders: {
+        google: { clientId: "google-client", clientSecret: "google-secret" },
+        microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" },
+      },
     },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
   return { app, db, outbox, providers: fakeProviders() };
 }
 

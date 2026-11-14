@@ -1,29 +1,17 @@
 import { schema } from "@adulting/database";
-import { createTestDb } from "@adulting/database/testing";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
 import type { Email, SendEmailOptions } from "./email";
 import { householdOf } from "./households";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { origin, testApp } from "./test-helpers";
 
 type Inbox = { id: string; title: string; read: boolean }[];
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-  });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
+  const base = await testApp();
+  const { app, db } = base;
   const mail = { sent: [] as (Email & SendEmailOptions)[], failing: false };
   const mailer: ReminderMailer = {
     appUrl: origin,
@@ -33,8 +21,7 @@ async function setup() {
       return "sent";
     },
   };
-  const password = "correct horse battery";
-  const signIn = async (email: string) => cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+  const signIn = async (email: string) => (await base.signIn(email)).cookie;
 
   async function request(cookie: string, method: string, path: string, body?: unknown) {
     const res = await app.request(path, {
@@ -48,9 +35,7 @@ async function setup() {
 
   async function signUp(name: string) {
     const email = `${name}@example.com`;
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    const cookie = await signIn(email);
+    const { cookie } = await base.signUp(name, email);
     await request(cookie, "PATCH", "/api/v1/preferences", { timeZone: "America/Denver" });
     return { cookie, email };
   }

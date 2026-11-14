@@ -1,13 +1,10 @@
-import { createTestDb } from "@adulting/database/testing";
 import { GOOGLE_CALENDAR_SCOPES } from "@adulting/validation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import type { Appointment } from "./appointments";
-import { createAuth } from "./auth";
-import type { Email } from "./email";
 import { connectCalendar, fakeGoogle } from "./fake-google";
 import type { CalendarConnections } from "./calendar-connections";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { origin, post, testApp, unsentInviteMail } from "./test-helpers";
 
 const personal = { id: "avery@gmail.com", summary: "Avery", accessRole: "owner", primary: true };
 const work = { id: "work@group.calendar.google.com", summary: "Work", accessRole: "owner" };
@@ -18,25 +15,13 @@ afterEach(() => {
 
 /** A user in Denver with their Google Calendar connected, owning `personal` and `work`. */
 async function connected() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-    socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } },
-    googleCalendarEnabled: true,
+  const { app, db, auth, signUp } = await testApp({
+    auth: { socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } }, googleCalendarEnabled: true },
+    app: { isGoogleCalendarEnabled: () => true },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isGoogleCalendarEnabled: () => true });
   const google = fakeGoogle();
 
-  const password = "correct horse battery";
-  await post(app, "/api/auth/sign-up/email", { name: "Avery", email: "avery@example.com", password });
-  await app.request(linkIn(outbox.at(-1)));
-  const cookie = cookiesFrom(await post(app, "/api/auth/sign-in/email", { email: "avery@example.com", password }));
+  const { cookie } = await signUp("Avery", "avery@example.com");
   await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
   google.willGrant(GOOGLE_CALENDAR_SCOPES);
   google.hasCalendars([personal, work]);
