@@ -211,7 +211,11 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
 
 test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await page.goto("/finance/transfers");
-  const form = page.getByRole("form", { name: "Record a transfer" });
+  const form = page.getByRole("dialog", { name: "Record a transfer" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Record a transfer" }).click();
+    await expect(form).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await form.getByLabel("Amount").fill("250");
   await form.getByLabel("From", { exact: true }).selectOption({ label: "Wells Fargo Joint" });
   await form.getByLabel("To", { exact: true }).selectOption({ label: "Ally Savings" });
@@ -221,10 +225,13 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   const row = page.getByRole("row").filter({ hasText: "E2E rainy day" });
   await expect(row).toContainText("$250.00");
   await expect(row).toContainText("Wells Fargo Joint (Personal) → Ally Savings (Personal)");
+  await expect(form).toHaveCount(0);
   await row.getByRole("button", { name: "Edit" }).click();
-  const edit = page.getByRole("form", { name: "Edit E2E rainy day" });
+  const edit = page.getByRole("dialog", { name: "Edit E2E rainy day" });
+  await expect(edit.getByLabel("Amount")).toHaveValue("250.00");
   await edit.getByLabel("Amount").fill("300");
   await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$300.00");
 
   await page.getByLabel("Search descriptions").fill("e2e rainy");

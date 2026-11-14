@@ -10,11 +10,11 @@ import {
 } from "@adulting/validation";
 import Form from "next/form";
 import Link from "next/link";
-import { useState } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -25,9 +25,6 @@ import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
 type Collections = { collections: Collection[] };
-
-/** The Transfers table's column count, which a row being edited spans. */
-const COLUMNS = 5;
 
 const isCash = (account: Account) => isCashAccount(account.type);
 const anyAccount = () => true;
@@ -149,7 +146,7 @@ function TransferFields({
   );
 }
 
-/** The filtered Transfers, newest first, with their total, a form to record one and every change made in place. */
+/** The filtered Transfers, newest first, with their total, a button to record one and each row's edit and delete. */
 export function TransferList({ transfers, collections, today }: Collections & { transfers: Transfer[]; today: string }) {
   const total = transfers.reduce((sum, transfer) => sum + transfer.amountCents, 0);
   const accountCount = collections.reduce((count, collection) => count + collection.accounts.length, 0);
@@ -158,7 +155,9 @@ export function TransferList({ transfers, collections, today }: Collections & { 
   return (
     <div className="flex flex-col gap-6">
       {hasCashAccount && accountCount > 1 ? (
-        <NewTransferForm collections={collections} today={today} />
+        <div>
+          <NewTransferDialog collections={collections} today={today} />
+        </div>
       ) : (
         <EmptyState>
           To record transfers, first add a checking, savings or cash{" "}
@@ -205,41 +204,23 @@ export function TransferList({ transfers, collections, today }: Collections & { 
   );
 }
 
-function NewTransferForm({ collections, today }: Collections & { today: string }) {
-  const { submit, error, pending } = useApiAction();
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const saved = await submit(transferCreateSchema, transferFields(form), (json) =>
-      getApiClient().api.v1.transfers.$post({ json }),
-    );
-    if (saved) form.reset();
-  }
-
+function NewTransferDialog({ collections, today }: Collections & { today: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Record a transfer</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} aria-label="Record a transfer" className="flex flex-col gap-3">
-          <TransferFields idPrefix="new-transfer" collections={collections} today={today} />
-          <div>
-            <Button type="submit" disabled={pending}>
-              Add
-            </Button>
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </form>
-      </CardContent>
-    </Card>
+    <FormDialog
+      title="Record a transfer"
+      submitLabel="Add"
+      trigger={<Button>Record a transfer</Button>}
+      save={(form, submit) =>
+        submit(transferCreateSchema, transferFields(form), (json) => getApiClient().api.v1.transfers.$post({ json }))
+      }
+    >
+      <TransferFields idPrefix="new-transfer" collections={collections} today={today} />
+    </FormDialog>
   );
 }
 
 function TransferRow({ transfer, collections, today }: Collections & { transfer: Transfer; today: string }) {
-  const { run, submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
+  const { run, error, pending } = useApiAction();
   const param = { id: transfer.id };
   const accounts = collections.flatMap((collection) => collection.accounts);
   /** An Account's name, with its Collection's. */
@@ -250,35 +231,6 @@ function TransferRow({ transfer, collections, today }: Collections & { transfer:
   };
   const between = `${describe(transfer.fromAccountId)} → ${describe(transfer.toAccountId)}`;
   const name = transfer.description || "Transfer";
-
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(transferUpdateSchema, transferFields(event.currentTarget), (json) =>
-      getApiClient().api.v1.transfers[":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
-
-  if (editing) {
-    return (
-      <TableRow>
-        <TableCell colSpan={COLUMNS} className="whitespace-normal">
-          <form onSubmit={onSave} aria-label={`Edit ${name}`} className="flex flex-col gap-3 py-2">
-            <TransferFields idPrefix={`transfer-${transfer.id}`} transfer={transfer} collections={collections} today={today} />
-            <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={pending}>
-                Save
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                Cancel
-              </Button>
-            </div>
-            {error && <FormMessage tone="error">{error}</FormMessage>}
-          </form>
-        </TableCell>
-      </TableRow>
-    );
-  }
 
   return (
     <TableRow>
@@ -291,9 +243,21 @@ function TransferRow({ transfer, collections, today }: Collections & { transfer:
       <TableCell className="text-right font-medium tabular-nums">{formatCents(transfer.amountCents)}</TableCell>
       <TableCell>
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
+          <FormDialog
+            title={`Edit ${name}`}
+            trigger={
+              <Button variant="ghost" size="sm">
+                Edit
+              </Button>
+            }
+            save={(form, submit) =>
+              submit(transferUpdateSchema, transferFields(form), (json) =>
+                getApiClient().api.v1.transfers[":id"].$patch({ param, json }),
+              )
+            }
+          >
+            <TransferFields idPrefix={`transfer-${transfer.id}`} transfer={transfer} collections={collections} today={today} />
+          </FormDialog>
           <DeleteButton
             confirmation={`Delete the ${formatCents(transfer.amountCents)} transfer from ${formatCalendarDate(transfer.date)}?`}
             disabled={pending}
