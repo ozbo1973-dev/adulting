@@ -1,19 +1,14 @@
 import { schema } from "@adulting/database";
-import { createTestDb } from "@adulting/database/testing";
 import { GOOGLE_CALENDAR_SCOPES } from "@adulting/validation";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
 import type { Appointment } from "./appointments";
-import { createAuth } from "./auth";
 import type { CalendarConnections } from "./calendar-connections";
-import type { Email } from "./email";
 import { connectCalendar, fakeGoogle } from "./fake-google";
 import { describeInvite } from "./household-invites";
 import { householdOf } from "./households";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
+import { linkIn, testApp } from "./test-helpers";
 
-const password = "correct horse battery";
 const farAway = { date: "2099-10-28", time: "09:30" };
 
 afterEach(() => {
@@ -28,45 +23,10 @@ type HouseholdBody = {
 };
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const sendEmail = async (email: Email) => {
-    outbox.push(email);
-  };
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail,
-    socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } },
-    googleCalendarEnabled: true,
+  const { app, db, outbox, signIn, signUp, request } = await testApp({
+    auth: { socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } }, googleCalendarEnabled: true },
+    app: { isGoogleCalendarEnabled: () => true },
   });
-  const app = createApp({
-    getDb: () => db,
-    getAuth: () => auth,
-    getInviteMail: () => ({ sendEmail, appUrl: origin }),
-    isGoogleCalendarEnabled: () => true,
-  });
-
-  async function signIn(email: string) {
-    const res = await post(app, "/api/auth/sign-in/email", { email, password });
-    const { user } = (await res.json()) as { user: { id: string } };
-    return { id: user.id, email, cookie: cookiesFrom(res) };
-  }
-
-  /** Signs up and verifies a user, returning their id and session cookie. */
-  async function signUp(name: string, email: string) {
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    return signIn(email);
-  }
-
-  const request = (method: string, path: string, cookie: string, body?: unknown) =>
-    app.request(path, {
-      method,
-      headers: { "content-type": "application/json", origin, cookie },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
 
   const invite = (cookie: string, email: string) => request("POST", "/api/v1/household/invites", cookie, { email });
   const householdSeenBy = async (cookie: string) => (await (await request("GET", "/api/v1/household", cookie)).json()) as HouseholdBody;

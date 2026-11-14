@@ -1,13 +1,11 @@
-import { createTestDb } from "@adulting/database/testing";
 import { GOOGLE_CALENDAR_SCOPES } from "@adulting/validation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
-import { createAuth } from "./auth";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
 import type { CalendarConnections } from "./calendar-connections";
 import { connectCalendar, fakeGoogle, startCalendarConnect } from "./fake-google";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testApp, unsentInviteMail } from "./test-helpers";
 
 const [calendarListScope, eventsScope] = GOOGLE_CALENDAR_SCOPES;
 
@@ -16,19 +14,10 @@ afterEach(() => {
 });
 
 async function setup({ googleCalendarEnabled = true } = {}) {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-    socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } },
-    googleCalendarEnabled,
+  const { app, db, auth, outbox } = await testApp({
+    auth: { socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } }, googleCalendarEnabled },
+    app: { isGoogleCalendarEnabled: () => googleCalendarEnabled },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isGoogleCalendarEnabled: () => googleCalendarEnabled });
   return { app, db, auth, outbox, google: fakeGoogle() };
 }
 

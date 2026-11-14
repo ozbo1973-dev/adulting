@@ -1,13 +1,7 @@
-import { createTestDb } from "@adulting/database/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
-import type { Email } from "./email";
 import { handOver } from "./household-handover";
 import { householdOf } from "./households";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
-
-const password = "correct horse battery";
+import { linkIn, testApp } from "./test-helpers";
 
 function at(instant: string) {
   vi.setSystemTime(new Date(instant));
@@ -26,31 +20,14 @@ type Person = { id: string; email: string; cookie: string };
 type Details = { role: string; members: { email: string; role: string }[]; invites: { email: string }[] };
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const sendEmail = async (email: Email) => {
-    outbox.push(email);
-  };
-  const auth = createAuth({ db, baseURL: origin, secret: testSecret, sendEmail });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: () => ({ sendEmail, appUrl: origin }) });
+  const base = await testApp();
+  const { db, outbox, request, get } = base;
 
   async function signUp(name: string, email: string): Promise<Person> {
     // Past Better Auth's limit of three sign-ins in ten seconds.
     vi.setSystemTime(Date.now() + 10_000);
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    const res = await post(app, "/api/auth/sign-in/email", { email, password });
-    const { user } = (await res.json()) as { user: { id: string } };
-    return { id: user.id, email, cookie: cookiesFrom(res) };
+    return base.signUp(name, email);
   }
-
-  const request = (method: string, path: string, cookie: string, body?: unknown) =>
-    app.request(path, {
-      method,
-      headers: { "content-type": "application/json", origin, cookie },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  const get = async <T>(path: string, cookie: string) => (await (await request("GET", path, cookie)).json()) as T;
 
   /** Invites `email`, answering the invite link's token. */
   async function invite(owner: Person, email: string) {
@@ -58,10 +35,7 @@ async function setup() {
     return linkIn(outbox.at(-1)).split("/invite/")[1]!;
   }
 
-  async function join(owner: Person, person: Person) {
-    const token = await invite(owner, person.email);
-    expect((await request("POST", "/api/v1/household/invites/accept", person.cookie, { token, confirmed: true })).status).toBe(200);
-  }
+  const join = base.joinHousehold;
 
   const makeOwner = (by: Person, to: string) => request("POST", `/api/v1/household/partners/${to}/make-owner`, by.cookie);
 

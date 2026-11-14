@@ -1,13 +1,10 @@
-import { createTestDb } from "@adulting/database/testing";
 import { OUTLOOK_CALENDAR_SCOPES } from "@adulting/validation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import type { Appointment } from "./appointments";
-import { createAuth } from "./auth";
 import type { CalendarConnections } from "./calendar-connections";
-import type { Email } from "./email";
 import { connectOutlook, fakeMicrosoft } from "./fake-microsoft";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { origin, testApp, unsentInviteMail } from "./test-helpers";
 
 const avery = { name: "Avery", address: "avery@outlook.com" };
 const calendar = { id: "AAMkADcal1/Q=", name: "Calendar", isDefaultCalendar: true, canEdit: true, owner: avery };
@@ -19,25 +16,13 @@ afterEach(() => {
 
 /** A user in Denver with their Outlook calendar connected, owning `calendar` and `family`. */
 async function connected() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-    socialProviders: { microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" } },
-    outlookCalendarEnabled: true,
+  const { app, db, auth, signUp } = await testApp({
+    auth: { socialProviders: { microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" } }, outlookCalendarEnabled: true },
+    app: { isOutlookCalendarEnabled: () => true },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isOutlookCalendarEnabled: () => true });
   const microsoft = fakeMicrosoft();
 
-  const password = "correct horse battery";
-  await post(app, "/api/auth/sign-up/email", { name: "Avery", email: "avery@example.com", password });
-  await app.request(linkIn(outbox.at(-1)));
-  const cookie = cookiesFrom(await post(app, "/api/auth/sign-in/email", { email: "avery@example.com", password }));
+  const { cookie } = await signUp("Avery", "avery@example.com");
   await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
   microsoft.willGrant(OUTLOOK_CALENDAR_SCOPES);
   microsoft.hasCalendars([calendar, family]);

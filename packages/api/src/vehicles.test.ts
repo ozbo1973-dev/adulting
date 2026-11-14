@@ -1,29 +1,13 @@
-import { createTestDb } from "@adulting/database/testing";
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
-import type { Email } from "./email";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { origin, testApp } from "./test-helpers";
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-  });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
+  const base = await testApp();
+  const { app } = base;
 
   /** Signs up and verifies a user, returning their session cookie. */
   async function signUp(name: string, email: string) {
-    const password = "correct horse battery";
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    return cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+    return (await base.signUp(name, email)).cookie;
   }
 
   return { app, signUp };

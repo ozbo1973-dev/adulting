@@ -1,35 +1,18 @@
-import { createTestDb } from "@adulting/database/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
-import type { Email } from "./email";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { origin, testApp } from "./test-helpers";
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-  });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
-
-  const password = "correct horse battery";
+  const base = await testApp();
+  const { app } = base;
 
   /** Signs in afresh, as a session doesn't outlast moving the clock on weeks. */
   async function signIn(email: string) {
-    return cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+    return (await base.signIn(email)).cookie;
   }
 
   /** Signs up and verifies a user in Denver, returning their session cookie. */
   async function signUp(name: string, email: string) {
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    const cookie = await signIn(email);
+    const { cookie } = await base.signUp(name, email);
     await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
     return cookie;
   }

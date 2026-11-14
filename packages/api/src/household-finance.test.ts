@@ -1,48 +1,12 @@
 import { schema } from "@adulting/database";
-import { createTestDb } from "@adulting/database/testing";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
-import type { Email } from "./email";
 import { householdOf } from "./households";
 import { sweepReminders } from "./reminders";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { origin, testApp } from "./test-helpers";
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-  });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
-  const password = "correct horse battery";
-
-  /** Signs in afresh, as a test that runs days on outlasts a session. */
-  async function signIn(email: string) {
-    const res = await post(app, "/api/auth/sign-in/email", { email, password });
-    const { user } = (await res.json()) as { user: { id: string } };
-    return { id: user.id, cookie: cookiesFrom(res) };
-  }
-
-  async function signUp(name: string, email: string) {
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    return signIn(email);
-  }
-
-  function request(method: string, path: string, cookie: string, body?: unknown) {
-    return app.request(path, {
-      method,
-      headers: { "content-type": "application/json", origin, cookie },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  }
+  const { app, db, signUp, signIn, request } = await testApp();
 
   /** Moves `partnerId` into the Owner's Household as a Partner, as joining will (#133). */
   async function joinHousehold(partnerId: string, ownerId: string) {

@@ -1,40 +1,15 @@
 import { schema } from "@adulting/database";
-import { createTestDb } from "@adulting/database/testing";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
-import type { Email } from "./email";
 import { householdOf } from "./households";
 import { requireSession, type SessionEnv } from "./middleware/require-session";
 import { sweepReminders } from "./reminders";
 import { seed } from "./seed";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { cookiesFrom, origin, post, testApp, testSecret } from "./test-helpers";
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-  });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
-
-  /** Signs up and verifies a user, returning their id and session cookie. */
-  async function signUp(name: string, email: string) {
-    const password = "correct horse battery";
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    const res = await post(app, "/api/auth/sign-in/email", { email, password });
-    const { user } = (await res.json()) as { user: { id: string } };
-    return { id: user.id, cookie: cookiesFrom(res) };
-  }
-
+  const { app, auth, db, signUp } = await testApp();
   return { app, auth, db, signUp };
 }
 

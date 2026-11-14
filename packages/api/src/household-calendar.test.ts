@@ -1,16 +1,12 @@
 import { schema } from "@adulting/database";
-import { createTestDb } from "@adulting/database/testing";
 import { GOOGLE_CALENDAR_SCOPES } from "@adulting/validation";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
 import type { Appointment } from "./appointments";
-import { createAuth } from "./auth";
 import type { CalendarConnections } from "./calendar-connections";
-import type { Email } from "./email";
 import { connectCalendar, fakeGoogle } from "./fake-google";
 import { householdOf } from "./households";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { testApp } from "./test-helpers";
 
 const averysCalendar = { id: "avery@gmail.com", summary: "Avery", accessRole: "owner", primary: true };
 const blakesCalendar = { id: "blake@gmail.com", summary: "Blake", accessRole: "owner", primary: true };
@@ -22,37 +18,12 @@ afterEach(() => {
 
 /** Avery, the Owner, with Google Calendar connected, and Blake, a Partner in the same Household. */
 async function household({ partnerConnected = false } = {}) {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-    socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } },
-    googleCalendarEnabled: true,
+  const { app, db, signUp, request } = await testApp({
+    auth: { socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } }, googleCalendarEnabled: true },
+    app: { isGoogleCalendarEnabled: () => true },
   });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isGoogleCalendarEnabled: () => true });
   const google = fakeGoogle();
   google.willGrant(GOOGLE_CALENDAR_SCOPES);
-  const password = "correct horse battery";
-
-  async function signUp(name: string, email: string) {
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    const res = await post(app, "/api/auth/sign-in/email", { email, password });
-    const { user } = (await res.json()) as { user: { id: string } };
-    return { id: user.id, cookie: cookiesFrom(res) };
-  }
-
-  const request = (method: string, path: string, cookie: string, body?: unknown) =>
-    app.request(path, {
-      method,
-      headers: { "content-type": "application/json", origin, cookie },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
 
   /** Connects the person's Google Calendar, returning the account's id. */
   async function connect(cookie: string, calendar: typeof averysCalendar) {

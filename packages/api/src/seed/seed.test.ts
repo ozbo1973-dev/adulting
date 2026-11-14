@@ -1,24 +1,10 @@
-import { createTestDb } from "@adulting/database/testing";
 import { accountKind, isCashAccount, staleMileageDays, type AccountType } from "@adulting/shared";
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "../app";
-import { createAuth } from "../auth";
-import type { Email } from "../email";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "../test-helpers";
+import { cookiesFrom, linkIn, post, testApp, testSecret } from "../test-helpers";
 import { DEMO_USER, seed } from ".";
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-  });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
+  const { app, db, outbox } = await testApp();
   return { app, db, outbox };
 }
 

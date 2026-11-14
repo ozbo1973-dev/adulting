@@ -1,25 +1,13 @@
 import { schema } from "@adulting/database";
-import { createTestDb } from "@adulting/database/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
 import type { Email, SendEmailOptions } from "./email";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
-import { cookiesFrom, linkIn, origin, post, testSecret, unsentInviteMail } from "./test-helpers";
+import { origin, testApp } from "./test-helpers";
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const auth = createAuth({
-    db,
-    baseURL: origin,
-    secret: testSecret,
-    sendEmail: async (email) => {
-      outbox.push(email);
-    },
-  });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
+  const base = await testApp();
+  const { app, db } = base;
 
   // Reminder emails as Resend would take them, one per idempotency key; while `failing`, every send throws.
   const mail = { sent: [] as (Email & SendEmailOptions)[], failing: false };
@@ -35,10 +23,7 @@ async function setup() {
 
   /** Signs up and verifies a user in Denver, or with no preferences saved at all, returning their session cookie. */
   async function signUp(name: string, email: string, { savePreferences = true } = {}) {
-    const password = "correct horse battery";
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    const cookie = cookiesFrom(await post(app, "/api/auth/sign-in/email", { email, password }));
+    const { cookie } = await base.signUp(name, email);
     if (savePreferences) await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
     return cookie;
   }

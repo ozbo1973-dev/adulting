@@ -1,18 +1,12 @@
 import { schema, type Database } from "@adulting/database";
-import { createTestDb } from "@adulting/database/testing";
 import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { createAuth } from "./auth";
 import { syncCalendarEvents, type CalendarProvider } from "./calendar-sync";
 import { scheduleDueDateReminders } from "./due-date-reminders";
-import type { Email } from "./email";
 import { householdOf } from "./households";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
-import { cookiesFrom, linkIn, origin, post, testSecret } from "./test-helpers";
-
-const password = "correct horse battery";
+import { origin, testApp } from "./test-helpers";
 
 function at(instant: string) {
   vi.setSystemTime(new Date(instant));
@@ -28,44 +22,10 @@ afterEach(() => {
 });
 
 async function setup() {
-  const db = await createTestDb();
-  const outbox: Email[] = [];
-  const mail = { failing: false };
-  const sendEmail = async (email: Email) => {
-    if (mail.failing) throw new Error("Resend is down");
-    outbox.push(email);
-  };
-  const auth = createAuth({ db, baseURL: origin, secret: testSecret, sendEmail });
-  const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: () => ({ sendEmail, appUrl: origin }) });
-
-  async function signIn(email: string) {
-    const res = await post(app, "/api/auth/sign-in/email", { email, password });
-    const { user } = (await res.json()) as { user: { id: string } };
-    return { id: user.id, email, cookie: cookiesFrom(res) };
-  }
-
-  async function signUp(name: string, email: string) {
-    await post(app, "/api/auth/sign-up/email", { name, email, password });
-    await app.request(linkIn(outbox.at(-1)));
-    return signIn(email);
-  }
-
-  const request = (method: string, path: string, cookie: string, body?: unknown) =>
-    app.request(path, {
-      method,
-      headers: { "content-type": "application/json", origin, cookie },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-
-  async function join(owner: { cookie: string }, person: { cookie: string; email: string }) {
-    expect((await request("POST", "/api/v1/household/invites", owner.cookie, { email: person.email })).status).toBe(201);
-    const token = linkIn(outbox.at(-1)).split("/invite/")[1]!;
-    expect((await request("POST", "/api/v1/household/invites/accept", person.cookie, { token, confirmed: true })).status).toBe(200);
-  }
+  const { app, db, outbox, mail, signIn, signUp, request, get, joinHousehold: join } = await testApp();
 
   const mailer: ReminderMailer = { appUrl: origin, sendEmail: async () => "sent" };
   const sweep = () => sweepReminders(db, mailer);
-  const get = async <T>(path: string, cookie: string) => (await (await request("GET", path, cookie)).json()) as T;
 
   const avery = await signUp("Avery", "avery@example.com");
   return { app, db, outbox, mail, signIn, signUp, request, join, sweep, get, avery };
