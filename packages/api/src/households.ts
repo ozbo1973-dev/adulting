@@ -1,5 +1,5 @@
 import { schema } from "@adulting/database";
-import { and, count, eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import type { Writer } from "./writer";
 
 /** The Household a user is in, and their role in it. */
@@ -16,14 +16,6 @@ export type NamedCaller = Caller & { name: string };
  * clock Reminders' send times are worked out on.
  */
 export const joiningTime = () => new Date();
-
-/** Takes the person out of a Household's Reminders: those they've had of it, and its sends still to come. */
-export async function withdrawRemindersOf(tx: Writer, { userId, householdId }: Caller) {
-  await tx.delete(schema.reminder).where(and(eq(schema.reminder.userId, userId), eq(schema.reminder.householdId, householdId)));
-  await tx
-    .delete(schema.reminderDelivery)
-    .where(and(eq(schema.reminderDelivery.userId, userId), eq(schema.reminderDelivery.householdId, householdId)));
-}
 
 /** Locks the Household's row in `tx`, so that who's in it and as what can't change until it commits. */
 export async function lockHousehold(tx: Writer, householdId: string) {

@@ -1,26 +1,16 @@
 import { schema, type Database } from "@adulting/database";
 import type { HouseholdInviteAccept, HouseholdInviteCreate } from "@adulting/validation";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
-import { recordCalendarWrites, syncCalendarEvents, type CalendarProviders } from "./calendar-sync";
+import { syncCalendarEvents, type CalendarProviders } from "./calendar-sync";
 import type { SendEmail } from "./email";
 import { unlessTaken } from "./failure";
+import { moveMember } from "./household-move";
 import { recordTables } from "./household-tables";
-import {
-  ensureHousehold,
-  householdOf,
-  joiningTime,
-  peopleIn,
-  withdrawRemindersOf,
-  type Caller,
-  type CallersHousehold,
-  type NamedCaller,
-} from "./households";
+import { ensureHousehold, householdOf, peopleIn, type Caller, type CallersHousehold, type NamedCaller } from "./households";
 import { hashOfInviteToken, newInviteToken } from "./invite-token";
-import { scheduleHouseholdReminders } from "./reminders";
 import type { Writer } from "./writer";
 
 const invite = schema.householdInvite;
-const event = schema.calendarEvent;
 
 /** How long an invite's link works, from when it's sent. */
 const INVITE_LIFETIME_MS = 7 * 86_400_000;
@@ -237,47 +227,6 @@ export async function describeInvite(db: Database, token: string, invitee: Invit
   }
 }
 
-/** Moves the user from the Household they're in into the one they've been invited to, in `tx`. */
-async function join(tx: Writer, userId: string, own: CallersHousehold, row: InviteRow) {
-  const ownersOwn = own.role === "owner";
-  const appointmentIds = ownersOwn
-    ? (await tx.select({ id: schema.appointment.id }).from(schema.appointment).where(eq(schema.appointment.householdId, own.id))).map(({ id }) => id)
-    : [];
-
-  if (ownersOwn) {
-    // Deleting the Household takes its Appointments, but a calendar's events need telling, as deleting one does.
-    for (const id of appointmentIds) await recordCalendarWrites(tx, userId, id, { cancelled: true, deleted: true });
-    // An event already deleted (a cancelled Appointment's) needs no write, and nothing else clears its row.
-    if (appointmentIds.length > 0) {
-      await tx.delete(event).where(and(inArray(event.appointmentId, appointmentIds), eq(event.op, "delete"), eq(event.state, "done")));
-    }
-  } else {
-    // The Household and its Appointments go on, without the leaver: their Reminders of it go, and their Calendar
-    // Events are deleted from their calendar. Each row stays, not wanted, until the provider has done that.
-    await withdrawRemindersOf(tx, { userId, householdId: own.id });
-    await tx.update(event).set({ wanted: false, op: "delete", state: "pending", revision: sql`${event.revision} + 1` }).where(
-      and(
-        eq(event.userId, userId),
-        inArray(
-          event.appointmentId,
-          tx.select({ id: schema.appointment.id }).from(schema.appointment).where(eq(schema.appointment.householdId, own.id)),
-        ),
-      ),
-    );
-  }
-
-  const joinedAt = joiningTime();
-  await tx
-    .update(schema.householdMember)
-    .set({ householdId: row.householdId, role: "partner", joinedAt, createdAt: joinedAt })
-    .where(eq(schema.householdMember.userId, userId));
-  if (ownersOwn) await tx.delete(schema.household).where(eq(schema.household.id, own.id));
-  await tx.update(invite).set({ acceptedAt: new Date() }).where(eq(invite.id, row.id));
-
-  // The new person's sends, due only after the moment they joined.
-  await scheduleHouseholdReminders(tx, row.householdId);
-}
-
 /**
  * Accepts an invite for `user`, moving them into its Household after checking the link and, if they'd lose anything,
  * that they've confirmed. Their own Household and records are deleted if they're its only person. Either way the
@@ -305,8 +254,9 @@ export async function acceptInvite(
     const assessed = await assess(tx, row, user, current);
     if (!("warning" in assessed)) return assessed;
     if (assessed.warning !== null && !confirmed) return { error: "confirmation_required", warning: assessed.warning };
-    await join(tx, user.id, current, row);
-    return { householdId: row.householdId };
+    const householdId = await moveMember(tx, user.id, current, { join: row.householdId });
+    await tx.update(invite).set({ acceptedAt: new Date() }).where(eq(invite.id, row.id));
+    return { householdId };
   });
   if ("error" in outcome) return outcome;
 
