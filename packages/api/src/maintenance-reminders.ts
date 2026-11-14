@@ -9,15 +9,13 @@ import {
   type MaintenanceSchedule,
   type ReminderText,
 } from "@adulting/shared";
-import { and, eq, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { householdOf } from "./households";
 import { maintenanceStatusOf } from "./maintenance-status";
 import { latestMileages } from "./mileages";
-import { dueAfterFor, dueBeforeTheyJoined, reminderRecipients, recipientKey } from "./reminder-recipients";
+import { scheduleSends } from "./reminder-schedule";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
-
-const delivery = schema.reminderDelivery;
 
 /** A Maintenance Item's schedule, with its Vehicle and whether that's archived, as its Reminders need. */
 const remindedItemColumns = {
@@ -130,84 +128,36 @@ export async function scheduleMaintenanceReminders(
     ),
   );
   if (items.length === 0) return;
-  const active = items.filter((item) => !item.archived);
-
-  const recipients = await reminderRecipients(db, householdId);
-  const members = new Set(recipients.map((recipient) => recipient.userId));
-  const mileages = reading
-    ? await latestMileages(db, [...new Set(active.map((item) => item.vehicleId))])
-    : new Map<string, number | null>();
-  const now = new Date();
-  const existing = await db
-    .select({
-      id: delivery.id,
-      userId: delivery.userId,
-      deliveryKey: delivery.deliveryKey,
-      sendAt: delivery.sendAt,
-      sentAt: delivery.sentAt,
-      itemId: delivery.maintenanceItemId,
-    })
-    .from(delivery)
-    .where(
-      inArray(
-        delivery.maintenanceItemId,
-        items.map((item) => item.id),
-      ),
-    );
-  const sends = recipients.flatMap((recipient) => {
-    const { userId, preferences } = recipient;
-    const options = {
-      now,
-      timeZone: preferences.timeZone,
-      sendTime: preferences.reminderSendTime,
-      window: { days: preferences.dueSoonDays, miles: preferences.dueSoonMiles },
-    };
-    const passedOver = dueBeforeTheyJoined(recipient, existing);
-    return active.flatMap((item) =>
-      maintenanceReminderSends(item, {
-        ...options,
-        mileage: mileages.get(item.vehicleId) ?? null,
-        dueAfter: dueAfterFor(recipient, item),
-      })
-        .filter(({ deliveryKey }) => !passedOver.has(deliveryKey))
-        .map(({ deliveryKey, sendAt }) => ({ userId, householdId, maintenanceItemId: item.id, deliveryKey, sendAt })),
-    );
-  });
   const cycles = new Map(
-    active.flatMap((item) => {
+    items.flatMap((item) => {
       const next = nextDue(item);
-      return next === undefined ? [] : [[item.id, maintenanceReminderCycle(item.id, next)] as const];
+      return item.archived || next === undefined ? [] : [[item.id, maintenanceReminderCycle(item.id, next)] as const];
     }),
   );
-
-  const keys = new Set(sends.map((send) => recipientKey(send.userId, send.deliveryKey)));
-  const dropped = existing.filter((row) => {
-    if (row.sentAt !== null || keys.has(recipientKey(row.userId, row.deliveryKey))) return false;
-    if (reading || !members.has(row.userId)) return true;
-    const cycle = row.itemId === null ? undefined : cycles.get(row.itemId);
-    return !(row.sendAt <= now && cycle !== undefined && row.deliveryKey.startsWith(cycle));
+  const mileages = reading
+    ? await latestMileages(db, [...new Set(items.filter((item) => !item.archived).map((item) => item.vehicleId))])
+    : new Map<string, number | null>();
+  await scheduleSends(db, householdId, {
+    column: "maintenanceItemId",
+    records: items,
+    sendsFor: (item, { preferences }, { now, dueAfter }) =>
+      item.archived
+        ? []
+        : maintenanceReminderSends(item, {
+            now,
+            timeZone: preferences.timeZone,
+            sendTime: preferences.reminderSendTime,
+            window: { days: preferences.dueSoonDays, miles: preferences.dueSoonMiles },
+            mileage: mileages.get(item.vehicleId) ?? null,
+            dueAfter,
+          }),
+    catchesUp: true,
+    // Kept while its item still has the due point it's for, unless a reading says when.
+    keepsDue: (row, item) => {
+      const cycle = cycles.get(item.id);
+      return !reading && cycle !== undefined && row.deliveryKey.startsWith(cycle);
+    },
+    movesDue: reading,
+    passesOverDueBeforeJoining: true,
   });
-  if (dropped.length > 0) {
-    // One a sweep has sent since is kept.
-    await db.delete(delivery).where(
-      and(
-        inArray(
-          delivery.id,
-          dropped.map((row) => row.id),
-        ),
-        isNull(delivery.sentAt),
-      ),
-    );
-  }
-  if (sends.length > 0) {
-    // A pending send moves with its item; one already due stays due for the next sweep, unless a reading says when.
-    await db
-      .insert(delivery)
-      .values(sends)
-      .onConflictDoUpdate({
-        target: [delivery.deliveryKey, delivery.userId],
-        set: { sendAt: sql`excluded.send_at` },
-        setWhere: and(isNull(delivery.sentAt), reading ? undefined : gt(delivery.sendAt, now)),
-      });
-  }
 }

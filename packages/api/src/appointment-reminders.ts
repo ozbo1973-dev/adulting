@@ -5,12 +5,10 @@ import {
   appointmentReminderSends,
   type ReminderText,
 } from "@adulting/shared";
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import { reminderRecipients, receives, recipientKey, type ReminderRecipient } from "./reminder-recipients";
+import { and, eq, inArray } from "drizzle-orm";
+import { reminderRecipients, scheduleSends, type ReminderRecipient } from "./reminder-schedule";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
-
-const delivery = schema.reminderDelivery;
 
 /** Each person's lead times for an Appointment: its own for whoever set them, their own preference for everyone else. */
 function leadTimes(
@@ -33,6 +31,7 @@ export async function scheduleAppointmentReminders(db: Writer, householdId: stri
   const appointments = await db
     .select({
       id: schema.appointment.id,
+      createdAt: schema.appointment.createdAt,
       startsAt: schema.appointment.startsAt,
       reminderMinutes: schema.appointment.reminderMinutes,
       remindersSetBy: schema.appointment.remindersSetBy,
@@ -43,55 +42,18 @@ export async function scheduleAppointmentReminders(db: Writer, householdId: stri
     .where(
       and(eq(schema.appointment.householdId, householdId), which === "all" ? undefined : eq(schema.appointment.id, which)),
     );
-  if (appointments.length === 0) return;
-  const recipients = await reminderRecipients(db, householdId);
-  const now = new Date();
-  const sends = appointments
-    .filter((appointment) => appointment.cancelledAt === null && appointment.doneAt === null)
-    .flatMap((appointment) =>
-      recipients.flatMap((recipient) =>
-        appointmentReminderSends({ ...appointment, reminderMinutes: leadTimes(appointment, recipient) }).map((send) => ({
-          recipient,
-          appointmentId: appointment.id,
-          ...send,
-        })),
-      ),
-    );
-  const pending = await db
-    .select({ id: delivery.id, userId: delivery.userId, deliveryKey: delivery.deliveryKey })
-    .from(delivery)
-    .where(
-      and(
-        inArray(
-          delivery.appointmentId,
-          appointments.map((appointment) => appointment.id),
-        ),
-        isNull(delivery.sentAt),
-      ),
-    );
-  const keys = new Set(sends.map((send) => recipientKey(send.recipient.userId, send.deliveryKey)));
-  const dropped = pending.filter((row) => !keys.has(recipientKey(row.userId, row.deliveryKey)));
-  if (dropped.length > 0) {
-    // One a sweep has sent since is kept.
-    await db.delete(delivery).where(
-      and(
-        inArray(
-          delivery.id,
-          dropped.map((row) => row.id),
-        ),
-        isNull(delivery.sentAt),
-      ),
-    );
-  }
-  const toSend = sends.filter((send) => send.sendAt > now && receives(send.recipient, send.sendAt));
-  if (toSend.length > 0) {
-    await db
-      .insert(delivery)
-      .values(
-        toSend.map(({ recipient, ...send }) => ({ ...send, userId: recipient.userId, householdId })),
-      )
-      .onConflictDoNothing({ target: [delivery.deliveryKey, delivery.userId] });
-  }
+  await scheduleSends(db, householdId, {
+    column: "appointmentId",
+    records: appointments,
+    sendsFor: (appointment, person) =>
+      appointment.cancelledAt !== null || appointment.doneAt !== null
+        ? []
+        : appointmentReminderSends({ ...appointment, reminderMinutes: leadTimes(appointment, person) }),
+    catchesUp: false,
+    keepsDue: () => false,
+    movesDue: false,
+    passesOverDueBeforeJoining: true,
+  });
 }
 
 /** The Appointments with these ids, with what their Reminders need. */
