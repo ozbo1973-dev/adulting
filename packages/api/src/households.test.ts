@@ -59,11 +59,12 @@ describe("a Household", () => {
     const avery = await signUp("Avery", "avery@example.com");
     const route = new Hono<SessionEnv>()
       .use(requireSession(() => auth, () => db))
-      .get("/", (c) => c.json(c.get("household")));
+      .get("/", (c) => c.json(c.get("caller")));
 
     const res = await route.request("/", { headers: { cookie: avery.cookie } });
 
-    expect(await res.json()).toEqual(await householdOf(db, avery.id));
+    const { id: householdId, role } = (await householdOf(db, avery.id))!;
+    expect(await res.json()).toEqual({ userId: avery.id, householdId, role, name: "Avery" });
   });
 
   it("is made for a signed-in user who somehow has none, so they aren't locked out", async () => {
@@ -72,11 +73,11 @@ describe("a Household", () => {
     await db.delete(schema.householdMember).where(eq(schema.householdMember.userId, avery.id));
     const route = new Hono<SessionEnv>()
       .use(requireSession(() => auth, () => db))
-      .get("/", (c) => c.json(c.get("household")));
+      .get("/", (c) => c.json(c.get("caller")));
 
     const res = await route.request("/", { headers: { cookie: avery.cookie } });
 
-    expect(await res.json()).toEqual({ id: expect.any(String), role: "owner" });
+    expect(await res.json()).toEqual({ userId: avery.id, householdId: expect.any(String), role: "owner", name: "Avery" });
   });
 
   it("isn't left behind when the seed resets the demo user", async () => {

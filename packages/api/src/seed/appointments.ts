@@ -36,8 +36,7 @@ const appointments: SeededAppointment[] = [
  * The demo user's Appointments, in their Denver time zone: an upcoming oil change for the Civic's Maintenance
  * Item, one for no Vehicle, a cancelled one and two past ones, each with one Reminder (see seedReminders).
  */
-export const seedAppointments: SeedPart = async ({ db, userId, householdId, today }) => {
-  const caller = { userId, householdId };
+export const seedAppointments: SeedPart = async ({ db, caller, today }) => {
   const vehicles = await listVehicles(db, caller, { archived: false });
   const items = await listMaintenanceItems(db, caller, {});
   for (const { daysAgo, vehicle: vehicleName, item: itemName, cancelled, ...appointment } of appointments) {

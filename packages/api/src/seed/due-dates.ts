@@ -16,8 +16,7 @@ import type { SeedPart } from ".";
  * subscription is on Autopay, so it has none, and is reminded on its next date to mark it paid instead.
  * The card payment's date four weeks ago is marked paid, with the Transaction it offered saved and linked to it.
  */
-export const seedDueDates: SeedPart = async ({ db, userId, householdId, today, thisMonth }) => {
-  const caller = { userId, householdId };
+export const seedDueDates: SeedPart = async ({ db, householdId, caller, today, thisMonth }) => {
   const accounts = (await getBudget(db, householdId)).collections.flatMap((collection) => collection.accounts);
   const accountId = (name: string) => {
     const account = accounts.find((candidate) => candidate.name === name);

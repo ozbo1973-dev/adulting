@@ -15,15 +15,15 @@ import { requireSession } from "@/server/session";
  * to start the first month.
  */
 export default async function BudgetPage() {
-  const { user, household } = await requireSession();
+  const { user, caller } = await requireSession();
   const db = getDb();
-  const months = (await listBudgetMonths(db, household.id)).map(({ month }) => month);
+  const months = (await listBudgetMonths(db, caller.householdId)).map(({ month }) => month);
   const { today } = await effectivePreferences(db, user.id);
   const thisMonth = monthOf(today);
   if (months.length > 0) redirect(`/finance/budget/${months.includes(thisMonth) ? thisMonth : months.at(-1)}`);
   // The first month plans for every active Category.
-  const categories = await listCategories(db, household.id, { archived: false });
-  const baseline = await getBaseline(db, household.id);
+  const categories = await listCategories(db, caller.householdId, { archived: false });
+  const baseline = await getBaseline(db, caller.householdId);
 
   return (
     <PageContent>

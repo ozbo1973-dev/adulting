@@ -21,8 +21,7 @@ import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 export default async function VehiclePage({ params, searchParams }: PageProps<"/vehicles/[id]">) {
-  const { user, household } = await requireSession();
-  const caller = { userId: user.id, householdId: household.id };
+  const { user, caller } = await requireSession();
   const db = getDb();
   const vehicle = await getVehicle(db, caller, (await params).id);
   if (!vehicle) notFound();

@@ -7,10 +7,10 @@ import { requireSession } from "@/server/session";
 
 /** The user's Investment, Retirement and Insurance Accounts, with their latest balances as of today. */
 export default async function InvestmentsPage() {
-  const { user, household } = await requireSession();
+  const { user, caller } = await requireSession();
   const db = getDb();
   const { today } = await effectivePreferences(db, user.id);
-  const investments = await getInvestments(db, household.id, { date: today });
+  const investments = await getInvestments(db, caller.householdId, { date: today });
 
   return (
     <PageContent>

@@ -114,8 +114,7 @@ const vehicles: SeededVehicle[] = [
  * Maintenance Items cover each repeat mode, the manual override and a done one-time item, with some Due Soon
  * and some Overdue. The Civic's Service Records include one completing several items and a one-off repair.
  */
-export const seedVehicles: SeedPart = async ({ db, userId, householdId, today }) => {
-  const caller = { userId, householdId };
+export const seedVehicles: SeedPart = async ({ db, caller, today }) => {
   const dateFor = (daysAgo: number | undefined) => (daysAgo === undefined ? null : daysBefore(today, daysAgo));
   for (const { details, archived, readings, items, records } of vehicles) {
     const vehicle = await createVehicle(db, caller, details);

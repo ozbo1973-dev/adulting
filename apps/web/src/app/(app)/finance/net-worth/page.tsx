@@ -13,7 +13,7 @@ type SearchParams = { [key: string]: string | string[] | undefined };
 
 /** Net worth at the end of `?month=` (this month without one), for the whole Budget or one `?collectionId=`. */
 export default async function NetWorthPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { user, household } = await requireSession();
+  const { user, caller } = await requireSession();
   const db = getDb();
   const { month, collectionId } = await searchParams;
   const { today } = await effectivePreferences(db, user.id);
@@ -22,11 +22,11 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
     collectionId: collectionId || undefined,
   });
   if (!view.success) notFound();
-  const budget = await getBudget(db, household.id);
+  const budget = await getBudget(db, caller.householdId);
   if (view.data.collectionId !== undefined && !budget.collections.some(({ id }) => id === view.data.collectionId)) {
     notFound();
   }
-  const netWorth = await getNetWorth(db, household.id, view.data);
+  const netWorth = await getNetWorth(db, caller.householdId, view.data);
   // The Budget is loaded anyway, and has each Account's Website.
   const websites = new Map(
     budget.collections.flatMap(({ accounts }) => accounts.map((account) => [account.id, account.website] as const)),

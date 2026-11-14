@@ -20,20 +20,20 @@ export default async function BudgetMonthPage({
   params: Promise<{ month: string }>;
   searchParams: Promise<SearchParams>;
 }) {
-  const { household } = await requireSession();
+  const { caller } = await requireSession();
   const month = monthSchema.safeParse((await params).month);
   const view = budgetMonthViewSchema.safeParse({ collectionId: (await searchParams).collectionId || undefined });
   if (!month.success || !view.success) notFound();
   const db = getDb();
-  const budget = await getBudget(db, household.id);
+  const budget = await getBudget(db, caller.householdId);
   const { collectionId } = view.data;
   if (collectionId !== undefined && !budget.collections.some((collection) => collection.id === collectionId)) notFound();
-  const budgetMonth = await getBudgetMonth(db, household.id, month.data, view.data);
+  const budgetMonth = await getBudgetMonth(db, caller.householdId, month.data, view.data);
   if (!budgetMonth) notFound();
-  const summary = await getMonthlySummary(db, household.id, month.data, view.data);
+  const summary = await getMonthlySummary(db, caller.householdId, month.data, view.data);
   if (isFailure(summary)) notFound();
-  const months = (await listBudgetMonths(db, household.id)).map(({ month }) => month);
-  const categories = await listCategories(db, household.id);
+  const months = (await listBudgetMonths(db, caller.householdId)).map(({ month }) => month);
+  const categories = await listCategories(db, caller.householdId);
 
   return (
     <PageContent width="wide">

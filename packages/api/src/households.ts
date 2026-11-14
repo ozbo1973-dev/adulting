@@ -5,11 +5,12 @@ import type { Writer } from "./writer";
 /** The Household a user is in, and their role in it. */
 export type CallersHousehold = { id: string; role: schema.HouseholdRole };
 
-/** Who's asking, where it takes both: their Household's records, seen on their own calendar. */
-export type Caller = { userId: string; householdId: string };
-
-/** Who's asking, by name too, for what's sent to someone else in their name: an invite, or word of a removal. */
-export type NamedCaller = Caller & { name: string };
+/**
+ * Who's asking, as found once at the start of the request: the user, the Household they're in and their role in it,
+ * and their name, for what's sent to someone else in it. An Owner-only act checks the role again under the
+ * Household's lock (`lockAsOwner`), as it may have changed since.
+ */
+export type Caller = { userId: string; householdId: string; role: schema.HouseholdRole; name: string };
 
 /**
  * Now, for when someone came into a Household or it was started. Stamped by the app, not by the database, as it's the
@@ -22,16 +23,31 @@ export async function lockHousehold(tx: Writer, householdId: string) {
   await tx.select({ id: schema.household.id }).from(schema.household).where(eq(schema.household.id, householdId)).for("update");
 }
 
+/** Who's asking, for `user`: their Household, given one first if they have none, and their role in it. */
+export async function callerFor(db: Writer, user: { id: string; name: string }): Promise<Caller> {
+  const { id: householdId, role } = await ensureHousehold(db, user.id);
+  return { userId: user.id, householdId, role, name: user.name };
+}
+
 /**
- * Locks the Owner's Household in `tx` and checks again that they're still its Owner and `partnerId` still a Partner
- * of it, as either may have changed since the request began. Answers the Partner's Household, or undefined if not.
+ * Locks the caller's Household in `tx` and checks again that they're still in it as its Owner, as they may have
+ * handed over or left since the request began. Inviting, resending and cancelling an invite, removing a Partner and
+ * handing over each call this first in their transaction.
  */
-export async function lockForOwnerAndPartner(tx: Writer, owner: Caller, partnerId: string): Promise<CallersHousehold | undefined> {
-  await lockHousehold(tx, owner.householdId);
-  const ownersNow = await householdOf(tx, owner.userId);
-  if (ownersNow?.id !== owner.householdId || ownersNow.role !== "owner") return undefined;
+export async function lockAsOwner(tx: Writer, caller: Caller): Promise<boolean> {
+  await lockHousehold(tx, caller.householdId);
+  const membership = await householdOf(tx, caller.userId);
+  return membership?.id === caller.householdId && membership.role === "owner";
+}
+
+/** Why an Owner's act on one of their Partners was refused: they're no longer the Owner, or that's no Partner of theirs. */
+export type PartnerActFailure = { error: "owner_only" } | { error: "not_found" };
+
+/** `lockAsOwner`, then checks too that `partnerId` is still a Partner of the Household. Answers the Partner's Household, or why not. */
+export async function lockForOwnerAndPartner(tx: Writer, owner: Caller, partnerId: string): Promise<CallersHousehold | PartnerActFailure> {
+  if (!(await lockAsOwner(tx, owner))) return { error: "owner_only" };
   const partner = await householdOf(tx, partnerId);
-  if (partner?.id !== owner.householdId || partner.role !== "partner") return undefined;
+  if (partner?.id !== owner.householdId || partner.role !== "partner") return { error: "not_found" };
   return partner;
 }
 

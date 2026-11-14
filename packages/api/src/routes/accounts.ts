@@ -13,22 +13,22 @@ import { failureResponse } from "./budget-failure";
 export function accountsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/:id", idParam(), async (c) => {
-      const account = await getAccount(getDb(), c.get("household").id, c.req.valid("param").id);
+      const account = await getAccount(getDb(), c.get("caller").householdId, c.req.valid("param").id);
       if (!account) return c.json({ error: "not_found" } as const, 404);
       return c.json(account, 200);
     })
     .post("/", jsonBody(accountCreateSchema), async (c) => {
-      const result = await createAccount(getDb(), c.get("household").id, c.req.valid("json"));
+      const result = await createAccount(getDb(), c.get("caller").householdId, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 201);
     })
     .patch("/:id", idParam(), jsonBody(accountUpdateSchema), async (c) => {
-      const result = await updateAccount(getDb(), c.get("household").id, c.req.valid("param").id, c.req.valid("json"));
+      const result = await updateAccount(getDb(), c.get("caller").householdId, c.req.valid("param").id, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })
     .delete("/:id", idParam(), async (c) => {
-      const result = await deleteAccount(getDb(), c.get("household").id, c.req.valid("param").id);
+      const result = await deleteAccount(getDb(), c.get("caller").householdId, c.req.valid("param").id);
       if (isFailure(result)) return failureResponse(c, result);
       return c.body(null, 204);
     });

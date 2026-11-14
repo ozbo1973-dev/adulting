@@ -10,15 +10,15 @@ import { requireSession } from "@/server/session";
 import { filtersFrom, type SearchParams } from "@/lib/url-filters";
 
 export default async function TransactionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { user, household } = await requireSession();
+  const { user, caller } = await requireSession();
   const db = getDb();
   const { today } = await effectivePreferences(db, user.id);
   const filters = filtersFrom(transactionFilterSchema, await searchParams, monthOf(today));
   if (!filters.success) notFound();
   const [transactions, budget, categories] = await Promise.all([
-    listTransactions(db, household.id, filters.data),
-    getBudget(db, household.id),
-    listCategories(db, household.id),
+    listTransactions(db, caller.householdId, filters.data),
+    getBudget(db, caller.householdId),
+    listCategories(db, caller.householdId),
   ]);
 
   return (
