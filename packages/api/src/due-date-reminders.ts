@@ -16,15 +16,13 @@ import {
   type ReminderText,
   type TrackedRemindedDueDate,
 } from "@adulting/shared";
-import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { withPaidDates } from "./due-date-paid-dates";
 import { effectivePreferences } from "./effective-preferences";
 import { householdOf } from "./households";
-import { dueAfterFor, reminderRecipients, recipientKey } from "./reminder-recipients";
+import { scheduleSends } from "./reminder-schedule";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
-
-const delivery = schema.reminderDelivery;
 
 /** A Due Date as its Reminders need it: its schedule, what they say, and what their status needs. */
 type DueDateForReminders = TrackedRemindedDueDate & {
@@ -137,71 +135,21 @@ export async function scheduleDueDateReminders(db: Writer, householdId: string, 
       which === "all" ? undefined : inArray(schema.dueDate.id, which.dueDateIds),
     ),
   );
-  if (dueDates.length === 0) return;
-  const recipients = await reminderRecipients(db, householdId);
-  const existing = await db
-    .select({
-      id: delivery.id,
-      userId: delivery.userId,
-      deliveryKey: delivery.deliveryKey,
-      dueDateId: delivery.dueDateId,
-      sendAt: delivery.sendAt,
-      sentAt: delivery.sentAt,
-    })
-    .from(delivery)
-    .where(
-      inArray(
-        delivery.dueDateId,
-        dueDates.map((dueDate) => dueDate.id),
-      ),
-    );
-  const now = new Date();
-  const sends = recipients.flatMap((recipient) => {
-    const { userId, preferences } = recipient;
-    const options = {
-      now,
-      timeZone: preferences.timeZone,
-      sendTime: preferences.reminderSendTime,
-      sent: new Set(existing.flatMap((row) => (row.sentAt !== null && row.userId === userId ? [row.deliveryKey] : []))),
-    };
-    return dueDates.flatMap((dueDate) => {
-      const its = { ...options, dueAfter: dueAfterFor(recipient, dueDate) };
+  await scheduleSends(db, householdId, {
+    column: "dueDateId",
+    records: dueDates,
+    sendsFor: (dueDate, { preferences }, { now, dueAfter, sent }) => {
+      const options = { now, timeZone: preferences.timeZone, sendTime: preferences.reminderSendTime, sent, dueAfter };
       return [
-        ...dueDateReminderSends(dueDate, its),
-        ...dueDateOverdueReminderSends(dueDate, its),
-        ...dueDateAutopayReminderSends(dueDate, its),
-      ].map(({ deliveryKey, sendAt }) => ({ userId, householdId, dueDateId: dueDate.id, deliveryKey, sendAt }));
-    });
+        ...dueDateReminderSends(dueDate, options),
+        ...dueDateOverdueReminderSends(dueDate, options),
+        ...dueDateAutopayReminderSends(dueDate, options),
+      ];
+    },
+    catchesUp: true,
+    // Kept for an occurrence the Due Date still has, so the next sweep catches it up.
+    keepsDue: (row, dueDate) => dueDateReminderText(dueDate, row.deliveryKey) !== undefined,
+    movesDue: true,
+    passesOverDueBeforeJoining: false,
   });
-
-  const keys = new Set(sends.map((send) => recipientKey(send.userId, send.deliveryKey)));
-  const members = new Set(recipients.map((recipient) => recipient.userId));
-  const dropped = existing.filter((row) => {
-    if (row.sentAt !== null || keys.has(recipientKey(row.userId, row.deliveryKey))) return false;
-    if (!members.has(row.userId)) return true;
-    const dueDate = dueDates.find((each) => each.id === row.dueDateId);
-    return !(row.sendAt <= now && dueDate !== undefined && dueDateReminderText(dueDate, row.deliveryKey) !== undefined);
-  });
-  if (dropped.length > 0) {
-    // One a sweep has sent since is kept.
-    await db.delete(delivery).where(
-      and(
-        inArray(
-          delivery.id,
-          dropped.map((row) => row.id),
-        ),
-        isNull(delivery.sentAt),
-      ),
-    );
-  }
-  if (sends.length > 0) {
-    await db
-      .insert(delivery)
-      .values(sends)
-      .onConflictDoUpdate({
-        target: [delivery.deliveryKey, delivery.userId],
-        set: { sendAt: sql`excluded.send_at` },
-        setWhere: isNull(delivery.sentAt),
-      });
-  }
 }

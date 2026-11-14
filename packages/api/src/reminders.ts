@@ -7,6 +7,7 @@ import { dueDateReminderSource, scheduleDueDateReminders } from "./due-date-remi
 import { isId } from "./id-param";
 import { maintenanceReminderSource, scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { isTooLateToEmail, reminderEmail, reminderEmailIdempotencyKey, type ReminderMailer } from "./reminder-email";
+import { recipientKey } from "./reminder-schedule";
 import type { RemindedRecord, ReminderDueStatus, ReminderPreferences, ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
@@ -147,23 +148,18 @@ async function sendBatch(tx: Writer, now: Date) {
     .onConflictDoNothing({ target: [schema.reminder.deliveryKey, schema.reminder.userId] })
     .returning({ deliveryKey: schema.reminder.deliveryKey, userId: schema.reminder.userId });
   if (created.length > 0) {
-    const createdFor = new Set(created.map((each) => personalKey(each)));
+    const createdFor = new Set(created.map((each) => recipientKey(each.userId, each.deliveryKey)));
     await tx
       .update(delivery)
       .set({ emailStatus: "pending" })
       .where(
         inArray(
           delivery.id,
-          claimed.filter((send) => createdFor.has(personalKey(send))).map((send) => send.id),
+          claimed.filter((send) => createdFor.has(recipientKey(send.userId, send.deliveryKey))).map((send) => send.id),
         ),
       );
   }
   return { claimed: claimed.length, sent: created.length };
-}
-
-/** A send's identity, one per record, occasion and person. */
-function personalKey({ deliveryKey, userId }: { deliveryKey: string; userId: string }) {
-  return `${userId}/${deliveryKey}`;
 }
 
 /** Tells whether the person a send is for is still in the Household it's for. */

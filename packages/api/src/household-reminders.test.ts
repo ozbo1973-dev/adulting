@@ -372,6 +372,52 @@ describe("a Household's Reminders", () => {
     expect(await inbox(partner.cookie)).toEqual([]);
   });
 
+  it("gives a Partner no Appointment send due before they joined", async () => {
+    const { signUp, request, sweep, inbox, joinHousehold } = await setup();
+    const owner = await signUp("owner");
+    const partner = await signUp("partner");
+    await request(partner.cookie, "PATCH", "/api/v1/preferences", { appointmentReminderMinutes: [120] });
+    // Its Reminder falls due at 13:30 UTC on Oct 22, and no sweep sends it before the Partner joins.
+    const appointment = await request(owner.cookie, "POST", "/api/v1/appointments", { ...dentist, reminderMinutes: [120] });
+    at("2026-10-22T14:00:00Z");
+    await joinHousehold(partner.email, owner.email);
+    at("2026-10-22T14:30:00Z");
+    await request(owner.cookie, "PATCH", `/api/v1/appointments/${appointment.id}`, { location: "Main St" });
+
+    at("2026-10-22T15:00:00Z");
+    await sweep();
+
+    expect(await inbox(partner.cookie)).toEqual([]);
+    expect(titles(await inbox(owner.cookie))).toEqual(["Dentist"]);
+  });
+
+  it("gives a Partner no Maintenance Item send a reading made due before they joined", async () => {
+    const { signUp, request, sweep, inbox, joinHousehold } = await setup();
+    const owner = await signUp("owner");
+    const partner = await signUp("partner");
+    const vehicle = await request(owner.cookie, "POST", "/api/v1/vehicles", { name: "Blue Civic" });
+    await request(owner.cookie, "POST", "/api/v1/maintenance-items", {
+      vehicleId: vehicle.id,
+      name: "Oil change",
+      intervalMonths: 6,
+      intervalMiles: 5_000,
+      lastDoneDate: "2026-06-01",
+      lastDoneMileage: 40_000,
+    });
+    // This reading puts it within the Due Soon window, due at once, and no sweep sends it before the Partner joins.
+    await request(owner.cookie, "POST", "/api/v1/mileage-readings", { vehicleId: vehicle.id, date: "2026-10-19", mileage: 44_600 });
+    at("2026-10-20T12:30:00Z");
+    await joinHousehold(partner.email, owner.email);
+    at("2026-10-20T13:00:00Z");
+    await request(owner.cookie, "POST", "/api/v1/mileage-readings", { vehicleId: vehicle.id, date: "2026-10-20", mileage: 44_650 });
+
+    at("2026-10-20T13:30:00Z");
+    await sweep();
+
+    expect(await inbox(partner.cookie)).toEqual([]);
+    expect(titles(await inbox(owner.cookie))).toEqual(["Oil change is due soon"]);
+  });
+
   it("works as before for one person", async () => {
     const context = await setup();
     const { request, sweep, inbox, mail, signUp } = context;
