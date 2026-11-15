@@ -1,0 +1,92 @@
+"use client";
+
+import { useId, useState } from "react";
+import { FormMessage } from "@/components/forms/form-message";
+import { useApiAction } from "@/components/forms/use-api-action";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+/**
+ * An Administrator's act that can't be undone, in a dialog opened by `trigger`, that goes ahead only once `expected`
+ * (a user's email, or a Household's name) is typed exactly. `act` gets what was typed, for the API to check again.
+ * A failure stays open with the error inside; success closes it and refreshes the page.
+ *
+ *   <ConfirmByTyping title="Make Blake the Owner" expected={blake.email} what="Blake's email" confirmLabel="Make Owner"
+ *     trigger={<Button size="sm">Make Owner</Button>} act={(typed) => post({ json: { userId, email: typed } })}>
+ *     <p>What happens…</p>
+ *   </ConfirmByTyping>
+ */
+export function ConfirmByTyping({
+  title,
+  trigger,
+  expected,
+  what,
+  confirmLabel,
+  destructive = false,
+  act,
+  children,
+}: {
+  title: string;
+  trigger: React.ReactElement;
+  /** What must be typed, exactly, to confirm. */
+  expected: string;
+  /** What `expected` is, for the field's label: "Blake's email". */
+  what: string;
+  confirmLabel: string;
+  destructive?: boolean;
+  act: (typed: string) => Promise<Response>;
+  /** What the act does, shown above the field. */
+  children: React.ReactNode;
+}) {
+  const fieldId = useId();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const { run, error, setError, pending } = useApiAction();
+
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      setTyped("");
+      setError(undefined);
+    }
+  }
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (typed.trim() !== expected) return;
+    if (await run(() => act(typed.trim()))) onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={onSubmit} aria-label={title} className="flex flex-col gap-4">
+          <div className="text-sm text-muted-foreground">{children}</div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={fieldId}>
+              Type {what}, <span className="font-medium text-foreground">{expected}</span>, to confirm
+            </Label>
+            <Input id={fieldId} value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" spellCheck={false} />
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+          <div className="flex gap-2">
+            <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={pending || typed.trim() !== expected}>
+              {confirmLabel}
+            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                Cancel
+              </Button>
+            </DialogClose>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

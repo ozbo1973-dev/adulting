@@ -13,6 +13,7 @@ const ACTION_NAMES: Record<AdministratorActionKind, string> = {
   added_administrator: "Added an Administrator",
   started_support_access: "Started using Support Access",
   ended_support_access: "Ended using Support Access",
+  made_owner: "Made Owner",
 };
 
 /** Everything Administrators have done, newest first. */
