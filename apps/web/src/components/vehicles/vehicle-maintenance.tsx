@@ -9,6 +9,7 @@ import {
 } from "@adulting/validation";
 import Link from "next/link";
 import { useState } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -27,7 +28,7 @@ import {
   scheduleDescription,
 } from "./vehicle-text";
 
-/** A Vehicle's Maintenance Items with when each is next due and where it stands, changed in place. */
+/** A Vehicle's Maintenance Items with when each is next due and where it stands, added and edited in a dialog. */
 export function VehicleMaintenance({ vehicleId, items }: { vehicleId: string; items: MaintenanceItem[] }) {
   return (
     <Card role="region" aria-labelledby="maintenance">
@@ -50,138 +51,110 @@ export function VehicleMaintenance({ vehicleId, items }: { vehicleId: string; it
             ))}
           </ul>
         )}
-        <NewItemForm vehicleId={vehicleId} />
+        <div>
+          <NewItemDialog vehicleId={vehicleId} />
+        </div>
       </CardContent>
     </Card>
   );
 }
 
 function ItemRow({ item }: { item: MaintenanceItem }) {
-  const { run, submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
+  const { run, error, pending } = useApiAction();
   const param = { id: item.id };
   const due = nextDueDescription(item);
-
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(maintenanceItemUpdateSchema, maintenanceItemFields(event.currentTarget), (json) =>
-      getApiClient().api.v1["maintenance-items"][":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
 
   return (
     // Reminder emails link here.
     <li id={`maintenance-item-${item.id}`} aria-label={item.name} className="flex scroll-mt-4 flex-col gap-2 py-3">
-      {editing ? (
-        <Card className="py-4 shadow-none">
-          <CardContent className="px-4">
-            <form onSubmit={onSave} className="flex flex-col gap-3">
-              <ItemInputs idPrefix={`edit-${item.id}`} item={item} />
-              <div className="flex gap-2">
-                <Button type="submit" size="sm" disabled={pending}>
-                  Save
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{item.name}</span>
+            {item.status !== null && <DueStatusBadge status={item.status} />}
+          </div>
+          <span className="text-sm text-muted-foreground">{scheduleDescription(item)}</span>
+          {item.nextDue === null ? (
+            item.lastDoneDate && (
+              <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                Done {formatCalendarDate(item.lastDoneDate)}
+                {/* Undoes a completion logged by mistake, which taking it out of its Service Record doesn't. */}
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0"
+                  disabled={pending}
+                  onClick={() =>
+                    run(() =>
+                      getApiClient().api.v1["maintenance-items"][":id"].$patch({
+                        param,
+                        json: { lastDoneDate: null, lastDoneMileage: null },
+                      }),
+                    )
+                  }
+                >
+                  Mark not done
                 </Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{item.name}</span>
-              {item.status !== null && <DueStatusBadge status={item.status} />}
-            </div>
-            <span className="text-sm text-muted-foreground">{scheduleDescription(item)}</span>
-            {item.nextDue === null ? (
-              item.lastDoneDate && (
-                <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  Done {formatCalendarDate(item.lastDoneDate)}
-                  {/* Undoes a completion logged by mistake, which taking it out of its Service Record doesn't. */}
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0"
-                    disabled={pending}
-                    onClick={() =>
-                      run(() =>
-                        getApiClient().api.v1["maintenance-items"][":id"].$patch({
-                          param,
-                          json: { lastDoneDate: null, lastDoneMileage: null },
-                        }),
-                      )
-                    }
-                  >
-                    Mark not done
-                  </Button>
-                </span>
-              )
-            ) : (
-              <span className="text-sm">
-                {due ? `Next due ${due}` : "Enter when it was last done, or when it's next due."}
-                {item.nextDue.overridden && <span className="text-muted-foreground"> (set directly)</span>}
               </span>
-            )}
-          </div>
-          <div className="flex gap-1">
-            {/* Nothing's due on an archived Vehicle (no status) or a done one-time item. */}
-            {item.status !== null && item.status !== "done" && (
-              <Button asChild variant="ghost" size="sm">
-                <Link href={`/appointments?schedule=${item.id}#new-appointment`} aria-label={`Schedule ${item.name}`}>
-                  Schedule
-                </Link>
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" aria-label={`Edit ${item.name}`} onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-            <DeleteButton
-              confirmation={`Delete ${item.name}?`}
-              disabled={pending}
-              onConfirm={() => run(() => getApiClient().api.v1["maintenance-items"][":id"].$delete({ param }))}
-            />
-          </div>
+            )
+          ) : (
+            <span className="text-sm">
+              {due ? `Next due ${due}` : "Enter when it was last done, or when it's next due."}
+              {item.nextDue.overridden && <span className="text-muted-foreground"> (set directly)</span>}
+            </span>
+          )}
         </div>
-      )}
+        <div className="flex gap-1">
+          {/* Nothing's due on an archived Vehicle (no status) or a done one-time item. */}
+          {item.status !== null && item.status !== "done" && (
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`/appointments?schedule=${item.id}#new-appointment`} aria-label={`Schedule ${item.name}`}>
+                Schedule
+              </Link>
+            </Button>
+          )}
+          <FormDialog
+            title={`Edit ${item.name}`}
+            trigger={
+              <Button variant="ghost" size="sm" aria-label={`Edit ${item.name}`}>
+                Edit
+              </Button>
+            }
+            save={(form, submit) =>
+              submit(maintenanceItemUpdateSchema, maintenanceItemFields(form), (json) =>
+                getApiClient().api.v1["maintenance-items"][":id"].$patch({ param, json }),
+              )
+            }
+          >
+            <ItemInputs idPrefix={`edit-${item.id}`} item={item} />
+          </FormDialog>
+          <DeleteButton
+            confirmation={`Delete ${item.name}?`}
+            disabled={pending}
+            onConfirm={() => run(() => getApiClient().api.v1["maintenance-items"][":id"].$delete({ param }))}
+          />
+        </div>
+      </div>
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </li>
   );
 }
 
-function NewItemForm({ vehicleId }: { vehicleId: string }) {
-  const { submit, error, pending } = useApiAction();
-  // Keyed so the inputs, the repeat mode among them, start afresh once an item is added.
-  const [formKey, setFormKey] = useState(0);
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(
-      maintenanceItemCreateSchema,
-      { vehicleId, ...maintenanceItemFields(event.currentTarget) },
-      (json) => getApiClient().api.v1["maintenance-items"].$post({ json }),
-    );
-    if (saved) setFormKey((key) => key + 1);
-  }
-
+/** A button that opens the add-Maintenance Item dialog, its fields starting afresh each time. */
+function NewItemDialog({ vehicleId }: { vehicleId: string }) {
   return (
-    <Card className="border-dashed py-4 shadow-none">
-      <CardContent className="px-4">
-        <form key={formKey} onSubmit={onSubmit} aria-label="Add a maintenance item" className="flex flex-col gap-3">
-          <span className="text-sm font-medium">Add a maintenance item</span>
-          <ItemInputs idPrefix="new-item" />
-          <div>
-            <Button type="submit" disabled={pending}>
-              Add item
-            </Button>
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </form>
-      </CardContent>
-    </Card>
+    <FormDialog
+      title="Add a maintenance item"
+      submitLabel="Add item"
+      trigger={<Button>Add maintenance item</Button>}
+      save={(form, submit) =>
+        submit(maintenanceItemCreateSchema, { vehicleId, ...maintenanceItemFields(form) }, (json) =>
+          getApiClient().api.v1["maintenance-items"].$post({ json }),
+        )
+      }
+    >
+      <ItemInputs idPrefix="new-item" />
+    </FormDialog>
   );
 }
 
