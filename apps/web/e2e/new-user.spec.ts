@@ -136,11 +136,13 @@ test.describe("signed in", () => {
     await expect(summary).toContainText("Add a balance snapshot to see this month's starting and ending balances.");
     await page.getByRole("link", { name: "Add a snapshot for Joint Checking" }).click();
     await expect(page.getByRole("heading", { name: "Joint Checking" })).toBeVisible({ timeout: 20_000 });
+    const snapshot = await openDialog(page, page.getByRole("button", { name: "Record a balance" }), "Record a balance");
     await submitUntilSent(page, "POST", "/api/v1/balance-snapshots", async () => {
-      await page.getByLabel("Date").fill(`${month}-01`);
-      await page.getByLabel(/Balance/).fill("1,000");
-      await page.getByRole("button", { name: "Add" }).click();
+      await snapshot.getByLabel("Date", { exact: true }).fill(`${month}-01`);
+      await snapshot.getByLabel("Balance", { exact: true }).fill("1,000");
+      await snapshot.getByRole("button", { name: "Add" }).click();
     });
+    await expect(snapshot).toHaveCount(0);
     await expect(page.getByRole("row").filter({ hasText: "$1,000.00" })).toBeVisible();
 
     await page.goto("/finance/transactions");
