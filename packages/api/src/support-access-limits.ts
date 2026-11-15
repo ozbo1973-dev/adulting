@@ -4,7 +4,7 @@ import type { Auth } from "./auth";
 /**
  * What an Administrator using Support Access can't do as the user: change how they sign in (password, email,
  * Connected Accounts, 2FA) or who is in their Household (leaving, joining another, removing Partners, handing over
- * Ownership), nor the Support Access itself. Each is a request, by method and path, to our API or to Better Auth's.
+ * Ownership), nor the Support Access itself, nor dismiss the banner telling the user it was used. Each is a request, by method and path, to our API or to Better Auth's.
  * Ending the session (`/api/v1/support-access-session`) isn't one of them.
  */
 const REFUSED: { method: string; path: RegExp }[] = [
@@ -15,6 +15,7 @@ const REFUSED: { method: string; path: RegExp }[] = [
   { method: "POST", path: /^\/api\/v1\/household\/partners\/[^/]+\/make-owner$/ },
   { method: "POST", path: /^\/api\/v1\/support-access$/ },
   { method: "DELETE", path: /^\/api\/v1\/support-access$/ },
+  { method: "POST", path: /^\/api\/v1\/support-access-notice\/dismiss$/ },
   // Better Auth's.
   { method: "POST", path: /^\/api\/auth\/change-password$/ },
   { method: "POST", path: /^\/api\/auth\/change-email$/ },

@@ -1,6 +1,8 @@
+import type { SupportAccessNotice } from "@adulting/api";
 import { cookies } from "next/headers";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./app-sidebar";
+import { SupportAccessUsedBanner } from "./support-access-used-banner";
 import { ViewingAsBanner } from "./viewing-as-banner";
 
 /**
@@ -10,11 +12,14 @@ import { ViewingAsBanner } from "./viewing-as-banner";
 export async function AppShell({
   unreadReminders,
   viewingAs,
+  supportAccessNotice,
   children,
 }: {
   unreadReminders: number;
   /** Whose Adulting an Administrator is using with Support Access (see `viewingAs` in server/session.ts), else null. */
   viewingAs: string | null;
+  /** The user's "your Support Access was used" banner (`supportAccessNoticeFor`): null if there's none, or while viewing. */
+  supportAccessNotice: SupportAccessNotice | null;
   children: React.ReactNode;
 }) {
   // The sidebar remembers being collapsed in this cookie (see components/ui/sidebar.tsx).
@@ -24,6 +29,13 @@ export async function AppShell({
       <AppSidebar unreadReminders={unreadReminders} />
       <SidebarInset>
         {viewingAs !== null && <ViewingAsBanner name={viewingAs} />}
+        {supportAccessNotice && (
+          <SupportAccessUsedBanner
+            administratorName={supportAccessNotice.administratorName}
+            at={supportAccessNotice.at.toISOString()}
+            when={supportAccessNotice.when}
+          />
+        )}
         <div className="sticky top-0 z-10 flex h-12 items-center border-b bg-background/90 px-3 backdrop-blur">
           <SidebarTrigger aria-label="Toggle sidebar" className="size-9" />
         </div>

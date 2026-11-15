@@ -97,7 +97,7 @@ export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
       })
       // Use Adulting as the user, with their Support Access: answers with the cookies that swap to their session.
       .post("/users/:userId/support-access-session", async (c) => {
-        const result = await startSupportAccessSession(getDb(), getAuth(), c.get("user"), c.req.param("userId"), c.req.raw.headers);
+        const result = await startSupportAccessSession(getDb(), getAuth(), c.get("user"), c.req.param("userId"), c.req.raw.headers, getInviteMail());
         if (isFailure(result)) return startSupportAccessSessionFailureResponse(c, result);
         for (const cookie of result.headers.getSetCookie()) c.header("set-cookie", cookie, { append: true });
         return c.json(result.body, 200);

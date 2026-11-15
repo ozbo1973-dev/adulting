@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { recordAction, type ActingAdministrator } from "./action-log";
 import { isAdministrator } from "./administrators";
 import type { Auth } from "./auth";
+import type { InviteMail } from "./household-invites";
+import { noteSupportAccessUsed, sendSupportAccessUsedEmail, type SupportAccessUse } from "./support-access-notice";
 import { getSupportAccess } from "./support-access";
 
 /*
@@ -22,14 +24,16 @@ export type SessionSwitch<T> = { headers: Headers; body: T };
 
 /**
  * Starts `by` using Adulting as `userId`, if that user's Support Access is on. `headers` are the Administrator's
- * request's (their session cookie). The session lasts until the Support Access ends, and starting is recorded.
+ * request's (their session cookie). The session lasts until the Support Access ends, and starting is recorded. The
+ * user is told, by email and with a banner on their next page load.
  */
 export async function startSupportAccessSession(
   db: Database,
   auth: Auth,
-  by: ActingAdministrator,
+  by: ActingAdministrator & { name: string },
   userId: string,
   headers: Headers,
+  mail: InviteMail,
 ): Promise<SessionSwitch<{ user: ViewedUser }> | StartSupportAccessSessionFailure> {
   const [user] = await db
     .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email, role: schema.user.role })
@@ -40,11 +44,14 @@ export async function startSupportAccessSession(
   if (!endsAt) return { error: "support_access_off" };
 
   const started = await auth.api.impersonateUser({ body: { userId }, headers, returnHeaders: true });
+  const use: SupportAccessUse = { user, administratorName: by.name, at: new Date() };
   await db.transaction(async (tx) => {
     // The plugin gives every session the same length; this one ends with the user's Support Access.
     await tx.update(schema.session).set({ expiresAt: endsAt }).where(eq(schema.session.token, started.response.session.token));
     await recordAction(tx, by, "started_support_access", { label: user.email, id: user.id });
+    await noteSupportAccessUsed(tx, use);
   });
+  await sendSupportAccessUsedEmail(db, mail, use);
   return { headers: started.headers, body: { user: { id: user.id, name: user.name } } };
 }
 

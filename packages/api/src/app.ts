@@ -30,6 +30,7 @@ import { remindersRoutes } from "./routes/reminders";
 import { serviceRecordsRoutes } from "./routes/service-records";
 import { refuseDuringSupportAccess } from "./support-access-limits";
 import { supportAccessRoutes } from "./routes/support-access";
+import { supportAccessNoticeRoutes } from "./routes/support-access-notice";
 import { supportAccessSessionRoutes } from "./routes/support-access-session";
 import { transactionsRoutes } from "./routes/transactions";
 import { transfersRoutes } from "./routes/transfers";
@@ -68,6 +69,7 @@ export function createApp(deps: AppDeps) {
     .route("/preferences", preferencesRoutes(deps))
     .route("/support-access", supportAccessRoutes(deps))
     .route("/support-access-session", supportAccessSessionRoutes(deps))
+    .route("/support-access-notice", supportAccessNoticeRoutes(deps))
     .route("/household", householdRoutes(deps))
     .route("/calendars", calendarsRoutes(deps))
     .route("/budget", budgetRoutes(deps))
