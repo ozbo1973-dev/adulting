@@ -25,39 +25,52 @@ type Submit = ReturnType<typeof useApiAction>["submit"];
  *     <TransferFields transfer={transfer} ... />
  *   </FormDialog>
  *
+ * Opened by the page instead, as the Transaction a paid date offers is: pass `open` and `onOpenChange` and no `trigger`.
+ * `onOpenChange(false)` is told every close, a successful save's too.
+ *
  * The dialog and the form are both named by `title`, so e2e finds them with `getByRole("dialog", { name })`.
  */
 export function FormDialog({
   title,
   trigger,
   submitLabel = "Save",
+  cancelLabel = "Cancel",
+  open: controlledOpen,
+  onOpenChange: tellOpenChange,
   save,
   children,
 }: {
   title: string;
-  /** One element, such as a `Button`; it opens the dialog. */
-  trigger: React.ReactElement;
+  /** One element, such as a `Button`; it opens the dialog. Left out when the caller controls `open`. */
+  trigger?: React.ReactElement;
   submitLabel?: string;
+  cancelLabel?: string;
+  /** Set to control being open, with `onOpenChange`, rather than leave it to `trigger`. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   save: (form: HTMLFormElement, submit: Submit) => Promise<boolean>;
   /** The form's fields. They mount each time the dialog opens, so `defaultValue`s start fresh. */
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
   const { submit, error, setError, pending } = useApiAction();
 
+  // The error is cleared on closing, not opening, as a controlled dialog opens without telling it.
   function onOpenChange(next: boolean) {
-    setOpen(next);
-    if (next) setError(undefined);
+    setOwnOpen(next);
+    tellOpenChange?.(next);
+    if (!next) setError(undefined);
   }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (await save(event.currentTarget, submit)) setOpen(false);
+    if (await save(event.currentTarget, submit)) onOpenChange(false);
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -71,7 +84,7 @@ export function FormDialog({
             </Button>
             <DialogClose asChild>
               <Button type="button" variant="ghost">
-                Cancel
+                {cancelLabel}
               </Button>
             </DialogClose>
           </div>

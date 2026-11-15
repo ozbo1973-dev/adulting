@@ -3,9 +3,8 @@
 import type { Category, Collection, DueDateOnDate } from "@adulting/api";
 import { formatCalendarDate } from "@adulting/shared";
 import { transactionCreateSchema } from "@adulting/validation";
-import { useState, type ReactNode } from "react";
-import { FormMessage } from "@/components/forms/form-message";
-import { useApiAction } from "@/components/forms/use-api-action";
+import { useState } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 import { DueDatePaidButton } from "./due-date-paid-button";
@@ -28,44 +27,17 @@ type PaidDateOffer = TransactionParts & {
 };
 
 /**
- * A date's controls (`actions`), and the Transaction it offers once marked paid without one (`offer`, null while it
- * offers none), for the caller to lay out: marking it paid opens the offer, and saving, skipping or undoing closes it.
- */
-export function usePaidDateOffer({ dueDateId, paidDate, ...offer }: PaidDateOffer): {
-  actions: ReactNode;
-  offer: ReactNode;
-} {
-  const [offering, setOffering] = useState(false);
-  return {
-    actions: <PaidDateActions dueDateId={dueDateId} paidDate={paidDate} offering={offering} setOffering={setOffering} />,
-    offer:
-      offering && paidDate.linkedTransaction === null ? (
-        <PaidDateTransactionForm {...offer} dueDateId={dueDateId} paidDate={paidDate} onClose={() => setOffering(false)} />
-      ) : null,
-  };
-}
-
-/**
  * A date's controls: that its Transaction is recorded, or once it's paid without one a button to record it, and its
- * paid button. Marking it paid opens the offered Transaction (`setOffering`), and undoing that closes it.
+ * paid button. Marking it paid, or that button, opens the Transaction it offers in a dialog; undoing it closes that.
  */
-function PaidDateActions({
-  dueDateId,
-  paidDate,
-  offering,
-  setOffering,
-}: {
-  dueDateId: string;
-  paidDate: PaidDate;
-  offering: boolean;
-  setOffering: (offering: boolean) => void;
-}) {
+export function PaidDateActions({ dueDateId, paidDate, ...offer }: PaidDateOffer) {
+  const [offering, setOffering] = useState(false);
   const { date, paid, linkedTransaction } = paidDate;
   return (
     <span className="flex flex-wrap items-center justify-end gap-2">
       {paid && linkedTransaction !== null && <span className="text-sm text-muted-foreground">Transaction recorded</span>}
       {/* For an offer skipped, or a date marked paid before Transactions were offered. */}
-      {paid && linkedTransaction === null && !offering && (
+      {paid && linkedTransaction === null && (
         <Button
           type="button"
           variant="link"
@@ -83,15 +55,23 @@ function PaidDateActions({
         linkedAmountCents={linkedTransaction?.amountCents ?? null}
         onChange={setOffering}
       />
+      <PaidDateTransactionDialog
+        {...offer}
+        dueDateId={dueDateId}
+        paidDate={paidDate}
+        open={offering && linkedTransaction === null}
+        onOpenChange={setOffering}
+      />
     </span>
   );
 }
 
 /**
  * The Transaction a paid date offers, prefilled from its Due Date, every field editable. Saving records it, linked to
- * the date; skipping records nothing and leaves the date paid. Either closes it (`onClose`).
+ * the date. Closing it any other way (Skip, Esc, an outside click) skips it: nothing is recorded and the date stays
+ * paid (ADR 0005).
  */
-function PaidDateTransactionForm({
+function PaidDateTransactionDialog({
   idPrefix,
   dueDateId,
   title,
@@ -99,25 +79,23 @@ function PaidDateTransactionForm({
   today,
   collections,
   categories,
-  onClose,
-}: PaidDateOffer & { onClose: () => void }) {
-  const { submit, error, pending } = useApiAction();
+  open,
+  onOpenChange,
+}: PaidDateOffer & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const when = formatCalendarDate(paidDate.date);
   const param = { id: dueDateId, date: paidDate.date };
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(transactionCreateSchema, transactionFields(event.currentTarget), (json) =>
-      getApiClient().api.v1["due-dates"][":id"].paid[":date"].transaction.$post({ param, json }),
-    );
-    if (saved) onClose();
-  }
-
   return (
-    <form
-      onSubmit={onSubmit}
-      aria-label={`Record ${title} transaction for ${when}`}
-      className="flex flex-col gap-3 rounded-md border border-dashed p-3"
+    <FormDialog
+      title={`Record ${title} transaction for ${when}`}
+      submitLabel="Save transaction"
+      cancelLabel="Skip"
+      open={open}
+      onOpenChange={onOpenChange}
+      save={(form, submit) =>
+        submit(transactionCreateSchema, transactionFields(form), (json) =>
+          getApiClient().api.v1["due-dates"][":id"].paid[":date"].transaction.$post({ param, json }),
+        )
+      }
     >
       <p className="text-sm">
         Record the transaction for {title}, due {when}? Check it matches what was paid.
@@ -129,15 +107,6 @@ function PaidDateTransactionForm({
         collections={collections}
         categories={categories}
       />
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={pending}>
-          Save transaction
-        </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onClose}>
-          Skip
-        </Button>
-      </div>
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-    </form>
+    </FormDialog>
   );
 }
