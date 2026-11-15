@@ -18,14 +18,23 @@ const linkClass = "text-sm underline-offset-4 hover:underline";
  * Lifts a link or control inside a card that `linksWholeCard` above the card's own link, so it stays clickable on its
  * own. Anything without it, such as a figure or a chart, is part of the card's link.
  */
-export const aboveCardLink = "relative z-10";
+const aboveCardLink = "relative z-10";
+
+/** A link in a `linksWholeCard` card's text, such as its empty state's, that stays clickable on its own. */
+function InCardLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className={cn(aboveCardLink, "underline underline-offset-4")}>
+      {children}
+    </Link>
+  );
+}
 
 /**
  * A dashboard section: a titled card, with a link to where its figures come from.
  *
  * With `linksWholeCard`, a click anywhere on the card follows that link: the link stretches over the card (the
  * stretched-link pattern), so keyboard and screen-reader users still meet one link, its label, rather than a link
- * wrapped around other links. Links and controls inside the card need `aboveCardLink`.
+ * wrapped around other links. Links and controls inside the card need `aboveCardLink`, as `InCardLink` has.
  */
 function Section({
   title,
@@ -99,9 +108,7 @@ function BudgetSection({ finance: { month, monthSummary } }: { finance: Dashboar
       ) : (
         <EmptyState>
           This month&rsquo;s budget isn&rsquo;t started yet.{" "}
-          <Link href="/finance/budget" className={cn(aboveCardLink, "underline underline-offset-4")}>
-            Start it
-          </Link>{" "}
+          <InCardLink href="/finance/budget">Start it</InCardLink>{" "}
           to track this month&rsquo;s savings.
         </EmptyState>
       )}
@@ -110,16 +117,14 @@ function BudgetSection({ finance: { month, monthSummary } }: { finance: Dashboar
 }
 
 function NetWorthSection({ finance: { hasAccounts, netWorth, netWorthSeries } }: { finance: Dashboard["finance"] }) {
-  if (!hasAccounts) {
-    return (
-      <Section title="Net Worth" href="/finance/accounts" linkLabel="Add your accounts" linksWholeCard>
-        <EmptyState>No accounts yet. Add your accounts and their balances to see your net worth here.</EmptyState>
-      </Section>
-    );
-  }
   return (
     <Section title="Net Worth" href="/finance/net-worth" linkLabel="View net worth" linksWholeCard>
-      {netWorth ? (
+      {!hasAccounts ? (
+        <EmptyState>
+          No accounts yet. <InCardLink href="/finance/accounts">Add your accounts</InCardLink> and their balances to
+          see your net worth here.
+        </EmptyState>
+      ) : netWorth ? (
         <>
           <Figure
             label="Estimated net worth"
@@ -131,9 +136,7 @@ function NetWorthSection({ finance: { hasAccounts, netWorth, netWorthSeries } }:
       ) : (
         <EmptyState>
           No balances yet.{" "}
-          <Link href="/finance/accounts" className={cn(aboveCardLink, "underline underline-offset-4")}>
-            Record your accounts&rsquo; balances
-          </Link>{" "}
+          <InCardLink href="/finance/accounts">Record your accounts&rsquo; balances</InCardLink>{" "}
           to see your net worth.
         </EmptyState>
       )}
@@ -156,9 +159,9 @@ function InvestmentsSection({ finance: { investments, investmentsSeries } }: { f
       ) : (
         <EmptyState>
           No investment balances yet.{" "}
-          <Link href="/finance/accounts" className={cn(aboveCardLink, "underline underline-offset-4")}>
+          <InCardLink href="/finance/accounts">
             Record your investment, retirement and insurance accounts&rsquo; balances
-          </Link>{" "}
+          </InCardLink>{" "}
           to see them here.
         </EmptyState>
       )}

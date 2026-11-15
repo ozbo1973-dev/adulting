@@ -1,5 +1,7 @@
 import type { Database } from "@adulting/database";
 import {
+  isInvestmentType,
+  lastDayOf,
   monthOf,
   planVsActual,
   staleMileageDays,
@@ -8,6 +10,7 @@ import {
   type NextDue,
 } from "@adulting/shared";
 import { listNextAppointments, type Appointment } from "./appointments";
+import { withSnapshotsUpTo } from "./balance-snapshots";
 import { accountsWhere } from "./budget";
 import { getBudgetMonth } from "./budget-months";
 import { listCategories } from "./categories";
@@ -16,11 +19,11 @@ import { listDueDates } from "./due-dates";
 import { effectivePreferences } from "./effective-preferences";
 import type { Caller } from "./households";
 import { isFailure } from "./failure";
-import { getInvestmentsMonthEnd, investmentAccounts, type InvestmentsMonthEnd } from "./investments";
+import { investmentsMonthEnd, type InvestmentsMonthEnd } from "./investments";
 import { listMaintenanceItems } from "./maintenance-items";
 import { monthEndSeries, type MonthEndPoint } from "./month-end-series";
 import { getMonthlySummary } from "./monthly-summary";
-import { getNetWorth } from "./net-worth";
+import { monthNetWorth } from "./net-worth";
 import { listUnreadReminders, unreadReminderCount, type Reminder } from "./reminders";
 import { listVehicles } from "./vehicles";
 
@@ -35,6 +38,9 @@ export type DashboardItem = { id: string; name: string; status: (typeof CALLED_O
 
 /** One type of Category's planned and actual totals for a Budget Month, in cents. */
 export type PlannedAgainstActual = { plannedCents: number; actualCents: number };
+
+/** A Budget Month's income and expense, each planned against actual. */
+export type BudgetPlan = { income: PlannedAgainstActual; expense: PlannedAgainstActual };
 
 /** An active Vehicle with Maintenance Items Due Soon or Overdue, the Overdue first. */
 export type DashboardVehicle = { id: string; name: string; items: DashboardItem[] };
@@ -65,7 +71,7 @@ export type Dashboard = {
       incomeCents: number;
       expenseCents: number;
       savingsCents: number;
-      plan: { income: PlannedAgainstActual; expense: PlannedAgainstActual };
+      plan: BudgetPlan;
     } | null;
     /** Estimated net worth at the end of this month; null until some Account has a balance. */
     netWorth: { assetsCents: number; debtCents: number; netWorthCents: number; changeCents: number } | null;
@@ -106,24 +112,34 @@ export type Dashboard = {
   reminders: { unreadCount: number; unread: Reminder[] };
 };
 
-function planOf(compared: ReturnType<typeof planVsActual>): { income: PlannedAgainstActual; expense: PlannedAgainstActual } {
+function planOf(compared: ReturnType<typeof planVsActual>): BudgetPlan {
   const totals = ({ plannedCents, actualCents }: PlannedAgainstActual) => ({ plannedCents, actualCents });
   return { income: totals(compared.income), expense: totals(compared.expense) };
 }
 
+/** Every one of the Household's Accounts, each with its Balance Snapshots up to the end of `month`. */
+async function accountsUpTo(db: Database, householdId: string, month: string) {
+  const accounts = await accountsWhere(db, householdId);
+  return withSnapshotsUpTo(
+    db,
+    accounts.map(({ id, name, type }) => ({ id, name, type })),
+    lastDayOf(month),
+  );
+}
+
 async function financeOf(db: Database, householdId: string, month: string): Promise<Dashboard["finance"]> {
-  const [summary, budgetMonth, categories, netWorth, netWorthSeries, investments, investmentsSeries] = await Promise.all([
+  const [summary, budgetMonth, categories, accounts] = await Promise.all([
     getMonthlySummary(db, householdId, month),
     getBudgetMonth(db, householdId, month),
     listCategories(db, householdId),
-    getNetWorth(db, householdId, { month }),
-    accountsWhere(db, householdId).then((accounts) => monthEndSeries(db, accounts, month)),
-    getInvestmentsMonthEnd(db, householdId, month),
-    investmentAccounts(db, householdId).then((accounts) => monthEndSeries(db, accounts, month)),
+    accountsUpTo(db, householdId, month),
   ]);
+  // One read of the Accounts and their snapshots, for every figure here; the Net Worth and Investments pages read the
+  // same ones and work them out the same ways.
+  const netWorth = monthNetWorth(accounts, month);
   return {
     month,
-    hasAccounts: netWorth.accounts.length > 0,
+    hasAccounts: accounts.length > 0,
     monthSummary:
       isFailure(summary) || budgetMonth === undefined
         ? null
@@ -141,9 +157,12 @@ async function financeOf(db: Database, householdId: string, month: string): Prom
           netWorthCents: netWorth.netWorthCents,
           changeCents: netWorth.change.netWorthCents,
         },
-    netWorthSeries,
-    investments,
-    investmentsSeries,
+    netWorthSeries: monthEndSeries(accounts, month),
+    investments: investmentsMonthEnd(accounts, month),
+    investmentsSeries: monthEndSeries(
+      accounts.filter((account) => isInvestmentType(account.type)),
+      month,
+    ),
   };
 }
 

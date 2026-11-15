@@ -2,7 +2,7 @@ import type { Dashboard, DashboardDueDate } from "@adulting/api";
 import { formatCalendarDate, formatCents, formatMonth } from "@adulting/shared";
 
 /** One point of a dashboard line chart: an amount at a month-end. */
-export type MonthEndPoint = { month: string; cents: number };
+export type MonthEndPoint = Dashboard["finance"]["netWorthSeries"][number];
 
 const wholeDollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
