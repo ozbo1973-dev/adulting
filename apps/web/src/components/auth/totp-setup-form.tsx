@@ -1,0 +1,92 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Field } from "@/components/auth/form-parts";
+import { FormMessage } from "@/components/forms/form-message";
+import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth-client";
+
+/** The secret an authenticator app is given, in groups of four to make typing it in easier. */
+function setupKeyIn(totpURI: string) {
+  const secret = new URL(totpURI).searchParams.get("secret") ?? "";
+  return secret.match(/.{1,4}/g)?.join(" ") ?? secret;
+}
+
+/**
+ * An Administrator's TOTP setup: their password gets a secret for their authenticator app, and a code from the app
+ * confirms it. Confirming signs them in afresh, with TOTP on, so the admin area opens.
+ */
+export function TotpSetupForm() {
+  const router = useRouter();
+  const [totpURI, setTotpURI] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+
+  async function onPassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const password = String(new FormData(event.currentTarget).get("password"));
+    setPending(true);
+    setError(undefined);
+    const { data, error } = await authClient.twoFactor.enable({ password, method: "totp" });
+    setPending(false);
+    if (error || data.method !== "totp") {
+      setError(error?.message ?? "Couldn't start setting up your authenticator app. Try again.");
+      return;
+    }
+    setTotpURI(data.totpURI);
+  }
+
+  async function onCode(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = String(new FormData(event.currentTarget).get("code")).replace(/\s/g, "");
+    setPending(true);
+    setError(undefined);
+    const { error } = await authClient.twoFactor.verifyTotp({ code });
+    setPending(false);
+    if (error) {
+      setError(error.message ?? "That code didn't match. Try the one your app shows now.");
+      return;
+    }
+    router.replace("/admin");
+    router.refresh();
+  }
+
+  if (!totpURI) {
+    return (
+      <form onSubmit={onPassword} className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Set up your authenticator app</h2>
+        <p className="text-sm text-muted-foreground">
+          Administrators sign in with a code from an authenticator app as well as their password. Enter your password to
+          start.
+        </p>
+        <Field label="Password" id="password" type="password" autoComplete="current-password" />
+        {error && <FormMessage tone="error">{error}</FormMessage>}
+        <Button type="submit" disabled={pending}>
+          {pending ? "Starting…" : "Continue"}
+        </Button>
+      </form>
+    );
+  }
+
+  return (
+    <form onSubmit={onCode} className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold">Add Adulting to your authenticator app</h2>
+      <p className="text-sm text-muted-foreground">
+        In your authenticator app, add an account with this setup key, or{" "}
+        <a href={totpURI} className="underline underline-offset-4">
+          open it in the app
+        </a>{" "}
+        on this device. Then enter the 6-digit code it shows.
+      </p>
+      <p className="rounded-md border bg-muted px-3 py-2 text-center font-mono text-sm break-all" aria-label="Setup key">
+        {setupKeyIn(totpURI)}
+      </p>
+      <Field label="Code" id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" />
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+      <Button type="submit" disabled={pending}>
+        {pending ? "Checking…" : "Turn on"}
+      </Button>
+    </form>
+  );
+}

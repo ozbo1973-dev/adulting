@@ -25,11 +25,27 @@ export async function requireSession() {
   return { ...session, caller: await callerFor(getDb(), session.user) };
 }
 
-/** For the admin area's pages: sends anyone not signed in to sign in, and a user who isn't an Administrator to the dashboard. */
+/**
+ * For the admin area's pages: sends anyone not signed in to sign in, a user who isn't an Administrator to the
+ * dashboard, and an Administrator who hasn't set up TOTP to set it up.
+ */
 export async function requireAdministrator() {
   const session = await getSession();
   if (!session) redirect("/sign-in");
   if (!isAdministrator(session.user)) redirect("/");
+  if (!session.user.twoFactorEnabled) redirect(TOTP_SETUP);
+  return session;
+}
+
+/** Where an Administrator without TOTP sets it up: their password alone signed them in, and it's all they can do. */
+export const TOTP_SETUP = "/two-factor-setup";
+
+/** For the TOTP setup page: only an Administrator who hasn't set it up yet belongs there. */
+export async function requireAdministratorWithoutTotp() {
+  const session = await getSession();
+  if (!session) redirect("/sign-in");
+  if (!isAdministrator(session.user)) redirect("/");
+  if (session.user.twoFactorEnabled) redirect(ADMIN_AREA);
   return session;
 }
 

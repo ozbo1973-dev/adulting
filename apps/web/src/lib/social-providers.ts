@@ -18,6 +18,8 @@ export function signInErrorMessage(code: string | undefined) {
       return unverifiedProviderEmail;
     case "work_school_microsoft_account":
       return workSchoolMicrosoftAccount;
+    case "administrator_social_sign_in":
+      return "Administrators can't sign in with Google or Microsoft. Sign in with your email, password and authenticator code.";
     default:
       return "Couldn't sign in with that Google or Microsoft account. Try again.";
   }
