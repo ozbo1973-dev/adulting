@@ -1,5 +1,6 @@
 import { listAdministrators } from "@adulting/api";
 import { AddAdministrator } from "@/components/admin/add-administrator";
+import { ResetTwoFactor } from "@/components/admin/reset-two-factor";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/server/db";
@@ -10,7 +11,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZ
 
 /** Every Administrator, with Add Administrator. There's always one: whoever is looking. */
 export default async function AdminAdministratorsPage() {
-  await requireAdministrator();
+  const session = await requireAdministrator();
   const administrators = await listAdministrators(getDb());
 
   return (
@@ -23,6 +24,9 @@ export default async function AdminAdministratorsPage() {
             <TableHead>Email</TableHead>
             <TableHead>Added</TableHead>
             <TableHead>Two-factor</TableHead>
+            <TableHead>
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -32,6 +36,12 @@ export default async function AdminAdministratorsPage() {
               <TableCell>{administrator.email}</TableCell>
               <TableCell>{dateFormat.format(administrator.addedAt)}</TableCell>
               <TableCell>{administrator.twoFactorEnabled ? "Set up" : "Not set up yet"}</TableCell>
+              <TableCell className="text-right">
+                {/* Nobody resets their own 2FA: another Administrator does, or with only one, the developer script. */}
+                {administrator.id !== session.user.id && administrator.twoFactorEnabled && (
+                  <ResetTwoFactor administratorId={administrator.id} name={administrator.name} />
+                )}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

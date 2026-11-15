@@ -12,7 +12,8 @@ export type AdministratorActionKind =
   | "ended_support_access"
   | "made_owner"
   | "deleted_user"
-  | "deleted_household";
+  | "deleted_household"
+  | "reset_two_factor";
 
 /** The Administrator doing something: the signed-in user of an admin route. */
 export type ActingAdministrator = { id: string; email: string };

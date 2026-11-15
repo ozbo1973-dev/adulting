@@ -10,6 +10,7 @@ import { listActions } from "../action-log";
 import { deleteHousehold, deleteUser, type DeleteHouseholdFailure, type DeleteUserFailure } from "../admin-deletion";
 import { getAdminHousehold, makeOwner, type MakeOwnerFailure } from "../admin-households";
 import { listUsers } from "../admin-users";
+import { resetTwoFactor, type ResetTwoFactorFailure } from "../administrator-two-factor-reset";
 import { addAdministrator, listAdministrators, type AddAdministratorFailure } from "../administrators";
 import type { AppDeps } from "../app";
 import { jsonBody, queryParams } from "../contract-params";
@@ -35,6 +36,18 @@ function addAdministratorRefusalFor(failure: AddAdministratorFailure): Refusal {
 }
 
 const addAdministratorFailureResponse = refuseWith(addAdministratorRefusalFor);
+
+/** How each refusal to reset an Administrator's 2FA is answered. */
+function resetTwoFactorRefusalFor(failure: ResetTwoFactorFailure): Refusal {
+  switch (failure.error) {
+    case "not_found":
+      return { status: 404 };
+    case "own_two_factor":
+      return { status: 409, message: "You can't reset your own 2FA. Another Administrator can, or the developer script." };
+  }
+}
+
+const resetTwoFactorFailureResponse = refuseWith(resetTwoFactorRefusalFor);
 
 /** How each refusal to start a Support Access session is answered. */
 function startSupportAccessSessionRefusalFor(failure: StartSupportAccessSessionFailure): Refusal {
@@ -139,6 +152,12 @@ export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
       .post("/households/:id/delete", idParam(), jsonBody(adminDeleteHouseholdSchema), async (c) => {
         const result = await deleteHousehold(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
         if (isFailure(result)) return deleteHouseholdFailureResponse(c, result);
+        return c.body(null, 204);
+      })
+      // Reset 2FA: another Administrator sets TOTP up again at their next sign-in.
+      .post("/administrators/:administratorId/reset-two-factor", async (c) => {
+        const result = await resetTwoFactor(getDb(), c.get("user"), c.req.param("administratorId"));
+        if (isFailure(result)) return resetTwoFactorFailureResponse(c, result);
         return c.body(null, 204);
       })
       // The Action log, newest first.

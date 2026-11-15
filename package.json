@@ -20,7 +20,8 @@
     "db:setup": "pnpm db:up && pnpm db:migrate",
     "db:seed": "pnpm --filter @adulting/api db:seed",
     "reminders:sweep": "pnpm --filter @adulting/api reminders:sweep",
-    "admin:create": "pnpm --filter @adulting/api admin:create"
+    "admin:create": "pnpm --filter @adulting/api admin:create",
+    "admin:reset-2fa": "pnpm --filter @adulting/api admin:reset-2fa"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
