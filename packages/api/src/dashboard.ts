@@ -1,6 +1,7 @@
 import type { Database } from "@adulting/database";
 import {
   monthOf,
+  planVsActual,
   staleMileageDays,
   type DatedMileage,
   type DueStatus,
@@ -8,6 +9,8 @@ import {
 } from "@adulting/shared";
 import { listNextAppointments, type Appointment } from "./appointments";
 import { accountsWhere } from "./budget";
+import { getBudgetMonth } from "./budget-months";
+import { listCategories } from "./categories";
 import { dashboardDueDates, type DashboardDueDate } from "./dashboard-due-dates";
 import { listDueDates } from "./due-dates";
 import { effectivePreferences } from "./effective-preferences";
@@ -29,6 +32,9 @@ const CALLED_OUT = ["overdue", "due_soon"] as const satisfies readonly DueStatus
 /** A Maintenance Item the dashboard calls out: one Due Soon or Overdue. */
 export type DashboardItem = { id: string; name: string; status: (typeof CALLED_OUT)[number]; nextDue: NextDue | null };
 
+/** One type of Category's planned and actual totals for a Budget Month, in cents. */
+export type PlannedAgainstActual = { plannedCents: number; actualCents: number };
+
 /** An active Vehicle with Maintenance Items Due Soon or Overdue, the Overdue first. */
 export type DashboardVehicle = { id: string; name: string; items: DashboardItem[] };
 
@@ -49,8 +55,17 @@ export type Dashboard = {
     month: string;
     /** Whether the user has any Accounts; a fresh account has none, and so no finances to show. */
     hasAccounts: boolean;
-    /** This Budget Month's income, expenses and savings; null until the month is started. */
-    monthSummary: { incomeCents: number; expenseCents: number; savingsCents: number } | null;
+    /**
+     * This Budget Month's income, expenses and savings, and its `plan`: income and expense planned (every
+     * Category's planned amount this month, archived ones included) against actual (the sum of this month's
+     * Transactions), over the whole Budget. Null until the month is started.
+     */
+    monthSummary: {
+      incomeCents: number;
+      expenseCents: number;
+      savingsCents: number;
+      plan: { income: PlannedAgainstActual; expense: PlannedAgainstActual };
+    } | null;
     /** Estimated net worth at the end of this month; null until some Account has a balance. */
     netWorth: { assetsCents: number; debtCents: number; netWorthCents: number; changeCents: number } | null;
     /**
@@ -80,18 +95,31 @@ export type Dashboard = {
   reminders: { unreadCount: number; unread: Reminder[] };
 };
 
+function planOf(compared: ReturnType<typeof planVsActual>): { income: PlannedAgainstActual; expense: PlannedAgainstActual } {
+  const totals = ({ plannedCents, actualCents }: PlannedAgainstActual) => ({ plannedCents, actualCents });
+  return { income: totals(compared.income), expense: totals(compared.expense) };
+}
+
 async function financeOf(db: Database, householdId: string, month: string): Promise<Dashboard["finance"]> {
-  const [summary, netWorth, netWorthSeries] = await Promise.all([
+  const [summary, budgetMonth, categories, netWorth, netWorthSeries] = await Promise.all([
     getMonthlySummary(db, householdId, month),
+    getBudgetMonth(db, householdId, month),
+    listCategories(db, householdId),
     getNetWorth(db, householdId, { month }),
     accountsWhere(db, householdId).then((accounts) => monthEndSeries(db, accounts, month)),
   ]);
   return {
     month,
     hasAccounts: netWorth.accounts.length > 0,
-    monthSummary: isFailure(summary)
-      ? null
-      : { incomeCents: summary.incomeCents, expenseCents: summary.expenseCents, savingsCents: summary.savingsCents },
+    monthSummary:
+      isFailure(summary) || budgetMonth === undefined
+        ? null
+        : {
+            incomeCents: summary.incomeCents,
+            expenseCents: summary.expenseCents,
+            savingsCents: summary.savingsCents,
+            plan: planOf(planVsActual({ categories, plan: budgetMonth.categories, actuals: budgetMonth.actuals })),
+          },
     netWorth: netWorth.accounts.every((account) => account.balanceCents === null)
       ? null
       : {

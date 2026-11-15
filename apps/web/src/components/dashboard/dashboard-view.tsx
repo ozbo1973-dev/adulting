@@ -4,6 +4,7 @@ import Link from "next/link";
 import { UnreadReminders } from "@/components/reminders/reminder-inbox";
 import { StaleMileagePrompt } from "@/components/vehicles/vehicle-mileage";
 import { DueStatusBadge } from "@/components/due-status/due-status-badge";
+import { BudgetChart } from "@/components/dashboard/budget-chart";
 import { dueDateLine } from "@/components/dashboard/dashboard-text";
 import { MonthEndLineChart } from "@/components/dashboard/month-end-line-chart";
 import { nextDueDescription } from "@/components/vehicles/vehicle-text";
@@ -87,11 +88,14 @@ function BudgetSection({ finance: { month, monthSummary } }: { finance: Dashboar
   return (
     <Section title="Budget" href={href} linkLabel="View budget" linksWholeCard>
       {monthSummary ? (
-        <Figure
-          label="Saved this month"
-          cents={monthSummary.savingsCents}
-          note={`${formatCents(monthSummary.incomeCents)} in, ${formatCents(monthSummary.expenseCents)} out`}
-        />
+        <>
+          <Figure
+            label="Saved this month"
+            cents={monthSummary.savingsCents}
+            note={`${formatCents(monthSummary.incomeCents)} in, ${formatCents(monthSummary.expenseCents)} out`}
+          />
+          <BudgetChart plan={monthSummary.plan} />
+        </>
       ) : (
         <EmptyState>
           This month&rsquo;s budget isn&rsquo;t started yet.{" "}

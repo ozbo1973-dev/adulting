@@ -45,6 +45,10 @@ test("shows financial highlights, Due Dates and Vehicles needing attention, upco
   const budget = page.getByRole("region", { name: "Budget" });
   await expect(budget).toContainText(/Saved this month\$[\d,]+\.\d\d|budget isn’t started yet/);
   await expect(budget.getByRole("link", { name: "View budget" })).toBeVisible();
+  // The demo's month is started, so the chart shows, read out to screen readers as text.
+  await expect(budget.getByRole("img")).toHaveAccessibleName(
+    /^Income: \$[\d,]+\.\d\d planned, \$[\d,]+\.\d\d actual\. Expense: \$[\d,]+\.\d\d planned, \$[\d,]+\.\d\d actual\.$/,
+  );
   const netWorth = page.getByRole("region", { name: "Net Worth" });
   await expect(netWorth).toContainText(/Estimated net worth\$[\d,]+\.\d\d/);
   await expect(netWorth).toContainText(/[+−]\$[\d,]+\.\d\d since last month/);

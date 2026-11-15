@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueDateLine, lineChartText } from "./dashboard-text";
+import { budgetPlanText, dueDateLine, lineChartText } from "./dashboard-text";
 
 describe("lineChartText", () => {
   it("describes a line by its first and last months and amounts, in whole dollars", () => {
@@ -44,5 +44,18 @@ describe("dueDateLine", () => {
 
     expect(dueDateLine({ ...soon, autopay: false })).toBe("Due Oct 22, 2026");
     expect(dueDateLine({ ...soon, autopay: true })).toBe("Due Oct 22, 2026 · Autopay");
+  });
+});
+
+describe("budgetPlanText", () => {
+  it("reads out income and expense, each planned against actual", () => {
+    const plan = {
+      income: { plannedCents: 500_000, actualCents: 480_000 },
+      expense: { plannedCents: 350_000, actualCents: 390_050 },
+    };
+
+    expect(budgetPlanText(plan)).toBe(
+      "Income: $5,000.00 planned, $4,800.00 actual. Expense: $3,500.00 planned, $3,900.50 actual.",
+    );
   });
 });
