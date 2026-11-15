@@ -25,6 +25,12 @@ export const user = pgTable("user", {
    * switched it off; a past time is simply off, so nothing needs to run when it ends.
    */
   supportAccessEndsAt: timestamp("support_access_ends_at", { withTimezone: true }),
+  /**
+   * The banner telling the user their Support Access was used: when the latest Support Access session started, and
+   * the Administrator's name then. Both null once the user dismisses it, or if it was never used.
+   */
+  supportAccessUsedAt: timestamp("support_access_used_at", { withTimezone: true }),
+  supportAccessUsedBy: text("support_access_used_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

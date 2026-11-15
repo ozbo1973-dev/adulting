@@ -281,6 +281,13 @@
       "when": 1794762955817,
       "tag": "0039_action_log",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1794766120007,
+      "tag": "0040_user_support_access_used",
+      "breakpoints": true
     }
   ]
 }

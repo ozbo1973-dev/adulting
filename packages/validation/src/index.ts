@@ -140,3 +140,4 @@ export {
   type CalendarScope,
   type DefaultCalendar,
 } from "./calendars";
+export { supportAccessNoticeDismissSchema, type SupportAccessNoticeDismiss } from "./support-access";

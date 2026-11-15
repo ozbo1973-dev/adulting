@@ -1,4 +1,4 @@
-import { callerFor, getDashboard, getPreferences, isAdministrator, type AuthSession } from "@adulting/api";
+import { callerFor, getDashboard, getPreferences, isAdministrator, supportAccessNoticeFor, type AuthSession } from "@adulting/api";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell/app-shell";
 import { PageContent } from "@/components/app-shell/page-content";
@@ -24,13 +24,14 @@ async function Dashboard({ session }: { session: AuthSession }) {
   const { user } = session;
   // The saved time zone, null until there is one, so DefaultTimeZone can save the browser's; the dashboard's is UTC by then.
   const caller = await callerFor(getDb(), user);
-  const [dashboard, { timeZone }] = await Promise.all([
+  const [dashboard, { timeZone }, supportAccessNotice] = await Promise.all([
     getDashboard(getDb(), caller),
     getPreferences(getDb(), user.id),
+    supportAccessNoticeFor(getDb(), session),
   ]);
 
   return (
-    <AppShell unreadReminders={dashboard.reminders.unreadCount} viewingAs={viewingAs(session)}>
+    <AppShell unreadReminders={dashboard.reminders.unreadCount} viewingAs={viewingAs(session)} supportAccessNotice={supportAccessNotice}>
       <PageContent width="wide">
         <PageHeader title="Dashboard" />
         {/* While viewing, the browser's time zone is the Administrator's, not the user's. */}
