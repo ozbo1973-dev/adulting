@@ -114,7 +114,13 @@ describe("/api/v1/dashboard", () => {
     expect((await dashboardOf(app, cookie)).body.finance).toEqual({
       month: "2026-10",
       hasAccounts: true,
-      monthSummary: { incomeCents: 500_000, expenseCents: 120_000, savingsCents: 380_000 },
+      monthSummary: {
+        incomeCents: 500_000,
+        expenseCents: 120_000,
+        savingsCents: 380_000,
+        // Nothing planned yet, so all of it is unplanned.
+        plan: { income: { plannedCents: 0, actualCents: 500_000 }, expense: { plannedCents: 0, actualCents: 120_000 } },
+      },
       // 5,800 in checking less 300 owed on the card; up 3,500 on September's 2,000, with the card's first balance
       // in October counted from itself.
       netWorth: { assetsCents: 580_000, debtCents: 30_000, netWorthCents: 550_000, changeCents: 380_000 },
@@ -122,6 +128,50 @@ describe("/api/v1/dashboard", () => {
         { month: "2026-09", cents: 200_000 },
         { month: "2026-10", cents: 550_000 },
       ],
+    });
+  });
+
+  it("compares this month's planned income and expenses with its Transactions, over the whole Budget", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const collection = (name: string) => created(send(app, "POST", "/api/v1/collections", cookie, { name }));
+    const personal = await collection("Personal");
+    const business = await collection("Business");
+    const account = (collectionId: string) =>
+      created(send(app, "POST", "/api/v1/accounts", cookie, { name: "Checking", type: "checking", collectionId }));
+    const personalChecking = await account(personal.id);
+    const businessChecking = await account(business.id);
+    const category = (name: string, type: string) =>
+      created(send(app, "POST", "/api/v1/categories", cookie, { name, type }));
+    const salary = await category("Salary", "income");
+    const rent = await category("Rent", "expense");
+    const gifts = await category("Gifts", "expense");
+    const coffee = await category("Coffee", "expense");
+    await send(app, "POST", "/api/v1/budget-months", cookie, { month: "2026-10" });
+    const plan = (categoryId: string, plannedCents: number) =>
+      send(app, "PUT", `/api/v1/budget-months/2026-10/categories/${categoryId}`, cookie, { plannedCents });
+    await plan(salary.id, 500_000);
+    await plan(rent.id, 180_000);
+    await plan(gifts.id, 20_000);
+    // Gifts is archived, but still has its planned amount this month.
+    await send(app, "PATCH", `/api/v1/categories/${gifts.id}`, cookie, { archived: true });
+    const transaction = (accountId: string, categoryId: string, amountCents: number) =>
+      send(app, "POST", "/api/v1/transactions", cookie, {
+        accountId,
+        categoryId,
+        date: "2026-10-05",
+        amountCents,
+        description: "Entry",
+      });
+    await transaction(personalChecking.id, salary.id, 300_000);
+    await transaction(businessChecking.id, salary.id, 180_000);
+    await transaction(personalChecking.id, rent.id, 180_000);
+    // Coffee isn't planned this month, but its Transactions still count.
+    await transaction(businessChecking.id, coffee.id, 5_000);
+
+    expect((await dashboardOf(app, cookie)).body.finance.monthSummary?.plan).toEqual({
+      income: { plannedCents: 500_000, actualCents: 480_000 },
+      expense: { plannedCents: 200_000, actualCents: 185_000 },
     });
   });
 

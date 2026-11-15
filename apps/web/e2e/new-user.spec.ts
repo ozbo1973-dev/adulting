@@ -103,10 +103,10 @@ test.describe("signed out", () => {
 test.describe("signed in", () => {
   test.use({ storageState: NEW_USER_SESSION });
 
-  test("sets up categories, a first Budget Month, a Collection with an Account, a snapshot and transactions, then sees the month's summary", async ({
+  test("sets up categories, a first Budget Month, a Collection with an Account, a snapshot and transactions, then sees the month's summary and its dashboard chart", async ({
     page,
   }) => {
-    // Seven pages, each compiled on its first visit under `pnpm dev`.
+    // Eight pages, each compiled on its first visit under `pnpm dev`.
     test.slow();
     await page.goto("/finance/categories");
     for (const [type, category] of [
@@ -183,6 +183,14 @@ test.describe("signed in", () => {
     await expect(summary).toContainText("Expenses$150.00");
     await expect(summary).toContainText("Ending balance$3,350.00");
     await expect(summary).toContainText("Saved this month$2,350.00");
+
+    // The dashboard's Budget card charts the month: nothing planned yet, against what was recorded.
+    await page.goto("/");
+    const budget = page.getByRole("region", { name: "Budget" });
+    await expect(budget).toContainText("Saved this month$2,350.00", { timeout: 20_000 });
+    await expect(budget.getByRole("img")).toHaveAccessibleName(
+      "Income: $0.00 planned, $2,500.00 actual. Expense: $0.00 planned, $150.00 actual.",
+    );
   });
 
   test("adds an Appointment, downloads its .ics, and gets its Reminder", async ({ page }) => {
