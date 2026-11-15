@@ -18,6 +18,8 @@ export const user = pgTable("user", {
   banExpires: timestamp("ban_expires", { withTimezone: true }),
   // The `twoFactor` plugin's: true once TOTP is set up. Required for Administrators, unused by everyone else.
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  /** When they last signed in, kept past sign-out (a session row isn't). Null if never; Support Access sessions don't count. */
+  lastSignedInAt: timestamp("last_signed_in_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

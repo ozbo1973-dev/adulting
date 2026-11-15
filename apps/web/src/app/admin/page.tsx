@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/app-shell/page-header";
 import { requireAdministrator } from "@/server/session";
 
-/** Where an Administrator lands on signing in. Users, Households, Administrators and the Action log come later. */
+/** Where an Administrator lands on signing in. Its pages are linked from the admin header. */
 export default async function AdminHome() {
   const { user } = await requireAdministrator();
   return (

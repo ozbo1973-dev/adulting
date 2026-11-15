@@ -5,6 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins/admin";
 import { twoFactor } from "better-auth/plugins/two-factor";
+import { recordSignIn } from "./admin-users";
 import { isAdministrator, isAdministratorId } from "./administrators";
 import type { SendEmail } from "./email";
 import { checkCalendarLinkRequest } from "./calendar-connections";
@@ -90,6 +91,15 @@ export function createAuth({
             // An Administrator isn't in any Household.
             if (isAdministrator(user)) return;
             await ensureHousehold(db, user.id);
+          },
+        },
+      },
+      // Every way of signing in comes through here. A Support Access session is an Administrator's, not the user's.
+      session: {
+        create: {
+          after: async (session) => {
+            if (session.impersonatedBy) return;
+            await recordSignIn(db, session.userId, session.createdAt);
           },
         },
       },
