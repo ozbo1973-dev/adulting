@@ -1,0 +1,79 @@
+import { schema, type Database } from "@adulting/database";
+import { eq } from "drizzle-orm";
+import { recordAction, type ActingAdministrator } from "./action-log";
+import { isAdministrator } from "./administrators";
+import type { Auth } from "./auth";
+import { getSupportAccess } from "./support-access";
+
+/*
+ * A Support Access session is the `admin` plugin's impersonation session (ADR 0007): a session row for the user with
+ * `impersonatedBy` set to the Administrator's id, while the Administrator's own session waits in a signed cookie.
+ * Whether the user's Support Access is on is our check, made here before the plugin is asked, and again on every request
+ * (`requireSession`). The plugin's endpoints stay switched off over HTTP; these functions call them server-side.
+ */
+
+export type StartSupportAccessSessionFailure = { error: "not_found" } | { error: "support_access_off" };
+
+/** Who an Administrator is viewing Adulting as. */
+export type ViewedUser = { id: string; name: string };
+
+/** The result of starting or ending a session: the cookies to answer with (`Set-Cookie`), and its body. */
+export type SessionSwitch<T> = { headers: Headers; body: T };
+
+/**
+ * Starts `by` using Adulting as `userId`, if that user's Support Access is on. `headers` are the Administrator's
+ * request's (their session cookie). The session lasts until the Support Access ends, and starting is recorded.
+ */
+export async function startSupportAccessSession(
+  db: Database,
+  auth: Auth,
+  by: ActingAdministrator,
+  userId: string,
+  headers: Headers,
+): Promise<SessionSwitch<{ user: ViewedUser }> | StartSupportAccessSessionFailure> {
+  const [user] = await db
+    .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email, role: schema.user.role })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId));
+  if (!user || isAdministrator(user)) return { error: "not_found" };
+  const { endsAt } = await getSupportAccess(db, userId);
+  if (!endsAt) return { error: "support_access_off" };
+
+  const started = await auth.api.impersonateUser({ body: { userId }, headers, returnHeaders: true });
+  await db.transaction(async (tx) => {
+    // The plugin gives every session the same length; this one ends with the user's Support Access.
+    await tx.update(schema.session).set({ expiresAt: endsAt }).where(eq(schema.session.token, started.response.session.token));
+    await recordAction(tx, by, "started_support_access", { label: user.email, id: user.id });
+  });
+  return { headers: started.headers, body: { user: { id: user.id, name: user.name } } };
+}
+
+/** Who a Support Access session is viewing as, and the Administrator using it (`impersonatedBy`). */
+export type SupportAccessSession = { user: { id: string; email: string }; session: { impersonatedBy?: string | null } };
+
+/** The Administrator using a Support Access session, as the Action log names them; null for a user's own session. */
+export async function viewingAdministrator(db: Database, { session }: SupportAccessSession): Promise<ActingAdministrator | null> {
+  if (!session.impersonatedBy) return null;
+  const [row] = await db
+    .select({ id: schema.user.id, email: schema.user.email })
+    .from(schema.user)
+    .where(eq(schema.user.id, session.impersonatedBy));
+  return row ?? null;
+}
+
+/**
+ * Ends the Support Access session `viewing` (End in its banner), handing the Administrator back their own session:
+ * `headers` are the request's, carrying the cookie the plugin kept it in. Ending is recorded.
+ */
+export async function endSupportAccessSession(
+  db: Database,
+  auth: Auth,
+  viewing: SupportAccessSession,
+  headers: Headers,
+): Promise<SessionSwitch<{ ended: true }> | { error: "not_found" }> {
+  const administrator = await viewingAdministrator(db, viewing);
+  if (!administrator) return { error: "not_found" };
+  const ended = await auth.api.stopImpersonating({ headers, returnHeaders: true });
+  await recordAction(db, administrator, "ended_support_access", { label: viewing.user.email, id: viewing.user.id });
+  return { headers: ended.headers, body: { ended: true } };
+}

@@ -37,7 +37,11 @@ export type OAuthClient = { clientId: string; clientSecret: string };
 /** The tenant id on every personal (consumer) Microsoft account's tokens. */
 export const MICROSOFT_PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
-/** The `admin` plugin's HTTP endpoints, each switched off. A ticket that needs one over HTTP guards it, then drops it here. */
+/**
+ * The `admin` plugin's HTTP endpoints, each switched off. A ticket that needs one over HTTP guards it, then drops it here.
+ * Support Access sessions are started and ended by our own routes (`support-access-sessions.ts`), which call the
+ * plugin server-side after our checks, so `impersonate-user` and `stop-impersonating` stay off too.
+ */
 const ADMIN_PLUGIN_PATHS = [
   "set-role",
   "get-user",
@@ -177,7 +181,7 @@ export function createAuth({
       }),
     },
     plugins: [
-      // For the Administrator role and, later, Support Access sessions only (ADR 0007). Listing and deleting users is ours.
+      // For the Administrator role and Support Access sessions only (ADR 0007). Listing and deleting users is ours.
       admin(),
       // TOTP, which every Administrator must set up (`requireAdministrator` holds them to it). Once it's on, signing in
       // with a password asks for a code before giving a session.

@@ -10,6 +10,7 @@ import { jsonBody, queryParams } from "../contract-params";
 import { isFailure } from "../failure";
 import { idParam } from "../id-param";
 import { requireAdministrator, type AdministratorEnv } from "../middleware/require-session";
+import { startSupportAccessSession, type StartSupportAccessSessionFailure } from "../support-access-sessions";
 import { refuseWith, type Refusal } from "./refusal";
 
 /** How each failure of adding an Administrator is answered. */
@@ -28,6 +29,18 @@ function addAdministratorRefusalFor(failure: AddAdministratorFailure): Refusal {
 }
 
 const addAdministratorFailureResponse = refuseWith(addAdministratorRefusalFor);
+
+/** How each refusal to start a Support Access session is answered. */
+function startSupportAccessSessionRefusalFor(failure: StartSupportAccessSessionFailure): Refusal {
+  switch (failure.error) {
+    case "not_found":
+      return { status: 404 };
+    case "support_access_off":
+      return { status: 409, message: "Their Support Access is off. They can switch it on in Settings." };
+  }
+}
+
+const startSupportAccessSessionFailureResponse = refuseWith(startSupportAccessSessionRefusalFor);
 
 /** How each failure of Make Owner is answered. */
 function makeOwnerRefusalFor(failure: MakeOwnerFailure): Refusal {
@@ -81,6 +94,13 @@ export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
         const result = await addAdministrator(getDb(), getAuth(), c.get("user"), c.req.valid("json"), getInviteMail());
         if (isFailure(result)) return addAdministratorFailureResponse(c, result);
         return c.json(result, 201);
+      })
+      // Use Adulting as the user, with their Support Access: answers with the cookies that swap to their session.
+      .post("/users/:userId/support-access-session", async (c) => {
+        const result = await startSupportAccessSession(getDb(), getAuth(), c.get("user"), c.req.param("userId"), c.req.raw.headers);
+        if (isFailure(result)) return startSupportAccessSessionFailureResponse(c, result);
+        for (const cookie of result.headers.getSetCookie()) c.header("set-cookie", cookie, { append: true });
+        return c.json(result.body, 200);
       })
       // A Household and its people, for its Household page.
       .get("/households/:id", idParam(), async (c) => {

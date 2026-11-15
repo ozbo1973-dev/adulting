@@ -2,6 +2,7 @@ import { listUsers, type AdminUser } from "@adulting/api";
 import { adminUserFilterSchema } from "@adulting/validation";
 import Form from "next/form";
 import Link from "next/link";
+import { UseAdultingAs } from "@/components/admin/use-adulting-as";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
               <TableHead>Joined</TableHead>
               <TableHead>Last sign-in (UTC)</TableHead>
               <TableHead>Support Access (UTC)</TableHead>
+              <TableHead>
+                <span className="sr-only">Use Adulting as them</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -91,6 +95,7 @@ function UserRow({ user }: { user: AdminUser }) {
       <TableCell>{dateFormat.format(user.joinedAt)}</TableCell>
       <TableCell>{user.lastSignedInAt ? dateTimeFormat.format(user.lastSignedInAt) : "Never"}</TableCell>
       <TableCell>{user.supportAccessEndsAt ? `On until ${dateTimeFormat.format(user.supportAccessEndsAt)}` : "Off"}</TableCell>
+      <TableCell>{user.supportAccessEndsAt && <UseAdultingAs userId={user.id} name={user.name} />}</TableCell>
     </TableRow>
   );
 }

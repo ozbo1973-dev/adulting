@@ -1,5 +1,6 @@
 import { schema } from "@adulting/database";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { recordAction } from "./action-log";
 import type { Writer } from "./writer";
 
 /** How long Support Access lasts once a user switches it on. */
@@ -29,8 +30,43 @@ export async function switchOnSupportAccess(db: Writer, userId: string, now = ne
   return { endsAt };
 }
 
-/** Switches `userId`'s Support Access off before it ends. */
+/**
+ * Switches `userId`'s Support Access off before it ends, ending any Support Access session an Administrator is using as
+ * them. Each one ended is recorded in the Action log, under that Administrator.
+ */
 export async function switchOffSupportAccess(db: Writer, userId: string): Promise<SupportAccess> {
-  await db.update(schema.user).set({ supportAccessEndsAt: null }).where(eq(schema.user.id, userId));
+  await db.transaction(async (tx) => {
+    const [user] = await tx
+      .update(schema.user)
+      .set({ supportAccessEndsAt: null })
+      .where(eq(schema.user.id, userId))
+      .returning({ email: schema.user.email });
+    const ended = await tx
+      .delete(schema.session)
+      .where(and(eq(schema.session.userId, userId), isNotNull(schema.session.impersonatedBy)))
+      .returning({ administratorId: schema.session.impersonatedBy });
+    const administratorIds = [...new Set(ended.map((session) => session.administratorId!))];
+    if (!user || administratorIds.length === 0) return;
+    const administrators = await tx
+      .select({ id: schema.user.id, email: schema.user.email })
+      .from(schema.user)
+      .where(inArray(schema.user.id, administratorIds));
+    for (const administrator of administrators) {
+      await recordAction(tx, administrator, "ended_support_access", { label: user.email, id: userId });
+    }
+  });
   return { endsAt: null };
+}
+
+/**
+ * Whether `viewing` is a Support Access session whose Support Access is no longer on: it has ended, whatever the
+ * session row says. A user's own session never is.
+ */
+export async function isEndedSupportAccessSession(
+  db: Writer,
+  viewing: { user: { id: string }; session: { impersonatedBy?: string | null } },
+  now = new Date(),
+) {
+  if (!viewing.session.impersonatedBy) return false;
+  return (await getSupportAccess(db, viewing.user.id, now)).endsAt === null;
 }

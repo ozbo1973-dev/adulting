@@ -1,17 +1,28 @@
 import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { callerFor, isAdministrator } from "@adulting/api";
+import { callerFor, isAdministrator, isEndedSupportAccessSession, type AuthSession } from "@adulting/api";
 import { getAuth } from "./auth";
 import { getDb } from "./db";
 
 /** Where an Administrator lands: they have no Household, so no dashboard or other app page. */
 export const ADMIN_AREA = "/admin";
 
+/**
+ * Who's signed in, or null. An Administrator's Support Access session whose Support Access is off has ended, even
+ * before its row expires, so it counts as nobody.
+ */
 export async function getSession() {
   // Read headers first: it marks the page dynamic, so auth (and its env) is never touched at build time.
   const requestHeaders = await headers();
-  return getAuth().api.getSession({ headers: requestHeaders });
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
+  if (session && (await isEndedSupportAccessSession(getDb(), session))) return null;
+  return session;
+}
+
+/** The name of the user an Administrator is using Adulting as, for the "Viewing as" banner; null in a user's own session. */
+export function viewingAs(session: AuthSession) {
+  return session.session.impersonatedBy ? session.user.name : null;
 }
 
 /**
