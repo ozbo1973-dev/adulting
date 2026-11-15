@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openDialog } from "./retry";
 
-// The Vehicles, Appointments, Reminders and Settings pages on a small phone, as the demo user (see sign-in.setup.ts):
+// The dashboard, and the Vehicles, Appointments, Reminders and Settings pages on a small phone, as the demo user (see sign-in.setup.ts):
 // nothing is wider than the screen, so the page never scrolls sideways; a wide table scrolls inside its card,
 // and a dialog fills the screen and scrolls inside.
 test.use({ viewport: { width: 375, height: 812 } });
@@ -26,6 +26,25 @@ test("the Vehicles, Appointments, Reminders and Settings pages fit a 375px-wide 
   await page.getByRole("main").getByRole("link", { name: "Work truck" }).click({ timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
   await expectNoOverflow(page, "a Vehicle's page");
+});
+
+test("the dashboard stacks its cards in one column, in reading order, that fits a 375px-wide screen", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expectNoOverflow(page, "the dashboard");
+
+  // One column: every card starts at the same left edge as the one before, and below it.
+  let previous: { x: number; y: number; height: number } | null = null;
+  for (const name of ["Budget", "Net Worth", "Due dates", "Vehicles", "Upcoming appointments", "Unread reminders"]) {
+    const box = await page.getByRole("region", { name, exact: true }).boundingBox();
+    if (!box) throw new Error(`No ${name} card on the dashboard`);
+    if (previous) {
+      expect(box.x, name).toBe(previous.x);
+      expect(box.y, name).toBeGreaterThanOrEqual(previous.y + previous.height);
+    }
+    previous = box;
+  }
 });
 
 test("an Add dialog fills almost the whole 375x812 screen and scrolls inside it", async ({ page }) => {

@@ -48,21 +48,21 @@ test("moves between areas with the sidebar, marking the current page, detail pag
   // The wordmark goes back to the dashboard.
   await nav.getByRole("link", { name: "Adulting" }).click();
   await expect(page).toHaveURL("/", { timeout: 20_000 });
-  await expect(page.getByRole("region", { name: "Finances" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("region", { name: "Budget" })).toBeVisible({ timeout: 20_000 });
 });
 
-test("shows Transactions, Budget Months, Year totals and Net worth wide, and other pages narrow", async ({ page }) => {
+test("shows the dashboard, Transactions, Budget Months, Year totals and Net worth wide, and other pages narrow", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible({ timeout: 20_000 });
   const narrow = await contentWidth(page);
 
-  for (const path of ["/finance/transactions", "/finance/budget", "/finance/year-totals", "/finance/net-worth"]) {
+  for (const path of ["/", "/finance/transactions", "/finance/budget", "/finance/year-totals", "/finance/net-worth"]) {
     await page.goto(path);
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
     expect(await contentWidth(page), path).toBeGreaterThan(narrow);
   }
 
-  for (const path of ["/", "/finance/transfers", "/finance/due-dates", "/vehicles", "/reminders"]) {
+  for (const path of ["/finance/transfers", "/finance/due-dates", "/vehicles", "/reminders"]) {
     await page.goto(path);
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
     expect(await contentWidth(page), path).toBe(narrow);
@@ -74,7 +74,7 @@ test.describe("on a phone", () => {
 
   test("opens the sidebar as a drawer from the menu button, which closes after navigating", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("region", { name: "Finances" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("region", { name: "Budget" })).toBeVisible({ timeout: 20_000 });
     await expect(sidebarNav(page)).toBeHidden();
 
     await openDialog(page, page.getByRole("button", { name: "Toggle sidebar" }), "Sidebar");
