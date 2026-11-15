@@ -58,55 +58,53 @@ function signedCents(cents: number) {
   return cents < 0 ? `−${formatCents(-cents)}` : `+${formatCents(cents)}`;
 }
 
-function FinanceSection({ finance }: { finance: Dashboard["finance"] }) {
-  if (!finance.hasAccounts) {
-    return (
-      <Section title="Finances" href="/finance/accounts" linkLabel="Set up your finances">
+function BudgetSection({ monthSummary }: { monthSummary: Dashboard["finance"]["monthSummary"] }) {
+  return (
+    <Section title="Budget" href="/finance/budget" linkLabel="View budget">
+      {monthSummary ? (
+        <Figure
+          label="Saved this month"
+          cents={monthSummary.savingsCents}
+          note={`${formatCents(monthSummary.incomeCents)} in, ${formatCents(monthSummary.expenseCents)} out`}
+        />
+      ) : (
         <EmptyState>
-          No finances yet. Add your accounts and their balances to see your net worth here, then plan a month in the{" "}
+          This month&rsquo;s budget isn&rsquo;t started yet.{" "}
           <Link href="/finance/budget" className="underline underline-offset-4">
-            budget
+            Start it
           </Link>{" "}
-          to track what you save.
+          to track this month&rsquo;s savings.
         </EmptyState>
+      )}
+    </Section>
+  );
+}
+
+function NetWorthSection({ finance: { hasAccounts, netWorth } }: { finance: Dashboard["finance"] }) {
+  if (!hasAccounts) {
+    return (
+      <Section title="Net Worth" href="/finance/accounts" linkLabel="Add your accounts">
+        <EmptyState>No accounts yet. Add your accounts and their balances to see your net worth here.</EmptyState>
       </Section>
     );
   }
-  const { monthSummary, netWorth } = finance;
   return (
-    <Section title="Finances" href="/finance/budget" linkLabel="View budget">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {monthSummary ? (
-          <Figure
-            label="Saved this month"
-            cents={monthSummary.savingsCents}
-            note={`${formatCents(monthSummary.incomeCents)} in, ${formatCents(monthSummary.expenseCents)} out`}
-          />
-        ) : (
-          <EmptyState>
-            This month&rsquo;s budget isn&rsquo;t started yet.{" "}
-            <Link href="/finance/budget" className="underline underline-offset-4">
-              Start it
-            </Link>{" "}
-            to track this month&rsquo;s savings.
-          </EmptyState>
-        )}
-        {netWorth ? (
-          <Figure
-            label="Estimated net worth"
-            cents={netWorth.netWorthCents}
-            note={`${signedCents(netWorth.changeCents)} since last month`}
-          />
-        ) : (
-          <EmptyState>
-            No balances yet.{" "}
-            <Link href="/finance/accounts" className="underline underline-offset-4">
-              Record your accounts&rsquo; balances
-            </Link>{" "}
-            to see your net worth.
-          </EmptyState>
-        )}
-      </div>
+    <Section title="Net Worth" href="/finance/net-worth" linkLabel="View net worth">
+      {netWorth ? (
+        <Figure
+          label="Estimated net worth"
+          cents={netWorth.netWorthCents}
+          note={`${signedCents(netWorth.changeCents)} since last month`}
+        />
+      ) : (
+        <EmptyState>
+          No balances yet.{" "}
+          <Link href="/finance/accounts" className="underline underline-offset-4">
+            Record your accounts&rsquo; balances
+          </Link>{" "}
+          to see your net worth.
+        </EmptyState>
+      )}
     </Section>
   );
 }
@@ -242,16 +240,29 @@ function RemindersSection({ reminders, timeZone }: { reminders: Dashboard["remin
   );
 }
 
-/** The signed-in landing page's sections. */
+/**
+ * The signed-in landing page's sections. On wide screens, the finance cards sit in a row across the top, above two
+ * columns: Due dates and Vehicles on the left, Upcoming appointments and Unread reminders on the right. On phones it's
+ * one column, in that order.
+ */
 export function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   const { timeZone } = dashboard;
   return (
     <div className="flex flex-col gap-6">
-      <FinanceSection finance={dashboard.finance} />
-      <DueDatesSection dueDates={dashboard.dueDates} />
-      <VehiclesSection vehicles={dashboard.vehicles} today={dashboard.today} />
-      <AppointmentsSection appointments={dashboard.appointments} timeZone={timeZone} />
-      <RemindersSection reminders={dashboard.reminders} timeZone={timeZone} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <BudgetSection monthSummary={dashboard.finance.monthSummary} />
+        <NetWorthSection finance={dashboard.finance} />
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <DueDatesSection dueDates={dashboard.dueDates} />
+          <VehiclesSection vehicles={dashboard.vehicles} today={dashboard.today} />
+        </div>
+        <div className="flex flex-col gap-6">
+          <AppointmentsSection appointments={dashboard.appointments} timeZone={timeZone} />
+          <RemindersSection reminders={dashboard.reminders} timeZone={timeZone} />
+        </div>
+      </div>
     </div>
   );
 }

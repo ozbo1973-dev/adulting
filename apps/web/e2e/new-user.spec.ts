@@ -79,7 +79,8 @@ test.describe("signed out", () => {
     // The emailed link verifies the address and signs the new user in.
     await page.goto(await verificationLink(email));
     await expect(page.getByText(`Welcome, ${name}`)).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("No finances yet.", { exact: false })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Budget" })).toContainText("budget isn’t started yet");
+    await expect(page.getByRole("region", { name: "Net Worth" })).toContainText("No accounts yet.");
 
     await clickUntil(page.getByRole("button", { name: "Sign out" }), () =>
       expect(page).toHaveURL("/sign-in", { timeout: TRY_TIMEOUT }),

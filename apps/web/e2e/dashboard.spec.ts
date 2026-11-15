@@ -27,7 +27,14 @@ test.afterEach(() => {
 /** Opens the dashboard; `pnpm dev` compiles it on its first visit, which can outlast the default wait. */
 async function openDashboard(page: Page) {
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Finances" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("region", { name: "Budget" })).toBeVisible({ timeout: 20_000 });
+}
+
+/** Where the dashboard card named `name` sits on the page. */
+async function boxOf(page: Page, name: string) {
+  const box = await page.getByRole("region", { name, exact: true }).boundingBox();
+  if (!box) throw new Error(`No ${name} card on the dashboard`);
+  return box;
 }
 
 test("shows financial highlights, Due Dates and Vehicles needing attention, upcoming Appointments and unread Reminders", async ({
@@ -35,7 +42,13 @@ test("shows financial highlights, Due Dates and Vehicles needing attention, upco
 }) => {
   await openDashboard(page);
 
-  await expect(page.getByRole("region", { name: "Finances" })).toContainText(/Estimated net worth\$[\d,]+\.\d\d/);
+  const budget = page.getByRole("region", { name: "Budget" });
+  await expect(budget).toContainText(/Saved this month\$[\d,]+\.\d\d|budget isn’t started yet/);
+  await expect(budget.getByRole("link", { name: "View budget" })).toBeVisible();
+  const netWorth = page.getByRole("region", { name: "Net Worth" });
+  await expect(netWorth).toContainText(/Estimated net worth\$[\d,]+\.\d\d/);
+  await expect(netWorth).toContainText(/[+−]\$[\d,]+\.\d\d since last month/);
+  await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
 
   const dueDates = page.getByRole("list", { name: "Due dates due soon or overdue" });
   // Overdue first. Rent can be Due Soon near the month's end, so only the rows the seed fixes are asserted.
@@ -72,6 +85,31 @@ test("shows financial highlights, Due Dates and Vehicles needing attention, upco
 
   await truck.getByRole("link", { name: "Work truck" }).click();
   await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
+});
+
+test("on a wide screen, sets the finance cards in a row above two columns: Due dates and Vehicles, then Appointments and Reminders", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDashboard(page);
+
+  const budget = await boxOf(page, "Budget");
+  const netWorth = await boxOf(page, "Net Worth");
+  const dueDates = await boxOf(page, "Due dates");
+  const vehicles = await boxOf(page, "Vehicles");
+  const appointments = await boxOf(page, "Upcoming appointments");
+  const reminders = await boxOf(page, "Unread reminders");
+  // The finance cards in a row across the top.
+  expect(netWorth.y).toBe(budget.y);
+  expect(netWorth.x).toBeGreaterThan(budget.x + budget.width - 1);
+  // Below them, Due dates over Vehicles on the left, and Upcoming appointments over Unread reminders on the right.
+  expect(dueDates.y).toBeGreaterThanOrEqual(budget.y + budget.height);
+  expect(appointments.y).toBe(dueDates.y);
+  expect(appointments.x).toBeGreaterThan(dueDates.x + dueDates.width - 1);
+  expect(vehicles.x).toBe(dueDates.x);
+  expect(vehicles.y).toBeGreaterThanOrEqual(dueDates.y + dueDates.height);
+  expect(reminders.x).toBe(appointments.x);
+  expect(reminders.y).toBeGreaterThanOrEqual(appointments.y + appointments.height);
 });
 
 test("links each Due Date listed to it on the Due Dates page", async ({ page }) => {
