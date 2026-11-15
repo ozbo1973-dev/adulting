@@ -25,7 +25,7 @@ export function clickUntil(button: Locator, done: () => Promise<void>) {
  * it's tried again. Once the dialog is open it isn't clicked again, however slowly it appeared: the modal covers the
  * trigger, so another click would wait on it until the test times out.
  */
-export async function openDialog(page: Page, trigger: Locator, name: string) {
+export async function openDialog(page: Page, trigger: Locator, name: string | RegExp) {
   const dialog = page.getByRole("dialog", { name });
   await expect(async () => {
     if (!(await dialog.isVisible())) await trigger.click({ timeout: TRY_TIMEOUT });

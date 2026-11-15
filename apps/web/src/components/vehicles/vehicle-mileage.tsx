@@ -3,7 +3,8 @@
 import type { MileageReading, VehicleWithReadings } from "@adulting/api";
 import { formatCalendarDate, staleMileageDays } from "@adulting/shared";
 import { mileageReadingCreateSchema, mileageReadingUpdateSchema } from "@adulting/validation";
-import { useId, useState } from "react";
+import { useId } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -41,7 +42,7 @@ function useRecordReading(vehicleId: string) {
 
 /**
  * A Vehicle's latest mileage, a prompt to update it once it's stale (an active Vehicle's only), and its
- * Mileage Readings, newest first, changed in place.
+ * Mileage Readings, newest first, added and edited in a dialog.
  */
 export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReadings; today: string }) {
   const latest = vehicle.latestMileage;
@@ -64,11 +65,13 @@ export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReading
             </div>
           ) : (
             <EmptyState>
-              No mileage yet. Add a reading below.
+              No mileage yet. Record a reading below.
             </EmptyState>
           )}
           {staleDays !== undefined && <StaleMileagePrompt vehicleId={vehicle.id} days={staleDays} today={today} />}
-          <NewReadingForm vehicleId={vehicle.id} today={today} />
+          <div>
+            <NewReadingDialog vehicleId={vehicle.id} today={today} />
+          </div>
         </CardContent>
       </Card>
       <Card>
@@ -148,81 +151,86 @@ export function StaleMileagePrompt({
   );
 }
 
-function NewReadingForm({ vehicleId, today }: { vehicleId: string; today: string }) {
-  const { onSubmit, error, pending } = useRecordReading(vehicleId);
-
+/** The date and mileage inputs of the add and edit dialogs, prefilled from `reading` when editing. */
+function ReadingInputs({ idPrefix, reading, today }: { idPrefix: string; reading?: MileageReading; today: string }) {
   return (
-    <Card className="border-dashed py-4 shadow-none">
-      <CardContent className="px-4">
-        <form onSubmit={onSubmit} className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Record a mileage reading</span>
-          <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="new-reading-date">Date</Label>
-              <Input id="new-reading-date" name="date" type="date" defaultValue={today} max={today} className="sm:w-44" />
-            </div>
-            <div className="flex flex-1 flex-col gap-1">
-              <Label htmlFor="new-reading-mileage">Mileage</Label>
-              <Input id="new-reading-mileage" name="mileage" inputMode="numeric" placeholder="e.g. 43,760" />
-            </div>
-            <Button type="submit" disabled={pending}>
-              Add
-            </Button>
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </form>
-      </CardContent>
-    </Card>
+    <>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${idPrefix}-date`}>Date</Label>
+        <Input
+          id={`${idPrefix}-date`}
+          name="date"
+          type="date"
+          defaultValue={reading?.date ?? today}
+          max={today}
+          className="sm:w-44"
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${idPrefix}-mileage`}>Mileage</Label>
+        <Input
+          id={`${idPrefix}-mileage`}
+          name="mileage"
+          inputMode="numeric"
+          placeholder="e.g. 43,760"
+          defaultValue={reading?.mileage}
+        />
+      </div>
+    </>
+  );
+}
+
+/** A button that opens the add-Mileage Reading dialog, dated today each time it opens. */
+function NewReadingDialog({ vehicleId, today }: { vehicleId: string; today: string }) {
+  return (
+    <FormDialog
+      title="Record a mileage reading"
+      submitLabel="Add"
+      trigger={<Button>Record a reading</Button>}
+      save={(form, submit) =>
+        submit(mileageReadingCreateSchema, { vehicleId, ...readingFields(form) }, (json) =>
+          getApiClient().api.v1["mileage-readings"].$post({ json }),
+        )
+      }
+    >
+      <ReadingInputs idPrefix="new-reading" today={today} />
+    </FormDialog>
   );
 }
 
 function ReadingRow({ reading, today }: { reading: MileageReading; today: string }) {
-  const { run, submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
+  const { run, error, pending } = useApiAction();
   const param = { id: reading.id };
+  const editTitle = `Edit the reading for ${formatCalendarDate(reading.date)}`;
 
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(mileageReadingUpdateSchema, readingFields(event.currentTarget), (json) =>
-      getApiClient().api.v1["mileage-readings"][":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
-
-  const message = error && <FormMessage tone="error">{error}</FormMessage>;
-
-  return editing ? (
-    <TableRow>
-      <TableCell colSpan={3} className="whitespace-normal">
-        <form onSubmit={onSave} className="flex flex-wrap gap-2 sm:flex-nowrap">
-          <Input name="date" type="date" aria-label="Date" defaultValue={reading.date} max={today} className="sm:w-44" />
-          <Input name="mileage" aria-label="Mileage" inputMode="numeric" defaultValue={reading.mileage} autoFocus />
-          <Button type="submit" size="sm" disabled={pending}>
-            Save
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
-        </form>
-        {message}
-      </TableCell>
-    </TableRow>
-  ) : (
+  return (
     <TableRow>
       <TableCell className="text-muted-foreground">{formatCalendarDate(reading.date)}</TableCell>
       <TableCell className="text-right font-medium tabular-nums">{formatMileage(reading.mileage)}</TableCell>
       <TableCell className="text-right">
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
+          <FormDialog
+            title={editTitle}
+            trigger={
+              <Button variant="ghost" size="sm" aria-label={editTitle}>
+                Edit
+              </Button>
+            }
+            save={(form, submit) =>
+              submit(mileageReadingUpdateSchema, readingFields(form), (json) =>
+                getApiClient().api.v1["mileage-readings"][":id"].$patch({ param, json }),
+              )
+            }
+          >
+            <ReadingInputs idPrefix={`edit-${reading.id}`} reading={reading} today={today} />
+          </FormDialog>
           <DeleteButton
             confirmation={`Delete the mileage reading for ${formatCalendarDate(reading.date)}?`}
             disabled={pending}
             onConfirm={() => run(() => getApiClient().api.v1["mileage-readings"][":id"].$delete({ param }))}
           />
         </div>
-        {message}
+        {error && <FormMessage tone="error">{error}</FormMessage>}
       </TableCell>
     </TableRow>
   );
