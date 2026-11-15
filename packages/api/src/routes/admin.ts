@@ -61,11 +61,8 @@ function deleteUserRefusalFor(failure: DeleteUserFailure): Refusal {
       return { status: 404 };
     case "email_mismatch":
       return { status: 400, message: "Type the user's email exactly as shown to confirm." };
-    case "has_partners":
-      return {
-        status: 409,
-        message: "They're the Owner of a Household with Partners. Make one of its Partners the Owner first, then delete them.",
-      };
+    case "new_owner_not_a_partner":
+      return { status: 400, message: "Choose one of the Household's Partners to be its new Owner." };
   }
 }
 

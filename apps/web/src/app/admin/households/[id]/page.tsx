@@ -19,6 +19,10 @@ export default async function AdminHouseholdPage({ params }: PageProps<"/admin/h
   const household = await getAdminHousehold(getDb(), (await params).id);
   if (!household) notFound();
   const title = household.ownerName ? `${household.ownerName}'s Household` : "Household with no Owner";
+  // Deleting the Owner makes one of these Owner, the first to join unless the Administrator picks another.
+  const partnersByJoining = household.people
+    .filter((person) => person.role === "partner")
+    .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime());
 
   return (
     <>
@@ -49,7 +53,7 @@ export default async function AdminHouseholdPage({ params }: PageProps<"/admin/h
               <TableCell className="text-right">
                 <div className="flex justify-end gap-2">
                   {person.role === "partner" && <MakeOwner householdId={household.id} partner={person} ownerName={household.ownerName} />}
-                  <DeleteUser householdId={household.id} person={person} soleOwner={person.role === "owner" && household.people.length === 1} />
+                  <DeleteUser householdId={household.id} person={person} partners={person.role === "owner" ? partnersByJoining : undefined} />
                 </div>
               </TableCell>
             </TableRow>

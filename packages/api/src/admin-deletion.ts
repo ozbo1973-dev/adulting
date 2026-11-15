@@ -1,9 +1,10 @@
 import { schema, type Database } from "@adulting/database";
 import type { AdminDeleteUser } from "@adulting/validation";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { recordAction, type ActingAdministrator } from "./action-log";
+import { handOwnershipTo, sendMadeOwnerEmails } from "./admin-households";
 import type { InviteMail } from "./household-invites";
-import { householdOf, lockHousehold, peopleIn } from "./households";
+import { householdOf, lockHousehold } from "./households";
 import type { Writer } from "./writer";
 
 // Deleting users and Households is our own code, not the `admin` plugin's, as it touches Households (ADR 0007).
@@ -55,37 +56,68 @@ ${household}
 
 /**
  * Why Delete user was refused: they're not in that Household, their email wasn't typed exactly to confirm it, or
- * they're its Owner and it has Partners, whom deleting them would leave with no Owner.
+ * they're its Owner and the Partner chosen to take over from them isn't one of its Partners.
  */
-export type DeleteUserFailure = { error: "not_found" } | { error: "email_mismatch" } | { error: "has_partners" };
+export type DeleteUserFailure = { error: "not_found" } | { error: "email_mismatch" } | { error: "new_owner_not_a_partner" };
+
+type Deleted = { account: DeletedAccount; newOwner?: { name: string; email: string } };
 
 /**
  * An Administrator deletes someone in the Household, confirmed by typing their email. A Partner is just removed, and
- * the Household and its records carry on. An Owner with no Partners goes along with their Household and its records.
- * The Household is locked and its people checked again first, so someone joining meanwhile isn't deleted with it.
+ * the Household and its records carry on. An Owner with Partners hands the Household to the Partner `newOwnerId`, or
+ * by default the one who joined it first, and it carries on with them as Owner. An Owner with no Partners goes along
+ * with their Household and its records. The Household is locked and its people checked again first, so someone
+ * joining meanwhile isn't deleted with it, and the new Owner is still a Partner when made Owner.
  */
 export async function deleteUser(
   db: Database,
   by: ActingAdministrator,
   householdId: string,
-  { userId, email }: AdminDeleteUser,
+  { userId, email, newOwnerId }: AdminDeleteUser,
   mail: InviteMail,
 ): Promise<{ deleted: true } | DeleteUserFailure> {
-  const result = await db.transaction(async (tx): Promise<DeletedAccount | DeleteUserFailure> => {
+  const result = await db.transaction(async (tx): Promise<Deleted | DeleteUserFailure> => {
     await lockHousehold(tx, householdId);
     const membership = await householdOf(tx, userId);
     if (membership?.id !== householdId) return { error: "not_found" };
     const [person] = await tx.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, userId));
     if (person!.email !== email) return { error: "email_mismatch" };
-    const householdDeleted = membership.role === "owner";
-    if (householdDeleted && (await peopleIn(tx, householdId)) > 1) return { error: "has_partners" };
+    const isOwner = membership.role === "owner";
+    const newOwner = isOwner ? await successorIn(tx, householdId, newOwnerId) : undefined;
+    if (newOwner === null) return { error: "new_owner_not_a_partner" };
 
-    if (householdDeleted) await deleteHouseholdAndRecords(tx, householdId);
+    if (newOwner) await handOwnershipTo(tx, householdId, newOwner.id);
+    else if (isOwner) await deleteHouseholdAndRecords(tx, householdId);
     await deleteUserAccount(tx, userId);
-    await recordAction(tx, by, "deleted_user", { label: person!.email, id: userId });
-    return { email: person!.email, householdDeleted };
+    const label = newOwner ? `${person!.email} (new Owner ${newOwner.email})` : person!.email;
+    await recordAction(tx, by, "deleted_user", { label, id: userId });
+    return { account: { email: person!.email, householdDeleted: isOwner && !newOwner }, newOwner };
   });
   if ("error" in result) return result;
-  await sendDeletedAccountEmails(mail, [result]);
+  await sendDeletedAccountEmails(mail, [result.account]);
+  if (result.newOwner) await sendMadeOwnerEmails(mail, { owner: result.newOwner, previousOwnerEmail: undefined });
   return { deleted: true };
+}
+
+/**
+ * The Partner to make Owner of the locked Household in place of its Owner: `chosenId` if that's one of its Partners
+ * (null if not), or with none chosen the Partner who joined it first, or undefined if it has no Partners.
+ */
+async function successorIn(tx: Writer, householdId: string, chosenId: string | undefined) {
+  const { householdMember, user } = schema;
+  const [partner] = await tx
+    .select({ id: user.id, name: user.name, email: user.email })
+    .from(householdMember)
+    .innerJoin(user, eq(user.id, householdMember.userId))
+    .where(
+      and(
+        eq(householdMember.householdId, householdId),
+        eq(householdMember.role, "partner"),
+        chosenId === undefined ? undefined : eq(householdMember.userId, chosenId),
+      ),
+    )
+    // eslint-disable-next-line no-restricted-syntax -- membership has no seq, and joining is what's asked; id breaks ties.
+    .orderBy(asc(householdMember.createdAt), asc(user.id))
+    .limit(1);
+  return partner ?? (chosenId === undefined ? undefined : null);
 }
