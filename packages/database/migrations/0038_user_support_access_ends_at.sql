@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "support_access_ends_at" timestamp with time zone;

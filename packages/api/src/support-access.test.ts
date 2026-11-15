@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AdminUser } from "./admin-users";
-import { createAdministrator } from "./administrators";
-import { cookiesFrom, post, testApp } from "./test-helpers";
+import { signInAsAdministrator } from "./administrator-test-helpers";
+import { testApp } from "./test-helpers";
 
 type TestApp = Awaited<ReturnType<typeof testApp>>;
 type SupportAccess = { endsAt: string | null };
@@ -91,12 +91,9 @@ describe("Support Access", () => {
 });
 
 describe("the admin Users list's Support Access", () => {
-  const administrator = { name: "Ada", email: "ada@adulting.example", password: "a long admin password" };
-
   async function listUsers(t: TestApp) {
-    await createAdministrator(t.auth, administrator);
-    const signedIn = await post(t.app, "/api/auth/sign-in/email", { email: administrator.email, password: administrator.password });
-    const res = await t.request("GET", "/api/v1/admin/users", cookiesFrom(signedIn));
+    const { cookie } = await signInAsAdministrator(t);
+    const res = await t.request("GET", "/api/v1/admin/users", cookie);
     expect(res.status).toBe(200);
     return ((await res.json()) as { users: AdminUser[] }).users;
   }
