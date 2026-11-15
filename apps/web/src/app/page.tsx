@@ -26,7 +26,7 @@ async function Dashboard({ user }: { user: AuthSession["user"] }) {
 
   return (
     <AppShell unreadReminders={dashboard.reminders.unreadCount}>
-      <PageContent>
+      <PageContent width="wide">
         <PageHeader title="Dashboard" />
         <DefaultTimeZone timeZone={timeZone} />
         <p className="text-lg font-semibold">Welcome, {user.name}</p>
