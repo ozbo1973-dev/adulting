@@ -1,7 +1,6 @@
 import { schema } from "@adulting/database";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { testAdministrator } from "./administrator-test-helpers";
 import { createAdministrator } from "./administrators";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
@@ -217,26 +216,6 @@ describe("Sign in with Microsoft", () => {
   });
 });
 
-describe("an Administrator's email", () => {
-  // They sign in with a password and TOTP only: a provider's sign-in would skip the code.
-  it.each([
-    ["google", { sub: "google-ada", email: testAdministrator.email, email_verified: true, name: "Ada" }],
-    ["microsoft", { oid: "microsoft-ada", tid: personalTenant, email: testAdministrator.email, name: "Ada" }],
-  ] as const)("can't sign in with %s", async (provider, identity) => {
-    const { app, auth, db, providers } = await setup();
-    const administrator = await createAdministrator(auth, testAdministrator);
-    providers.willSignInAs(provider, identity);
-
-    const callback = await signInWith(app, provider);
-
-    expect(errorFrom(callback)).toBe("administrator_social_sign_in");
-    expect(cookiesFrom(callback)).not.toContain("session_token");
-    expect(await db.select().from(schema.authAccount).where(eq(schema.authAccount.userId, administrator.id))).toEqual([
-      expect.objectContaining({ providerId: "credential" }),
-    ]);
-  });
-});
-
 describe("OAuth tokens", () => {
   it("are encrypted at rest", async () => {
     const { app, db, providers } = await setup();
@@ -391,5 +370,26 @@ describe("unlinking a sign-in method", () => {
     const res = await unlink(app, session, methods.password!.id);
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe("an Administrator's email", () => {
+  const administrator = { name: "Ada", email: "ada@adulting.example", password: "a long admin password" };
+
+  it.each([
+    ["google", { sub: "google-789", email: administrator.email, email_verified: true, name: "Ada" }],
+    ["microsoft", { oid: "microsoft-789", tid: personalTenant, email: administrator.email, name: "Ada" }],
+  ] as const)("can't be signed up or signed in with through %s", async (provider, identity) => {
+    const { app, auth, db, providers } = await setup();
+    await createAdministrator(auth, administrator);
+    providers.willSignInAs(provider, identity);
+
+    const callback = await signInWith(app, provider);
+
+    expect(errorFrom(callback)).toBe("administrator_social_sign_in");
+    expect(callback.headers.get("set-cookie") ?? "").not.toContain("session_token=");
+    expect(await db.select({ email: schema.user.email }).from(schema.user)).toEqual([{ email: administrator.email }]);
+    expect(await db.select().from(schema.authAccount).where(eq(schema.authAccount.providerId, provider))).toEqual([]);
+    expect(await db.select().from(schema.household)).toEqual([]);
   });
 });

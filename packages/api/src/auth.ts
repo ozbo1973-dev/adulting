@@ -6,7 +6,7 @@ import { createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins/admin";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { recordSignIn } from "./admin-users";
-import { isAdministrator, isAdministratorId } from "./administrators";
+import { isAdministrator, isForAdministrator } from "./administrators";
 import type { SendEmail } from "./email";
 import { checkCalendarLinkRequest } from "./calendar-connections";
 import { ensureHousehold } from "./households";
@@ -153,11 +153,10 @@ export function createAuth({
       // Google and Microsoft sign-ins count as verified, so one whose email the provider hasn't verified
       // is refused outright: no user is created, linked or emailed on the strength of an unproven address.
       // Work and school Microsoft accounts are refused for sign-in and calendars alike, with their own error.
-      // An Administrator signs in with a password and TOTP only, so a provider can't sign them in or be linked to them.
-      // Their email is a user row already, so a provider with it always lands on that row, never a new one.
       validateUserInfo: async ({ user, source }) => {
         if (source.method !== "oauth") return undefined;
-        if (user.id && (await isAdministratorId(db, user.id))) return { error: "administrator_social_sign_in" };
+        // An Administrator signs in with a password and TOTP only (a provider would skip the code), and their email is never a user's.
+        if (await isForAdministrator(db, user)) return { error: "administrator_social_sign_in" };
         if (source.oauth?.providerId === "microsoft" && source.oauth.profile?.tid !== MICROSOFT_PERSONAL_TENANT) {
           return { error: "work_school_microsoft_account" };
         }

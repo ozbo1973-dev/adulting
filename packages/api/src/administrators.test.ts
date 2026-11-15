@@ -2,7 +2,7 @@ import { schema } from "@adulting/database";
 import { describe, expect, it } from "vitest";
 import { signInAsAdministrator, testAdministrator as administrator } from "./administrator-test-helpers";
 import { createAdministrator } from "./administrators";
-import { testApp } from "./test-helpers";
+import { post, testApp } from "./test-helpers";
 
 describe("the developer script's Administrator", () => {
   it("can sign in with their email, password and TOTP", async () => {
@@ -44,6 +44,18 @@ describe("the developer script's Administrator", () => {
     }
   });
 
+  it("refuses an email a user already has, leaving that user as they were", async () => {
+    const t = await testApp();
+    const user = await t.signUp("Avery", "avery@example.com");
+
+    await expect(createAdministrator(t.auth, { ...administrator, email: "Avery@Example.com" })).rejects.toThrow(
+      "avery@example.com is already a user's email. An Administrator needs an email no user has.",
+    );
+
+    expect(await t.db.select({ role: schema.user.role }).from(schema.user)).toEqual([{ role: "user" }]);
+    expect(await t.get("/api/v1/me", user.cookie)).toMatchObject({ email: "avery@example.com" });
+  });
+
   it("refuses a password shorter than a user's could be", async () => {
     const t = await testApp();
 
@@ -82,5 +94,37 @@ describe("Better Auth's admin plugin", () => {
     expect(removed.status).toBe(404);
     expect(promoted.status).toBe(404);
     expect(await t.get("/api/v1/me", user.cookie)).toMatchObject({ email: "avery@example.com" });
+  });
+});
+
+describe("an Administrator's email", () => {
+  const signInWith = (t: Awaited<ReturnType<typeof testApp>>, password: string) =>
+    post(t.app, "/api/auth/sign-in/email", { email: administrator.email, password });
+
+  it("can't be signed up with: no user is made, nothing is sent, and only the Administrator's password works", async () => {
+    const t = await testApp();
+    await createAdministrator(t.auth, administrator);
+
+    await post(t.app, "/api/auth/sign-up/email", { name: "Mallory", email: "ADA@adulting.example", password: "correct horse battery" });
+
+    expect(await t.db.select({ email: schema.user.email }).from(schema.user)).toEqual([{ email: "ada@adulting.example" }]);
+    expect(await t.db.select().from(schema.household)).toEqual([]);
+    expect(t.outbox).toEqual([]);
+    expect((await signInWith(t, "correct horse battery")).status).toBe(401);
+    expect((await signInWith(t, administrator.password)).status).toBe(200);
+  });
+
+  it("can't be invited as a Partner", async () => {
+    const t = await testApp();
+    await createAdministrator(t.auth, administrator);
+    const owner = await t.signUp("Avery", "avery@example.com");
+    const sentBefore = t.outbox.length;
+
+    const res = await t.request("POST", "/api/v1/household/invites", owner.cookie, { email: "Ada@Adulting.example" });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "administrator_email", message: "That email belongs to an Administrator of Adulting, so it can't be invited." });
+    expect(await t.db.select().from(schema.householdInvite)).toEqual([]);
+    expect(t.outbox.length).toBe(sentBefore);
   });
 });

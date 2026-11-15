@@ -19,7 +19,7 @@ export function signInErrorMessage(code: string | undefined) {
     case "work_school_microsoft_account":
       return workSchoolMicrosoftAccount;
     case "administrator_social_sign_in":
-      return "Administrators can't sign in with Google or Microsoft. Sign in with your email, password and authenticator code.";
+      return "That email belongs to an Administrator of Adulting, who signs in with their email, password and authenticator code only.";
     default:
       return "Couldn't sign in with that Google or Microsoft account. Try again.";
   }
