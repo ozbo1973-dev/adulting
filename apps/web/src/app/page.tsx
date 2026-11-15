@@ -33,7 +33,8 @@ async function Dashboard({ session }: { session: AuthSession }) {
     <AppShell unreadReminders={dashboard.reminders.unreadCount} viewingAs={viewingAs(session)}>
       <PageContent width="wide">
         <PageHeader title="Dashboard" />
-        <DefaultTimeZone timeZone={timeZone} />
+        {/* While viewing, the browser's time zone is the Administrator's, not the user's. */}
+        {!viewingAs(session) && <DefaultTimeZone timeZone={timeZone} />}
         <p className="text-lg font-semibold">Welcome, {user.name}</p>
         <DashboardView dashboard={dashboard} />
         <HealthStatus />

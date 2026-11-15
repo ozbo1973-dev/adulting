@@ -6,13 +6,25 @@ import { useRef } from "react";
 import { Field } from "@/components/auth/form-parts";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
+import { NotDuringSupportAccess } from "@/components/settings/not-during-support-access";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
 const roleNames = { owner: "Owner", partner: "Partner" } as const;
 
-/** Settings' Household section: everyone sees who's in it and who's invited; only the Owner gets the controls. */
-export function HouseholdSettings({ details, timeZone }: { details: HouseholdDetails; timeZone: string | null }) {
+/**
+ * Settings' Household section: everyone sees who's in it and who's invited; only the Owner gets the controls.
+ * Without `canChangePeople` (an Administrator using Support Access), there's no leaving, removing or handing over.
+ */
+export function HouseholdSettings({
+  details,
+  timeZone,
+  canChangePeople,
+}: {
+  details: HouseholdDetails;
+  timeZone: string | null;
+  canChangePeople: boolean;
+}) {
   const isOwner = details.role === "owner";
   const hasPartners = details.members.length > 1;
   return (
@@ -26,7 +38,7 @@ export function HouseholdSettings({ details, timeZone }: { details: HouseholdDet
               </span>
               <span className="flex items-baseline gap-2">
                 <span className="text-muted-foreground">{roleNames[person.role]}</span>
-                {isOwner && person.role === "partner" && (
+                {canChangePeople && isOwner && person.role === "partner" && (
                   <>
                     <MakeOwnerButton person={person} />
                     <RemoveButton person={person} />
@@ -48,7 +60,11 @@ export function HouseholdSettings({ details, timeZone }: { details: HouseholdDet
         </div>
       )}
       {isOwner && <InviteForm />}
-      <LeaveHousehold blockedByPartners={isOwner && hasPartners} />
+      {canChangePeople ? (
+        <LeaveHousehold blockedByPartners={isOwner && hasPartners} />
+      ) : (
+        <NotDuringSupportAccess what="leave the Household, remove Partners or hand it over" />
+      )}
     </div>
   );
 }
