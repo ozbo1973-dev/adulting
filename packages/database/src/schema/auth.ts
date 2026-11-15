@@ -16,6 +16,8 @@ export const user = pgTable("user", {
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires", { withTimezone: true }),
+  // The `twoFactor` plugin's: true once TOTP is set up. Required for Administrators, unused by everyone else.
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
   /** When they last signed in, kept past sign-out (a session row isn't). Null if never; Support Access sessions don't count. */
   lastSignedInAt: timestamp("last_signed_in_at", { withTimezone: true }),
   /**
@@ -97,3 +99,20 @@ export const rateLimit = pgTable("rate_limit", {
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
+
+/** The `twoFactor` plugin's TOTP secret and backup codes for a user, both encrypted. `verified` is false mid-setup. */
+export const twoFactor = pgTable(
+  "two_factor",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  },
+  (table) => [index("two_factor_user_id_idx").on(table.userId), index("two_factor_secret_idx").on(table.secret)],
+);

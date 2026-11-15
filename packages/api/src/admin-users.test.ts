@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { AdminUser } from "./admin-users";
-import { createAdministrator } from "./administrators";
-import { cookiesFrom, post, testApp } from "./test-helpers";
+import { signInAsAdministrator as signInThroughTotp } from "./administrator-test-helpers";
+import { testApp } from "./test-helpers";
 
 type TestApp = Awaited<ReturnType<typeof testApp>>;
 
-const administrator = { name: "Ada", email: "ada@adulting.example", password: "a long admin password" };
-
-/** Creates an Administrator as the developer script does, and signs them in. */
+/** Creates an Administrator as the developer script does, and signs them in, setting up TOTP. */
 async function signInAsAdministrator(t: TestApp) {
-  await createAdministrator(t.auth, administrator);
-  const res = await post(t.app, "/api/auth/sign-in/email", { email: administrator.email, password: administrator.password });
-  return cookiesFrom(res);
+  return (await signInThroughTotp(t)).cookie;
 }
 
 /** Signs a user up server-side, without signing them in: Better Auth rate-limits sign-ins over HTTP. */

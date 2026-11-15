@@ -4,6 +4,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins/admin";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { recordSignIn } from "./admin-users";
 import { isAdministrator, isForAdministrator } from "./administrators";
 import type { SendEmail } from "./email";
@@ -54,6 +55,9 @@ const ADMIN_PLUGIN_PATHS = [
   "set-user-password",
   "has-permission",
 ].map((path) => `/admin/${path}`);
+
+/** The `twoFactor` plugin's endpoints that finish a sign-in with a code, each of which could trust the device. */
+const TWO_FACTOR_VERIFY_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
 
 export function createAuth({
   db,
@@ -151,7 +155,7 @@ export function createAuth({
       // Work and school Microsoft accounts are refused for sign-in and calendars alike, with their own error.
       validateUserInfo: async ({ user, source }) => {
         if (source.method !== "oauth") return undefined;
-        // An Administrator signs in with email and password only, and their email is never a user's.
+        // An Administrator signs in with a password and TOTP only (a provider would skip the code), and their email is never a user's.
         if (await isForAdministrator(db, user)) return { error: "administrator_social_sign_in" };
         if (source.oauth?.providerId === "microsoft" && source.oauth.profile?.tid !== MICROSOFT_PERSONAL_TENANT) {
           return { error: "work_school_microsoft_account" };
@@ -160,15 +164,25 @@ export function createAuth({
       },
     },
     hooks: {
-      // Calendar scopes are asked for only at "Connect calendar", never at sign-in.
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== "/link-social") return;
-        const body = checkCalendarLinkRequest(ctx.body, { googleCalendarEnabled, outlookCalendarEnabled });
-        return body && { context: { body } };
+        // Calendar scopes are asked for only at "Connect calendar", never at sign-in.
+        if (ctx.path === "/link-social") {
+          const body = checkCalendarLinkRequest(ctx.body, { googleCalendarEnabled, outlookCalendarEnabled });
+          return body && { context: { body } };
+        }
+        // No device is trusted to skip the code: an Administrator gives one at every sign-in.
+        if (TWO_FACTOR_VERIFY_PATHS.includes(ctx.path) && ctx.body?.trustDevice) {
+          return { context: { body: { ...ctx.body, trustDevice: false } } };
+        }
       }),
     },
-    // For the Administrator role and, later, Support Access sessions only (ADR 0007). Listing and deleting users is ours.
-    plugins: [admin()],
+    plugins: [
+      // For the Administrator role and, later, Support Access sessions only (ADR 0007). Listing and deleting users is ours.
+      admin(),
+      // TOTP, which every Administrator must set up (`requireAdministrator` holds them to it). Once it's on, signing in
+      // with a password asks for a code before giving a session.
+      twoFactor({ issuer: "Adulting" }),
+    ],
     // None of the plugin's endpoints answers over HTTP: removing a user or setting a role there would skip Households
     // and the Administrator rules. The server can still call them, as `createAdministrator` does.
     disabledPaths: ADMIN_PLUGIN_PATHS,

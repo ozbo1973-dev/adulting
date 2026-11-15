@@ -29,12 +29,16 @@ export function requireSession(getAuth: () => Auth, getDb: () => Database) {
   });
 }
 
-/** The security boundary for the admin area's routes: only a signed-in Administrator gets past. */
+/**
+ * The security boundary for the admin area's routes: only a signed-in Administrator gets past, and only once they've
+ * set up TOTP. Until then their password alone signs them in, and all they can do is set it up (Better Auth's endpoints).
+ */
 export function requireAdministrator(getAuth: () => Auth) {
   return createMiddleware<AdministratorEnv>(async (c, next) => {
     const result = await getAuth().api.getSession({ headers: c.req.raw.headers });
     if (!result) return c.json({ error: "unauthorized" } as const, 401);
     if (!isAdministrator(result.user)) return c.json({ error: "administrators_only" } as const, 403);
+    if (!result.user.twoFactorEnabled) return c.json({ error: "two_factor_setup_required" } as const, 403);
     c.set("user", result.user);
     c.set("session", result.session);
     await next();

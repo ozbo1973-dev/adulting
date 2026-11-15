@@ -1,24 +1,15 @@
 import { schema } from "@adulting/database";
 import { describe, expect, it } from "vitest";
+import { signInAsAdministrator, testAdministrator as administrator } from "./administrator-test-helpers";
 import { createAdministrator } from "./administrators";
-import { cookiesFrom, post, testApp } from "./test-helpers";
-
-const administrator = { name: "Ada", email: "ada@adulting.example", password: "a long admin password" };
-
-/** Creates an Administrator as the developer script does, and signs them in. */
-async function signInAsAdministrator(t: Awaited<ReturnType<typeof testApp>>) {
-  await createAdministrator(t.auth, administrator);
-  const res = await post(t.app, "/api/auth/sign-in/email", { email: administrator.email, password: administrator.password });
-  return { status: res.status, cookie: cookiesFrom(res) };
-}
+import { post, testApp } from "./test-helpers";
 
 describe("the developer script's Administrator", () => {
-  it("can sign in with their email and password", async () => {
+  it("can sign in with their email, password and TOTP", async () => {
     const t = await testApp();
 
-    const { status, cookie } = await signInAsAdministrator(t);
+    const { cookie } = await signInAsAdministrator(t);
 
-    expect(status).toBe(200);
     expect(await t.get("/api/v1/admin", cookie)).toMatchObject({ name: "Ada", email: "ada@adulting.example" });
   });
 

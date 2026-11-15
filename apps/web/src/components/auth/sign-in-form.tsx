@@ -24,13 +24,34 @@ export function SignInForm({
   const router = useRouter();
   const [error, setError] = useState(initialError);
   const [pending, setPending] = useState(false);
+  /** Set once the password is right for someone with TOTP (an Administrator): a code from their app finishes signing in. */
+  const [askingForCode, setAskingForCode] = useState(false);
+
+  function signedIn() {
+    router.replace(destination);
+    router.refresh();
+  }
+
+  async function onCode(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = String(new FormData(event.currentTarget).get("code")).replace(/\s/g, "");
+    setPending(true);
+    setError(undefined);
+    const { error } = await authClient.twoFactor.verifyTotp({ code });
+    setPending(false);
+    if (error) {
+      setError(error.message ?? "That code didn't match. Try the one your app shows now.");
+      return;
+    }
+    signedIn();
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError(undefined);
-    const { error } = await authClient.signIn.email({
+    const { data, error } = await authClient.signIn.email({
       email: String(form.get("email")),
       password: String(form.get("password")),
       // Also where a fresh verification link would lead; left off for the dashboard, as Better Auth then doesn't redirect.
@@ -46,8 +67,25 @@ export function SignInForm({
       );
       return;
     }
-    router.replace(destination);
-    router.refresh();
+    if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
+      setAskingForCode(true);
+      return;
+    }
+    signedIn();
+  }
+
+  if (askingForCode) {
+    return (
+      <form onSubmit={onCode} className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Enter your code</h2>
+        <p className="text-sm text-muted-foreground">Enter the 6-digit code your authenticator app shows for Adulting.</p>
+        <Field label="Code" id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" autoFocus />
+        {error && <FormMessage tone="error">{error}</FormMessage>}
+        <Button type="submit" disabled={pending}>
+          {pending ? "Checking…" : "Sign in"}
+        </Button>
+      </form>
+    );
   }
 
   return (
