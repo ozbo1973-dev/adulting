@@ -1,4 +1,5 @@
 import { schema, type Database } from "@adulting/database";
+import { formatInstantIn } from "@adulting/shared";
 import { and, eq } from "drizzle-orm";
 import type { InviteMail } from "./household-invites";
 import { getPreferences } from "./preferences";
@@ -36,7 +37,7 @@ export async function supportAccessNoticeFor(db: Database, { user, session }: Su
     .where(eq(schema.user.id, user.id));
   if (!row?.at || row.administratorName === null) return null;
   const { timeZone } = await getPreferences(db, user.id);
-  return { administratorName: row.administratorName, at: row.at, when: asTheUserReadsIt(row.at, timeZone) };
+  return { administratorName: row.administratorName, at: row.at, when: formatInstantIn(row.at, timeZone) };
 }
 
 /**
@@ -50,19 +51,6 @@ export async function dismissSupportAccessNotice(db: Database, userId: string, a
     .where(and(eq(schema.user.id, userId), eq(schema.user.supportAccessUsedAt, at)));
 }
 
-/** The time `at` as the user reads it: in their time zone if they've chosen one, else UTC. */
-function asTheUserReadsIt(at: Date, timeZone: string | null) {
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-    timeZone: timeZone ?? "UTC",
-  }).format(at);
-}
-
 /** Emails the user that their Support Access was used. A failure is logged: the session has started either way. */
 export async function sendSupportAccessUsedEmail(db: Database, mail: InviteMail, { user, administratorName, at }: SupportAccessUse) {
   try {
@@ -70,7 +58,7 @@ export async function sendSupportAccessUsedEmail(db: Database, mail: InviteMail,
     await mail.sendEmail({
       to: user.email,
       subject: "An Administrator used your Adulting Support Access",
-      text: `${administratorName}, an Administrator of Adulting, started using Adulting as you at ${asTheUserReadsIt(at, timeZone)}, with the Support Access you switched on.
+      text: `${administratorName}, an Administrator of Adulting, started using Adulting as you at ${formatInstantIn(at, timeZone)}, with the Support Access you switched on.
 
 They can do what you can, except change how you sign in or who is in your Household. You can switch Support Access off in Settings at any time:
 

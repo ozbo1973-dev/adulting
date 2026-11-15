@@ -1,10 +1,8 @@
 import { schema } from "@adulting/database";
+import { SUPPORT_ACCESS_HOURS } from "@adulting/shared";
 import { and, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { recordAction } from "./action-log";
 import type { Writer } from "./writer";
-
-/** How long Support Access lasts once a user switches it on. */
-export const SUPPORT_ACCESS_HOURS = 24;
 
 /** A user's Support Access: when it ends while it's on, else null. */
 export type SupportAccess = { endsAt: Date | null };
@@ -32,8 +30,8 @@ export async function supportAccessSessionEnd(db: Writer, session: { userId: str
 }
 
 /**
- * Switches `userId`'s Support Access on for 24 hours from `now`. Switching it on again while it's on restarts the 24
- * hours, for a Support Access session in use too. Switched on after it was off, it's a new grant: a Support Access
+ * Switches `userId`'s Support Access on for `SUPPORT_ACCESS_HOURS` from `now`. Switching it on again while it's on restarts
+ * them, for a Support Access session in use too. Switched on after it was off, it's a new grant: a Support Access
  * session left over from an earlier one is ended, so it can't come back to life with it.
  */
 export async function switchOnSupportAccess(db: Writer, userId: string, now = new Date()): Promise<SupportAccess> {
