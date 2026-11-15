@@ -66,7 +66,14 @@ describe("/api/v1/dashboard", () => {
     expect(body).toEqual({
       today: "2026-10-20",
       timeZone: "America/Denver",
-      finance: { month: "2026-10", hasAccounts: false, monthSummary: null, netWorth: null, netWorthSeries: [] },
+      finance: {
+        month: "2026-10",
+        hasAccounts: false,
+        monthSummary: null,
+        netWorth: null,
+        netWorthSeries: [],
+        investments: null,
+      },
       dueDates: { hasDueDates: false, due: [] },
       vehicles: { hasVehicles: false, due: [], staleMileage: [] },
       appointments: [],
@@ -90,6 +97,7 @@ describe("/api/v1/dashboard", () => {
       monthSummary: null,
       netWorth: null,
       netWorthSeries: [],
+      investments: null,
     });
 
     const salary = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Salary", type: "income" }));
@@ -128,6 +136,8 @@ describe("/api/v1/dashboard", () => {
         { month: "2026-09", cents: 200_000 },
         { month: "2026-10", cents: 550_000 },
       ],
+      // No investment, retirement or insurance Accounts.
+      investments: null,
     });
   });
 
@@ -473,5 +483,59 @@ describe("/api/v1/dashboard's Net Worth month-end series", () => {
       { month: "2026-09", cents: 40_000 },
       { month: "2026-10", cents: 45_000 },
     ]);
+  });
+});
+
+describe("/api/v1/dashboard's Investments", () => {
+  it("is the total of the investment, retirement and insurance Accounts and its change since last month's end", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const personal = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));
+    const joint = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Joint" }));
+    const account = (name: string, type: string, collectionId: string) =>
+      created(send(app, "POST", "/api/v1/accounts", cookie, { name, type, collectionId }));
+    const checking = await account("Checking", "checking", personal.id);
+    const brokerage = await account("Brokerage", "investment", joint.id);
+    const ira = await account("IRA", "retirement", personal.id);
+    const policy = await account("Life policy", "insurance", joint.id);
+    async function snapshot(accountId: string, date: string, amountCents: number) {
+      expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status).toBe(201);
+    }
+
+    // Accounts of every type in view, but no balances yet.
+    expect((await dashboardOf(app, cookie)).body.finance.investments).toBeNull();
+    // A checking balance isn't an investment.
+    await snapshot(checking.id, "2026-10-01", 900_000);
+    expect((await dashboardOf(app, cookie)).body.finance.investments).toBeNull();
+
+    expect(
+      (
+        await send(app, "PUT", "/api/v1/baseline", cookie, {
+          // The IRA's balance on Dec 31 2025.
+          startMonth: "2025-01",
+          incomeCents: 0,
+          expenseCents: 0,
+          balances: [{ accountId: ira.id, amountCents: 1_000_000 }],
+        })
+      ).status,
+    ).toBe(200);
+    await snapshot(ira.id, "2026-10-10", 1_050_000);
+    await snapshot(brokerage.id, "2026-09-15", 200_000);
+    await snapshot(brokerage.id, "2026-10-15", 180_000);
+    // First recorded this month: it counts in the total, and changes from its own first balance.
+    await snapshot(policy.id, "2026-10-05", 300_000);
+    await snapshot(policy.id, "2026-10-18", 310_000);
+
+    // 10,500 + 1,800 + 3,100, in both Collections; up 500 on the IRA's Baseline balance, down 200 in the brokerage,
+    // up 100 on the policy.
+    expect((await dashboardOf(app, cookie)).body.finance.investments).toEqual({
+      totalCents: 1_540_000,
+      changeCents: 40_000,
+    });
+    // The Investments page's total on this month's last day.
+    const page = (await (await send(app, "GET", "/api/v1/investments?date=2026-10-31", cookie)).json()) as {
+      totalCents: number;
+    };
+    expect(page.totalCents).toBe(1_540_000);
   });
 });

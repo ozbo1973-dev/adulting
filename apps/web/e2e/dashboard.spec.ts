@@ -58,6 +58,14 @@ test("shows financial highlights, Due Dates and Vehicles needing attention, upco
   );
   await expect(netWorth.locator(".recharts-line").first()).toBeVisible();
   await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
+  // The seed's brokerage, 401(k) and life policy, across its Collections.
+  const investments = page.getByRole("region", { name: "Investments" });
+  await expect(investments).toContainText(/Investments total\$[\d,]+\.\d\d/);
+  await expect(investments).toContainText(/[+−]\$[\d,]+\.\d\d since last month/);
+  await expect(investments.getByRole("link", { name: "View investments" })).toHaveAttribute(
+    "href",
+    "/finance/investments",
+  );
 
   const dueDates = page.getByRole("list", { name: "Due dates due soon or overdue" });
   // Overdue first. Rent can be Due Soon near the month's end, so only the rows the seed fixes are asserted.
@@ -104,6 +112,7 @@ test("on a wide screen, sets the finance cards in a row above two columns: Due d
 
   const budget = await boxOf(page, "Budget");
   const netWorth = await boxOf(page, "Net Worth");
+  const investments = await boxOf(page, "Investments");
   const dueDates = await boxOf(page, "Due dates");
   const vehicles = await boxOf(page, "Vehicles");
   const appointments = await boxOf(page, "Upcoming appointments");
@@ -111,6 +120,8 @@ test("on a wide screen, sets the finance cards in a row above two columns: Due d
   // The finance cards in a row across the top.
   expect(netWorth.y).toBe(budget.y);
   expect(netWorth.x).toBeGreaterThan(budget.x + budget.width - 1);
+  expect(investments.y).toBe(budget.y);
+  expect(investments.x).toBeGreaterThan(netWorth.x + netWorth.width - 1);
   // Below them, Due dates over Vehicles on the left, and Upcoming appointments over Unread reminders on the right.
   expect(dueDates.y).toBeGreaterThanOrEqual(budget.y + budget.height);
   expect(appointments.y).toBe(dueDates.y);
@@ -121,7 +132,7 @@ test("on a wide screen, sets the finance cards in a row above two columns: Due d
   expect(reminders.y).toBeGreaterThanOrEqual(appointments.y + appointments.height);
 });
 
-test("makes each whole finance card one link: Budget to this month's Budget Month, Net Worth to the Net worth page", async ({
+test("makes each whole finance card one link: Budget to this month's Budget Month, Net Worth and Investments to their pages", async ({
   page,
 }) => {
   await openDashboard(page);
@@ -136,6 +147,12 @@ test("makes each whole finance card one link: Budget to this month's Budget Mont
   const netWorth = page.getByRole("region", { name: "Net Worth" });
   await expect(netWorth.getByRole("link")).toHaveCount(1);
   await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
+  const investments = page.getByRole("region", { name: "Investments" });
+  await expect(investments.getByRole("link")).toHaveCount(1);
+  await expect(investments.getByRole("link", { name: "View investments" })).toHaveAttribute(
+    "href",
+    "/finance/investments",
+  );
 
   // A click anywhere on the card, here on its headline figure, follows it.
   await budget.getByText("Saved this month").click({ force: true });
@@ -146,6 +163,10 @@ test("makes each whole finance card one link: Budget to this month's Budget Mont
   await openDashboard(page);
   await netWorth.getByRole("figure").click({ force: true });
   await expect(page).toHaveURL(/\/finance\/net-worth$/, { timeout: 20_000 });
+
+  await openDashboard(page);
+  await investments.getByText("Investments total").click({ force: true });
+  await expect(page).toHaveURL(/\/finance\/investments$/, { timeout: 20_000 });
 });
 
 test("links each Due Date listed to it on the Due Dates page", async ({ page }) => {
