@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoggedAction } from "./action-log";
 import { signInAsAdministrator } from "./administrator-test-helpers";
 import { testApp } from "./test-helpers";
 
 type TestApp = Awaited<ReturnType<typeof testApp>>;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function actionLog(t: TestApp, cookie: string) {
   const res = await t.request("GET", "/api/v1/admin/actions", cookie);
@@ -26,16 +30,22 @@ describe("the Action log", () => {
     expect(new Date(entry!.at).getTime()).toBeLessThanOrEqual(Date.now());
   });
 
-  it("shows entries newest first", async () => {
+  it("shows entries newest first, even those made in the same instant", async () => {
     const t = await testApp();
     const ada = await signInAsAdministrator(t);
+    vi.useFakeTimers({ toFake: ["Date"] });
 
-    for (const email of ["first@adulting.example", "second@adulting.example", "third@adulting.example"]) {
+    for (const email of ["first@adulting.example", "second@adulting.example", "third@adulting.example", "fourth@adulting.example"]) {
       await t.request("POST", "/api/v1/admin/administrators", ada.cookie, { name: "New", email });
     }
 
     const entries = await actionLog(t, ada.cookie);
-    expect(entries.map((entry) => entry.subject)).toEqual(["third@adulting.example", "second@adulting.example", "first@adulting.example"]);
+    expect(entries.map((entry) => entry.subject)).toEqual([
+      "fourth@adulting.example",
+      "third@adulting.example",
+      "second@adulting.example",
+      "first@adulting.example",
+    ]);
   });
 
   it("records nothing for a refused act", async () => {

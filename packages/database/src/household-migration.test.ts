@@ -462,3 +462,26 @@ describe("the migration recording when each person joined their Household", () =
     ]);
   });
 });
+
+describe("the Action log's order migration", () => {
+  it("numbers existing entries oldest first, and later ones after them", async () => {
+    const client = new PGlite();
+    onTestFinished(() => client.close());
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: await migrationsUpTo("0040_user_support_access_used") });
+    await client.query(
+      `INSERT INTO administrator_action (administrator_email, action, subject, at) VALUES
+        ('ada@adulting.example', 'made_owner', 'second', '2026-11-02T09:00:00Z'),
+        ('ada@adulting.example', 'made_owner', 'first', '2026-11-01T09:00:00Z'),
+        ('ada@adulting.example', 'made_owner', 'third', '2026-11-03T09:00:00Z')`,
+    );
+
+    await migrate(db, { migrationsFolder });
+    await client.query(
+      `INSERT INTO administrator_action (administrator_email, action, subject) VALUES ('ada@adulting.example', 'made_owner', 'fourth')`,
+    );
+
+    const entries = await client.query<{ subject: string }>(`SELECT subject FROM administrator_action ORDER BY seq`);
+    expect(entries.rows.map((entry) => entry.subject)).toEqual(["first", "second", "third", "fourth"]);
+  });
+});

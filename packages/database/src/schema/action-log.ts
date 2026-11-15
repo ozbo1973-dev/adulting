@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 /**
@@ -20,6 +20,8 @@ export const administratorAction = pgTable(
     /** The id of the user or Household it was done to, if it has one. Not a reference, since it may be deleted. */
     subjectId: text("subject_id"),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    // Log order: one act can record several entries at once, so `at` ties, and ids are random.
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
   },
-  (table) => [index("administrator_action_at_idx").on(table.at)],
+  (table) => [index("administrator_action_seq_idx").on(table.seq)],
 );
