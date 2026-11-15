@@ -46,6 +46,12 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+  /* Chart series colours, in the order a chart uses them. The first is the brand teal. */
+  --chart-1: oklch(0.52 0.1 185);
+  --chart-2: oklch(0.62 0.14 45);
+  --chart-3: oklch(0.55 0.12 255);
+  --chart-4: oklch(0.72 0.14 80);
+  --chart-5: oklch(0.55 0.12 330);
 }
 
 .dark {
@@ -72,6 +78,11 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.6 0.1 185);
   --sidebar: oklch(0.2 0.009 60);
+  --chart-1: oklch(0.74 0.12 182);
+  --chart-2: oklch(0.74 0.14 50);
+  --chart-3: oklch(0.72 0.12 255);
+  --chart-4: oklch(0.82 0.13 85);
+  --chart-5: oklch(0.72 0.12 330);
 }
 
 @theme inline {
@@ -112,6 +123,11 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 }
 
 @layer base {
