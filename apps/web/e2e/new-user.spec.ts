@@ -219,8 +219,12 @@ test.describe("signed in", () => {
     await expect(section).toContainText("No due dates yet.", { timeout: 20_000 });
     await section.getByRole("link", { name: "Add a due date" }).click();
     await expect(page).toHaveURL(/\/finance\/due-dates$/, { timeout: 20_000 });
-    const form = page.getByRole("form", { name: "Add a due date" });
+    const form = page.getByRole("dialog", { name: "Add a due date" });
     const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Water bill" });
+    await expect(async () => {
+      await page.getByRole("button", { name: "Add a due date" }).click();
+      await expect(form).toBeVisible({ timeout: 1_000 });
+    }).toPass();
     // Due tomorrow, within the 3 days it reminds before, so the next sweep sends its Reminder.
     await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
       await form.getByLabel("Title").fill("Water bill");
