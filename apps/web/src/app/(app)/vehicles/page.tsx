@@ -5,7 +5,7 @@ import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArchiveButton, NewVehicleForm } from "@/components/vehicles/vehicle-form";
+import { ArchiveButton, NewVehicleDialog } from "@/components/vehicles/vehicle-form";
 import { EmptyState } from "@/components/empty-state";
 import { formatMileage, vehicleDescription } from "@/components/vehicles/vehicle-text";
 import { getDb } from "@/server/db";
@@ -35,7 +35,9 @@ export default async function VehiclesPage() {
           </ul>
         </Card>
       )}
-      <NewVehicleForm />
+      <div>
+        <NewVehicleDialog />
+      </div>
       {archived.length > 0 && (
         <Card className="gap-4">
           <CardHeader>

@@ -32,26 +32,39 @@ async function openVehicle(page: Page, name: string) {
 /** Adds a Vehicle named `name` from the Vehicles page, with nothing from the starting list, and opens it. */
 async function addVehicle(page: Page, name: string) {
   await page.goto("/vehicles");
-  // A submit before hydration reloads the page instead, so it's retried until it sends.
-  await submitUntilSent(page, "POST", "/api/v1/vehicles", async () => {
-    await page.getByLabel("Name").fill(name);
-    await page.getByLabel("Make").fill("Subaru");
-    await page.getByLabel("Registration renewal", { exact: true }).uncheck();
-    await page.getByRole("button", { name: "Add vehicle" }).click();
-  });
+  const form = await openAddVehicle(page);
+  await form.getByLabel("Name").fill(name);
+  await form.getByLabel("Make").fill("Subaru");
+  await form.getByLabel("Registration renewal", { exact: true }).uncheck();
+  await form.getByRole("button", { name: "Add vehicle" }).click();
+  await expect(form).toHaveCount(0);
   await expect(page.getByRole("link", { name }).first()).toBeVisible();
   await openVehicle(page, name);
+}
+
+/** Opens the Add a vehicle dialog from the Vehicles page; a click before hydration does nothing, so it's retried. */
+async function openAddVehicle(page: Page) {
+  const form = page.getByRole("dialog", { name: "Add a vehicle" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Add a vehicle" }).click();
+    await expect(form).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return form;
 }
 
 test("adds a vehicle, edits its details, archives it and unarchives it from the list", async ({ page }) => {
   await addVehicle(page, "E2E Outback");
 
-  await clickUntil(page.getByRole("button", { name: "Edit details" }), () =>
-    expect(page.getByLabel("Model")).toBeVisible({ timeout: TRY_TIMEOUT }),
-  );
-  await page.getByLabel("Model").fill("Outback");
-  await page.getByLabel("Year").fill("2020");
-  await page.getByRole("button", { name: "Save" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit E2E Outback" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Edit details" }).click();
+    await expect(edit).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await expect(edit.getByLabel("Make")).toHaveValue("Subaru");
+  await edit.getByLabel("Model").fill("Outback");
+  await edit.getByLabel("Year").fill("2020");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "E2E Outback" }).locator("..")).toContainText("2020 Subaru Outback");
 
   await page.getByRole("button", { name: "Archive E2E Outback" }).click();
@@ -68,22 +81,20 @@ test("adds a vehicle, edits its details, archives it and unarchives it from the 
 test("adds a vehicle with exactly the ticked items from the starting list, at the intervals chosen", async ({ page }) => {
   await page.goto("/vehicles");
   const name = "E2E Ascent";
-  // Registration renewal starts ticked, so it asks for the expiry date before anything is added.
-  await expect(async () => {
-    await page.getByLabel("Name").fill(name);
-    await page.getByRole("button", { name: "Add vehicle" }).click();
-    await expect(page.getByText("Registration renewal: Enter the date it next falls due")).toBeVisible({
-      timeout: TRY_TIMEOUT,
-    });
-  }).toPass();
+  const form = await openAddVehicle(page);
+  // Registration renewal starts ticked, so it asks for the expiry date before anything is added, and stays open.
+  await form.getByLabel("Name").fill(name);
+  await form.getByRole("button", { name: "Add vehicle" }).click();
+  await expect(form.getByText("Registration renewal: Enter the date it next falls due")).toBeVisible();
 
-  await page.getByLabel("Oil change", { exact: true }).check();
-  await page.getByLabel("Oil change every (months)").fill("4");
-  await page.getByLabel("Oil change every (miles)").fill("3,000");
+  await form.getByLabel("Oil change", { exact: true }).check();
+  await form.getByLabel("Oil change every (months)").fill("4");
+  await form.getByLabel("Oil change every (miles)").fill("3,000");
   // Edited but left unticked, so it isn't added.
-  await page.getByLabel("Tire rotation every (miles)").fill("9,000");
-  await page.getByLabel("Current registration expires").fill("2099-03-31");
-  await page.getByRole("button", { name: "Add vehicle" }).click();
+  await form.getByLabel("Tire rotation every (miles)").fill("9,000");
+  await form.getByLabel("Current registration expires").fill("2099-03-31");
+  await form.getByRole("button", { name: "Add vehicle" }).click();
+  await expect(form).toHaveCount(0);
   await expect(page.getByRole("link", { name }).first()).toBeVisible();
 
   await openVehicle(page, name);
