@@ -1,6 +1,6 @@
 import type { MaintenanceSuggestion } from "@adulting/shared";
 import { describe, expect, it } from "vitest";
-import { serviceRecordFromAppointment, startingItems, suggestionField } from "./vehicle-text";
+import { newVehicleContract, serviceRecordFromAppointment, startingItems, suggestionField } from "./vehicle-text";
 
 const suggestions: MaintenanceSuggestion[] = [
   { name: "Oil change", repeat: "from_completion", intervalMonths: 6, intervalMiles: 5_000, tickedByDefault: false },
@@ -45,6 +45,33 @@ describe("startingItems", () => {
 
   it("is empty when nothing is ticked", () => {
     expect(startingItems(formData({ 2: { intervalMonths: "12", dueDate: "2027-03-31" } }), suggestions)).toEqual([]);
+  });
+});
+
+describe("newVehicleContract", () => {
+  const vehicle = { name: "Blue Civic", year: null, make: "", model: "", vin: "", licensePlate: "", purchaseDate: null, purchasePriceCents: null };
+
+  it("names the starting item a problem is with", () => {
+    const parsed = newVehicleContract.safeParse({
+      ...vehicle,
+      maintenanceItems: [{ name: "Registration renewal", repeat: "fixed_date", intervalMonths: 12, dueDate: null }],
+    });
+
+    expect(parsed.success).toBe(false);
+    expect(!parsed.success && parsed.error.issues[0]?.message).toBe("Registration renewal: Enter the date it next falls due");
+  });
+
+  it("leaves a problem with the Vehicle itself as it is", () => {
+    const parsed = newVehicleContract.safeParse({ ...vehicle, name: "", maintenanceItems: [] });
+
+    expect(parsed.success).toBe(false);
+    expect(!parsed.success && parsed.error.issues[0]?.message).not.toContain(":");
+  });
+
+  it("passes a valid Vehicle through as the contract makes it", () => {
+    const parsed = newVehicleContract.safeParse({ ...vehicle, maintenanceItems: [] });
+
+    expect(parsed.success && parsed.data.name).toBe("Blue Civic");
   });
 });
 
