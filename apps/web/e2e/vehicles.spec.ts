@@ -296,10 +296,10 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   await clickUntil(row.getByRole("button", { name: "Mark done" }), () => expect(prompt).toBeVisible({ timeout: TRY_TIMEOUT }));
 
   await prompt.getByRole("link", { name: "Log service record" }).click();
-  await expect(page.getByRole("heading", { name: "E2E Forester", level: 1 })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("No service records yet.")).toBeVisible();
-  // The link opens the Add dialog already filled in from the Appointment.
+  // The link opens the Add dialog already filled in from the Appointment. The modal hides the page behind it, so
+  // the page itself is checked once it closes. `pnpm dev` compiles the vehicle page on its first visit.
   const recordForm = page.getByRole("dialog", { name: "Log a service record" });
+  await expect(recordForm).toBeVisible({ timeout: 20_000 });
   await expect(recordForm.getByLabel("Date", { exact: true })).toHaveValue("2024-05-02");
   await expect(recordForm.getByLabel("Shop (optional)", { exact: true })).toHaveValue("Main St Auto");
   await expect(recordForm.getByLabel("Oil change", { exact: true })).toBeChecked();
@@ -310,6 +310,7 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
     await recordForm.getByRole("button", { name: "Log service record" }).click({ timeout: TRY_TIMEOUT });
   });
   await expect(recordForm).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "E2E Forester", level: 1 })).toBeVisible();
   await expect(record).toBeVisible();
   await expect(record).toContainText("May 2, 2024");
   await expect(record).toContainText("Oil change");
