@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { clickUntil, TRY_TIMEOUT } from "./retry";
+import { clickUntil, openDialog, TRY_TIMEOUT } from "./retry";
 
 // One flow per finance page, each sending every HTTP method the page uses through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts).
@@ -119,9 +119,10 @@ test("adds a collection with an account, renames the account, then deletes both"
   await collection.getByRole("button", { name: "Add", exact: true }).click();
 
   const account = collection.getByRole("listitem").filter({ hasText: "Ally Savings" });
-  await account.getByRole("button", { name: "Edit" }).click();
-  await collection.getByLabel("Account name").fill("Ally High Yield");
-  await formWith(page, "Account name").getByRole("button", { name: "Save" }).click();
+  const edit = await openDialog(page, account.getByRole("button", { name: "Edit" }), "Edit Ally Savings");
+  await edit.getByLabel("Account name", { exact: true }).fill("Ally High Yield");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   const renamed = collection.getByRole("listitem").filter({ hasText: "Ally High Yield" });
   await renamed.getByRole("button", { name: "Delete" }).click();
   await expect(renamed).toHaveCount(0);
@@ -149,15 +150,14 @@ test("gives an account a Website, shown on the list and the account's page, then
   await expect(listed).toHaveAttribute("href", "https://bank.example.com");
   await expect(listed).toHaveText("bank.example.com");
 
-  // An address that isn't a website is turned away before it's sent.
-  const edit = formWith(page, "Account name");
-  await clickUntil(account.getByRole("button", { name: "Edit" }), () => expect(edit).toBeVisible());
-  await edit.getByLabel("Website (optional)").fill("javascript:alert(1)");
+  // An address that isn't a website is turned away before it's sent, and the dialog stays open with the error.
+  const edit = await openDialog(page, account.getByRole("button", { name: "Edit" }), "Edit E2E Bank");
+  await edit.getByLabel("Website (optional)", { exact: true }).fill("javascript:alert(1)");
   await edit.getByRole("button", { name: "Save" }).click();
-  // While editing, the name is only in the field, so the row's message is found from its Collection.
-  await expect(collection.getByRole("alert")).toHaveText("Enter a website address");
-  await edit.getByLabel("Website (optional)").fill("https://www.online.example.com/login");
+  await expect(edit.getByRole("alert")).toHaveText("Enter a website address");
+  await edit.getByLabel("Website (optional)", { exact: true }).fill("https://www.online.example.com/login");
   await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   const changed = websiteOf(account, "online.example.com");
   await expect(changed).toHaveAttribute("href", "https://www.online.example.com/login");
 
@@ -171,12 +171,59 @@ test("gives an account a Website, shown on the list and the account's page, then
   await expect(onPage).toHaveAttribute("title", "https://www.online.example.com/login");
 
   await page.goto("/finance/accounts");
-  await clickUntil(account.getByRole("button", { name: "Edit" }), () => expect(edit).toBeVisible());
-  await edit.getByLabel("Website (optional)").fill("");
-  await edit.getByRole("button", { name: "Save" }).click();
-  await expect(account.getByRole("button", { name: "Edit" })).toBeVisible();
+  const clear = await openDialog(page, account.getByRole("button", { name: "Edit" }), "Edit E2E Bank");
+  await clear.getByLabel("Website (optional)", { exact: true }).fill("");
+  await clear.getByRole("button", { name: "Save" }).click();
+  await expect(clear).toHaveCount(0);
   await expect(account.getByRole("link", { name: /Open the website/ })).toHaveCount(0);
 
+  await account.getByRole("button", { name: "Delete" }).click();
+  await expect(account).toHaveCount(0);
+  await collection.getByRole("button", { name: "Delete" }).click();
+  await expect(collection).toHaveCount(0);
+});
+
+test("records, edits and deletes an account's balance, each in a dialog", async ({ page }) => {
+  await page.goto("/finance/accounts");
+  await page.getByLabel("New collection").fill("E2E balances");
+  await page.getByRole("button", { name: "Add collection" }).click();
+  const collection = page.locator("section").filter({ has: page.getByRole("heading", { name: "E2E balances" }) });
+  await collection.getByLabel("Add an account").fill("E2E Savings");
+  await collection.getByLabel("Account type").selectOption({ label: "Savings" });
+  await collection.getByRole("button", { name: "Add", exact: true }).click();
+  await collection.getByRole("link", { name: "E2E Savings" }).click();
+  // `pnpm dev` compiles the account page on its first visit, which can outlast the default wait.
+  await expect(page.getByRole("heading", { name: "E2E Savings" })).toBeVisible({ timeout: 20_000 });
+
+  // The button is there with no balances yet; a failed save keeps the dialog open with the error inside.
+  const record = await openDialog(page, page.getByRole("button", { name: "Record a balance" }), "Record a balance");
+  await record.getByLabel("Balance", { exact: true }).fill("lots");
+  await record.getByRole("button", { name: "Add" }).click();
+  await expect(record.getByRole("alert")).toHaveText("Enter an amount in dollars and cents");
+  await record.getByLabel("Balance", { exact: true }).fill("1,234.56");
+  await record.getByRole("button", { name: "Add" }).click();
+  await expect(record).toHaveCount(0);
+  const row = page.getByRole("row").filter({ hasText: "$1,234.56" });
+  await expect(row).toBeVisible();
+
+  // Esc closes the edit without saving it.
+  let edit = await openDialog(page, row.getByRole("button", { name: "Edit" }), /^Edit the balance for /);
+  await expect(edit.getByLabel("Balance", { exact: true })).toHaveValue("1234.56");
+  await edit.getByLabel("Balance", { exact: true }).fill("9");
+  await page.keyboard.press("Escape");
+  await expect(edit).toHaveCount(0);
+  await expect(row).toBeVisible();
+
+  edit = await openDialog(page, row.getByRole("button", { name: "Edit" }), /^Edit the balance for /);
+  await edit.getByLabel("Balance", { exact: true }).fill("2,000");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
+  const edited = page.getByRole("row").filter({ hasText: "$2,000.00" });
+  await edited.getByRole("button", { name: "Delete" }).click();
+  await expect(edited).toHaveCount(0);
+
+  await page.goto("/finance/accounts");
+  const account = collection.getByRole("listitem").filter({ hasText: "E2E Savings" });
   await account.getByRole("button", { name: "Delete" }).click();
   await expect(account).toHaveCount(0);
   await collection.getByRole("button", { name: "Delete" }).click();
