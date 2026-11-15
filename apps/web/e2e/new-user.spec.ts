@@ -144,11 +144,15 @@ test.describe("signed in", () => {
     await expect(page.getByRole("row").filter({ hasText: "$1,000.00" })).toBeVisible();
 
     await page.goto("/finance/transactions");
-    const record = page.getByRole("form", { name: "Record a transaction" });
+    const record = page.getByRole("dialog", { name: "Record a transaction" });
     for (const [description, amount, category] of [
       ["Paycheck", "2500", "Paycheck"],
       ["Weekly shop", "150", "Groceries"],
     ] as const) {
+      await expect(async () => {
+        await page.getByRole("button", { name: "Record a transaction" }).click();
+        await expect(record).toBeVisible({ timeout: 1_000 });
+      }).toPass();
       await submitUntilSent(page, "POST", "/api/v1/transactions", async () => {
         await record.getByLabel("Amount").fill(amount);
         await record.getByLabel("Description").fill(description);
@@ -157,6 +161,7 @@ test.describe("signed in", () => {
         await record.getByRole("button", { name: "Add" }).click();
       });
       await expect(page.getByRole("row").filter({ hasText: description })).toBeVisible();
+      await expect(record).toHaveCount(0);
     }
 
     await page.goto("/finance/budget");
