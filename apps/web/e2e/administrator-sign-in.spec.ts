@@ -26,7 +26,7 @@ test("an Administrator sets up TOTP at their first sign-in, and gives a code at 
   await expect(page.getByRole("link", { name: "open it in the app" })).toHaveAttribute("href", /^otpauth:\/\/totp\//);
   const setupKey = await page.getByLabel("Setup key").innerText();
 
-  await page.getByLabel("Code").fill(await totpCode(setupKey));
+  await page.getByLabel("Code", { exact: true }).fill(await totpCode(setupKey));
   await page.getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible({ timeout: 20_000 });
   await expect(page).toHaveURL("/admin");
@@ -37,7 +37,7 @@ test("an Administrator sets up TOTP at their first sign-in, and gives a code at 
   await signInThroughTheForm(page, email, () =>
     expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible({ timeout: TRY_TIMEOUT }),
   );
-  await page.getByLabel("Code").fill(await totpCode(setupKey));
+  await page.getByLabel("Code", { exact: true }).fill(await totpCode(setupKey));
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible({ timeout: 20_000 });
 });
