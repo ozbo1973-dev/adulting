@@ -33,6 +33,8 @@ function inviteRefusalFor(failure: InviteFailure): Refusal {
       return { status: 409, message: "That person is already in your Household." };
     case "already_invited":
       return { status: 409, message: "That address already has a pending invite." };
+    case "administrator_email":
+      return { status: 409, message: "That email belongs to an Administrator of Adulting, so it can't be invited." };
     case "email_failed":
       return { status: 502, message: "The invite was saved but its email couldn't be sent. Try resending it." };
   }

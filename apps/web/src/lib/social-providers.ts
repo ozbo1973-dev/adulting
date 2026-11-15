@@ -18,6 +18,8 @@ export function signInErrorMessage(code: string | undefined) {
       return unverifiedProviderEmail;
     case "work_school_microsoft_account":
       return workSchoolMicrosoftAccount;
+    case "administrator_social_sign_in":
+      return "That email belongs to an Administrator of Adulting, who signs in with their email and password only.";
     default:
       return "Couldn't sign in with that Google or Microsoft account. Try again.";
   }

@@ -27,7 +27,11 @@ const password = process.env.ADMINISTRATOR_PASSWORD ?? (await askFor("Password: 
 const db = createDb(env.DATABASE_URL);
 // The Administrator's email is taken as verified, so nothing is sent.
 const auth = createAuth({ db, secret: env.BETTER_AUTH_SECRET, baseURL: "http://localhost:3000", sendEmail: async () => {} });
-const administrator = await createAdministrator(auth, { name, email, password });
+// Refused, e.g. for an email a user already has, it says why and creates nobody.
+const administrator = await createAdministrator(auth, { name, email, password }).catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
 
 console.info(`Created the Administrator ${administrator.email}. They sign in with that email and the password given.`);
 // postgres-js holds its connections open; the script is done with them.

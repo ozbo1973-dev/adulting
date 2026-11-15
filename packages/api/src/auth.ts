@@ -4,7 +4,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins/admin";
-import { isAdministrator } from "./administrators";
+import { isAdministrator, isForAdministrator } from "./administrators";
 import type { SendEmail } from "./email";
 import { checkCalendarLinkRequest } from "./calendar-connections";
 import { ensureHousehold } from "./households";
@@ -139,8 +139,10 @@ export function createAuth({
       // Google and Microsoft sign-ins count as verified, so one whose email the provider hasn't verified
       // is refused outright: no user is created, linked or emailed on the strength of an unproven address.
       // Work and school Microsoft accounts are refused for sign-in and calendars alike, with their own error.
-      validateUserInfo: ({ user, source }) => {
+      validateUserInfo: async ({ user, source }) => {
         if (source.method !== "oauth") return undefined;
+        // An Administrator signs in with email and password only, and their email is never a user's.
+        if (await isForAdministrator(db, user)) return { error: "administrator_social_sign_in" };
         if (source.oauth?.providerId === "microsoft" && source.oauth.profile?.tid !== MICROSOFT_PERSONAL_TENANT) {
           return { error: "work_school_microsoft_account" };
         }

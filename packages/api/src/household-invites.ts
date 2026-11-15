@@ -1,6 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import type { HouseholdInviteAccept, HouseholdInviteCreate } from "@adulting/validation";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { whoseEmail } from "./administrators";
 import { syncCalendarEvents, type CalendarProviders } from "./calendar-sync";
 import type { SendEmail } from "./email";
 import { unlessTaken } from "./failure";
@@ -29,6 +30,7 @@ export type InviteFailure =
   | { error: "not_found" }
   | { error: "already_in_household" }
   | { error: "already_invited" }
+  | { error: "administrator_email" }
   | { error: "email_failed" };
 
 /** An invite whose link still works: neither accepted nor cancelled, and not past its expiry. */
@@ -91,6 +93,8 @@ export async function inviteToHousehold(
   const result = await db.transaction(async (tx): Promise<PendingInvite | InviteFailure> => {
     if (!(await lockAsOwner(tx, caller))) return { error: "owner_only" };
     if (await isInHousehold(tx, householdId, email)) return { error: "already_in_household" };
+    // An Administrator isn't in any Household, and their email is never also a user's.
+    if ((await whoseEmail(tx, email)) === "administrator") return { error: "administrator_email" };
     // An expired invite no longer counts as pending, but the unique index can't know that.
     await tx
       .update(invite)
