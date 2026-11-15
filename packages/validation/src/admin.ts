@@ -33,11 +33,13 @@ export type AdminMakeOwner = z.infer<typeof adminMakeOwnerSchema>;
 
 /**
  * Delete user: the person to delete from the Household, and their email as the Administrator typed it to confirm.
- * The API checks it matches exactly, so it isn't lower-cased here.
+ * The API checks it matches exactly, so it isn't lower-cased here. For an Owner with Partners, `newOwnerId` is the
+ * Partner to make Owner in their place; without it, the Partner who joined first. It's ignored for anyone else.
  */
 export const adminDeleteUserSchema = z.strictObject({
   userId: z.string().min(1),
   email: z.string().trim(),
+  newOwnerId: z.string().min(1).optional(),
 });
 
 export type AdminDeleteUser = z.infer<typeof adminDeleteUserSchema>;

@@ -5,6 +5,7 @@ import { recordAction, type ActingAdministrator } from "./action-log";
 import type { InviteMail } from "./household-invites";
 import { lockForPartner } from "./households";
 import { isId } from "./id-param";
+import type { Writer } from "./writer";
 
 /** A Household as the admin area's Household page shows it. */
 export type AdminHousehold = {
@@ -47,19 +48,12 @@ export async function makeOwner(
   { userId, email }: AdminMakeOwner,
   mail: InviteMail,
 ): Promise<{ madeOwner: true } | MakeOwnerFailure> {
-  const { householdMember, user } = schema;
+  const { user } = schema;
   const result = await db.transaction(async (tx): Promise<MadeOwner | MakeOwnerFailure> => {
     if (!(await lockForPartner(tx, householdId, userId))) return { error: "not_found" };
     const [partner] = await tx.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId));
     if (partner!.email !== email) return { error: "email_mismatch" };
-    const [previous] = await tx
-      .select({ id: user.id, email: user.email })
-      .from(householdMember)
-      .innerJoin(user, eq(user.id, householdMember.userId))
-      .where(and(eq(householdMember.householdId, householdId), eq(householdMember.role, "owner")));
-    // In this order, as the Household may have only one Owner at any moment (`household_member_one_owner_idx`).
-    if (previous) await tx.update(householdMember).set({ role: "partner" }).where(eq(householdMember.userId, previous.id));
-    await tx.update(householdMember).set({ role: "owner" }).where(eq(householdMember.userId, userId));
+    const previous = await handOwnershipTo(tx, householdId, userId);
     await recordAction(tx, by, "made_owner", { label: partner!.email, id: userId });
     return { owner: partner!, previousOwnerEmail: previous?.email };
   });
@@ -68,10 +62,28 @@ export async function makeOwner(
   return { madeOwner: true };
 }
 
-type MadeOwner = { owner: { name: string; email: string }; previousOwnerEmail: string | undefined };
+/**
+ * Makes the Partner `userId` the Household's Owner in `tx`, and its Owner, if it has one, a Partner, answering who that
+ * was. The caller has locked the Household and checked that `userId` is one of its Partners.
+ */
+export async function handOwnershipTo(tx: Writer, householdId: string, userId: string) {
+  const { householdMember, user } = schema;
+  const [previous] = await tx
+    .select({ id: user.id, email: user.email })
+    .from(householdMember)
+    .innerJoin(user, eq(user.id, householdMember.userId))
+    .where(and(eq(householdMember.householdId, householdId), eq(householdMember.role, "owner")));
+  // In this order, as the Household may have only one Owner at any moment (`household_member_one_owner_idx`).
+  if (previous) await tx.update(householdMember).set({ role: "partner" }).where(eq(householdMember.userId, previous.id));
+  await tx.update(householdMember).set({ role: "owner" }).where(eq(householdMember.userId, userId));
+  return previous;
+}
+
+/** Who to tell about a change of Owner: the new Owner, and the previous one if they're still around to be told. */
+export type MadeOwner = { owner: { name: string; email: string }; previousOwnerEmail: string | undefined };
 
 /** Tells the new Owner, and the previous one if there was one. A failure is logged, as the change is made either way. */
-async function sendMadeOwnerEmails(mail: InviteMail, { owner, previousOwnerEmail }: MadeOwner) {
+export async function sendMadeOwnerEmails(mail: InviteMail, { owner, previousOwnerEmail }: MadeOwner) {
   const emails = [
     {
       to: owner.email,
