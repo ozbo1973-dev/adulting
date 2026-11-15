@@ -4,7 +4,13 @@ import { listActions } from "../action-log";
 import { deleteUser, type DeleteUserFailure } from "../admin-deletion";
 import { getAdminHousehold, makeOwner, type MakeOwnerFailure } from "../admin-households";
 import { listUsers } from "../admin-users";
-import { addAdministrator, listAdministrators, type AddAdministratorFailure } from "../administrators";
+import {
+  addAdministrator,
+  listAdministrators,
+  removeAdministrator,
+  type AddAdministratorFailure,
+  type RemoveAdministratorFailure,
+} from "../administrators";
 import type { AppDeps } from "../app";
 import { jsonBody, queryParams } from "../contract-params";
 import { isFailure } from "../failure";
@@ -29,6 +35,18 @@ function addAdministratorRefusalFor(failure: AddAdministratorFailure): Refusal {
 }
 
 const addAdministratorFailureResponse = refuseWith(addAdministratorRefusalFor);
+
+/** How each refusal to remove an Administrator is answered. */
+function removeAdministratorRefusalFor(failure: RemoveAdministratorFailure): Refusal {
+  switch (failure.error) {
+    case "not_found":
+      return { status: 404 };
+    case "last_administrator":
+      return { status: 409, message: "They're the only Administrator left. Add another before removing them." };
+  }
+}
+
+const removeAdministratorFailureResponse = refuseWith(removeAdministratorRefusalFor);
 
 /** How each refusal to start a Support Access session is answered. */
 function startSupportAccessSessionRefusalFor(failure: StartSupportAccessSessionFailure): Refusal {
@@ -91,6 +109,12 @@ export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
         const result = await addAdministrator(getDb(), getAuth(), c.get("user"), c.req.valid("json"), getInviteMail());
         if (isFailure(result)) return addAdministratorFailureResponse(c, result);
         return c.json(result, 201);
+      })
+      // Remove Administrator: never the last one.
+      .delete("/administrators/:administratorId", async (c) => {
+        const result = await removeAdministrator(getDb(), c.get("user"), c.req.param("administratorId"));
+        if (isFailure(result)) return removeAdministratorFailureResponse(c, result);
+        return c.body(null, 204);
       })
       // Use Adulting as the user, with their Support Access: answers with the cookies that swap to their session.
       .post("/users/:userId/support-access-session", async (c) => {

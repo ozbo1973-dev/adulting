@@ -15,6 +15,7 @@ const ACTION_NAMES: Record<AdministratorActionKind, string> = {
   ended_support_access: "Ended using Support Access",
   made_owner: "Made Owner",
   deleted_user: "Deleted a user",
+  removed_administrator: "Removed an Administrator",
 };
 
 /** Everything Administrators have done, newest first. */
