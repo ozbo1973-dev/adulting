@@ -5,6 +5,7 @@ import { UnreadReminders } from "@/components/reminders/reminder-inbox";
 import { StaleMileagePrompt } from "@/components/vehicles/vehicle-mileage";
 import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { dueDateLine } from "@/components/dashboard/dashboard-text";
+import { MonthEndLineChart } from "@/components/dashboard/month-end-line-chart";
 import { nextDueDescription } from "@/components/vehicles/vehicle-text";
 import { EmptyState } from "@/components/empty-state";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
@@ -104,7 +105,7 @@ function BudgetSection({ finance: { month, monthSummary } }: { finance: Dashboar
   );
 }
 
-function NetWorthSection({ finance: { hasAccounts, netWorth } }: { finance: Dashboard["finance"] }) {
+function NetWorthSection({ finance: { hasAccounts, netWorth, netWorthSeries } }: { finance: Dashboard["finance"] }) {
   if (!hasAccounts) {
     return (
       <Section title="Net Worth" href="/finance/accounts" linkLabel="Add your accounts" linksWholeCard>
@@ -115,11 +116,14 @@ function NetWorthSection({ finance: { hasAccounts, netWorth } }: { finance: Dash
   return (
     <Section title="Net Worth" href="/finance/net-worth" linkLabel="View net worth" linksWholeCard>
       {netWorth ? (
-        <Figure
-          label="Estimated net worth"
-          cents={netWorth.netWorthCents}
-          note={`${signedCents(netWorth.changeCents)} since last month`}
-        />
+        <>
+          <Figure
+            label="Estimated net worth"
+            cents={netWorth.netWorthCents}
+            note={`${signedCents(netWorth.changeCents)} since last month`}
+          />
+          <MonthEndLineChart label="Net worth" series={netWorthSeries} />
+        </>
       ) : (
         <EmptyState>
           No balances yet.{" "}

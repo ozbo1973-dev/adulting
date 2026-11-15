@@ -45,6 +45,14 @@ test("the dashboard stacks its cards in one column, in reading order, that fits 
     }
     previous = box;
   }
+
+  // The Net Worth line chart fits inside its card.
+  const netWorth = page.getByRole("region", { name: "Net Worth", exact: true });
+  const card = await netWorth.boundingBox();
+  const chart = await netWorth.getByRole("figure").boundingBox();
+  if (!card || !chart) throw new Error("No Net Worth line chart on the dashboard");
+  expect(chart.x).toBeGreaterThanOrEqual(card.x);
+  expect(chart.x + chart.width).toBeLessThanOrEqual(card.x + card.width);
 });
 
 test("an Add dialog fills almost the whole 375x812 screen and scrolls inside it", async ({ page }) => {

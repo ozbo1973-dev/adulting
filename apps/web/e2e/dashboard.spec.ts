@@ -48,6 +48,11 @@ test("shows financial highlights, Due Dates and Vehicles needing attention, upco
   const netWorth = page.getByRole("region", { name: "Net Worth" });
   await expect(netWorth).toContainText(/Estimated net worth\$[\d,]+\.\d\d/);
   await expect(netWorth).toContainText(/[+−]\$[\d,]+\.\d\d since last month/);
+  // The line chart's text version: its first and last months and amounts, with the years when it crosses one.
+  await expect(netWorth.getByRole("figure")).toHaveAccessibleName(
+    /^Net worth, [A-Z][a-z]+( \d{4})?( to [A-Z][a-z]+( \d{4})?)?: -?\$[\d,]+( to -?\$[\d,]+)?$/,
+  );
+  await expect(netWorth.locator(".recharts-line").first()).toBeVisible();
   await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
 
   const dueDates = page.getByRole("list", { name: "Due dates due soon or overdue" });
@@ -133,8 +138,9 @@ test("makes each whole finance card one link: Budget to this month's Budget Mont
   await expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d\d$/, { timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^\w+ \d{4}$/);
 
+  // Here on its line chart, which takes no clicks of its own.
   await openDashboard(page);
-  await netWorth.getByText("Estimated net worth").click({ force: true });
+  await netWorth.getByRole("figure").click({ force: true });
   await expect(page).toHaveURL(/\/finance\/net-worth$/, { timeout: 20_000 });
 });
 
