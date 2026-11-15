@@ -6,6 +6,7 @@ import { z } from "zod";
 import { recordAction, type ActingAdministrator } from "./action-log";
 import type { Auth } from "./auth";
 import type { InviteMail } from "./household-invites";
+import { endSupportAccessSessions } from "./support-access";
 import type { Writer } from "./writer";
 
 /** The `admin` plugin's role for an Administrator (ADR 0007). Everyone else's is "user", or null from before the plugin. */
@@ -116,7 +117,9 @@ export async function removeAdministrator(
     const removing = administrators.find((administrator) => administrator.id === administratorId);
     if (!removing) return { error: "not_found" } as const;
     if (administrators.length === 1) return { error: "last_administrator" } as const;
-    // Their sessions and two-factor secret go with them, by the schema's cascades. The Action log keeps its entries.
+    // A Support Access session they were using ends; their own sessions and two-factor secret go with them, by the
+    // schema's cascades. The Action log keeps its entries.
+    await endSupportAccessSessions(tx, eq(schema.session.impersonatedBy, administratorId));
     await tx.delete(schema.user).where(eq(schema.user.id, administratorId));
     await recordAction(tx, by, "removed_administrator", { label: removing.email, id: removing.id });
     return { removed: true } as const;

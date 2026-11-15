@@ -42,6 +42,20 @@ describe("resetting another Administrator's 2FA", () => {
     await expectTotpSetUpAgain(t, grace);
   });
 
+  it("ends a Support Access session they're using", async () => {
+    const t = await testApp();
+    const avery = await t.signUp("Avery", "avery@example.com");
+    await t.request("POST", "/api/v1/support-access", avery.cookie, {});
+    const ada = await signInAsAdministrator(t);
+    const locked = await signInAsAdministrator(t, grace);
+    const viewing = cookiesFrom(await t.request("POST", `/api/v1/admin/users/${avery.id}/support-access-session`, locked.cookie, {}));
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(200);
+
+    await resetTwoFactor(t, ada.cookie, locked.id);
+
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
+  });
+
   it("is recorded in the Action log", async () => {
     const t = await testApp();
     const ada = await signInAsAdministrator(t);

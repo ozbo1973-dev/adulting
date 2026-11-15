@@ -4,7 +4,7 @@ import { and, asc, eq, ilike, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { ADMINISTRATOR_ROLE } from "./administrators";
 import { containing } from "./list-filters";
-import { supportAccessAt } from "./support-access";
+import { endIfStillOn } from "./support-access";
 
 /** A user as the admin Users list shows them. Administrators are never one. */
 export type AdminUser = {
@@ -56,7 +56,7 @@ export async function listUsers(db: Database, { search }: AdminUserFilter = {}, 
     .orderBy(asc(user.name), asc(user.email));
   return rows.map(({ householdId, ownerName, supportAccessEndsAt, ...row }) => ({
     ...row,
-    supportAccessEndsAt: supportAccessAt(supportAccessEndsAt, now),
+    supportAccessEndsAt: endIfStillOn(supportAccessEndsAt, now),
     household: householdId ? { id: householdId, ownerName } : null,
   }));
 }

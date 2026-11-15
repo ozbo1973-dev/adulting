@@ -5,13 +5,15 @@ import { isAdministrator } from "./administrators";
 import type { Auth } from "./auth";
 import type { InviteMail } from "./household-invites";
 import { noteSupportAccessUsed, sendSupportAccessUsedEmail, type SupportAccessUse } from "./support-access-notice";
-import { getSupportAccess } from "./support-access";
+import { endSupportAccessSessions, getSupportAccess } from "./support-access";
+import type { Writer } from "./writer";
 
 /*
  * A Support Access session is the `admin` plugin's impersonation session (ADR 0007): a session row for the user with
  * `impersonatedBy` set to the Administrator's id, while the Administrator's own session waits in a signed cookie.
  * Whether the user's Support Access is on is our check, made here before the plugin is asked, and again on every request
  * (`requireSession`). The plugin's endpoints stay switched off over HTTP; these functions call them server-side.
+ * However it ends, the session row is deleted and the ending recorded (`endSupportAccessSessions`).
  */
 
 export type StartSupportAccessSessionFailure = { error: "not_found" } | { error: "support_access_off" };
@@ -21,6 +23,15 @@ export type ViewedUser = { id: string; name: string };
 
 /** The result of starting or ending a session: the cookies to answer with (`Set-Cookie`), and its body. */
 export type SessionSwitch<T> = { headers: Headers; body: T };
+
+/**
+ * A signed-in session as Support Access reads it: whose it is, and the Administrator using it (`impersonatedBy`) when
+ * it's a Support Access session.
+ */
+export type SupportAccessSession = {
+  user: { id: string; email: string };
+  session: { token: string; impersonatedBy?: string | null };
+};
 
 /**
  * Starts `by` using Adulting as `userId`, if that user's Support Access is on. `headers` are the Administrator's
@@ -55,32 +66,27 @@ export async function startSupportAccessSession(
   return { headers: started.headers, body: { user: { id: user.id, name: user.name } } };
 }
 
-/** Who a Support Access session is viewing as, and the Administrator using it (`impersonatedBy`). */
-export type SupportAccessSession = { user: { id: string; email: string }; session: { impersonatedBy?: string | null } };
-
-/** The Administrator using a Support Access session, as the Action log names them; null for a user's own session. */
-export async function viewingAdministrator(db: Database, { session }: SupportAccessSession): Promise<ActingAdministrator | null> {
-  if (!session.impersonatedBy) return null;
-  const [row] = await db
-    .select({ id: schema.user.id, email: schema.user.email })
-    .from(schema.user)
-    .where(eq(schema.user.id, session.impersonatedBy));
-  return row ?? null;
+/**
+ * Ends `viewing` if it's a Support Access session whose Support Access is no longer on, whatever its session row says,
+ * and answers whether it did. A user's own session is never ended here.
+ */
+export async function endIfSupportAccessOver(db: Writer, viewing: SupportAccessSession, now = new Date()): Promise<boolean> {
+  if (!viewing.session.impersonatedBy) return false;
+  if ((await getSupportAccess(db, viewing.user.id, now)).endsAt) return false;
+  await endSupportAccessSessions(db, eq(schema.session.token, viewing.session.token));
+  return true;
 }
 
 /**
  * Ends the Support Access session `viewing` (End in its banner), handing the Administrator back their own session:
- * `headers` are the request's, carrying the cookie the plugin kept it in. Ending is recorded.
+ * `headers` are the request's, carrying the cookie the plugin kept it in. The plugin's delete records the ending.
  */
 export async function endSupportAccessSession(
-  db: Database,
   auth: Auth,
   viewing: SupportAccessSession,
   headers: Headers,
 ): Promise<SessionSwitch<{ ended: true }> | { error: "not_found" }> {
-  const administrator = await viewingAdministrator(db, viewing);
-  if (!administrator) return { error: "not_found" };
+  if (!viewing.session.impersonatedBy) return { error: "not_found" };
   const ended = await auth.api.stopImpersonating({ headers, returnHeaders: true });
-  await recordAction(db, administrator, "ended_support_access", { label: viewing.user.email, id: viewing.user.id });
   return { headers: ended.headers, body: { ended: true } };
 }

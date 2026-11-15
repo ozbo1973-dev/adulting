@@ -5,12 +5,15 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins/admin";
 import { twoFactor } from "better-auth/plugins/two-factor";
+import { eq } from "drizzle-orm";
 import { recordSignIn } from "./admin-users";
 import { isAdministrator, isForAdministrator } from "./administrators";
 import type { SendEmail } from "./email";
 import { checkCalendarLinkRequest } from "./calendar-connections";
 import { ensureHousehold } from "./households";
 import { encryptIdToken } from "./id-token";
+import { endSupportAccessSessions, supportAccessSessionEnd } from "./support-access";
+import { supportAccessReturn } from "./support-access-return";
 
 export type AuthConfig = {
   db: Database;
@@ -106,6 +109,22 @@ export function createAuth({
             await recordSignIn(db, session.userId, session.createdAt);
           },
         },
+        // Better Auth refreshes a session to 7 days from now as it's used. A Support Access session never outlasts
+        // the user's Support Access: refreshed, it still ends when that does.
+        update: {
+          before: async (data, ctx) => {
+            const refreshing = ctx?.context.session?.session as { userId: string; expiresAt: Date; impersonatedBy?: string | null } | undefined;
+            if (!data.expiresAt || !refreshing?.impersonatedBy) return;
+            const end = await supportAccessSessionEnd(db, refreshing);
+            if (new Date(data.expiresAt) > end) return { data: { ...data, expiresAt: end } };
+          },
+        },
+        // Signing out, expiring, End: however Better Auth deletes a Support Access session, its ending is recorded.
+        delete: {
+          before: async (session) => {
+            if (session.impersonatedBy) await endSupportAccessSessions(db, eq(schema.session.token, session.token));
+          },
+        },
       },
       account: {
         create: { before: async (account) => ({ data: await encryptIdToken(account, secret) }) },
@@ -186,6 +205,8 @@ export function createAuth({
       // TOTP, which every Administrator must set up (`requireAdministrator` holds them to it). Once it's on, signing in
       // with a password asks for a code before giving a session.
       twoFactor({ issuer: "Adulting" }),
+      // Back to the admin area from a Support Access session that ended without End.
+      supportAccessReturn(db),
     ],
     // None of the plugin's endpoints answers over HTTP: removing a user or setting a role there would skip Households
     // and the Administrator rules. The server can still call them, as `createAdministrator` does.

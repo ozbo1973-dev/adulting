@@ -8,8 +8,10 @@ export {
 } from "./action-log";
 export { getAdminHousehold, type AdminHousehold } from "./admin-households";
 export { listUsers, type AdminUser } from "./admin-users";
-export { getSupportAccess, isEndedSupportAccessSession, SUPPORT_ACCESS_HOURS, type SupportAccess } from "./support-access";
+export { getSupportAccess, SUPPORT_ACCESS_HOURS, type SupportAccess } from "./support-access";
 export { supportAccessNoticeFor, type SupportAccessNotice } from "./support-access-notice";
+export { endIfSupportAccessOver, type SupportAccessSession } from "./support-access-sessions";
+export { ADMINISTRATOR_SESSION_COOKIE, SUPPORT_ACCESS_RETURN_PATH } from "./support-access-return";
 export { createAdministrator, isAdministrator, listAdministrators, type ListedAdministrator } from "./administrators";
 export { createApp, type AppDeps, type AppType } from "./app";
 export {

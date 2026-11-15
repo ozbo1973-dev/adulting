@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { schema } from "@adulting/database";
+import { eq } from "drizzle-orm";
 import { signInAsAdministrator } from "./administrator-test-helpers";
 import { cookiesFrom, testApp } from "./test-helpers";
 
@@ -13,6 +15,14 @@ afterEach(() => {
 /** Starts a Support Access session as `userId`, as the admin area's "Use Adulting as them" does. */
 function startViewing(t: TestApp, administratorCookie: string, userId: string) {
   return t.request("POST", `/api/v1/admin/users/${userId}/support-access-session`, administratorCookie, {});
+}
+
+/** `cookie` without Better Auth's "don't remember me" cookie, as a browser that dropped it sends. */
+function withoutDontRememberCookie(cookie: string) {
+  return cookie
+    .split("; ")
+    .filter((pair) => !pair.includes("dont_remember"))
+    .join("; ");
 }
 
 /** A user who has switched their Support Access on, and an Administrator viewing Adulting as them. */
@@ -151,4 +161,125 @@ describe("an Administrator using Support Access", () => {
       { administratorEmail: "ada@adulting.example", action: "started_support_access", subject: "avery@example.com" },
     ]);
   });
+
+  it("stays ended once the user's Support Access has expired, even if they switch it on again", async () => {
+    const t = await testApp();
+    const switchedOn = new Date("2026-11-15T09:30:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(switchedOn);
+    const { avery, viewing: jar } = await viewingAsAvery(t);
+    // Only the browser's "don't remember me" cookie holds back Better Auth's 7-day session refresh, and the browser
+    // can drop it: the session's end mustn't depend on it.
+    const viewing = withoutDontRememberCookie(jar);
+
+    vi.setSystemTime(new Date(switchedOn.getTime() + HOUR));
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(200);
+    vi.setSystemTime(new Date(switchedOn.getTime() + 25 * HOUR));
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
+    await t.request("POST", "/api/v1/support-access", avery.cookie, {});
+
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
+  });
+
+  it("goes on for the new 24 hours when the user switches Support Access on again while it's in use", async () => {
+    const t = await testApp();
+    const switchedOn = new Date("2026-11-15T09:30:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(switchedOn);
+    const { avery, viewing } = await viewingAsAvery(t);
+
+    vi.setSystemTime(new Date(switchedOn.getTime() + 20 * HOUR));
+    await t.request("POST", "/api/v1/support-access", avery.cookie, {});
+    vi.setSystemTime(new Date(switchedOn.getTime() + 30 * HOUR));
+
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(200);
+  });
+
+  it("records its ending once when it's found expired", async () => {
+    const t = await testApp();
+    const switchedOn = new Date("2026-11-15T09:30:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(switchedOn);
+    const { administrator, viewing } = await viewingAsAvery(t);
+
+    vi.setSystemTime(new Date(switchedOn.getTime() + 25 * HOUR));
+    await t.request("GET", "/api/v1/me", viewing);
+    await t.request("GET", "/api/v1/me", viewing);
+
+    expect(await actionsIn(t, administrator.cookie)).toEqual(["ended_support_access", "started_support_access"]);
+  });
+
+  it("records its ending once when it's found after the user switched Support Access off elsewhere", async () => {
+    const t = await testApp();
+    const { avery, administrator, viewing } = await viewingAsAvery(t);
+    await t.db.update(schema.user).set({ supportAccessEndsAt: null }).where(eq(schema.user.id, avery.id));
+
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
+    expect(await actionsIn(t, administrator.cookie)).toEqual(["ended_support_access", "started_support_access"]);
+  });
+
+  it("ends, and is recorded once, when the Administrator signs out inside it", async () => {
+    const t = await testApp();
+    const { administrator, viewing } = await viewingAsAvery(t);
+
+    expect((await t.request("POST", "/api/auth/sign-out", viewing, {})).status).toBe(200);
+    await t.request("POST", "/api/auth/sign-out", viewing, {});
+
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
+    expect(await actionsIn(t, administrator.cookie)).toEqual(["ended_support_access", "started_support_access"]);
+  });
+
+  it("hands the Administrator back their own session once it has expired", async () => {
+    const t = await testApp();
+    const switchedOn = new Date("2026-11-15T09:30:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(switchedOn);
+    const { viewing } = await viewingAsAvery(t);
+    vi.setSystemTime(new Date(switchedOn.getTime() + 25 * HOUR));
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
+
+    const back = await t.request("GET", RETURN_PATH, viewing);
+
+    expect(back.status).toBe(302);
+    expect(back.headers.get("location")).toBe("/admin");
+    const administrator = mergeCookies(viewing, cookiesFrom(back));
+    expect(await (await t.request("GET", "/api/v1/admin", administrator)).json()).toMatchObject({ email: "ada@adulting.example" });
+  });
+
+  it("sends someone without a waiting Administrator session to sign in", async () => {
+    const t = await testApp();
+    const avery = await t.signUp("Avery", "avery@example.com");
+
+    const back = await t.request("GET", RETURN_PATH, avery.cookie);
+
+    expect(back.status).toBe(302);
+    expect(back.headers.get("location")).toBe("/sign-in");
+  });
+
+  it("ends a session still in use when the Administrator goes back to their own", async () => {
+    const t = await testApp();
+    const { administrator, viewing } = await viewingAsAvery(t);
+
+    const back = await t.request("GET", RETURN_PATH, viewing);
+
+    expect(back.headers.get("location")).toBe("/admin");
+    expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
+    expect(await actionsIn(t, administrator.cookie)).toEqual(["ended_support_access", "started_support_access"]);
+  });
 });
+
+/** Where a browser whose Support Access session is over goes to get back to the admin area. */
+const RETURN_PATH = "/api/auth/support-access/return";
+
+/** `jar` with the cookies `set` sets replacing those of the same name. */
+function mergeCookies(jar: string, set: string) {
+  const cookies = new Map([...jar.split("; "), ...set.split("; ")].filter(Boolean).map((pair) => [pair.split("=")[0], pair] as const));
+  return [...cookies.values()].join("; ");
+}
+
+/** The Action log's kinds, newest first. */
+async function actionsIn(t: TestApp, administratorCookie: string) {
+  const { actions } = await t.get<{ actions: { action: string }[] }>("/api/v1/admin/actions", administratorCookie);
+  return actions.map(({ action }) => action);
+}

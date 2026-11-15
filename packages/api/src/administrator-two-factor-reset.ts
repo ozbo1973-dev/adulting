@@ -2,6 +2,7 @@ import { schema, type Database } from "@adulting/database";
 import { and, eq, sql } from "drizzle-orm";
 import { recordAction, type ActingAdministrator } from "./action-log";
 import { ADMINISTRATOR_ROLE } from "./administrators";
+import { endSupportAccessSessions } from "./support-access";
 import type { Writer } from "./writer";
 
 export type ResetTwoFactorFailure = { error: "not_found" } | { error: "own_two_factor" };
@@ -48,11 +49,13 @@ export async function resetAdministratorTwoFactorByEmail(db: Database, email: st
 }
 
 /**
- * Takes away an Administrator's TOTP and signs them out everywhere. Their next sign-in is by password alone, after which
- * the admin area sends them to set TOTP up again. (No trusted-device rows exist to clear: sign-in never trusts one.)
+ * Takes away an Administrator's TOTP and signs them out everywhere, ending any Support Access session they're using.
+ * Their next sign-in is by password alone, after which the admin area sends them to set TOTP up again. (No
+ * trusted-device rows exist to clear: sign-in never trusts one.)
  */
 async function clearTwoFactor(tx: Writer, userId: string) {
   await tx.delete(schema.twoFactor).where(eq(schema.twoFactor.userId, userId));
   await tx.update(schema.user).set({ twoFactorEnabled: false }).where(eq(schema.user.id, userId));
+  await endSupportAccessSessions(tx, eq(schema.session.impersonatedBy, userId));
   await tx.delete(schema.session).where(eq(schema.session.userId, userId));
 }
