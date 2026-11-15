@@ -1,5 +1,7 @@
 export {
   ADMIN_USER_SEARCH_MAX_LENGTH,
+  adminDeleteHouseholdSchema,
+  type AdminDeleteHousehold,
   adminDeleteUserSchema,
   type AdminDeleteUser,
   adminMakeOwnerSchema,

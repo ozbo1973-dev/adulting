@@ -12,6 +12,8 @@ export type AdminHousehold = {
   id: string;
   /** A Household has no name of its own, so it's known by its Owner's; null if it has no Owner. */
   ownerName: string | null;
+  /** What the admin area calls it (`householdName`), which Delete Household is confirmed by typing. */
+  name: string;
   /** Its people, the Owner first, then by name; `joinedAt` is when they came into this Household. */
   people: { id: string; name: string; email: string; role: schema.HouseholdRole; joinedAt: Date }[];
 };
@@ -29,7 +31,13 @@ export async function getAdminHousehold(db: Database, householdId: string): Prom
     .where(eq(householdMember.householdId, householdId))
     .orderBy(desc(eq(householdMember.role, "owner")), asc(user.name), asc(user.id));
   const owner = people.find((person) => person.role === "owner");
-  return { id: found.id, ownerName: owner?.name ?? null, people };
+  const ownerName = owner?.name ?? null;
+  return { id: found.id, ownerName, name: householdName(ownerName), people };
+}
+
+/** A Household has no name of its own, so the admin area calls it by its Owner's: "Avery's Household". */
+export function householdName(ownerName: string | null) {
+  return ownerName ? `${ownerName}'s Household` : "Household with no Owner";
 }
 
 /** Why Make Owner was refused: that's no Partner of the Household, or their email wasn't typed exactly to confirm it. */

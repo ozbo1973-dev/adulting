@@ -1,6 +1,7 @@
 import { getAdminHousehold } from "@adulting/api";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DeleteHousehold } from "@/components/admin/delete-household";
 import { DeleteUser } from "@/components/admin/delete-user";
 import { MakeOwner } from "@/components/admin/make-owner";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -18,7 +19,6 @@ export default async function AdminHouseholdPage({ params }: PageProps<"/admin/h
   await requireAdministrator();
   const household = await getAdminHousehold(getDb(), (await params).id);
   if (!household) notFound();
-  const title = household.ownerName ? `${household.ownerName}'s Household` : "Household with no Owner";
   // Deleting the Owner makes one of these Owner, the first to join unless the Administrator picks another.
   const partnersByJoining = household.people
     .filter((person) => person.role === "partner")
@@ -29,8 +29,8 @@ export default async function AdminHouseholdPage({ params }: PageProps<"/admin/h
       <Link href="/admin/users" className="text-sm underline-offset-4 hover:underline">
         ← Users
       </Link>
-      {/* Household-wide acts (Delete Household) go in `actions`. */}
-      <PageHeader title={title} description="Its people and their roles." />
+      <PageHeader title={household.name} description="Its people and their roles." actions={<DeleteHousehold household={household} people={household.people.length} />}
+      />
       <Table aria-label="People">
         <TableHeader>
           <TableRow>
