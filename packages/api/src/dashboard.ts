@@ -13,6 +13,7 @@ import { listDueDates } from "./due-dates";
 import { effectivePreferences } from "./effective-preferences";
 import type { Caller } from "./households";
 import { isFailure } from "./failure";
+import { getInvestmentsMonthEnd, type InvestmentsMonthEnd } from "./investments";
 import { listMaintenanceItems } from "./maintenance-items";
 import { monthEndSeries, type MonthEndPoint } from "./month-end-series";
 import { getMonthlySummary } from "./monthly-summary";
@@ -58,6 +59,11 @@ export type Dashboard = {
      * some Account has a balance.
      */
     netWorthSeries: MonthEndPoint[];
+    /**
+     * The investment, retirement and insurance Accounts' total at the end of this month, over every Collection, and
+     * its change since last month's end; null until one of them has a balance.
+     */
+    investments: InvestmentsMonthEnd | null;
   };
   dueDates: {
     /** Whether the user has any Due Dates. */
@@ -81,10 +87,11 @@ export type Dashboard = {
 };
 
 async function financeOf(db: Database, householdId: string, month: string): Promise<Dashboard["finance"]> {
-  const [summary, netWorth, netWorthSeries] = await Promise.all([
+  const [summary, netWorth, netWorthSeries, investments] = await Promise.all([
     getMonthlySummary(db, householdId, month),
     getNetWorth(db, householdId, { month }),
     accountsWhere(db, householdId).then((accounts) => monthEndSeries(db, accounts, month)),
+    getInvestmentsMonthEnd(db, householdId, month),
   ]);
   return {
     month,
@@ -101,6 +108,7 @@ async function financeOf(db: Database, householdId: string, month: string): Prom
           changeCents: netWorth.change.netWorthCents,
         },
     netWorthSeries,
+    investments,
   };
 }
 

@@ -133,6 +133,28 @@ function NetWorthSection({ finance: { hasAccounts, netWorth } }: { finance: Dash
   );
 }
 
+function InvestmentsSection({ finance: { investments } }: { finance: Dashboard["finance"] }) {
+  return (
+    <Section title="Investments" href="/finance/investments" linkLabel="View investments" linksWholeCard>
+      {investments ? (
+        <Figure
+          label="Investments total"
+          cents={investments.totalCents}
+          note={`${signedCents(investments.changeCents)} since last month`}
+        />
+      ) : (
+        <EmptyState>
+          No investment balances yet.{" "}
+          <Link href="/finance/accounts" className={cn(aboveCardLink, "underline underline-offset-4")}>
+            Record your investment, retirement and insurance accounts&rsquo; balances
+          </Link>{" "}
+          to see them here.
+        </EmptyState>
+      )}
+    </Section>
+  );
+}
+
 function DueDatesSection({ dueDates }: { dueDates: Dashboard["dueDates"] }) {
   if (!dueDates.hasDueDates) {
     return (
@@ -273,9 +295,10 @@ export function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   const { timeZone } = dashboard;
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-3">
         <BudgetSection finance={dashboard.finance} />
         <NetWorthSection finance={dashboard.finance} />
+        <InvestmentsSection finance={dashboard.finance} />
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">

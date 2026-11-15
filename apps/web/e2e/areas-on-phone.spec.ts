@@ -36,7 +36,15 @@ test("the dashboard stacks its cards in one column, in reading order, that fits 
 
   // One column: every card starts at the same left edge as the one before, and below it.
   let previous: { x: number; y: number; height: number } | null = null;
-  for (const name of ["Budget", "Net Worth", "Due dates", "Vehicles", "Upcoming appointments", "Unread reminders"]) {
+  for (const name of [
+    "Budget",
+    "Net Worth",
+    "Investments",
+    "Due dates",
+    "Vehicles",
+    "Upcoming appointments",
+    "Unread reminders",
+  ]) {
     const box = await page.getByRole("region", { name, exact: true }).boundingBox();
     if (!box) throw new Error(`No ${name} card on the dashboard`);
     if (previous) {
