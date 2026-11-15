@@ -1,8 +1,8 @@
 import { schema, type Database } from "@adulting/database";
-import type { AdminDeleteHousehold, AdminDeleteUser } from "@adulting/validation";
+import type { AdministratorDeleteHousehold, AdministratorDeleteUser } from "@adulting/validation";
 import { and, asc, eq } from "drizzle-orm";
 import { recordAction, type ActingAdministrator } from "./action-log";
-import { handOwnershipTo, householdName, sendMadeOwnerEmails } from "./admin-households";
+import { handOwnershipTo, householdName, sendMadeOwnerEmails } from "./household-administration";
 import type { InviteMail } from "./household-invites";
 import { householdOf, lockHousehold } from "./households";
 import type { Writer } from "./writer";
@@ -73,7 +73,7 @@ export async function deleteUser(
   db: Database,
   by: ActingAdministrator,
   householdId: string,
-  { userId, email, newOwnerId }: AdminDeleteUser,
+  { userId, email, newOwnerId }: AdministratorDeleteUser,
   mail: InviteMail,
 ): Promise<{ deleted: true } | DeleteUserFailure> {
   const result = await db.transaction(async (tx): Promise<Deleted | DeleteUserFailure> => {
@@ -134,7 +134,7 @@ export async function deleteHousehold(
   db: Database,
   by: ActingAdministrator,
   householdId: string,
-  { name }: AdminDeleteHousehold,
+  { name }: AdministratorDeleteHousehold,
   mail: InviteMail,
 ): Promise<{ deleted: true } | DeleteHouseholdFailure> {
   const result = await db.transaction(async (tx): Promise<DeletedAccount[] | DeleteHouseholdFailure> => {

@@ -1,15 +1,15 @@
 import {
-  adminDeleteHouseholdSchema,
-  adminDeleteUserSchema,
-  adminMakeOwnerSchema,
+  administratorDeleteHouseholdSchema,
+  administratorDeleteUserSchema,
+  administratorMakeOwnerSchema,
   administratorAddSchema,
-  adminUserFilterSchema,
+  userListFilterSchema,
 } from "@adulting/validation";
 import { Hono } from "hono";
 import { listActions } from "../action-log";
-import { deleteHousehold, deleteUser, type DeleteHouseholdFailure, type DeleteUserFailure } from "../admin-deletion";
-import { getAdminHousehold, makeOwner, type MakeOwnerFailure } from "../admin-households";
-import { listUsers } from "../admin-users";
+import { deleteHousehold, deleteUser, type DeleteHouseholdFailure, type DeleteUserFailure } from "../account-deletion";
+import { getManagedHousehold, makeOwner, type MakeOwnerFailure } from "../household-administration";
+import { listUsers } from "../listed-users";
 import { resetTwoFactor, type ResetTwoFactorFailure } from "../administrator-two-factor-reset";
 import {
   addAdministrator,
@@ -118,7 +118,7 @@ function deleteHouseholdRefusalFor(failure: DeleteHouseholdFailure): Refusal {
 const deleteHouseholdFailureResponse = refuseWith(deleteHouseholdRefusalFor);
 
 /** The admin area's API. Every route under it is for signed-in Administrators only. */
-export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
+export function adminAreaRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
   return (
     new Hono<AdministratorEnv>()
       .use(requireAdministrator(getAuth))
@@ -128,7 +128,7 @@ export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
         return c.json({ id, name, email }, 200);
       })
       // Every user, or those matching `?search=` by name or email.
-      .get("/users", queryParams(adminUserFilterSchema), async (c) => {
+      .get("/users", queryParams(userListFilterSchema), async (c) => {
         const users = await listUsers(getDb(), c.req.valid("query"));
         return c.json({ users }, 200);
       })
@@ -156,24 +156,24 @@ export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
       })
       // A Household and its people, for its Household page.
       .get("/households/:id", idParam(), async (c) => {
-        const household = await getAdminHousehold(getDb(), c.req.valid("param").id);
+        const household = await getManagedHousehold(getDb(), c.req.valid("param").id);
         if (!household) return c.json({ error: "not_found" } as const, 404);
         return c.json({ household }, 200);
       })
       // Make Owner: a Partner becomes the Owner, for an Owner who is gone.
-      .post("/households/:id/make-owner", idParam(), jsonBody(adminMakeOwnerSchema), async (c) => {
+      .post("/households/:id/make-owner", idParam(), jsonBody(administratorMakeOwnerSchema), async (c) => {
         const result = await makeOwner(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
         if (isFailure(result)) return makeOwnerFailureResponse(c, result);
         return c.body(null, 204);
       })
       // Delete user: a Partner, or an Owner along with their Household when they have no Partners.
-      .post("/households/:id/delete-user", idParam(), jsonBody(adminDeleteUserSchema), async (c) => {
+      .post("/households/:id/delete-user", idParam(), jsonBody(administratorDeleteUserSchema), async (c) => {
         const result = await deleteUser(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
         if (isFailure(result)) return deleteUserFailureResponse(c, result);
         return c.body(null, 204);
       })
       // Delete Household: it, every record in it, and everyone in it.
-      .post("/households/:id/delete", idParam(), jsonBody(adminDeleteHouseholdSchema), async (c) => {
+      .post("/households/:id/delete", idParam(), jsonBody(administratorDeleteHouseholdSchema), async (c) => {
         const result = await deleteHousehold(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
         if (isFailure(result)) return deleteHouseholdFailureResponse(c, result);
         return c.body(null, 204);

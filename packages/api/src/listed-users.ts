@@ -1,5 +1,5 @@
 import { schema, type Database } from "@adulting/database";
-import type { AdminUserFilter } from "@adulting/validation";
+import type { UserListFilter } from "@adulting/validation";
 import { and, asc, eq, ilike, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { ADMINISTRATOR_ROLE } from "./administrators";
@@ -7,7 +7,7 @@ import { containing } from "./list-filters";
 import { endIfStillOn } from "./support-access";
 
 /** A user as the admin Users list shows them. Administrators are never one. */
-export type AdminUser = {
+export type ListedUser = {
   id: string;
   name: string;
   email: string;
@@ -27,7 +27,7 @@ export type AdminUser = {
  * Every user by name, or those whose name or email contains `search` in any case. Our own query, not the `admin`
  * plugin's (ADR 0007).
  */
-export async function listUsers(db: Database, { search }: AdminUserFilter = {}, now = new Date()): Promise<AdminUser[]> {
+export async function listUsers(db: Database, { search }: UserListFilter = {}, now = new Date()): Promise<ListedUser[]> {
   const { user, householdMember } = schema;
   const owner = alias(householdMember, "owner_member");
   const ownerUser = alias(user, "owner_user");

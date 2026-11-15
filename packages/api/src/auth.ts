@@ -6,7 +6,7 @@ import { createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins/admin";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { eq } from "drizzle-orm";
-import { recordSignIn } from "./admin-users";
+import { recordSignIn } from "./listed-users";
 import { isAdministrator, isForAdministrator } from "./administrators";
 import type { SendEmail } from "./email";
 import { checkCalendarLinkRequest } from "./calendar-connections";

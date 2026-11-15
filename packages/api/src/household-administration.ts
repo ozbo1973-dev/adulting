@@ -1,5 +1,5 @@
 import { schema, type Database } from "@adulting/database";
-import type { AdminMakeOwner } from "@adulting/validation";
+import type { AdministratorMakeOwner } from "@adulting/validation";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { recordAction, type ActingAdministrator } from "./action-log";
 import type { InviteMail } from "./household-invites";
@@ -8,7 +8,7 @@ import { isId } from "./id-param";
 import type { Writer } from "./writer";
 
 /** A Household as the admin area's Household page shows it. */
-export type AdminHousehold = {
+export type ManagedHousehold = {
   id: string;
   /** A Household has no name of its own, so it's known by its Owner's; null if it has no Owner. */
   ownerName: string | null;
@@ -19,7 +19,7 @@ export type AdminHousehold = {
 };
 
 /** The Household `householdId` and its people, or undefined if there's none. Our own query, not the `admin` plugin's (ADR 0007). */
-export async function getAdminHousehold(db: Database, householdId: string): Promise<AdminHousehold | undefined> {
+export async function getManagedHousehold(db: Database, householdId: string): Promise<ManagedHousehold | undefined> {
   if (!isId(householdId)) return undefined;
   const { household, householdMember, user } = schema;
   const [found] = await db.select({ id: household.id }).from(household).where(eq(household.id, householdId));
@@ -53,7 +53,7 @@ export async function makeOwner(
   db: Database,
   by: ActingAdministrator,
   householdId: string,
-  { userId, email }: AdminMakeOwner,
+  { userId, email }: AdministratorMakeOwner,
   mail: InviteMail,
 ): Promise<{ madeOwner: true } | MakeOwnerFailure> {
   const { user } = schema;

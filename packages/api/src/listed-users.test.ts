@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AdminUser } from "./admin-users";
+import type { ListedUser } from "./listed-users";
 import { signInAsAdministrator as signInThroughTotp } from "./administrator-test-helpers";
 import { testApp } from "./test-helpers";
 
@@ -19,7 +19,7 @@ async function listUsers(t: TestApp, cookie: string, search?: string) {
   const query = search === undefined ? "" : `?search=${encodeURIComponent(search)}`;
   const res = await t.request("GET", `/api/v1/admin/users${query}`, cookie);
   expect(res.status).toBe(200);
-  return ((await res.json()) as { users: AdminUser[] }).users;
+  return ((await res.json()) as { users: ListedUser[] }).users;
 }
 
 describe("the admin Users list", () => {

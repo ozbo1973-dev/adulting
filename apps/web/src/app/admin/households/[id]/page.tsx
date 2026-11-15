@@ -1,4 +1,4 @@
-import { getAdminHousehold } from "@adulting/api";
+import { getManagedHousehold } from "@adulting/api";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteHousehold } from "@/components/admin/delete-household";
@@ -17,7 +17,7 @@ const ROLE_NAMES = { owner: "Owner", partner: "Partner" } as const;
 /** One Household's people and their roles, with what an Administrator can do to them. Reached from the Users list. */
 export default async function AdminHouseholdPage({ params }: PageProps<"/admin/households/[id]">) {
   await requireAdministrator();
-  const household = await getAdminHousehold(getDb(), (await params).id);
+  const household = await getManagedHousehold(getDb(), (await params).id);
   if (!household) notFound();
   // Deleting the Owner makes one of these Owner, the first to join unless the Administrator picks another.
   const partnersByJoining = household.people

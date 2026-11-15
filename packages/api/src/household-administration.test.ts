@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoggedAction } from "./action-log";
-import type { AdminHousehold } from "./admin-households";
+import type { ManagedHousehold } from "./household-administration";
 import { signInAsAdministrator } from "./administrator-test-helpers";
 import { householdOf } from "./households";
 import { testApp } from "./test-helpers";
@@ -38,7 +38,7 @@ async function household() {
 
   const rolesOf = async () => {
     const res = await t.request("GET", `/api/v1/admin/households/${householdId}`, ada.cookie);
-    const { household } = (await res.json()) as { household: AdminHousehold };
+    const { household } = (await res.json()) as { household: ManagedHousehold };
     return Object.fromEntries(household.people.map(({ email, role }) => [email, role]));
   };
 
@@ -52,7 +52,7 @@ describe("the admin Household page", () => {
     const res = await request("GET", `/api/v1/admin/households/${householdId}`, ada.cookie);
 
     expect(res.status).toBe(200);
-    const { household: found } = (await res.json()) as { household: AdminHousehold };
+    const { household: found } = (await res.json()) as { household: ManagedHousehold };
     expect(found).toMatchObject({ id: householdId, ownerName: "Avery" });
     expect(found.people).toEqual([
       expect.objectContaining({ id: avery.id, name: "Avery", email: avery.email, role: "owner" }),

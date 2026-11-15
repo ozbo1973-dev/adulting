@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AdminUser } from "./admin-users";
+import type { ListedUser } from "./listed-users";
 import { signInAsAdministrator } from "./administrator-test-helpers";
 import { testApp } from "./test-helpers";
 
@@ -95,7 +95,7 @@ describe("the admin Users list's Support Access", () => {
     const { cookie } = await signInAsAdministrator(t);
     const res = await t.request("GET", "/api/v1/admin/users", cookie);
     expect(res.status).toBe(200);
-    return ((await res.json()) as { users: AdminUser[] }).users;
+    return ((await res.json()) as { users: ListedUser[] }).users;
   }
 
   it("shows whose is on, and until when", async () => {

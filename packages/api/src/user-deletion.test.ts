@@ -1,7 +1,7 @@
 import { count } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoggedAction } from "./action-log";
-import type { AdminHousehold } from "./admin-households";
+import type { ManagedHousehold } from "./household-administration";
 import { signInAsAdministrator } from "./administrator-test-helpers";
 import { copiedTables, householdRowsOf, NOT_RECORDS } from "./household-tables";
 import { householdOf } from "./households";
@@ -51,7 +51,7 @@ async function people() {
   const peopleOf = async (householdId: string) => {
     const res = await t.request("GET", `/api/v1/admin/households/${householdId}`, ada.cookie);
     if (res.status === 404) return undefined;
-    const { household } = (await res.json()) as { household: AdminHousehold };
+    const { household } = (await res.json()) as { household: ManagedHousehold };
     return household.people.map(({ email }) => email);
   };
 

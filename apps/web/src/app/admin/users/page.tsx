@@ -1,5 +1,5 @@
-import { listUsers, type AdminUser } from "@adulting/api";
-import { adminUserFilterSchema } from "@adulting/validation";
+import { listUsers, type ListedUser } from "@adulting/api";
+import { userListFilterSchema } from "@adulting/validation";
 import Form from "next/form";
 import Link from "next/link";
 import { UseAdultingAs } from "@/components/admin/use-adulting-as";
@@ -23,7 +23,7 @@ const ROLE_NAMES = { owner: "Owner", partner: "Partner" } as const;
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
   await requireAdministrator();
   const { search } = await searchParams;
-  const filter = adminUserFilterSchema.safeParse({ search: typeof search === "string" ? search : undefined });
+  const filter = userListFilterSchema.safeParse({ search: typeof search === "string" ? search : undefined });
   const searched = filter.success ? (filter.data.search ?? "") : "";
   const users = await listUsers(getDb(), { search: searched });
 
@@ -77,7 +77,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   );
 }
 
-function UserRow({ user }: { user: AdminUser }) {
+function UserRow({ user }: { user: ListedUser }) {
   return (
     <TableRow>
       <TableCell className="font-medium">{user.name}</TableCell>
@@ -101,7 +101,7 @@ function UserRow({ user }: { user: AdminUser }) {
 }
 
 /** A Household has no name of its own, so it's known by its Owner's. */
-function householdName(household: AdminUser["household"]) {
+function householdName(household: ListedUser["household"]) {
   if (!household) return "None";
   return household.ownerName ? `${household.ownerName}'s` : "No Owner";
 }

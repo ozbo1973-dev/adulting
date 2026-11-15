@@ -6,8 +6,8 @@ export {
   type AdministratorActionKind,
   type LoggedAction,
 } from "./action-log";
-export { getAdminHousehold, type AdminHousehold } from "./admin-households";
-export { listUsers, type AdminUser } from "./admin-users";
+export { getManagedHousehold, type ManagedHousehold } from "./household-administration";
+export { listUsers, type ListedUser } from "./listed-users";
 export { getSupportAccess, type SupportAccess } from "./support-access";
 export { supportAccessNoticeFor, type SupportAccessNotice } from "./support-access-notice";
 export { endIfSupportAccessOver, type SupportAccessSession } from "./support-access-sessions";
