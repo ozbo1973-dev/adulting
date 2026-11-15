@@ -5,6 +5,7 @@ import { CALENDAR_SCOPES, defaultCalendarSchema, type CalendarProviderId, type C
 import { useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
+import { NotDuringSupportAccess } from "@/components/settings/not-during-support-access";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -39,12 +40,15 @@ export function CalendarSettings({
   connections,
   providers,
   justConnected,
+  canConnect,
 }: {
   connections: CalendarConnections;
   /** The providers whose calendars are switched on, in the order their buttons appear. */
   providers: CalendarProviderId[];
   /** Back from a provider's consent screen, so an account without calendar access is worth explaining. */
   justConnected: boolean;
+  /** Connecting adds a Connected Account, which an Administrator using Support Access can't. */
+  canConnect: boolean;
 }) {
   const { submit, error, setError, pending: saving, saved } = useApiAction();
   const [connecting, setConnecting] = useState<CalendarProviderId>();
@@ -144,26 +148,32 @@ export function CalendarSettings({
         </form>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {providers.map((provider) => (
-          <Button key={provider} variant="outline" disabled={pending} onClick={() => connect(provider)}>
-            {connecting === provider
-              ? "Redirecting…"
-              : connections.accounts.some((account) => account.provider === provider)
-                ? `Connect another ${providerWords[provider].calendar}`
-                : `Connect ${providerWords[provider].calendar}`}
-          </Button>
-        ))}
-      </div>
-      {providers.includes("microsoft") && (
-        <p className="text-sm text-muted-foreground">
-          Outlook calendars need a personal Microsoft account (Outlook.com, Hotmail or Live); work and school accounts
-          aren&apos;t supported yet.
-        </p>
+      {canConnect ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {providers.map((provider) => (
+              <Button key={provider} variant="outline" disabled={pending} onClick={() => connect(provider)}>
+                {connecting === provider
+                  ? "Redirecting…"
+                  : connections.accounts.some((account) => account.provider === provider)
+                    ? `Connect another ${providerWords[provider].calendar}`
+                    : `Connect ${providerWords[provider].calendar}`}
+              </Button>
+            ))}
+          </div>
+          {providers.includes("microsoft") && (
+            <p className="text-sm text-muted-foreground">
+              Outlook calendars need a personal Microsoft account (Outlook.com, Hotmail or Live); work and school
+              accounts aren&apos;t supported yet.
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            To disconnect a calendar, remove its account under Sign-in. That removes it as a sign-in method too.
+          </p>
+        </>
+      ) : (
+        <NotDuringSupportAccess what="connect or disconnect a calendar" />
       )}
-      <p className="text-sm text-muted-foreground">
-        To disconnect a calendar, remove its account under Sign-in. That removes it as a sign-in method too.
-      </p>
 
       {error && <FormMessage tone="error">{error}</FormMessage>}
       {saved && <FormMessage tone="info">Default calendar saved.</FormMessage>}

@@ -15,15 +15,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CalendarSettings } from "@/components/settings/calendar-settings";
 import { HouseholdSettings } from "@/components/settings/household-settings";
 import { SignInMethods } from "@/components/settings/sign-in-methods";
+import { NotDuringSupportAccess } from "@/components/settings/not-during-support-access";
 import { SupportAccessSettings } from "@/components/settings/support-access-settings";
 import { connectErrorMessage } from "@/lib/social-providers";
 import { getAuth, getSocialProviders } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { getServerEnv } from "@/server/env";
-import { requireSession } from "@/server/session";
+import { requireSession, viewingAs } from "@/server/session";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
-  const { user, caller } = await requireSession();
+  const session = await requireSession();
+  const { user, caller } = session;
+  // An Administrator using Support Access can't change how the user signs in or who is in their Household.
+  const viewing = viewingAs(session) !== null;
   const { error, calendar } = await searchParams;
   const { BETTER_AUTH_SECRET, googleCalendarEnabled, outlookCalendarEnabled } = getServerEnv();
   const switches = { googleCalendarEnabled, outlookCalendarEnabled };
@@ -40,7 +44,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   return (
     <PageContent>
       <PageHeader title="Settings" />
-      <DefaultTimeZone timeZone={preferences.timeZone} />
+      {/* While viewing, the browser's time zone is the Administrator's, not the user's. */}
+      {!viewing && <DefaultTimeZone timeZone={preferences.timeZone} />}
       <Card role="region" aria-labelledby="settings-profile">
         <CardHeader>
           <CardTitle>
@@ -75,7 +80,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <HouseholdSettings details={householdDetails} timeZone={preferences.timeZone} />
+          <HouseholdSettings details={householdDetails} timeZone={preferences.timeZone} canChangePeople={!viewing} />
         </CardContent>
       </Card>
       <Card role="region" aria-labelledby="settings-calendars">
@@ -88,7 +93,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {calendars ? (
-            <CalendarSettings connections={calendars} providers={calendarProviders} justConnected={calendar === "connected"} />
+            <CalendarSettings
+              connections={calendars}
+              providers={calendarProviders}
+              justConnected={calendar === "connected"}
+              canConnect={!viewing}
+            />
           ) : (
             <p className="text-sm text-muted-foreground">
               Google Calendar and Outlook calendars are coming soon: you&apos;ll be able to add Appointments to a calendar
@@ -106,12 +116,16 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <SignInMethods
-            methods={methods}
-            providers={getSocialProviders()}
-            email={user.email}
-            initialError={connectErrorMessage(typeof error === "string" ? error : undefined)}
-          />
+          {viewing ? (
+            <NotDuringSupportAccess what="change the password, email, Connected Accounts or 2FA" />
+          ) : (
+            <SignInMethods
+              methods={methods}
+              providers={getSocialProviders()}
+              email={user.email}
+              initialError={connectErrorMessage(typeof error === "string" ? error : undefined)}
+            />
+          )}
         </CardContent>
       </Card>
       <Card role="region" aria-labelledby="settings-support-access">
@@ -123,7 +137,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <SupportAccessSettings endsAt={supportAccess.endsAt} timeZone={preferences.timeZone} />
+          {viewing ? (
+            <NotDuringSupportAccess what="switch Support Access on or off" />
+          ) : (
+            <SupportAccessSettings endsAt={supportAccess.endsAt} timeZone={preferences.timeZone} />
+          )}
         </CardContent>
       </Card>
     </PageContent>

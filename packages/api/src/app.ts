@@ -28,6 +28,7 @@ import { preferencesRoutes } from "./routes/preferences";
 import { reminderSweepRoutes, type QStashSigningKeys } from "./routes/reminder-sweep";
 import { remindersRoutes } from "./routes/reminders";
 import { serviceRecordsRoutes } from "./routes/service-records";
+import { refuseDuringSupportAccess } from "./support-access-limits";
 import { supportAccessRoutes } from "./routes/support-access";
 import { supportAccessSessionRoutes } from "./routes/support-access-session";
 import { transactionsRoutes } from "./routes/transactions";
@@ -90,6 +91,8 @@ export function createApp(deps: AppDeps) {
     .route("/reminders", remindersRoutes(deps));
 
   return new Hono()
+    // Ahead of everything, Better Auth's endpoints included: what an Administrator using Support Access can't do.
+    .use("/api/*", refuseDuringSupportAccess(deps.getAuth))
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))
     .route("/api/v1", v1);
 }
