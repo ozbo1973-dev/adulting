@@ -476,13 +476,16 @@ describe("/api/v1/dashboard's Net Worth month-end series", () => {
     expect((await dashboardOf(app, cookie)).body.finance.netWorthSeries).toEqual([{ month: "2026-10", cents: 10_000 }]);
   });
 
-  it("can be worked out for a subset of the Accounts", async () => {
-    const { db, checking, brokerage, snapshot } = await withAccounts();
-    await snapshot(checking.id, "2026-07-01", 100_000);
-    await snapshot(brokerage.id, "2026-09-15", 40_000);
-    await snapshot(brokerage.id, "2026-10-15", 45_000);
+  it("can be worked out for a subset of the Accounts", () => {
+    const brokerage = {
+      type: "investment" as const,
+      snapshots: [
+        { date: "2026-09-15", amountCents: 40_000 },
+        { date: "2026-10-15", amountCents: 45_000 },
+      ],
+    };
 
-    expect(await monthEndSeries(db, [{ id: brokerage.id, type: "investment" }], "2026-10")).toEqual([
+    expect(monthEndSeries([brokerage], "2026-10")).toEqual([
       { month: "2026-09", cents: 40_000 },
       { month: "2026-10", cents: 45_000 },
     ]);

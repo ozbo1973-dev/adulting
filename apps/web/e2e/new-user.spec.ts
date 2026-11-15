@@ -85,9 +85,14 @@ test.describe("signed out", () => {
     await expect(netWorth).toContainText("No accounts yet.");
     // With no Budget Month to open, the whole Budget card goes to where the first one is started.
     await expect(budget.getByRole("link", { name: "View budget" })).toHaveAttribute("href", "/finance/budget");
-    await expect(netWorth.getByRole("link")).toHaveCount(1);
+    // With no accounts, the whole Net Worth card still goes to the Net Worth page; its empty state links to where
+    // they're added.
+    await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
     await expect(netWorth.getByRole("link", { name: "Add your accounts" })).toHaveAttribute("href", "/finance/accounts");
-    // The empty state's own link sits above the card's, and still goes where it goes.
+    // The empty states' own links sit above their cards', and still go where they go.
+    await netWorth.getByRole("link", { name: "Add your accounts" }).click();
+    await expect(page).toHaveURL("/finance/accounts", { timeout: 20_000 });
+    await page.goBack();
     await budget.getByRole("link", { name: "Start it" }).click();
     await expect(page).toHaveURL("/finance/budget", { timeout: 20_000 });
     await expect(page.getByRole("heading", { name: "Budget", level: 1 })).toBeVisible();

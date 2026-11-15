@@ -159,16 +159,17 @@ test("makes each whole finance card one link: Budget to this month's Budget Mont
     "/finance/investments",
   );
 
-  // A click anywhere on the card, here on its headline figure, follows it.
-  await budget.getByText("Saved this month").click({ force: true });
+  // A click anywhere on the card, here on its bar chart, which takes no clicks of its own, follows it.
+  await budget.getByRole("img", { name: /^Income: / }).click({ force: true });
   await expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d\d$/, { timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^\w+ \d{4}$/);
 
-  // Here on its line chart, which takes no clicks of its own.
+  // Here on its line chart, which takes none either.
   await openDashboard(page);
   await netWorth.getByRole("figure").click({ force: true });
   await expect(page).toHaveURL(/\/finance\/net-worth$/, { timeout: 20_000 });
 
+  // And here on its headline figure.
   await openDashboard(page);
   await investments.getByText("Investments total").click({ force: true });
   await expect(page).toHaveURL(/\/finance\/investments$/, { timeout: 20_000 });

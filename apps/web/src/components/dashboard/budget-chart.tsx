@@ -11,7 +11,8 @@ const config = {
 
 /**
  * This Budget Month's income and expense as bars, planned beside actual. Screen readers get `budgetPlanText` in
- * place of the bars. It has no tooltip: it sits under the Budget card's link, which takes its hovers and clicks.
+ * place of the bars. It takes no clicks or hover, so a click on it follows the Budget card's link; there's no
+ * tooltip for that reason.
  */
 export function BudgetChart({ plan }: { plan: BudgetPlan }) {
   const data = [
@@ -20,7 +21,7 @@ export function BudgetChart({ plan }: { plan: BudgetPlan }) {
   ];
   return (
     <div role="img" aria-label={budgetPlanText(plan)}>
-      <ChartContainer config={config} className="aspect-auto h-40 w-full">
+      <ChartContainer config={config} className="pointer-events-none aspect-auto h-40 w-full">
         <BarChart data={data} accessibilityLayer={false}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="type" tickLine={false} axisLine={false} />
