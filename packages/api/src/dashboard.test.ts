@@ -2,6 +2,7 @@ import { schema } from "@adulting/database";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dashboard } from "./dashboard";
+import { monthEndSeries } from "./month-end-series";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
 import { origin, testApp } from "./test-helpers";
@@ -65,7 +66,7 @@ describe("/api/v1/dashboard", () => {
     expect(body).toEqual({
       today: "2026-10-20",
       timeZone: "America/Denver",
-      finance: { month: "2026-10", hasAccounts: false, monthSummary: null, netWorth: null },
+      finance: { month: "2026-10", hasAccounts: false, monthSummary: null, netWorth: null, netWorthSeries: [] },
       dueDates: { hasDueDates: false, due: [] },
       vehicles: { hasVehicles: false, due: [], staleMileage: [] },
       appointments: [],
@@ -88,6 +89,7 @@ describe("/api/v1/dashboard", () => {
       hasAccounts: true,
       monthSummary: null,
       netWorth: null,
+      netWorthSeries: [],
     });
 
     const salary = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Salary", type: "income" }));
@@ -116,6 +118,10 @@ describe("/api/v1/dashboard", () => {
       // 5,800 in checking less 300 owed on the card; up 3,500 on September's 2,000, with the card's first balance
       // in October counted from itself.
       netWorth: { assetsCents: 580_000, debtCents: 30_000, netWorthCents: 550_000, changeCents: 380_000 },
+      netWorthSeries: [
+        { month: "2026-09", cents: 200_000 },
+        { month: "2026-10", cents: 550_000 },
+      ],
     });
   });
 
@@ -325,5 +331,97 @@ describe("/api/v1/dashboard", () => {
     const res = await app.request("/api/v1/dashboard", { headers: { origin } });
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe("/api/v1/dashboard's Net Worth month-end series", () => {
+  /** A user with a checking Account, a card and a brokerage Account, and a way to record their balances. */
+  async function withAccounts() {
+    const { app, db, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const personal = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));
+    const joint = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Joint" }));
+    const account = (name: string, type: string, collectionId: string) =>
+      created(send(app, "POST", "/api/v1/accounts", cookie, { name, type, collectionId }));
+    const checking = await account("Checking", "checking", personal.id);
+    const card = await account("Card", "credit_card", joint.id);
+    const brokerage = await account("Brokerage", "investment", joint.id);
+    async function snapshot(accountId: string, date: string, amountCents: number) {
+      expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status).toBe(201);
+    }
+    return { app, db, cookie, checking, card, brokerage, snapshot };
+  }
+
+  it("is Net Worth at each month-end from the first with a balance, counting Baselines and every Collection", async () => {
+    const { app, cookie, checking, card, brokerage, snapshot } = await withAccounts();
+    expect(
+      (
+        await send(app, "PUT", "/api/v1/baseline", cookie, {
+          startMonth: "2025-01",
+          incomeCents: 0,
+          expenseCents: 0,
+          balances: [{ accountId: checking.id, amountCents: 100_000 }],
+        })
+      ).status,
+    ).toBe(200);
+    await snapshot(checking.id, "2026-03-10", 150_000);
+    // The card, in another Collection, is first recorded in June: a jump, not counted before.
+    await snapshot(card.id, "2026-06-20", 20_000);
+    await snapshot(brokerage.id, "2026-08-31", 50_000);
+    await snapshot(brokerage.id, "2026-09-01", 60_000);
+
+    const { netWorthSeries } = (await dashboardOf(app, cookie)).body.finance;
+
+    expect(netWorthSeries).toEqual([
+      { month: "2025-12", cents: 100_000 },
+      { month: "2026-01", cents: 100_000 },
+      { month: "2026-02", cents: 100_000 },
+      { month: "2026-03", cents: 150_000 },
+      { month: "2026-04", cents: 150_000 },
+      { month: "2026-05", cents: 150_000 },
+      { month: "2026-06", cents: 130_000 },
+      { month: "2026-07", cents: 130_000 },
+      { month: "2026-08", cents: 180_000 },
+      { month: "2026-09", cents: 190_000 },
+      { month: "2026-10", cents: 190_000 },
+    ]);
+    // Each point is what the Net Worth page shows for its month.
+    for (const { month, cents } of netWorthSeries) {
+      const page = (await (await send(app, "GET", `/api/v1/net-worth?month=${month}`, cookie)).json()) as {
+        netWorthCents: number;
+      };
+      expect(page.netWorthCents).toBe(cents);
+    }
+  });
+
+  it("keeps to the last 12 month-ends, ending this month", async () => {
+    const { app, cookie, checking, snapshot } = await withAccounts();
+    await snapshot(checking.id, "2024-05-01", 10_000);
+    await snapshot(checking.id, "2025-11-30", 20_000);
+
+    const { netWorthSeries } = (await dashboardOf(app, cookie)).body.finance;
+
+    expect(netWorthSeries).toHaveLength(12);
+    expect(netWorthSeries[0]).toEqual({ month: "2025-11", cents: 20_000 });
+    expect(netWorthSeries.at(-1)).toEqual({ month: "2026-10", cents: 20_000 });
+  });
+
+  it("is one point when only this month has a balance", async () => {
+    const { app, cookie, checking, snapshot } = await withAccounts();
+    await snapshot(checking.id, "2026-10-01", 10_000);
+
+    expect((await dashboardOf(app, cookie)).body.finance.netWorthSeries).toEqual([{ month: "2026-10", cents: 10_000 }]);
+  });
+
+  it("can be worked out for a subset of the Accounts", async () => {
+    const { db, checking, brokerage, snapshot } = await withAccounts();
+    await snapshot(checking.id, "2026-07-01", 100_000);
+    await snapshot(brokerage.id, "2026-09-15", 40_000);
+    await snapshot(brokerage.id, "2026-10-15", 45_000);
+
+    expect(await monthEndSeries(db, [{ id: brokerage.id, type: "investment" }], "2026-10")).toEqual([
+      { month: "2026-09", cents: 40_000 },
+      { month: "2026-10", cents: 45_000 },
+    ]);
   });
 });

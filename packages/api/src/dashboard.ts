@@ -7,12 +7,14 @@ import {
   type NextDue,
 } from "@adulting/shared";
 import { listNextAppointments, type Appointment } from "./appointments";
+import { accountsWhere } from "./budget";
 import { dashboardDueDates, type DashboardDueDate } from "./dashboard-due-dates";
 import { listDueDates } from "./due-dates";
 import { effectivePreferences } from "./effective-preferences";
 import type { Caller } from "./households";
 import { isFailure } from "./failure";
 import { listMaintenanceItems } from "./maintenance-items";
+import { monthEndSeries, type MonthEndPoint } from "./month-end-series";
 import { getMonthlySummary } from "./monthly-summary";
 import { getNetWorth } from "./net-worth";
 import { listUnreadReminders, unreadReminderCount, type Reminder } from "./reminders";
@@ -51,6 +53,11 @@ export type Dashboard = {
     monthSummary: { incomeCents: number; expenseCents: number; savingsCents: number } | null;
     /** Estimated net worth at the end of this month; null until some Account has a balance. */
     netWorth: { assetsCents: number; debtCents: number; netWorthCents: number; changeCents: number } | null;
+    /**
+     * Net worth at each of up to the last 12 month-ends, ending this month's, over every Collection; empty until
+     * some Account has a balance.
+     */
+    netWorthSeries: MonthEndPoint[];
   };
   dueDates: {
     /** Whether the user has any Due Dates. */
@@ -74,9 +81,10 @@ export type Dashboard = {
 };
 
 async function financeOf(db: Database, householdId: string, month: string): Promise<Dashboard["finance"]> {
-  const [summary, netWorth] = await Promise.all([
+  const [summary, netWorth, netWorthSeries] = await Promise.all([
     getMonthlySummary(db, householdId, month),
     getNetWorth(db, householdId, { month }),
+    accountsWhere(db, householdId).then((accounts) => monthEndSeries(db, accounts, month)),
   ]);
   return {
     month,
@@ -92,6 +100,7 @@ async function financeOf(db: Database, householdId: string, month: string): Prom
           netWorthCents: netWorth.netWorthCents,
           changeCents: netWorth.change.netWorthCents,
         },
+    netWorthSeries,
   };
 }
 
