@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { recordAction, type ActingAdministrator } from "./action-log";
 import { isAdministrator } from "./administrators";
 import type { Auth } from "./auth";
-import type { InviteMail } from "./household-invites";
+import type { AppMailer } from "./email";
 import { noteSupportAccessUsed, sendSupportAccessUsedEmail, type SupportAccessUse } from "./support-access-notice";
 import { endSupportAccessSessions, getSupportAccess } from "./support-access";
 import type { Writer } from "./writer";
@@ -44,7 +44,7 @@ export async function startSupportAccessSession(
   by: ActingAdministrator & { name: string },
   userId: string,
   headers: Headers,
-  mail: InviteMail,
+  mail: AppMailer,
 ): Promise<SessionSwitch<{ user: ViewedUser }> | StartSupportAccessSessionFailure> {
   const [user] = await db
     .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email, role: schema.user.role })

@@ -3,6 +3,7 @@ import type { UserListFilter } from "@adulting/validation";
 import { and, asc, eq, ilike, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { ADMINISTRATOR_ROLE } from "./administrators";
+import { householdName } from "./household-administration";
 import { containing } from "./list-filters";
 import { endIfStillOn } from "./support-access";
 
@@ -11,8 +12,8 @@ export type ListedUser = {
   id: string;
   name: string;
   email: string;
-  /** Their Household, known by its Owner's name; null for a user not in one. */
-  household: { id: string; ownerName: string | null } | null;
+  /** Their Household, and what the admin area calls it (`householdName`); null for a user not in one. */
+  household: { id: string; name: string } | null;
   /** Their role in that Household; null when there's none. */
   role: schema.HouseholdRole | null;
   /** When they signed up. */
@@ -57,7 +58,7 @@ export async function listUsers(db: Database, { search }: UserListFilter = {}, n
   return rows.map(({ householdId, ownerName, supportAccessEndsAt, ...row }) => ({
     ...row,
     supportAccessEndsAt: endIfStillOn(supportAccessEndsAt, now),
-    household: householdId ? { id: householdId, ownerName } : null,
+    household: householdId ? { id: householdId, name: householdName(ownerName) } : null,
   }));
 }
 

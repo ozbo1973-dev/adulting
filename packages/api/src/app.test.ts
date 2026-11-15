@@ -1,7 +1,7 @@
 import { createTestDb } from "@adulting/database/testing";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
-import { unsentInviteMail } from "./test-helpers";
+import { unsentAppMail } from "./test-helpers";
 
 // Health is public, so it must answer without ever resolving auth.
 const getAuth = () => {
@@ -11,7 +11,7 @@ const getAuth = () => {
 describe("GET /api/v1/health", () => {
   it("reports ok when the database answers", async () => {
     const db = await createTestDb();
-    const app = createApp({ getDb: () => db, getAuth, getInviteMail: unsentInviteMail });
+    const app = createApp({ getDb: () => db, getAuth, getAppMailer: unsentAppMail });
 
     const res = await app.request("/api/v1/health");
 
@@ -26,7 +26,7 @@ describe("GET /api/v1/health", () => {
         throw new Error("connect ECONNREFUSED postgres://secret@db");
       },
       getAuth,
-      getInviteMail: unsentInviteMail,
+      getAppMailer: unsentAppMail,
     });
 
     const res = await app.request("/api/v1/health");

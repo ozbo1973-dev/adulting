@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Email } from "./email";
-import { cookiesFrom, linkIn, origin, post, testApp, testSecret, unsentInviteMail } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testApp, testSecret, unsentAppMail } from "./test-helpers";
 
 async function setup() {
   const { app, outbox } = await testApp();
@@ -158,7 +158,7 @@ describe("auth emails", () => {
       sendEmail: () => new Promise(() => {}),
       runInBackground: (promise) => background.push(promise),
     });
-    const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
+    const app = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail });
 
     const res = await post(app, "/api/auth/sign-up/email", credentials);
 
@@ -179,7 +179,7 @@ describe("a failed auth email", () => {
       sendEmail: () => Promise.reject(new Error("Resend is down")),
       runInBackground: (promise) => background.push(promise),
     });
-    const app = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail });
+    const app = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail });
 
     const res = await post(app, "/api/auth/sign-up/email", credentials);
 

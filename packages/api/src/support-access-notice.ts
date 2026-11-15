@@ -1,7 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import { formatInstantIn } from "@adulting/shared";
 import { and, eq } from "drizzle-orm";
-import type { InviteMail } from "./household-invites";
+import { sendNotices, type AppMailer } from "./email";
 import { getPreferences } from "./preferences";
 import type { SupportAccessSession } from "./support-access-sessions";
 import type { Writer } from "./writer";
@@ -52,20 +52,17 @@ export async function dismissSupportAccessNotice(db: Database, userId: string, a
 }
 
 /** Emails the user that their Support Access was used. A failure is logged: the session has started either way. */
-export async function sendSupportAccessUsedEmail(db: Database, mail: InviteMail, { user, administratorName, at }: SupportAccessUse) {
-  try {
-    const { timeZone } = await getPreferences(db, user.id);
-    await mail.sendEmail({
-      to: user.email,
-      subject: "An Administrator used your Adulting Support Access",
-      text: `${administratorName}, an Administrator of Adulting, started using Adulting as you at ${formatInstantIn(at, timeZone)}, with the Support Access you switched on.
+export async function sendSupportAccessUsedEmail(db: Database, mail: AppMailer, { user, administratorName, at }: SupportAccessUse) {
+  const { timeZone } = await getPreferences(db, user.id);
+  const email = {
+    to: user.email,
+    subject: "An Administrator used your Adulting Support Access",
+    text: `${administratorName}, an Administrator of Adulting, started using Adulting as you at ${formatInstantIn(at, timeZone)}, with the Support Access you switched on.
 
 They can do what you can, except change how you sign in or who is in your Household. You can switch Support Access off in Settings at any time:
 
 ${mail.appUrl}/settings
 `,
-    });
-  } catch (error) {
-    console.error("Couldn't email about Support Access being used", error);
-  }
+  };
+  await sendNotices(mail, [email], "about Support Access being used");
 }

@@ -118,7 +118,7 @@ function deleteHouseholdRefusalFor(failure: DeleteHouseholdFailure): Refusal {
 const deleteHouseholdFailureResponse = refuseWith(deleteHouseholdRefusalFor);
 
 /** The admin area's API. Every route under it is for signed-in Administrators only. */
-export function adminAreaRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
+export function adminAreaRoutes({ getAuth, getDb, getAppMailer }: AppDeps) {
   return (
     new Hono<AdministratorEnv>()
       .use(requireAdministrator(getAuth))
@@ -137,7 +137,7 @@ export function adminAreaRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
       })
       // Add Administrator.
       .post("/administrators", jsonBody(administratorAddSchema), async (c) => {
-        const result = await addAdministrator(getDb(), getAuth(), c.get("user"), c.req.valid("json"), getInviteMail());
+        const result = await addAdministrator(getDb(), getAuth(), c.get("user"), c.req.valid("json"), getAppMailer());
         if (isFailure(result)) return addAdministratorFailureResponse(c, result);
         return c.json(result, 201);
       })
@@ -149,7 +149,7 @@ export function adminAreaRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
       })
       // Use Adulting as the user, with their Support Access: answers with the cookies that swap to their session.
       .post("/users/:userId/support-access-session", async (c) => {
-        const result = await startSupportAccessSession(getDb(), getAuth(), c.get("user"), c.req.param("userId"), c.req.raw.headers, getInviteMail());
+        const result = await startSupportAccessSession(getDb(), getAuth(), c.get("user"), c.req.param("userId"), c.req.raw.headers, getAppMailer());
         if (isFailure(result)) return startSupportAccessSessionFailureResponse(c, result);
         for (const cookie of result.headers.getSetCookie()) c.header("set-cookie", cookie, { append: true });
         return c.json(result.body, 200);
@@ -162,19 +162,19 @@ export function adminAreaRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
       })
       // Make Owner: a Partner becomes the Owner, for an Owner who is gone.
       .post("/households/:id/make-owner", idParam(), jsonBody(administratorMakeOwnerSchema), async (c) => {
-        const result = await makeOwner(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
+        const result = await makeOwner(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getAppMailer());
         if (isFailure(result)) return makeOwnerFailureResponse(c, result);
         return c.body(null, 204);
       })
       // Delete user: a Partner, or an Owner along with their Household when they have no Partners.
       .post("/households/:id/delete-user", idParam(), jsonBody(administratorDeleteUserSchema), async (c) => {
-        const result = await deleteUser(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
+        const result = await deleteUser(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getAppMailer());
         if (isFailure(result)) return deleteUserFailureResponse(c, result);
         return c.body(null, 204);
       })
       // Delete Household: it, every record in it, and everyone in it.
       .post("/households/:id/delete", idParam(), jsonBody(administratorDeleteHouseholdSchema), async (c) => {
-        const result = await deleteHousehold(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
+        const result = await deleteHousehold(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getAppMailer());
         if (isFailure(result)) return deleteHouseholdFailureResponse(c, result);
         return c.body(null, 204);
       })

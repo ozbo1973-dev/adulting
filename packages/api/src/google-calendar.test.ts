@@ -5,7 +5,7 @@ import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
 import type { CalendarConnections } from "./calendar-connections";
 import { connectCalendar, fakeGoogle, startCalendarConnect } from "./fake-google";
-import { cookiesFrom, linkIn, origin, post, testApp, unsentInviteMail } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testApp, unsentAppMail } from "./test-helpers";
 
 const [calendarListScope, eventsScope] = GOOGLE_CALENDAR_SCOPES;
 
@@ -182,7 +182,7 @@ describe("connecting Google Calendar", () => {
     const session = await signUpWithPassword(app, outbox);
     google.willGrant(GOOGLE_CALENDAR_SCOPES);
     await connectCalendar(app, session);
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isGoogleCalendarEnabled: () => false });
+    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isGoogleCalendarEnabled: () => false });
 
     expect(await connectedAccounts(switchedOff, session)).toMatchObject({
       connectedAccounts: [{ provider: "google", uses: ["sign-in"] }],

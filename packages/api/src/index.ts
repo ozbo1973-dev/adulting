@@ -57,7 +57,7 @@ export {
   type DueDateOnDate,
   type UpcomingDueDate,
 } from "./due-dates";
-export { createEmailSender, type Email, type SendEmail, type SendEmailOptions } from "./email";
+export { createEmailSender, type AppMailer, type Email, type SendEmail, type SendEmailOptions } from "./email";
 export {
   enabledCalendarProviders,
   listCalendarConnections,
@@ -73,7 +73,6 @@ export {
   getHouseholdDetails,
   type HouseholdDetails,
   type HouseholdPerson,
-  type InviteMail,
   type InviteView,
   type JoinWarning,
   type PendingInvite,

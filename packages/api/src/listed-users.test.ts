@@ -38,7 +38,7 @@ describe("the admin Users list", () => {
     expect(avery).toMatchObject({ id: owner.id, name: "Avery", email: "avery@example.com", role: "owner" });
     expect(blake).toMatchObject({ id: partner.id, name: "Blake", email: "blake@example.com", role: "partner" });
     expect(blake!.household).toEqual(avery!.household);
-    expect(avery!.household).toMatchObject({ ownerName: "Avery" });
+    expect(avery!.household).toMatchObject({ name: "Avery's Household" });
     for (const user of users) {
       expect(new Date(user.joinedAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
       expect(new Date(user.lastSignedInAt!).getTime()).toBeGreaterThanOrEqual(new Date(user.joinedAt).getTime());

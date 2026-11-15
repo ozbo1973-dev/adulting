@@ -83,7 +83,7 @@ const acceptFailureResponse = refuseWith(acceptRefusalFor);
 
 /** The signed-in user's Household: who's in it, its invites, and accepting an invite to another. */
 export function householdRoutes(deps: AppDeps) {
-  const { getDb, getInviteMail } = deps;
+  const { getDb, getAppMailer } = deps;
   return new Hono<SessionEnv>()
     .get("/", async (c) => {
       return c.json(await getHouseholdDetails(getDb(), c.get("caller")), 200);
@@ -94,7 +94,7 @@ export function householdRoutes(deps: AppDeps) {
       return c.json(result, 200);
     })
     .delete("/partners/:userId", async (c) => {
-      const result = await removePartner(getDb(), c.get("caller"), c.req.param("userId"), getInviteMail());
+      const result = await removePartner(getDb(), c.get("caller"), c.req.param("userId"), getAppMailer());
       if (isFailure(result)) return partnerFailureResponse(c, result);
       return c.body(null, 204);
     })
@@ -109,12 +109,12 @@ export function householdRoutes(deps: AppDeps) {
       return c.json(result, 200);
     })
     .post("/invites", jsonBody(householdInviteCreateSchema), async (c) => {
-      const result = await inviteToHousehold(getDb(), c.get("caller"), c.req.valid("json"), getInviteMail());
+      const result = await inviteToHousehold(getDb(), c.get("caller"), c.req.valid("json"), getAppMailer());
       if (isFailure(result)) return inviteFailureResponse(c, result);
       return c.json(result, 201);
     })
     .post("/invites/:id/resend", idParam(), async (c) => {
-      const result = await resendInvite(getDb(), c.get("caller"), c.req.valid("param").id, getInviteMail());
+      const result = await resendInvite(getDb(), c.get("caller"), c.req.valid("param").id, getAppMailer());
       if (isFailure(result)) return inviteFailureResponse(c, result);
       return c.json(result, 200);
     })

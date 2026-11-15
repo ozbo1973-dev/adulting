@@ -113,6 +113,17 @@ describe("Delete user", () => {
     expect(vehicles.map((vehicle) => vehicle.name)).toEqual(["Civic"]);
   });
 
+  it("counts the Partner who started the Household as the one who joined it first", async () => {
+    const { request, get, deleteUser, laterPartner, ada, avery, blake, averysHousehold } = await people();
+    await laterPartner("Aaron", "aaron@example.com");
+    const madeOwner = { userId: blake.id, email: blake.email };
+    expect((await request("POST", `/api/v1/admin/households/${averysHousehold}/make-owner`, ada.cookie, madeOwner)).status).toBe(204);
+
+    expect((await deleteUser(averysHousehold, blake.id, blake.email)).status).toBe(204);
+
+    expect((await get<{ role: string }>("/api/v1/household", avery.cookie)).role).toBe("owner");
+  });
+
   it("hands an Owner's Household to the Partner the Administrator chose", async () => {
     const { get, deleteUser, peopleOf, laterPartner, ada, avery, blake, averysHousehold } = await people();
     const aaron = await laterPartner("Aaron", "aaron@example.com");

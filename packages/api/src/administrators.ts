@@ -5,7 +5,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { recordAction, type ActingAdministrator } from "./action-log";
 import type { Auth } from "./auth";
-import type { InviteMail } from "./household-invites";
+import type { AppMailer } from "./email";
 import { endSupportAccessSessions } from "./support-access";
 import type { Writer } from "./writer";
 
@@ -137,7 +137,7 @@ export async function addAdministrator(
   auth: Auth,
   by: ActingAdministrator,
   input: AdministratorAdd,
-  mail: InviteMail,
+  mail: AppMailer,
 ): Promise<{ id: string } | AddAdministratorFailure> {
   const { name, email } = administratorAddSchema.parse(input);
   const taken = await emailTakenFailure(db, email);
@@ -173,7 +173,7 @@ async function emailTakenFailure(db: Writer, email: string): Promise<AddAdminist
  * Emails a link to choose a password. It's Better Auth's own reset-password link, which makes the sign-in password of a
  * user who has none, but lasts longer than a reset's and says what it's for.
  */
-async function sendSetPasswordEmail(auth: Auth, mail: InviteMail, userId: string, email: string) {
+async function sendSetPasswordEmail(auth: Auth, mail: AppMailer, userId: string, email: string) {
   const token = randomBytes(24).toString("base64url");
   const { internalAdapter } = await auth.$context;
   await internalAdapter.createVerificationValue({

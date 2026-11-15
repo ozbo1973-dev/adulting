@@ -85,10 +85,10 @@ function UserRow({ user }: { user: ListedUser }) {
       <TableCell>
         {user.household ? (
           <Link href={`/admin/households/${user.household.id}`} className="underline underline-offset-4">
-            {householdName(user.household)}
+            {user.household.name}
           </Link>
         ) : (
-          householdName(user.household)
+          "None"
         )}
       </TableCell>
       <TableCell>{user.role ? ROLE_NAMES[user.role] : "—"}</TableCell>
@@ -98,10 +98,4 @@ function UserRow({ user }: { user: ListedUser }) {
       <TableCell>{user.supportAccessEndsAt && <UseAdultingAs userId={user.id} name={user.name} />}</TableCell>
     </TableRow>
   );
-}
-
-/** A Household has no name of its own, so it's known by its Owner's. */
-function householdName(household: ListedUser["household"]) {
-  if (!household) return "None";
-  return household.ownerName ? `${household.ownerName}'s` : "No Owner";
 }

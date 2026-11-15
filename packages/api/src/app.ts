@@ -1,7 +1,7 @@
 import type { Database } from "@adulting/database";
 import { Hono } from "hono";
 import type { Auth } from "./auth";
-import type { InviteMail } from "./household-invites";
+import type { AppMailer } from "./email";
 import type { ReminderMailer } from "./reminder-email";
 import { requireSession } from "./middleware/require-session";
 import { accountsRoutes } from "./routes/accounts";
@@ -46,7 +46,7 @@ export type AppDeps = {
   /** What the reminder sweep emails Reminders with; without it, as without the signing keys, it can't be triggered. */
   getReminderMailer?: () => ReminderMailer;
   /** What Household invites, and word of a Partner's removal, are emailed with. */
-  getInviteMail: () => InviteMail;
+  getAppMailer: () => AppMailer;
   /** Whether Google Calendar is switched on; off, its endpoints answer 404 and no account is labelled for calendars. */
   isGoogleCalendarEnabled?: () => boolean;
   /** Whether Outlook calendars are switched on; off, likewise for Microsoft accounts. */

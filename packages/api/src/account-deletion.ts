@@ -1,10 +1,10 @@
 import { schema, type Database } from "@adulting/database";
 import type { AdministratorDeleteHousehold, AdministratorDeleteUser } from "@adulting/validation";
-import { and, asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { recordAction, type ActingAdministrator } from "./action-log";
-import { handOwnershipTo, householdName, sendMadeOwnerEmails } from "./household-administration";
-import type { InviteMail } from "./household-invites";
-import { householdOf, lockHousehold } from "./households";
+import { handOwnershipTo, householdName, peopleOf, sendMadeOwnerEmails, type ManagedPerson } from "./household-administration";
+import { sendNotices, type AppMailer } from "./email";
+import { lockHousehold } from "./households";
 import type { Writer } from "./writer";
 
 // Deleting users and Households is our own code, not the `admin` plugin's, as it touches Households (ADR 0007).
@@ -34,24 +34,16 @@ export async function deleteHouseholdAndRecords(tx: Writer, householdId: string)
 export type DeletedAccount = { email: string; householdDeleted: boolean };
 
 /** Emails each person that an Administrator deleted their account. A failure is logged, as the delete is made either way. */
-export async function sendDeletedAccountEmails(mail: InviteMail, accounts: DeletedAccount[]) {
-  for (const { email, householdDeleted } of accounts) {
-    const household = householdDeleted
-      ? "Your Household and all its records were deleted with it."
-      : "Your Household's records stay with the rest of its people.";
-    try {
-      await mail.sendEmail({
-        to: email,
-        subject: "Your Adulting account was deleted",
-        text: `An Administrator deleted your Adulting account. You can no longer sign in with it.
+export async function sendDeletedAccountEmails(mail: AppMailer, accounts: DeletedAccount[]) {
+  const emails = accounts.map(({ email, householdDeleted }) => ({
+    to: email,
+    subject: "Your Adulting account was deleted",
+    text: `An Administrator deleted your Adulting account. You can no longer sign in with it.
 
-${household}
+${householdDeleted ? "Your Household and all its records were deleted with it." : "Your Household's records stay with the rest of its people."}
 `,
-      });
-    } catch (error) {
-      console.error("Couldn't email about a deleted account", error);
-    }
-  }
+  }));
+  await sendNotices(mail, emails, "about a deleted account");
 }
 
 /**
@@ -60,7 +52,8 @@ ${household}
  */
 export type DeleteUserFailure = { error: "not_found" } | { error: "email_mismatch" } | { error: "new_owner_not_a_partner" };
 
-type Deleted = { account: DeletedAccount; newOwner?: { name: string; email: string } };
+/** What a Delete user did, for its emails: whose account went, and who was made Owner in their place, if anyone. */
+type UserDeletion = { account: DeletedAccount; newOwner?: { name: string; email: string } };
 
 /**
  * An Administrator deletes someone in the Household, confirmed by typing their email. A Partner is just removed, and
@@ -74,24 +67,24 @@ export async function deleteUser(
   by: ActingAdministrator,
   householdId: string,
   { userId, email, newOwnerId }: AdministratorDeleteUser,
-  mail: InviteMail,
+  mail: AppMailer,
 ): Promise<{ deleted: true } | DeleteUserFailure> {
-  const result = await db.transaction(async (tx): Promise<Deleted | DeleteUserFailure> => {
+  const result = await db.transaction(async (tx): Promise<UserDeletion | DeleteUserFailure> => {
     await lockHousehold(tx, householdId);
-    const membership = await householdOf(tx, userId);
-    if (membership?.id !== householdId) return { error: "not_found" };
-    const [person] = await tx.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, userId));
-    if (person!.email !== email) return { error: "email_mismatch" };
-    const isOwner = membership.role === "owner";
-    const newOwner = isOwner ? await successorIn(tx, householdId, newOwnerId) : undefined;
+    const people = await peopleOf(tx, householdId);
+    const person = people.find((someone) => someone.id === userId);
+    if (!person) return { error: "not_found" };
+    if (person.email !== email) return { error: "email_mismatch" };
+    const isOwner = person.role === "owner";
+    const newOwner = isOwner ? successorAmong(people, newOwnerId) : undefined;
     if (newOwner === null) return { error: "new_owner_not_a_partner" };
 
-    if (newOwner) await handOwnershipTo(tx, householdId, newOwner.id);
+    if (newOwner) await handOwnershipTo(tx, people, newOwner.id);
     else if (isOwner) await deleteHouseholdAndRecords(tx, householdId);
     await deleteUserAccount(tx, userId);
-    const label = newOwner ? `${person!.email} (new Owner ${newOwner.email})` : person!.email;
+    const label = newOwner ? `${person.email} (new Owner ${newOwner.email})` : person.email;
     await recordAction(tx, by, "deleted_user", { label, id: userId });
-    return { account: { email: person!.email, householdDeleted: isOwner && !newOwner }, newOwner };
+    return { account: { email: person.email, householdDeleted: isOwner && !newOwner }, newOwner };
   });
   if ("error" in result) return result;
   await sendDeletedAccountEmails(mail, [result.account]);
@@ -100,26 +93,14 @@ export async function deleteUser(
 }
 
 /**
- * The Partner to make Owner of the locked Household in place of its Owner: `chosenId` if that's one of its Partners
- * (null if not), or with none chosen the Partner who joined it first, or undefined if it has no Partners.
+ * The Partner among the Household's `people` to make Owner in place of its Owner: `chosenId` if that's one of its
+ * Partners (null if not), or with none chosen the Partner who joined it first, or undefined if it has no Partners.
  */
-async function successorIn(tx: Writer, householdId: string, chosenId: string | undefined) {
-  const { householdMember, user } = schema;
-  const [partner] = await tx
-    .select({ id: user.id, name: user.name, email: user.email })
-    .from(householdMember)
-    .innerJoin(user, eq(user.id, householdMember.userId))
-    .where(
-      and(
-        eq(householdMember.householdId, householdId),
-        eq(householdMember.role, "partner"),
-        chosenId === undefined ? undefined : eq(householdMember.userId, chosenId),
-      ),
-    )
-    // eslint-disable-next-line no-restricted-syntax -- membership has no seq, and joining is what's asked; id breaks ties.
-    .orderBy(asc(householdMember.createdAt), asc(user.id))
-    .limit(1);
-  return partner ?? (chosenId === undefined ? undefined : null);
+function successorAmong(people: ManagedPerson[], chosenId: string | undefined) {
+  const partners = people.filter((person) => person.role === "partner");
+  if (chosenId !== undefined) return partners.find((partner) => partner.id === chosenId) ?? null;
+  // Joined at the same moment, the one first by email: a key that's unique and means something.
+  return [...partners].sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || a.email.localeCompare(b.email))[0];
 }
 
 /** Why Delete Household was refused: there's no such Household, or its name wasn't typed exactly to confirm it. */
@@ -135,19 +116,14 @@ export async function deleteHousehold(
   by: ActingAdministrator,
   householdId: string,
   { name }: AdministratorDeleteHousehold,
-  mail: InviteMail,
+  mail: AppMailer,
 ): Promise<{ deleted: true } | DeleteHouseholdFailure> {
   const result = await db.transaction(async (tx): Promise<DeletedAccount[] | DeleteHouseholdFailure> => {
-    const { household, householdMember, user } = schema;
+    const { household } = schema;
     const [found] = await tx.select({ id: household.id }).from(household).where(eq(household.id, householdId)).for("update");
     if (!found) return { error: "not_found" };
     // Read before the delete, which takes their memberships with it.
-    const people = await tx
-      .select({ id: user.id, name: user.name, email: user.email, role: householdMember.role })
-      .from(householdMember)
-      .innerJoin(user, eq(user.id, householdMember.userId))
-      .where(eq(householdMember.householdId, householdId))
-      .orderBy(asc(user.email));
+    const people = await peopleOf(tx, householdId);
     const expected = householdName(people.find((person) => person.role === "owner")?.name ?? null);
     if (name !== expected) return { error: "name_mismatch" };
 
