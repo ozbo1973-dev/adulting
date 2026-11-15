@@ -1,6 +1,6 @@
 import type { MaintenanceSuggestion } from "@adulting/shared";
 import { describe, expect, it } from "vitest";
-import { newVehicleContract, serviceRecordFromAppointment, startingItems, suggestionField } from "./vehicle-text";
+import { serviceRecordFromAppointment, startingItems, suggestionField, vehicleCreateNamingItems } from "./vehicle-text";
 
 const suggestions: MaintenanceSuggestion[] = [
   { name: "Oil change", repeat: "from_completion", intervalMonths: 6, intervalMiles: 5_000, tickedByDefault: false },
@@ -48,11 +48,11 @@ describe("startingItems", () => {
   });
 });
 
-describe("newVehicleContract", () => {
+describe("vehicleCreateNamingItems", () => {
   const vehicle = { name: "Blue Civic", year: null, make: "", model: "", vin: "", licensePlate: "", purchaseDate: null, purchasePriceCents: null };
 
   it("names the starting item a problem is with", () => {
-    const parsed = newVehicleContract.safeParse({
+    const parsed = vehicleCreateNamingItems.safeParse({
       ...vehicle,
       maintenanceItems: [{ name: "Registration renewal", repeat: "fixed_date", intervalMonths: 12, dueDate: null }],
     });
@@ -62,14 +62,14 @@ describe("newVehicleContract", () => {
   });
 
   it("leaves a problem with the Vehicle itself as it is", () => {
-    const parsed = newVehicleContract.safeParse({ ...vehicle, name: "", maintenanceItems: [] });
+    const parsed = vehicleCreateNamingItems.safeParse({ ...vehicle, name: "", maintenanceItems: [] });
 
     expect(parsed.success).toBe(false);
     expect(!parsed.success && parsed.error.issues[0]?.message).not.toContain(":");
   });
 
   it("passes a valid Vehicle through as the contract makes it", () => {
-    const parsed = newVehicleContract.safeParse({ ...vehicle, maintenanceItems: [] });
+    const parsed = vehicleCreateNamingItems.safeParse({ ...vehicle, maintenanceItems: [] });
 
     expect(parsed.success && parsed.data.name).toBe("Blue Civic");
   });

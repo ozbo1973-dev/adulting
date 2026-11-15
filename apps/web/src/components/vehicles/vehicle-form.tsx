@@ -11,7 +11,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
-import { newVehicleContract, startingItems, suggestionField, vehicleFields } from "./vehicle-text";
+import { startingItems, suggestionField, vehicleCreateNamingItems, vehicleFields } from "./vehicle-text";
 
 /** The name, identifying details and purchase information of a Vehicle form; `idPrefix` keeps ids unique. */
 function VehicleInputs({ idPrefix, vehicle }: { idPrefix: string; vehicle?: Vehicle }) {
@@ -115,7 +115,7 @@ export function NewVehicleDialog() {
       trigger={<Button>Add a vehicle</Button>}
       save={(form, submit) => {
         const maintenanceItems = startingItems(new FormData(form), SUGGESTED_MAINTENANCE_ITEMS);
-        return submit(newVehicleContract, { ...vehicleFields(form), maintenanceItems }, (json) =>
+        return submit(vehicleCreateNamingItems, { ...vehicleFields(form), maintenanceItems }, (json) =>
           getApiClient().api.v1.vehicles.$post({ json }),
         );
       }}

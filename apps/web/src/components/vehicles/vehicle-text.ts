@@ -63,7 +63,7 @@ export function startingItems(data: FormData, suggestions: readonly MaintenanceS
  * The add-Vehicle contract, but a problem with a starting item is named after the item, e.g.
  * "Registration renewal: Enter the date it next falls due".
  */
-export const newVehicleContract = {
+export const vehicleCreateNamingItems = {
   safeParse(input: { maintenanceItems: readonly StartingItem[]; [field: string]: unknown }) {
     const parsed = vehicleCreateSchema.safeParse(input);
     if (parsed.success) return parsed;
