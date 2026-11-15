@@ -62,6 +62,11 @@ test("shows financial highlights, Due Dates and Vehicles needing attention, upco
   const investments = page.getByRole("region", { name: "Investments" });
   await expect(investments).toContainText(/Investments total\$[\d,]+\.\d\d/);
   await expect(investments).toContainText(/[+−]\$[\d,]+\.\d\d since last month/);
+  // Its line of month-end totals, read out the same way as Net Worth's.
+  await expect(investments.getByRole("figure")).toHaveAccessibleName(
+    /^Investments, [A-Z][a-z]+( \d{4})?( to [A-Z][a-z]+( \d{4})?)?: \$[\d,]+( to \$[\d,]+)?$/,
+  );
+  await expect(investments.locator(".recharts-line").first()).toBeVisible();
   await expect(investments.getByRole("link", { name: "View investments" })).toHaveAttribute(
     "href",
     "/finance/investments",

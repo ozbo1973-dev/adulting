@@ -73,6 +73,7 @@ describe("/api/v1/dashboard", () => {
         netWorth: null,
         netWorthSeries: [],
         investments: null,
+        investmentsSeries: [],
       },
       dueDates: { hasDueDates: false, due: [] },
       vehicles: { hasVehicles: false, due: [], staleMileage: [] },
@@ -98,6 +99,7 @@ describe("/api/v1/dashboard", () => {
       netWorth: null,
       netWorthSeries: [],
       investments: null,
+      investmentsSeries: [],
     });
 
     const salary = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Salary", type: "income" }));
@@ -138,6 +140,7 @@ describe("/api/v1/dashboard", () => {
       ],
       // No investment, retirement or insurance Accounts.
       investments: null,
+      investmentsSeries: [],
     });
   });
 
@@ -537,5 +540,57 @@ describe("/api/v1/dashboard's Investments", () => {
       totalCents: number;
     };
     expect(page.totalCents).toBe(1_540_000);
+  });
+});
+
+describe("/api/v1/dashboard's Investments month-end series", () => {
+  it("is the investment, retirement and insurance Accounts' total at each month-end from the first with a balance", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const personal = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));
+    const joint = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Joint" }));
+    const account = (name: string, type: string, collectionId: string) =>
+      created(send(app, "POST", "/api/v1/accounts", cookie, { name, type, collectionId }));
+    const checking = await account("Checking", "checking", personal.id);
+    const brokerage = await account("Brokerage", "investment", joint.id);
+    const ira = await account("IRA", "retirement", personal.id);
+    const policy = await account("Life policy", "insurance", joint.id);
+    async function snapshot(accountId: string, date: string, amountCents: number) {
+      expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status).toBe(201);
+    }
+
+    // A checking balance isn't an investment: still no series.
+    await snapshot(checking.id, "2026-01-01", 900_000);
+    expect((await dashboardOf(app, cookie)).body.finance.investmentsSeries).toEqual([]);
+
+    await snapshot(ira.id, "2026-07-10", 1_000_000);
+    await snapshot(brokerage.id, "2026-08-15", 200_000);
+    await snapshot(ira.id, "2026-09-10", 1_050_000);
+    await snapshot(policy.id, "2026-10-05", 300_000);
+
+    const { investmentsSeries, investments } = (await dashboardOf(app, cookie)).body.finance;
+
+    // From July, the first month with an investment balance, not January's checking one; across both Collections.
+    expect(investmentsSeries).toEqual([
+      { month: "2026-07", cents: 1_000_000 },
+      { month: "2026-08", cents: 1_200_000 },
+      { month: "2026-09", cents: 1_250_000 },
+      { month: "2026-10", cents: 1_550_000 },
+    ]);
+    // The last point is the headline total.
+    expect(investments?.totalCents).toBe(1_550_000);
+  });
+
+  it("is one point when only this month has an investment balance", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const personal = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));
+    const ira = await created(
+      send(app, "POST", "/api/v1/accounts", cookie, { name: "IRA", type: "retirement", collectionId: personal.id }),
+    );
+    const body = { accountId: ira.id, date: "2026-10-01", amountCents: 10_000 };
+    expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, body)).status).toBe(201);
+
+    expect((await dashboardOf(app, cookie)).body.finance.investmentsSeries).toEqual([{ month: "2026-10", cents: 10_000 }]);
   });
 });

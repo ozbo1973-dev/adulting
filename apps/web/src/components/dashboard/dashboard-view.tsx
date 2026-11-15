@@ -141,15 +141,18 @@ function NetWorthSection({ finance: { hasAccounts, netWorth, netWorthSeries } }:
   );
 }
 
-function InvestmentsSection({ finance: { investments } }: { finance: Dashboard["finance"] }) {
+function InvestmentsSection({ finance: { investments, investmentsSeries } }: { finance: Dashboard["finance"] }) {
   return (
     <Section title="Investments" href="/finance/investments" linkLabel="View investments" linksWholeCard>
       {investments ? (
-        <Figure
-          label="Investments total"
-          cents={investments.totalCents}
-          note={`${signedCents(investments.changeCents)} since last month`}
-        />
+        <>
+          <Figure
+            label="Investments total"
+            cents={investments.totalCents}
+            note={`${signedCents(investments.changeCents)} since last month`}
+          />
+          <MonthEndLineChart label="Investments" series={investmentsSeries} color="var(--chart-2)" />
+        </>
       ) : (
         <EmptyState>
           No investment balances yet.{" "}

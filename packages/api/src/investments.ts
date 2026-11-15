@@ -5,7 +5,7 @@ import { withSnapshotsUpTo } from "./balance-snapshots";
 import { accountsWhere } from "./budget";
 
 /** The Household's Investment, Retirement and Insurance Accounts, in every Collection. */
-async function investmentAccounts(db: Database, householdId: string) {
+export async function investmentAccounts(db: Database, householdId: string) {
   return (await accountsWhere(db, householdId)).flatMap(({ id, name, type }) =>
     isInvestmentType(type) ? [{ id, name, type }] : [],
   );

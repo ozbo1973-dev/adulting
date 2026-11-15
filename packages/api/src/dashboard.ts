@@ -16,7 +16,7 @@ import { listDueDates } from "./due-dates";
 import { effectivePreferences } from "./effective-preferences";
 import type { Caller } from "./households";
 import { isFailure } from "./failure";
-import { getInvestmentsMonthEnd, type InvestmentsMonthEnd } from "./investments";
+import { getInvestmentsMonthEnd, investmentAccounts, type InvestmentsMonthEnd } from "./investments";
 import { listMaintenanceItems } from "./maintenance-items";
 import { monthEndSeries, type MonthEndPoint } from "./month-end-series";
 import { getMonthlySummary } from "./monthly-summary";
@@ -79,6 +79,11 @@ export type Dashboard = {
      * its change since last month's end; null until one of them has a balance.
      */
     investments: InvestmentsMonthEnd | null;
+    /**
+     * The investment, retirement and insurance Accounts' total at each of up to the last 12 month-ends, ending this
+     * month's, over every Collection; empty until one of them has a balance.
+     */
+    investmentsSeries: MonthEndPoint[];
   };
   dueDates: {
     /** Whether the user has any Due Dates. */
@@ -107,13 +112,14 @@ function planOf(compared: ReturnType<typeof planVsActual>): { income: PlannedAga
 }
 
 async function financeOf(db: Database, householdId: string, month: string): Promise<Dashboard["finance"]> {
-  const [summary, budgetMonth, categories, netWorth, netWorthSeries, investments] = await Promise.all([
+  const [summary, budgetMonth, categories, netWorth, netWorthSeries, investments, investmentsSeries] = await Promise.all([
     getMonthlySummary(db, householdId, month),
     getBudgetMonth(db, householdId, month),
     listCategories(db, householdId),
     getNetWorth(db, householdId, { month }),
     accountsWhere(db, householdId).then((accounts) => monthEndSeries(db, accounts, month)),
     getInvestmentsMonthEnd(db, householdId, month),
+    investmentAccounts(db, householdId).then((accounts) => monthEndSeries(db, accounts, month)),
   ]);
   return {
     month,
@@ -137,6 +143,7 @@ async function financeOf(db: Database, householdId: string, month: string): Prom
         },
     netWorthSeries,
     investments,
+    investmentsSeries,
   };
 }
 
