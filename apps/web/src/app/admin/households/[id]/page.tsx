@@ -1,0 +1,58 @@
+import { getAdminHousehold } from "@adulting/api";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { MakeOwner } from "@/components/admin/make-owner";
+import { PageHeader } from "@/components/app-shell/page-header";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getDb } from "@/server/db";
+import { requireAdministrator } from "@/server/session";
+
+// An Administrator has no time zone preference of their own, so dates are shown in UTC.
+const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+const ROLE_NAMES = { owner: "Owner", partner: "Partner" } as const;
+
+/** One Household's people and their roles, with what an Administrator can do to them. Reached from the Users list. */
+export default async function AdminHouseholdPage({ params }: PageProps<"/admin/households/[id]">) {
+  await requireAdministrator();
+  const household = await getAdminHousehold(getDb(), (await params).id);
+  if (!household) notFound();
+  const title = household.ownerName ? `${household.ownerName}'s Household` : "Household with no Owner";
+
+  return (
+    <>
+      <Link href="/admin/users" className="text-sm underline-offset-4 hover:underline">
+        ← Users
+      </Link>
+      {/* Household-wide acts (Delete Household) go in `actions`. */}
+      <PageHeader title={title} description="Its people and their roles." />
+      <Table aria-label="People">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead>Role</TableHead>
+            <TableHead>In the Household since</TableHead>
+            <TableHead>
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {household.people.map((person) => (
+            <TableRow key={person.id}>
+              <TableCell className="font-medium">{person.name}</TableCell>
+              <TableCell>{person.email}</TableCell>
+              <TableCell>{ROLE_NAMES[person.role]}</TableCell>
+              <TableCell>{dateFormat.format(person.joinedAt)}</TableCell>
+              {/* Each person's own acts (Delete user) go here too. */}
+              <TableCell className="text-right">
+                {person.role === "partner" && <MakeOwner householdId={household.id} partner={person} ownerName={household.ownerName} />}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </>
+  );
+}

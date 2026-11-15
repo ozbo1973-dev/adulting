@@ -11,6 +11,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", t
 /** What each kind of action reads as in the log. A new kind of action adds its wording here. */
 const ACTION_NAMES: Record<AdministratorActionKind, string> = {
   added_administrator: "Added an Administrator",
+  made_owner: "Made Owner",
 };
 
 /** Everything Administrators have done, newest first. */

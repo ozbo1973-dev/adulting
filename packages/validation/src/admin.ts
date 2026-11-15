@@ -19,3 +19,14 @@ export const administratorAddSchema = z.strictObject({
 });
 
 export type AdministratorAdd = z.infer<typeof administratorAddSchema>;
+
+/**
+ * Make Owner: the Partner to make their Household's Owner, and their email as the Administrator typed it to confirm.
+ * The API checks it matches exactly, so it isn't lower-cased here.
+ */
+export const adminMakeOwnerSchema = z.strictObject({
+  userId: z.string().min(1),
+  email: z.string().trim(),
+});
+
+export type AdminMakeOwner = z.infer<typeof adminMakeOwnerSchema>;

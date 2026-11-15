@@ -6,6 +6,7 @@ export {
   type AdministratorActionKind,
   type LoggedAction,
 } from "./action-log";
+export { getAdminHousehold, type AdminHousehold } from "./admin-households";
 export { listUsers, type AdminUser } from "./admin-users";
 export { getSupportAccess, SUPPORT_ACCESS_HOURS, type SupportAccess } from "./support-access";
 export { createAdministrator, isAdministrator, listAdministrators, type ListedAdministrator } from "./administrators";

@@ -1,6 +1,8 @@
 export {
   ADMIN_USER_SEARCH_MAX_LENGTH,
+  adminMakeOwnerSchema,
   administratorAddSchema,
+  type AdminMakeOwner,
   adminUserFilterSchema,
   type AdministratorAdd,
   type AdminUserFilter,

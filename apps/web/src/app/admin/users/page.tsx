@@ -78,7 +78,15 @@ function UserRow({ user }: { user: AdminUser }) {
     <TableRow>
       <TableCell className="font-medium">{user.name}</TableCell>
       <TableCell>{user.email}</TableCell>
-      <TableCell>{householdName(user.household)}</TableCell>
+      <TableCell>
+        {user.household ? (
+          <Link href={`/admin/households/${user.household.id}`} className="underline underline-offset-4">
+            {householdName(user.household)}
+          </Link>
+        ) : (
+          householdName(user.household)
+        )}
+      </TableCell>
       <TableCell>{user.role ? ROLE_NAMES[user.role] : "—"}</TableCell>
       <TableCell>{dateFormat.format(user.joinedAt)}</TableCell>
       <TableCell>{user.lastSignedInAt ? dateTimeFormat.format(user.lastSignedInAt) : "Never"}</TableCell>

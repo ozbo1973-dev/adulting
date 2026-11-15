@@ -1,0 +1,106 @@
+import { schema, type Database } from "@adulting/database";
+import type { AdminMakeOwner } from "@adulting/validation";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { recordAction, type ActingAdministrator } from "./action-log";
+import type { InviteMail } from "./household-invites";
+import { lockForPartner } from "./households";
+import { isId } from "./id-param";
+
+/** A Household as the admin area's Household page shows it. */
+export type AdminHousehold = {
+  id: string;
+  /** A Household has no name of its own, so it's known by its Owner's; null if it has no Owner. */
+  ownerName: string | null;
+  /** Its people, the Owner first, then by name; `joinedAt` is when they came into this Household. */
+  people: { id: string; name: string; email: string; role: schema.HouseholdRole; joinedAt: Date }[];
+};
+
+/** The Household `householdId` and its people, or undefined if there's none. Our own query, not the `admin` plugin's (ADR 0007). */
+export async function getAdminHousehold(db: Database, householdId: string): Promise<AdminHousehold | undefined> {
+  if (!isId(householdId)) return undefined;
+  const { household, householdMember, user } = schema;
+  const [found] = await db.select({ id: household.id }).from(household).where(eq(household.id, householdId));
+  if (!found) return undefined;
+  const people = await db
+    .select({ id: user.id, name: user.name, email: user.email, role: householdMember.role, joinedAt: householdMember.createdAt })
+    .from(householdMember)
+    .innerJoin(user, eq(user.id, householdMember.userId))
+    .where(eq(householdMember.householdId, householdId))
+    .orderBy(desc(eq(householdMember.role, "owner")), asc(user.name), asc(user.id));
+  const owner = people.find((person) => person.role === "owner");
+  return { id: found.id, ownerName: owner?.name ?? null, people };
+}
+
+/** Why Make Owner was refused: that's no Partner of the Household, or their email wasn't typed exactly to confirm it. */
+export type MakeOwnerFailure = { error: "not_found" } | { error: "email_mismatch" };
+
+/**
+ * An Administrator makes a Partner of the Household its Owner, for an Owner who is gone; the previous Owner stays as a
+ * Partner. It needs no consent, but is confirmed by typing the Partner's email. As with the Owner's own handover, the
+ * Household is locked and the Partner's role checked again first, so two changes at once can't leave two Owners.
+ * Nothing else changes: invites, records and everyone's Reminders stay as they are.
+ */
+export async function makeOwner(
+  db: Database,
+  by: ActingAdministrator,
+  householdId: string,
+  { userId, email }: AdminMakeOwner,
+  mail: InviteMail,
+): Promise<{ madeOwner: true } | MakeOwnerFailure> {
+  const { householdMember, user } = schema;
+  const result = await db.transaction(async (tx): Promise<MadeOwner | MakeOwnerFailure> => {
+    if (!(await lockForPartner(tx, householdId, userId))) return { error: "not_found" };
+    const [partner] = await tx.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId));
+    if (partner!.email !== email) return { error: "email_mismatch" };
+    const [previous] = await tx
+      .select({ id: user.id, email: user.email })
+      .from(householdMember)
+      .innerJoin(user, eq(user.id, householdMember.userId))
+      .where(and(eq(householdMember.householdId, householdId), eq(householdMember.role, "owner")));
+    // In this order, as the Household may have only one Owner at any moment (`household_member_one_owner_idx`).
+    if (previous) await tx.update(householdMember).set({ role: "partner" }).where(eq(householdMember.userId, previous.id));
+    await tx.update(householdMember).set({ role: "owner" }).where(eq(householdMember.userId, userId));
+    await recordAction(tx, by, "made_owner", { label: partner!.email, id: userId });
+    return { owner: partner!, previousOwnerEmail: previous?.email };
+  });
+  if ("error" in result) return result;
+  await sendMadeOwnerEmails(mail, result);
+  return { madeOwner: true };
+}
+
+type MadeOwner = { owner: { name: string; email: string }; previousOwnerEmail: string | undefined };
+
+/** Tells the new Owner, and the previous one if there was one. A failure is logged, as the change is made either way. */
+async function sendMadeOwnerEmails(mail: InviteMail, { owner, previousOwnerEmail }: MadeOwner) {
+  const emails = [
+    {
+      to: owner.email,
+      subject: "You're now the Owner of your Adulting Household",
+      text: `An Administrator made you the Owner of your Household on Adulting.
+
+You can now invite and remove Partners and change the Household's settings. Sign in to carry on:
+
+${mail.appUrl}
+`,
+    },
+    ...(previousOwnerEmail
+      ? [
+          {
+            to: previousOwnerEmail,
+            subject: `${owner.name} is now the Owner of your Adulting Household`,
+            text: `An Administrator made ${owner.name} the Owner of your Household on Adulting. You're still in it, as a Partner, and its records are as they were.
+
+${mail.appUrl}
+`,
+          },
+        ]
+      : []),
+  ];
+  for (const email of emails) {
+    try {
+      await mail.sendEmail(email);
+    } catch (error) {
+      console.error("Couldn't email about Make Owner", error);
+    }
+  }
+}

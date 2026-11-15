@@ -6,7 +6,7 @@ import type { Writer } from "./writer";
  * Everything an Administrator can do that the Action log records. Each admin act adds its own kind here, and the admin
  * area's wording for it (`apps/web/src/app/admin/actions/page.tsx`).
  */
-export type AdministratorActionKind = "added_administrator";
+export type AdministratorActionKind = "added_administrator" | "made_owner";
 
 /** The Administrator doing something: the signed-in user of an admin route. */
 export type ActingAdministrator = { id: string; email: string };

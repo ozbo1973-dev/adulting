@@ -1,11 +1,13 @@
-import { administratorAddSchema, adminUserFilterSchema } from "@adulting/validation";
+import { adminMakeOwnerSchema, administratorAddSchema, adminUserFilterSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import { listActions } from "../action-log";
+import { getAdminHousehold, makeOwner, type MakeOwnerFailure } from "../admin-households";
 import { listUsers } from "../admin-users";
 import { addAdministrator, listAdministrators, type AddAdministratorFailure } from "../administrators";
 import type { AppDeps } from "../app";
 import { jsonBody, queryParams } from "../contract-params";
 import { isFailure } from "../failure";
+import { idParam } from "../id-param";
 import { requireAdministrator, type AdministratorEnv } from "../middleware/require-session";
 import { refuseWith, type Refusal } from "./refusal";
 
@@ -25,6 +27,18 @@ function addAdministratorRefusalFor(failure: AddAdministratorFailure): Refusal {
 }
 
 const addAdministratorFailureResponse = refuseWith(addAdministratorRefusalFor);
+
+/** How each failure of Make Owner is answered. */
+function makeOwnerRefusalFor(failure: MakeOwnerFailure): Refusal {
+  switch (failure.error) {
+    case "not_found":
+      return { status: 404 };
+    case "email_mismatch":
+      return { status: 400, message: "Type the Partner's email exactly as shown to confirm." };
+  }
+}
+
+const makeOwnerFailureResponse = refuseWith(makeOwnerRefusalFor);
 
 /** The admin area's API. Every route under it is for signed-in Administrators only. */
 export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
@@ -49,6 +63,18 @@ export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
         const result = await addAdministrator(getDb(), getAuth(), c.get("user"), c.req.valid("json"), getInviteMail());
         if (isFailure(result)) return addAdministratorFailureResponse(c, result);
         return c.json(result, 201);
+      })
+      // A Household and its people, for its Household page.
+      .get("/households/:id", idParam(), async (c) => {
+        const household = await getAdminHousehold(getDb(), c.req.valid("param").id);
+        if (!household) return c.json({ error: "not_found" } as const, 404);
+        return c.json({ household }, 200);
+      })
+      // Make Owner: a Partner becomes the Owner, for an Owner who is gone.
+      .post("/households/:id/make-owner", idParam(), jsonBody(adminMakeOwnerSchema), async (c) => {
+        const result = await makeOwner(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
+        if (isFailure(result)) return makeOwnerFailureResponse(c, result);
+        return c.body(null, 204);
       })
       // The Action log, newest first.
       .get("/actions", async (c) => {
