@@ -12,6 +12,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", t
 const ACTION_NAMES: Record<AdministratorActionKind, string> = {
   added_administrator: "Added an Administrator",
   made_owner: "Made Owner",
+  deleted_user: "Deleted a user",
 };
 
 /** Everything Administrators have done, newest first. */

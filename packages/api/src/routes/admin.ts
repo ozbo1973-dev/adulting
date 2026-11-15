@@ -1,6 +1,7 @@
-import { adminMakeOwnerSchema, administratorAddSchema, adminUserFilterSchema } from "@adulting/validation";
+import { adminDeleteUserSchema, adminMakeOwnerSchema, administratorAddSchema, adminUserFilterSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import { listActions } from "../action-log";
+import { deleteUser, type DeleteUserFailure } from "../admin-deletion";
 import { getAdminHousehold, makeOwner, type MakeOwnerFailure } from "../admin-households";
 import { listUsers } from "../admin-users";
 import { addAdministrator, listAdministrators, type AddAdministratorFailure } from "../administrators";
@@ -40,6 +41,23 @@ function makeOwnerRefusalFor(failure: MakeOwnerFailure): Refusal {
 
 const makeOwnerFailureResponse = refuseWith(makeOwnerRefusalFor);
 
+/** How each failure of Delete user is answered. */
+function deleteUserRefusalFor(failure: DeleteUserFailure): Refusal {
+  switch (failure.error) {
+    case "not_found":
+      return { status: 404 };
+    case "email_mismatch":
+      return { status: 400, message: "Type the user's email exactly as shown to confirm." };
+    case "has_partners":
+      return {
+        status: 409,
+        message: "They're the Owner of a Household with Partners. Make one of its Partners the Owner first, then delete them.",
+      };
+  }
+}
+
+const deleteUserFailureResponse = refuseWith(deleteUserRefusalFor);
+
 /** The admin area's API. Every route under it is for signed-in Administrators only. */
 export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
   return (
@@ -74,6 +92,12 @@ export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
       .post("/households/:id/make-owner", idParam(), jsonBody(adminMakeOwnerSchema), async (c) => {
         const result = await makeOwner(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
         if (isFailure(result)) return makeOwnerFailureResponse(c, result);
+        return c.body(null, 204);
+      })
+      // Delete user: a Partner, or an Owner along with their Household when they have no Partners.
+      .post("/households/:id/delete-user", idParam(), jsonBody(adminDeleteUserSchema), async (c) => {
+        const result = await deleteUser(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
+        if (isFailure(result)) return deleteUserFailureResponse(c, result);
         return c.body(null, 204);
       })
       // The Action log, newest first.
