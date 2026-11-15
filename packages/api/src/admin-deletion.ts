@@ -1,8 +1,8 @@
 import { schema, type Database } from "@adulting/database";
-import type { AdminDeleteUser } from "@adulting/validation";
+import type { AdminDeleteHousehold, AdminDeleteUser } from "@adulting/validation";
 import { and, asc, eq } from "drizzle-orm";
 import { recordAction, type ActingAdministrator } from "./action-log";
-import { handOwnershipTo, sendMadeOwnerEmails } from "./admin-households";
+import { handOwnershipTo, householdName, sendMadeOwnerEmails } from "./admin-households";
 import type { InviteMail } from "./household-invites";
 import { householdOf, lockHousehold } from "./households";
 import type { Writer } from "./writer";
@@ -120,4 +120,44 @@ async function successorIn(tx: Writer, householdId: string, chosenId: string | u
     .orderBy(asc(householdMember.createdAt), asc(user.id))
     .limit(1);
   return partner ?? (chosenId === undefined ? undefined : null);
+}
+
+/** Why Delete Household was refused: there's no such Household, or its name wasn't typed exactly to confirm it. */
+export type DeleteHouseholdFailure = { error: "not_found" } | { error: "name_mismatch" };
+
+/**
+ * An Administrator deletes the Household, every record in it and every user in it, confirmed by typing its name
+ * (`householdName`). The Household is locked and its people read under the lock, so whoever is in it at the moment
+ * of the delete goes with it, and each of them is emailed once it's made.
+ */
+export async function deleteHousehold(
+  db: Database,
+  by: ActingAdministrator,
+  householdId: string,
+  { name }: AdminDeleteHousehold,
+  mail: InviteMail,
+): Promise<{ deleted: true } | DeleteHouseholdFailure> {
+  const result = await db.transaction(async (tx): Promise<DeletedAccount[] | DeleteHouseholdFailure> => {
+    const { household, householdMember, user } = schema;
+    const [found] = await tx.select({ id: household.id }).from(household).where(eq(household.id, householdId)).for("update");
+    if (!found) return { error: "not_found" };
+    // Read before the delete, which takes their memberships with it.
+    const people = await tx
+      .select({ id: user.id, name: user.name, email: user.email, role: householdMember.role })
+      .from(householdMember)
+      .innerJoin(user, eq(user.id, householdMember.userId))
+      .where(eq(householdMember.householdId, householdId))
+      .orderBy(asc(user.email));
+    const expected = householdName(people.find((person) => person.role === "owner")?.name ?? null);
+    if (name !== expected) return { error: "name_mismatch" };
+
+    await deleteHouseholdAndRecords(tx, householdId);
+    for (const person of people) await deleteUserAccount(tx, person.id);
+    const label = `${expected} (${people.map((person) => person.email).join(", ")})`;
+    await recordAction(tx, by, "deleted_household", { label, id: householdId });
+    return people.map(({ email }) => ({ email, householdDeleted: true }));
+  });
+  if ("error" in result) return result;
+  await sendDeletedAccountEmails(mail, result);
+  return { deleted: true };
 }

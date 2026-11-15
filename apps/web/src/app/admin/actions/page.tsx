@@ -15,6 +15,7 @@ const ACTION_NAMES: Record<AdministratorActionKind, string> = {
   ended_support_access: "Ended using Support Access",
   made_owner: "Made Owner",
   deleted_user: "Deleted a user",
+  deleted_household: "Deleted a Household",
   removed_administrator: "Removed an Administrator",
 };
 

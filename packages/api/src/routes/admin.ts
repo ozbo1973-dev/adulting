@@ -1,7 +1,13 @@
-import { adminDeleteUserSchema, adminMakeOwnerSchema, administratorAddSchema, adminUserFilterSchema } from "@adulting/validation";
+import {
+  adminDeleteHouseholdSchema,
+  adminDeleteUserSchema,
+  adminMakeOwnerSchema,
+  administratorAddSchema,
+  adminUserFilterSchema,
+} from "@adulting/validation";
 import { Hono } from "hono";
 import { listActions } from "../action-log";
-import { deleteUser, type DeleteUserFailure } from "../admin-deletion";
+import { deleteHousehold, deleteUser, type DeleteHouseholdFailure, type DeleteUserFailure } from "../admin-deletion";
 import { getAdminHousehold, makeOwner, type MakeOwnerFailure } from "../admin-households";
 import { listUsers } from "../admin-users";
 import {
@@ -86,6 +92,18 @@ function deleteUserRefusalFor(failure: DeleteUserFailure): Refusal {
 
 const deleteUserFailureResponse = refuseWith(deleteUserRefusalFor);
 
+/** How each failure of Delete Household is answered. */
+function deleteHouseholdRefusalFor(failure: DeleteHouseholdFailure): Refusal {
+  switch (failure.error) {
+    case "not_found":
+      return { status: 404 };
+    case "name_mismatch":
+      return { status: 400, message: "Type the Household's name exactly as shown to confirm." };
+  }
+}
+
+const deleteHouseholdFailureResponse = refuseWith(deleteHouseholdRefusalFor);
+
 /** The admin area's API. Every route under it is for signed-in Administrators only. */
 export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
   return (
@@ -139,6 +157,12 @@ export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
       .post("/households/:id/delete-user", idParam(), jsonBody(adminDeleteUserSchema), async (c) => {
         const result = await deleteUser(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
         if (isFailure(result)) return deleteUserFailureResponse(c, result);
+        return c.body(null, 204);
+      })
+      // Delete Household: it, every record in it, and everyone in it.
+      .post("/households/:id/delete", idParam(), jsonBody(adminDeleteHouseholdSchema), async (c) => {
+        const result = await deleteHousehold(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getInviteMail());
+        if (isFailure(result)) return deleteHouseholdFailureResponse(c, result);
         return c.body(null, 204);
       })
       // The Action log, newest first.
