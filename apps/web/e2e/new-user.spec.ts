@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { actUntil, clickUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
+import { actUntil, clickUntil, openDialog, submitUntilSent, TRY_TIMEOUT } from "./retry";
 import { bringAppointmentRemindersDue, runReminderSweep, verificationLink } from "./server";
 
 // The journeys of someone new to Adulting, in order: signing up, setting up their finances, and getting Reminders.
@@ -176,18 +176,21 @@ test.describe("signed in", () => {
     test.slow();
     const title = "Annual checkup";
     await page.goto("/appointments");
-    const form = page.getByRole("form", { name: "Add an appointment" });
+    const form = await openDialog(
+      page,
+      page.getByRole("button", { name: "Add appointment", exact: true }),
+      "Add an appointment",
+    );
     const row = page.getByRole("list", { name: "Upcoming appointments" }).getByRole("listitem", { name: title });
-    await submitUntilSent(page, "POST", "/api/v1/appointments", async () => {
-      await form.getByLabel("Title").fill(title);
-      await form.getByLabel("Date").fill(denverDate(1));
-      await form.getByLabel("Time").fill("09:30");
-      await form.getByLabel("Location (optional)").fill("Elm Street Clinic");
-      await form.getByLabel("1 day before").uncheck();
-      await form.getByLabel("2 hours before").uncheck();
-      await form.getByLabel("15 minutes before").check();
-      await form.getByRole("button", { name: "Add appointment" }).click();
-    });
+    await form.getByLabel("Title", { exact: true }).fill(title);
+    await form.getByLabel("Date", { exact: true }).fill(denverDate(1));
+    await form.getByLabel("Time", { exact: true }).fill("09:30");
+    await form.getByLabel("Location (optional)", { exact: true }).fill("Elm Street Clinic");
+    await form.getByLabel("1 day before", { exact: true }).uncheck();
+    await form.getByLabel("2 hours before", { exact: true }).uncheck();
+    await form.getByLabel("15 minutes before", { exact: true }).check();
+    await form.getByRole("button", { name: "Add appointment" }).click();
+    await expect(form).toHaveCount(0);
     await expect(row).toBeVisible();
     await expect(row).toContainText("Reminders: 15 minutes before");
 

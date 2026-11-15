@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { clickUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
+import { clickUntil, openDialog, TRY_TIMEOUT } from "./retry";
 
 // One flow per Appointments page action, each sending every request the page makes through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts), who is in Denver and has seeded Appointments.
@@ -45,31 +45,38 @@ test("shows the demo user's upcoming and past appointments", async ({ page }) =>
 test("adds an appointment for a maintenance item, edits it, cancels and restores it, and deletes it", async ({ page }) => {
   await openAppointments(page);
   const title = "E2E tire rotation";
-  const form = page.getByRole("form", { name: "Add an appointment" });
-  // A submit before hydration reloads the page instead, so it's retried until it sends.
+  // The Add button opens the form in a dialog; one that's open is hydrated, so its submit sends.
+  const form = await openDialog(
+    page,
+    page.getByRole("button", { name: "Add appointment", exact: true }),
+    "Add an appointment",
+  );
   const row = page.getByRole("list", { name: "Upcoming appointments" }).getByRole("listitem", { name: title });
-  await submitUntilSent(page, "POST", "/api/v1/appointments", async () => {
-    await form.getByLabel("Title").fill(title);
-    await form.getByLabel("Date").fill("2099-03-14");
-    await form.getByLabel("Time").fill("14:45");
-    await form.getByLabel("Location (optional)").fill("Discount Tire");
-    await form.getByLabel("For (optional)").selectOption({ label: "Blue Civic: Tire rotation" });
-    // Starts with the defaults, 1 day and 2 hours before; this one swaps 2 hours for 1 week.
-    await form.getByLabel("2 hours before").uncheck();
-    await form.getByLabel("1 week before").check();
-    await form.getByRole("button", { name: "Add appointment" }).click();
-  });
+  await form.getByLabel("Title", { exact: true }).fill(title);
+  await form.getByLabel("Date", { exact: true }).fill("2099-03-14");
+  await form.getByLabel("Time", { exact: true }).fill("14:45");
+  await form.getByLabel("Location (optional)", { exact: true }).fill("Discount Tire");
+  await form.getByLabel("For (optional)", { exact: true }).selectOption({ label: "Blue Civic: Tire rotation" });
+  // Starts with the defaults, 1 day and 2 hours before; this one swaps 2 hours for 1 week.
+  await form.getByLabel("2 hours before", { exact: true }).uncheck();
+  await form.getByLabel("1 week before", { exact: true }).check();
+  await form.getByRole("button", { name: "Add appointment" }).click();
+  // A successful add closes the dialog.
+  await expect(form).toHaveCount(0);
   await expect(row).toBeVisible();
   await expect(row).toContainText("Sat, Mar 14, 2099, 2:45 PM");
   await expect(row).toContainText("For Blue Civic: Tire rotation");
   await expect(row).toContainText("Reminders: 1 week before, 1 day before");
 
-  await row.getByRole("button", { name: "Edit" }).click();
-  await row.getByLabel("Time").fill("08:15");
-  await row.getByLabel("1 week before").uncheck();
-  await row.getByLabel("1 day before").uncheck();
-  await row.getByLabel("For (optional)").selectOption({ label: "Work truck" });
-  await row.getByRole("button", { name: "Save" }).click();
+  // Edit opens the row's fields in a dialog, prefilled; the row itself doesn't become a form.
+  const edit = await openDialog(page, row.getByRole("button", { name: `Edit ${title}` }), `Edit ${title}`);
+  await expect(edit.getByLabel("Time", { exact: true })).toHaveValue("14:45");
+  await edit.getByLabel("Time", { exact: true }).fill("08:15");
+  await edit.getByLabel("1 week before", { exact: true }).uncheck();
+  await edit.getByLabel("1 day before", { exact: true }).uncheck();
+  await edit.getByLabel("For (optional)", { exact: true }).selectOption({ label: "Work truck" });
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   await expect(row).toContainText("Sat, Mar 14, 2099, 8:15 AM");
   await expect(row).toContainText("For Work truck");
   await expect(row).toContainText("No reminders");
@@ -108,9 +115,16 @@ test("downloads an appointment as an .ics file timed in UTC", async ({ page }) =
 // syncing against fake Google and Microsoft APIs; this checks the page and that Next routes the retry to the API.
 test("offers no calendar without a connected one, and routes a calendar retry", async ({ page, baseURL }) => {
   await openAppointments(page);
-  const form = page.getByRole("form", { name: "Add an appointment" });
-  await expect(form.getByLabel("Title")).toBeVisible();
-  await expect(form.getByLabel("Add to calendar")).toHaveCount(0);
+  const form = await openDialog(
+    page,
+    page.getByRole("button", { name: "Add appointment", exact: true }),
+    "Add an appointment",
+  );
+  await expect(form.getByLabel("Title", { exact: true })).toBeVisible();
+  await expect(form.getByLabel("Add to calendar", { exact: true })).toHaveCount(0);
+  // Cancel closes it without adding anything.
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(form).toHaveCount(0);
 
   const row = page.getByRole("list", { name: "Upcoming appointments" }).getByRole("listitem", { name: "Dentist cleaning" });
   const id = (await row.getAttribute("id"))?.replace(/^appointment-/, "");

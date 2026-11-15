@@ -264,20 +264,24 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
 
   // "Schedule" starts an Appointment for the item and its Vehicle, today as it's overdue.
   await oilChange.getByRole("link", { name: "Schedule Oil change" }).click();
-  const form = page.getByRole("form", { name: "Add an appointment" });
-  await expect(form.getByLabel("Title")).toHaveValue("Oil change", { timeout: 20_000 });
-  await expect(form.getByLabel("Date")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
-  await expect(form.getByLabel("For (optional)").locator("option:checked")).toHaveText("E2E Forester: Oil change");
+  // It lands on Appointments with the Add dialog already open and filled in for the item.
+  const form = page.getByRole("dialog", { name: "Add an appointment" });
+  await expect(form.getByLabel("Title", { exact: true })).toHaveValue("Oil change", { timeout: 20_000 });
+  await expect(form.getByLabel("Date", { exact: true })).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(form.getByLabel("For (optional)", { exact: true }).locator("option:checked")).toHaveText(
+    "E2E Forester: Oil change",
+  );
   // Moved to a day gone by, so it's listed as past and can be logged.
   const title = "E2E Forester oil change";
   const row = page.getByRole("list", { name: "Past appointments" }).getByRole("listitem", { name: title });
   await submitUntilSent(page, "POST", "/api/v1/appointments", async () => {
-    await form.getByLabel("Title").fill(title);
-    await form.getByLabel("Date").fill("2024-05-02");
-    await form.getByLabel("Time").fill("09:00");
-    await form.getByLabel("Location (optional)").fill("Main St Auto");
-    await form.getByRole("button", { name: "Add appointment" }).click();
+    await form.getByLabel("Title", { exact: true }).fill(title, { timeout: TRY_TIMEOUT });
+    await form.getByLabel("Date", { exact: true }).fill("2024-05-02", { timeout: TRY_TIMEOUT });
+    await form.getByLabel("Time", { exact: true }).fill("09:00", { timeout: TRY_TIMEOUT });
+    await form.getByLabel("Location (optional)", { exact: true }).fill("Main St Auto", { timeout: TRY_TIMEOUT });
+    await form.getByRole("button", { name: "Add appointment" }).click({ timeout: TRY_TIMEOUT });
   });
+  await expect(form).toHaveCount(0);
   await expect(row).toBeVisible();
   await expect(row).toContainText("For E2E Forester: Oil change");
   await expect(page).not.toHaveURL(/schedule=/);

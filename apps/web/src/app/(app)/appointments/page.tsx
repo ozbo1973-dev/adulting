@@ -10,7 +10,7 @@ import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { calendarOptions, linkGroups, scheduledAppointment } from "@/components/appointments/appointment-text";
-import { AppointmentList, NewAppointmentForm } from "@/components/appointments/appointments";
+import { AppointmentList, NewAppointmentDialog } from "@/components/appointments/appointments";
 import { EmptyState } from "@/components/empty-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { getAuth } from "@/server/auth";
@@ -37,7 +37,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
   const needsReconnect = [...upcoming, ...past].some((appointment) => appointment.calendar?.status === "reconnect");
   // Active Vehicles only: an archived one has nothing due to book.
   const links = linkGroups(vehicles, items);
-  // "Schedule" on a Maintenance Item of an active Vehicle starts the form for it.
+  // "Schedule" on a Maintenance Item of an active Vehicle opens the Add dialog filled in for it.
   const toSchedule = items.find((item) => item.id === schedule && vehicles.some(({ id }) => id === item.vehicleId));
   const draft = toSchedule && scheduledAppointment(toSchedule, today);
 
@@ -82,7 +82,9 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           />
         )}
       </section>
-      <NewAppointmentForm
+      {/* Keyed by the draft, so a new one opens the dialog afresh. */}
+      <NewAppointmentDialog
+        key={draft?.link}
         links={links}
         today={today}
         defaultReminderMinutes={appointmentReminderMinutes}
