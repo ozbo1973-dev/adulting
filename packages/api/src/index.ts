@@ -1,4 +1,5 @@
 export { listUsers, type AdminUser } from "./admin-users";
+export { getSupportAccess, SUPPORT_ACCESS_HOURS, type SupportAccess } from "./support-access";
 export { createAdministrator, isAdministrator } from "./administrators";
 export { createApp, type AppDeps, type AppType } from "./app";
 export {

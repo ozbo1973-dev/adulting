@@ -1,4 +1,11 @@
-import { enabledCalendarProviders, getHouseholdDetails, getPreferences, listCalendarConnections, listSignInMethods } from "@adulting/api";
+import {
+  enabledCalendarProviders,
+  getHouseholdDetails,
+  getPreferences,
+  getSupportAccess,
+  listCalendarConnections,
+  listSignInMethods,
+} from "@adulting/api";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
@@ -8,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CalendarSettings } from "@/components/settings/calendar-settings";
 import { HouseholdSettings } from "@/components/settings/household-settings";
 import { SignInMethods } from "@/components/settings/sign-in-methods";
+import { SupportAccessSettings } from "@/components/settings/support-access-settings";
 import { connectErrorMessage } from "@/lib/social-providers";
 import { getAuth, getSocialProviders } from "@/server/auth";
 import { getDb } from "@/server/db";
@@ -20,12 +28,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const { BETTER_AUTH_SECRET, googleCalendarEnabled, outlookCalendarEnabled } = getServerEnv();
   const switches = { googleCalendarEnabled, outlookCalendarEnabled };
   const calendarProviders = enabledCalendarProviders(switches);
-  const [methods, preferences, calendars, householdDetails] = await Promise.all([
+  const [methods, preferences, calendars, householdDetails, supportAccess] = await Promise.all([
     listSignInMethods(getDb(), BETTER_AUTH_SECRET, user.id, switches),
     getPreferences(getDb(), user.id),
     // Asks each provider for its connected accounts' calendars, so only while some provider's are switched on.
     calendarProviders.length > 0 ? listCalendarConnections(getDb(), getAuth(), user.id, switches) : undefined,
     getHouseholdDetails(getDb(), caller),
+    getSupportAccess(getDb(), user.id),
   ]);
 
   return (
@@ -103,6 +112,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             email={user.email}
             initialError={connectErrorMessage(typeof error === "string" ? error : undefined)}
           />
+        </CardContent>
+      </Card>
+      <Card role="region" aria-labelledby="settings-support-access">
+        <CardHeader>
+          <CardTitle>
+            <h2 id="settings-support-access" className="text-lg">
+              Support Access
+            </h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <SupportAccessSettings endsAt={supportAccess.endsAt} timeZone={preferences.timeZone} />
         </CardContent>
       </Card>
     </PageContent>
