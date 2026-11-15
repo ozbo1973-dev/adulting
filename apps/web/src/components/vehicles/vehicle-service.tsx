@@ -8,9 +8,8 @@ import {
   serviceRecordCreateSchema,
   serviceRecordUpdateSchema,
 } from "@adulting/validation";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { FormDialog } from "@/components/forms/form-dialog";
+import { useDraftDialog } from "@/components/forms/use-draft-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -140,7 +139,7 @@ function RecordRow({ record, items, today }: { record: ServiceRecord; items: Ite
 
 /**
  * A button that opens the dialog to log a Service Record. With a `draft`, from an Appointment's "Log service
- * record", the dialog starts open and filled in from it, and logging it drops the draft from the URL.
+ * record", the dialog starts open and filled in from it, and closing it, saved or not, drops the draft from the URL.
  */
 function NewRecordDialog({
   vehicleId,
@@ -153,8 +152,7 @@ function NewRecordDialog({
   today: string;
   draft?: ServiceRecordDraft;
 }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(draft !== undefined);
+  const { open, onOpenChange } = useDraftDialog(draft, `/vehicles/${vehicleId}`);
 
   return (
     <FormDialog
@@ -162,14 +160,12 @@ function NewRecordDialog({
       submitLabel="Log service record"
       trigger={<Button>Log a service record</Button>}
       open={open}
-      onOpenChange={setOpen}
-      save={async (form, submit) => {
-        const saved = await submit(serviceRecordCreateSchema, { vehicleId, ...serviceRecordFields(form) }, (json) =>
+      onOpenChange={onOpenChange}
+      save={(form, submit) =>
+        submit(serviceRecordCreateSchema, { vehicleId, ...serviceRecordFields(form) }, (json) =>
           getApiClient().api.v1["service-records"].$post({ json }),
-        );
-        if (saved && draft) router.replace(`/vehicles/${vehicleId}`, { scroll: false });
-        return saved;
-      }}
+        )
+      }
     >
       {draft && (
         <p className="text-sm text-muted-foreground">

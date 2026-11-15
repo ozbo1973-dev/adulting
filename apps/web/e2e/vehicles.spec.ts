@@ -271,6 +271,16 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   await expect(form.getByLabel("For (optional)", { exact: true }).locator("option:checked")).toHaveText(
     "E2E Forester: Oil change",
   );
+  // Closing it unsaved, here by Esc, drops the draft from the URL, so Add then opens blank.
+  const scheduled = page.url();
+  await actUntil(form, () => page.keyboard.press("Escape"), () => expect(form).toHaveCount(0, { timeout: TRY_TIMEOUT }));
+  await expect(page).not.toHaveURL(/schedule=/);
+  await openDialog(page, page.getByRole("button", { name: "Add appointment", exact: true }), "Add an appointment");
+  await expect(form.getByLabel("Title", { exact: true })).toHaveValue("");
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await page.goto(scheduled);
+  await expect(form.getByLabel("Title", { exact: true })).toHaveValue("Oil change", { timeout: 20_000 });
   // Moved to a day gone by, so it's listed as past and can be logged.
   const title = "E2E Forester oil change";
   const row = page.getByRole("list", { name: "Past appointments" }).getByRole("listitem", { name: title });
@@ -307,6 +317,21 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   await expect(recordForm.getByLabel("Date", { exact: true })).toHaveValue("2024-05-02");
   await expect(recordForm.getByLabel("Shop (optional)", { exact: true })).toHaveValue("Main St Auto");
   await expect(recordForm.getByLabel("Oil change", { exact: true })).toBeChecked();
+  // Closing it unsaved, here by clicking outside, drops the draft from the URL, so Add then opens blank.
+  const fromAppointment = page.url();
+  await actUntil(
+    recordForm,
+    () => page.mouse.click(5, 5),
+    () => expect(recordForm).toHaveCount(0, { timeout: TRY_TIMEOUT }),
+  );
+  await expect(page).not.toHaveURL(/fromAppointment=/);
+  await openDialog(page, page.getByRole("button", { name: "Log a service record", exact: true }), "Log a service record");
+  await expect(recordForm.getByLabel("Shop (optional)", { exact: true })).toHaveValue("");
+  await expect(recordForm.getByLabel("Oil change", { exact: true })).not.toBeChecked();
+  await recordForm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(recordForm).toHaveCount(0);
+  await page.goto(fromAppointment);
+  await expect(recordForm.getByLabel("Date", { exact: true })).toHaveValue("2024-05-02", { timeout: 20_000 });
 
   const record = page.getByRole("table", { name: "Service records" }).getByRole("row", { name: /^Service on/ });
   await submitUntilSent(page, "POST", "/api/v1/service-records", async () => {

@@ -10,10 +10,10 @@ import {
 } from "@adulting/validation";
 import { appointmentLinkLabel, appointmentWhen, reminderOffsetLabel } from "@adulting/shared";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { VariantProps } from "class-variance-authority";
 import { useState } from "react";
 import { FormDialog } from "@/components/forms/form-dialog";
+import { useDraftDialog } from "@/components/forms/use-draft-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { ReminderChoices } from "@/components/reminders/reminder-choices";
@@ -287,7 +287,7 @@ function remindersText(reminderMinutes: number[]) {
 /**
  * A button that opens the dialog to add an Appointment, starting on `today` in the user's time zone with the user's
  * default Reminders. With a `draft`, from "Schedule" on a Maintenance Item, the dialog starts open and filled in from
- * it, and adding it drops the draft from the URL.
+ * it, and closing it, saved or not, drops the draft from the URL.
  */
 export function NewAppointmentDialog({
   links,
@@ -302,8 +302,7 @@ export function NewAppointmentDialog({
   draft?: AppointmentDraft;
   calendars?: CalendarOptions;
 }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(draft !== undefined);
+  const { open, onOpenChange } = useDraftDialog(draft, "/appointments");
 
   return (
     // "Schedule" on a Maintenance Item links here.
@@ -313,14 +312,12 @@ export function NewAppointmentDialog({
         submitLabel="Add appointment"
         trigger={<Button>Add appointment</Button>}
         open={open}
-        onOpenChange={setOpen}
-        save={async (form, submit) => {
-          const saved = await submit(appointmentCreateSchema, appointmentFields(form), (json) =>
+        onOpenChange={onOpenChange}
+        save={(form, submit) =>
+          submit(appointmentCreateSchema, appointmentFields(form), (json) =>
             getApiClient().api.v1.appointments.$post({ json }),
-          );
-          if (saved && draft) router.replace("/appointments", { scroll: false });
-          return saved;
-        }}
+          )
+        }
       >
         <AppointmentInputs
           idPrefix="new-appointment"
