@@ -146,15 +146,15 @@ test.describe("signed in", () => {
     await expect(page.getByRole("row").filter({ hasText: "$1,000.00" })).toBeVisible();
 
     await page.goto("/finance/transactions");
-    const record = page.getByRole("dialog", { name: "Record a transaction" });
     for (const [description, amount, category] of [
       ["Paycheck", "2500", "Paycheck"],
       ["Weekly shop", "150", "Groceries"],
     ] as const) {
-      await expect(async () => {
-        await page.getByRole("button", { name: "Record a transaction" }).click();
-        await expect(record).toBeVisible({ timeout: 1_000 });
-      }).toPass();
+      const record = await openDialog(
+        page,
+        page.getByRole("button", { name: "Record a transaction" }),
+        "Record a transaction",
+      );
       await submitUntilSent(page, "POST", "/api/v1/transactions", async () => {
         await record.getByLabel("Amount").fill(amount);
         await record.getByLabel("Description").fill(description);
@@ -224,12 +224,8 @@ test.describe("signed in", () => {
     await expect(section).toContainText("No due dates yet.", { timeout: 20_000 });
     await section.getByRole("link", { name: "Add a due date" }).click();
     await expect(page).toHaveURL(/\/finance\/due-dates$/, { timeout: 20_000 });
-    const form = page.getByRole("dialog", { name: "Add a due date" });
     const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Water bill" });
-    await expect(async () => {
-      await page.getByRole("button", { name: "Add a due date" }).click();
-      await expect(form).toBeVisible({ timeout: 1_000 });
-    }).toPass();
+    const form = await openDialog(page, page.getByRole("button", { name: "Add a due date" }), "Add a due date");
     // Due tomorrow, within the 3 days it reminds before, so the next sweep sends its Reminder.
     await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
       await form.getByLabel("Title").fill("Water bill");

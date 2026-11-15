@@ -232,11 +232,7 @@ test("records, edits and deletes an account's balance, each in a dialog", async 
 
 test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await page.goto("/finance/transactions");
-  const form = page.getByRole("dialog", { name: "Record a transaction" });
-  await expect(async () => {
-    await page.getByRole("button", { name: "Record a transaction" }).click();
-    await expect(form).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  const form = await openDialog(page, page.getByRole("button", { name: "Record a transaction" }), "Record a transaction");
   await form.getByLabel("Amount").fill("12.34");
   await form.getByLabel("Description").fill("E2E coffee");
   await form.getByLabel("Category").selectOption({ label: "Dining out" });
@@ -265,11 +261,7 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
 
 test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await page.goto("/finance/transfers");
-  const form = page.getByRole("dialog", { name: "Record a transfer" });
-  await expect(async () => {
-    await page.getByRole("button", { name: "Record a transfer" }).click();
-    await expect(form).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  const form = await openDialog(page, page.getByRole("button", { name: "Record a transfer" }), "Record a transfer");
   await form.getByLabel("Amount").fill("250");
   await form.getByLabel("From", { exact: true }).selectOption({ label: "Wells Fargo Joint" });
   await form.getByLabel("To", { exact: true }).selectOption({ label: "Ally Savings" });
@@ -297,14 +289,9 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await expect(row).toHaveCount(0);
 });
 
-/** Opens the Due Dates page's Add dialog; a click before hydration does nothing, so it's retried. */
-async function openAddDueDate(page: Page) {
-  const form = page.getByRole("dialog", { name: "Add a due date" });
-  await expect(async () => {
-    await page.getByRole("button", { name: "Add a due date" }).click();
-    await expect(form).toBeVisible({ timeout: 1_000 });
-  }).toPass();
-  return form;
+/** Opens the Due Dates page's Add dialog. */
+function openAddDueDate(page: Page) {
+  return openDialog(page, page.getByRole("button", { name: "Add a due date" }), "Add a due date");
 }
 
 test("adds, edits and deletes a due date, listing its next occurrences and its category", async ({ page }) => {
@@ -514,13 +501,13 @@ test("lists an Overdue due date first, clears it when its date is marked paid, b
   await expect(water.getByText("Overdue", { exact: true })).toHaveAttribute("data-variant", "destructive");
   await expect(waterDates.getByText("Overdue", { exact: true })).toHaveCount(0);
 
-  await expect(async () => {
-    await passed.getByRole("button", { name: /^Mark .* paid$/ }).click();
-    await expect(water.getByText("Overdue", { exact: true })).toHaveCount(0, { timeout: 2_000 });
-  }).toPass();
-  // Clicking outside the Transaction it offers skips it.
-  const offer = page.getByRole("dialog", { name: /^Record Water bill transaction for / });
-  await expect(offer).toBeVisible();
+  // Marking it paid offers its Transaction; clicking outside that skips it.
+  const offer = await openDialog(
+    page,
+    passed.getByRole("button", { name: /^Mark .* paid$/ }),
+    /^Record Water bill transaction for /,
+  );
+  await expect(water.getByText("Overdue", { exact: true })).toHaveCount(0);
   await page.mouse.click(5, 5);
   await expect(offer).toHaveCount(0);
   // Still listed, paid, so marking it can be undone; undone, it's Overdue again, as the seed left it.
