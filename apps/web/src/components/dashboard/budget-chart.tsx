@@ -21,7 +21,7 @@ export function BudgetChart({ plan }: { plan: BudgetPlan }) {
   ];
   return (
     <div role="img" aria-label={budgetPlanText(plan)}>
-      <ChartContainer config={config} className="pointer-events-none aspect-auto h-40 w-full">
+      <ChartContainer config={config} aria-hidden="true" className="pointer-events-none aspect-auto h-40 w-full">
         <BarChart data={data} accessibilityLayer={false}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="type" tickLine={false} axisLine={false} />
