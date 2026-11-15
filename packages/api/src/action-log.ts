@@ -13,6 +13,7 @@ export type AdministratorActionKind =
   | "made_owner"
   | "deleted_user"
   | "deleted_household"
+  | "removed_administrator"
   | "reset_two_factor";
 
 /** The Administrator doing something: the signed-in user of an admin route. */

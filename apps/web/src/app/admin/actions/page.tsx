@@ -16,6 +16,7 @@ const ACTION_NAMES: Record<AdministratorActionKind, string> = {
   made_owner: "Made Owner",
   deleted_user: "Deleted a user",
   deleted_household: "Deleted a Household",
+  removed_administrator: "Removed an Administrator",
   reset_two_factor: "Reset an Administrator's 2FA",
 };
 

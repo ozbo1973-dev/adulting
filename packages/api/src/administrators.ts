@@ -91,7 +91,39 @@ export async function listAdministrators(db: Database): Promise<ListedAdministra
 /** How long a new Administrator's set-password link works. */
 const SET_PASSWORD_LINK_LIFETIME_MS = 7 * 86_400_000;
 
-export type AddAdministratorFailure = { error: "user_email" } | { error: "administrator_email" } | { error: "email_failed" };
+/** Why Remove Administrator was refused: they're not an Administrator, or they're the only one left. */
+export type RemoveAdministratorFailure = { error: "not_found" } | { error: "last_administrator" };
+
+/**
+ * Remove Administrator: `by` removes the Administrator `administratorId` and records it in the Action log. Their
+ * account is deleted, so their sessions end and they can't sign in. The last Administrator is never removed: every
+ * Administrator's row is locked before they're counted, so of two removals made at once, the second counts after the
+ * first has removed someone.
+ */
+export async function removeAdministrator(
+  db: Database,
+  by: ActingAdministrator,
+  administratorId: string,
+): Promise<{ removed: true } | RemoveAdministratorFailure> {
+  return db.transaction(async (tx) => {
+    // Locked in one order, so two removals wait on each other rather than deadlock.
+    const administrators = await tx
+      .select({ id: schema.user.id, email: schema.user.email })
+      .from(schema.user)
+      .where(eq(schema.user.role, ADMINISTRATOR_ROLE))
+      .orderBy(asc(schema.user.id))
+      .for("update");
+    const removing = administrators.find((administrator) => administrator.id === administratorId);
+    if (!removing) return { error: "not_found" } as const;
+    if (administrators.length === 1) return { error: "last_administrator" } as const;
+    // Their sessions and two-factor secret go with them, by the schema's cascades. The Action log keeps its entries.
+    await tx.delete(schema.user).where(eq(schema.user.id, administratorId));
+    await recordAction(tx, by, "removed_administrator", { label: removing.email, id: removing.id });
+    return { removed: true } as const;
+  });
+}
+
+export type AddAdministratorFailure ={ error: "user_email" } | { error: "administrator_email" } | { error: "email_failed" };
 
 /**
  * Add Administrator: `by` makes `input.email` an Administrator, records it in the Action log, and emails them a link to
