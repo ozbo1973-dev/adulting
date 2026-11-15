@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openDialog } from "./retry";
 
 // The Vehicles, Appointments, Reminders and Settings pages on a small phone, as the demo user (see sign-in.setup.ts):
-// nothing is wider than the screen, so the page never scrolls sideways; a wide table scrolls inside its card.
+// nothing is wider than the screen, so the page never scrolls sideways; a wide table scrolls inside its card,
+// and a dialog fills the screen and scrolls inside.
 test.use({ viewport: { width: 375, height: 812 } });
 
 /** How far the page is wider than the screen, in CSS pixels; 0 when nothing overflows. */
@@ -24,4 +26,14 @@ test("the Vehicles, Appointments, Reminders and Settings pages fit a 375px-wide 
   await page.getByRole("main").getByRole("link", { name: "Work truck" }).click({ timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
   await expectNoOverflow(page, "a Vehicle's page");
+});
+
+test("an Add dialog fills almost the whole 375x812 screen and scrolls inside it", async ({ page }) => {
+  await page.goto("/vehicles");
+  const dialog = await openDialog(page, page.getByRole("button", { name: "Add a vehicle" }), "Add a vehicle");
+  const box = await dialog.boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(375 - 32);
+  expect(box?.height).toBeGreaterThanOrEqual(812 - 32);
+  await expect(dialog).toHaveCSS("overflow-y", "auto");
+  expect(await overflow(page), "the page behind the dialog").toBe(0);
 });
