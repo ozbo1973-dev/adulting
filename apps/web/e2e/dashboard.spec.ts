@@ -27,7 +27,14 @@ test.afterEach(() => {
 /** Opens the dashboard; `pnpm dev` compiles it on its first visit, which can outlast the default wait. */
 async function openDashboard(page: Page) {
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Finances" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("region", { name: "Budget" })).toBeVisible({ timeout: 20_000 });
+}
+
+/** Where the dashboard card named `name` sits on the page. */
+async function boxOf(page: Page, name: string) {
+  const box = await page.getByRole("region", { name, exact: true }).boundingBox();
+  if (!box) throw new Error(`No ${name} card on the dashboard`);
+  return box;
 }
 
 test("shows financial highlights, Due Dates and Vehicles needing attention, upcoming Appointments and unread Reminders", async ({
@@ -35,7 +42,35 @@ test("shows financial highlights, Due Dates and Vehicles needing attention, upco
 }) => {
   await openDashboard(page);
 
-  await expect(page.getByRole("region", { name: "Finances" })).toContainText(/Estimated net worth\$[\d,]+\.\d\d/);
+  const budget = page.getByRole("region", { name: "Budget" });
+  await expect(budget).toContainText(/Saved this month\$[\d,]+\.\d\d|budget isn’t started yet/);
+  await expect(budget.getByRole("link", { name: "View budget" })).toBeVisible();
+  // The demo's month is started, so the chart shows, read out to screen readers as text.
+  await expect(budget.getByRole("img")).toHaveAccessibleName(
+    /^Income: \$[\d,]+\.\d\d planned, \$[\d,]+\.\d\d actual\. Expense: \$[\d,]+\.\d\d planned, \$[\d,]+\.\d\d actual\.$/,
+  );
+  const netWorth = page.getByRole("region", { name: "Net Worth" });
+  await expect(netWorth).toContainText(/Estimated net worth\$[\d,]+\.\d\d/);
+  await expect(netWorth).toContainText(/[+−]\$[\d,]+\.\d\d since last month/);
+  // The line chart's text version: its first and last months and amounts, with the years when it crosses one.
+  await expect(netWorth.getByRole("figure")).toHaveAccessibleName(
+    /^Net worth, [A-Z][a-z]+( \d{4})?( to [A-Z][a-z]+( \d{4})?)?: -?\$[\d,]+( to -?\$[\d,]+)?$/,
+  );
+  await expect(netWorth.locator(".recharts-line").first()).toBeVisible();
+  await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
+  // The seed's brokerage, 401(k) and life policy, across its Collections.
+  const investments = page.getByRole("region", { name: "Investments" });
+  await expect(investments).toContainText(/Investments total\$[\d,]+\.\d\d/);
+  await expect(investments).toContainText(/[+−]\$[\d,]+\.\d\d since last month/);
+  // Its line of month-end totals, read out the same way as Net Worth's.
+  await expect(investments.getByRole("figure")).toHaveAccessibleName(
+    /^Investments, [A-Z][a-z]+( \d{4})?( to [A-Z][a-z]+( \d{4})?)?: \$[\d,]+( to \$[\d,]+)?$/,
+  );
+  await expect(investments.locator(".recharts-line").first()).toBeVisible();
+  await expect(investments.getByRole("link", { name: "View investments" })).toHaveAttribute(
+    "href",
+    "/finance/investments",
+  );
 
   const dueDates = page.getByRole("list", { name: "Due dates due soon or overdue" });
   // Overdue first. Rent can be Due Soon near the month's end, so only the rows the seed fixes are asserted.
@@ -72,6 +107,72 @@ test("shows financial highlights, Due Dates and Vehicles needing attention, upco
 
   await truck.getByRole("link", { name: "Work truck" }).click();
   await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
+});
+
+test("on a wide screen, sets the finance cards in a row above two columns: Due dates and Vehicles, then Appointments and Reminders", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDashboard(page);
+
+  const budget = await boxOf(page, "Budget");
+  const netWorth = await boxOf(page, "Net Worth");
+  const investments = await boxOf(page, "Investments");
+  const dueDates = await boxOf(page, "Due dates");
+  const vehicles = await boxOf(page, "Vehicles");
+  const appointments = await boxOf(page, "Upcoming appointments");
+  const reminders = await boxOf(page, "Unread reminders");
+  // The finance cards in a row across the top.
+  expect(netWorth.y).toBe(budget.y);
+  expect(netWorth.x).toBeGreaterThan(budget.x + budget.width - 1);
+  expect(investments.y).toBe(budget.y);
+  expect(investments.x).toBeGreaterThan(netWorth.x + netWorth.width - 1);
+  // Below them, Due dates over Vehicles on the left, and Upcoming appointments over Unread reminders on the right.
+  expect(dueDates.y).toBeGreaterThanOrEqual(budget.y + budget.height);
+  expect(appointments.y).toBe(dueDates.y);
+  expect(appointments.x).toBeGreaterThan(dueDates.x + dueDates.width - 1);
+  expect(vehicles.x).toBe(dueDates.x);
+  expect(vehicles.y).toBeGreaterThanOrEqual(dueDates.y + dueDates.height);
+  expect(reminders.x).toBe(appointments.x);
+  expect(reminders.y).toBeGreaterThanOrEqual(appointments.y + appointments.height);
+});
+
+test("makes each whole finance card one link: Budget to this month's Budget Month, Net Worth and Investments to their pages", async ({
+  page,
+}) => {
+  await openDashboard(page);
+
+  // One link per card, so keyboard and screen-reader users meet each card once.
+  const budget = page.getByRole("region", { name: "Budget" });
+  await expect(budget.getByRole("link")).toHaveCount(1);
+  await expect(budget.getByRole("link", { name: "View budget" })).toHaveAttribute(
+    "href",
+    /^\/finance\/budget\/\d{4}-\d\d$/,
+  );
+  const netWorth = page.getByRole("region", { name: "Net Worth" });
+  await expect(netWorth.getByRole("link")).toHaveCount(1);
+  await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
+  const investments = page.getByRole("region", { name: "Investments" });
+  await expect(investments.getByRole("link")).toHaveCount(1);
+  await expect(investments.getByRole("link", { name: "View investments" })).toHaveAttribute(
+    "href",
+    "/finance/investments",
+  );
+
+  // A click anywhere on the card, here on its bar chart, which takes no clicks of its own, follows it.
+  await budget.getByRole("img", { name: /^Income: / }).click({ force: true });
+  await expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d\d$/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^\w+ \d{4}$/);
+
+  // Here on its line chart, which takes none either.
+  await openDashboard(page);
+  await netWorth.getByRole("figure").click({ force: true });
+  await expect(page).toHaveURL(/\/finance\/net-worth$/, { timeout: 20_000 });
+
+  // And here on its headline figure.
+  await openDashboard(page);
+  await investments.getByText("Investments total").click({ force: true });
+  await expect(page).toHaveURL(/\/finance\/investments$/, { timeout: 20_000 });
 });
 
 test("links each Due Date listed to it on the Due Dates page", async ({ page }) => {

@@ -79,7 +79,23 @@ test.describe("signed out", () => {
     // The emailed link verifies the address and signs the new user in.
     await page.goto(await verificationLink(email));
     await expect(page.getByText(`Welcome, ${name}`)).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("No finances yet.", { exact: false })).toBeVisible();
+    const budget = page.getByRole("region", { name: "Budget" });
+    await expect(budget).toContainText("budget isn’t started yet");
+    const netWorth = page.getByRole("region", { name: "Net Worth" });
+    await expect(netWorth).toContainText("No accounts yet.");
+    // With no Budget Month to open, the whole Budget card goes to where the first one is started.
+    await expect(budget.getByRole("link", { name: "View budget" })).toHaveAttribute("href", "/finance/budget");
+    // With no accounts, the whole Net Worth card still goes to the Net Worth page; its empty state links to where
+    // they're added.
+    await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
+    await expect(netWorth.getByRole("link", { name: "Add your accounts" })).toHaveAttribute("href", "/finance/accounts");
+    // The empty states' own links sit above their cards', and still go where they go.
+    await netWorth.getByRole("link", { name: "Add your accounts" }).click();
+    await expect(page).toHaveURL("/finance/accounts", { timeout: 20_000 });
+    await page.goBack();
+    await budget.getByRole("link", { name: "Start it" }).click();
+    await expect(page).toHaveURL("/finance/budget", { timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Budget", level: 1 })).toBeVisible();
 
     await clickUntil(page.getByRole("button", { name: "Sign out" }), () =>
       expect(page).toHaveURL("/sign-in", { timeout: TRY_TIMEOUT }),
@@ -92,10 +108,10 @@ test.describe("signed out", () => {
 test.describe("signed in", () => {
   test.use({ storageState: NEW_USER_SESSION });
 
-  test("sets up categories, a first Budget Month, a Collection with an Account, a snapshot and transactions, then sees the month's summary", async ({
+  test("sets up categories, a first Budget Month, a Collection with an Account, a snapshot and transactions, then sees the month's summary and its dashboard chart", async ({
     page,
   }) => {
-    // Seven pages, each compiled on its first visit under `pnpm dev`.
+    // Eight pages, each compiled on its first visit under `pnpm dev`.
     test.slow();
     await page.goto("/finance/categories");
     for (const [type, category] of [
@@ -172,6 +188,14 @@ test.describe("signed in", () => {
     await expect(summary).toContainText("Expenses$150.00");
     await expect(summary).toContainText("Ending balance$3,350.00");
     await expect(summary).toContainText("Saved this month$2,350.00");
+
+    // The dashboard's Budget card charts the month: nothing planned yet, against what was recorded.
+    await page.goto("/");
+    const budget = page.getByRole("region", { name: "Budget" });
+    await expect(budget).toContainText("Saved this month$2,350.00", { timeout: 20_000 });
+    await expect(budget.getByRole("img")).toHaveAccessibleName(
+      "Income: $0.00 planned, $2,500.00 actual. Expense: $0.00 planned, $150.00 actual.",
+    );
   });
 
   test("adds an Appointment, downloads its .ics, and gets its Reminder", async ({ page }) => {

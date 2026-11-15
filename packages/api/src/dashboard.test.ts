@@ -2,6 +2,7 @@ import { schema } from "@adulting/database";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dashboard } from "./dashboard";
+import { monthEndSeries } from "./month-end-series";
 import type { ReminderMailer } from "./reminder-email";
 import { sweepReminders } from "./reminders";
 import { origin, testApp } from "./test-helpers";
@@ -65,7 +66,15 @@ describe("/api/v1/dashboard", () => {
     expect(body).toEqual({
       today: "2026-10-20",
       timeZone: "America/Denver",
-      finance: { month: "2026-10", hasAccounts: false, monthSummary: null, netWorth: null },
+      finance: {
+        month: "2026-10",
+        hasAccounts: false,
+        monthSummary: null,
+        netWorth: null,
+        netWorthSeries: [],
+        investments: null,
+        investmentsSeries: [],
+      },
       dueDates: { hasDueDates: false, due: [] },
       vehicles: { hasVehicles: false, due: [], staleMileage: [] },
       appointments: [],
@@ -88,6 +97,9 @@ describe("/api/v1/dashboard", () => {
       hasAccounts: true,
       monthSummary: null,
       netWorth: null,
+      netWorthSeries: [],
+      investments: null,
+      investmentsSeries: [],
     });
 
     const salary = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Salary", type: "income" }));
@@ -112,10 +124,67 @@ describe("/api/v1/dashboard", () => {
     expect((await dashboardOf(app, cookie)).body.finance).toEqual({
       month: "2026-10",
       hasAccounts: true,
-      monthSummary: { incomeCents: 500_000, expenseCents: 120_000, savingsCents: 380_000 },
+      monthSummary: {
+        incomeCents: 500_000,
+        expenseCents: 120_000,
+        savingsCents: 380_000,
+        // Nothing planned yet, so all of it is unplanned.
+        plan: { income: { plannedCents: 0, actualCents: 500_000 }, expense: { plannedCents: 0, actualCents: 120_000 } },
+      },
       // 5,800 in checking less 300 owed on the card; up 3,500 on September's 2,000, with the card's first balance
       // in October counted from itself.
       netWorth: { assetsCents: 580_000, debtCents: 30_000, netWorthCents: 550_000, changeCents: 380_000 },
+      netWorthSeries: [
+        { month: "2026-09", cents: 200_000 },
+        { month: "2026-10", cents: 550_000 },
+      ],
+      // No investment, retirement or insurance Accounts.
+      investments: null,
+      investmentsSeries: [],
+    });
+  });
+
+  it("compares this month's planned income and expenses with its Transactions, over the whole Budget", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const collection = (name: string) => created(send(app, "POST", "/api/v1/collections", cookie, { name }));
+    const personal = await collection("Personal");
+    const business = await collection("Business");
+    const account = (collectionId: string) =>
+      created(send(app, "POST", "/api/v1/accounts", cookie, { name: "Checking", type: "checking", collectionId }));
+    const personalChecking = await account(personal.id);
+    const businessChecking = await account(business.id);
+    const category = (name: string, type: string) =>
+      created(send(app, "POST", "/api/v1/categories", cookie, { name, type }));
+    const salary = await category("Salary", "income");
+    const rent = await category("Rent", "expense");
+    const gifts = await category("Gifts", "expense");
+    const coffee = await category("Coffee", "expense");
+    await send(app, "POST", "/api/v1/budget-months", cookie, { month: "2026-10" });
+    const plan = (categoryId: string, plannedCents: number) =>
+      send(app, "PUT", `/api/v1/budget-months/2026-10/categories/${categoryId}`, cookie, { plannedCents });
+    await plan(salary.id, 500_000);
+    await plan(rent.id, 180_000);
+    await plan(gifts.id, 20_000);
+    // Gifts is archived, but still has its planned amount this month.
+    await send(app, "PATCH", `/api/v1/categories/${gifts.id}`, cookie, { archived: true });
+    const transaction = (accountId: string, categoryId: string, amountCents: number) =>
+      send(app, "POST", "/api/v1/transactions", cookie, {
+        accountId,
+        categoryId,
+        date: "2026-10-05",
+        amountCents,
+        description: "Entry",
+      });
+    await transaction(personalChecking.id, salary.id, 300_000);
+    await transaction(businessChecking.id, salary.id, 180_000);
+    await transaction(personalChecking.id, rent.id, 180_000);
+    // Coffee isn't planned this month, but its Transactions still count.
+    await transaction(businessChecking.id, coffee.id, 5_000);
+
+    expect((await dashboardOf(app, cookie)).body.finance.monthSummary?.plan).toEqual({
+      income: { plannedCents: 500_000, actualCents: 480_000 },
+      expense: { plannedCents: 200_000, actualCents: 185_000 },
     });
   });
 
@@ -325,5 +394,206 @@ describe("/api/v1/dashboard", () => {
     const res = await app.request("/api/v1/dashboard", { headers: { origin } });
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe("/api/v1/dashboard's Net Worth month-end series", () => {
+  /** A user with a checking Account, a card and a brokerage Account, and a way to record their balances. */
+  async function withAccounts() {
+    const { app, db, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const personal = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));
+    const joint = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Joint" }));
+    const account = (name: string, type: string, collectionId: string) =>
+      created(send(app, "POST", "/api/v1/accounts", cookie, { name, type, collectionId }));
+    const checking = await account("Checking", "checking", personal.id);
+    const card = await account("Card", "credit_card", joint.id);
+    const brokerage = await account("Brokerage", "investment", joint.id);
+    async function snapshot(accountId: string, date: string, amountCents: number) {
+      expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status).toBe(201);
+    }
+    return { app, db, cookie, checking, card, brokerage, snapshot };
+  }
+
+  it("is Net Worth at each month-end from the first with a balance, counting Baselines and every Collection", async () => {
+    const { app, cookie, checking, card, brokerage, snapshot } = await withAccounts();
+    expect(
+      (
+        await send(app, "PUT", "/api/v1/baseline", cookie, {
+          startMonth: "2025-01",
+          incomeCents: 0,
+          expenseCents: 0,
+          balances: [{ accountId: checking.id, amountCents: 100_000 }],
+        })
+      ).status,
+    ).toBe(200);
+    await snapshot(checking.id, "2026-03-10", 150_000);
+    // The card, in another Collection, is first recorded in June: a jump, not counted before.
+    await snapshot(card.id, "2026-06-20", 20_000);
+    await snapshot(brokerage.id, "2026-08-31", 50_000);
+    await snapshot(brokerage.id, "2026-09-01", 60_000);
+
+    const { netWorthSeries } = (await dashboardOf(app, cookie)).body.finance;
+
+    expect(netWorthSeries).toEqual([
+      { month: "2025-12", cents: 100_000 },
+      { month: "2026-01", cents: 100_000 },
+      { month: "2026-02", cents: 100_000 },
+      { month: "2026-03", cents: 150_000 },
+      { month: "2026-04", cents: 150_000 },
+      { month: "2026-05", cents: 150_000 },
+      { month: "2026-06", cents: 130_000 },
+      { month: "2026-07", cents: 130_000 },
+      { month: "2026-08", cents: 180_000 },
+      { month: "2026-09", cents: 190_000 },
+      { month: "2026-10", cents: 190_000 },
+    ]);
+    // Each point is what the Net Worth page shows for its month.
+    for (const { month, cents } of netWorthSeries) {
+      const page = (await (await send(app, "GET", `/api/v1/net-worth?month=${month}`, cookie)).json()) as {
+        netWorthCents: number;
+      };
+      expect(page.netWorthCents).toBe(cents);
+    }
+  });
+
+  it("keeps to the last 12 month-ends, ending this month", async () => {
+    const { app, cookie, checking, snapshot } = await withAccounts();
+    await snapshot(checking.id, "2024-05-01", 10_000);
+    await snapshot(checking.id, "2025-11-30", 20_000);
+
+    const { netWorthSeries } = (await dashboardOf(app, cookie)).body.finance;
+
+    expect(netWorthSeries).toHaveLength(12);
+    expect(netWorthSeries[0]).toEqual({ month: "2025-11", cents: 20_000 });
+    expect(netWorthSeries.at(-1)).toEqual({ month: "2026-10", cents: 20_000 });
+  });
+
+  it("is one point when only this month has a balance", async () => {
+    const { app, cookie, checking, snapshot } = await withAccounts();
+    await snapshot(checking.id, "2026-10-01", 10_000);
+
+    expect((await dashboardOf(app, cookie)).body.finance.netWorthSeries).toEqual([{ month: "2026-10", cents: 10_000 }]);
+  });
+
+  it("can be worked out for a subset of the Accounts", () => {
+    const brokerage = {
+      type: "investment" as const,
+      snapshots: [
+        { date: "2026-09-15", amountCents: 40_000 },
+        { date: "2026-10-15", amountCents: 45_000 },
+      ],
+    };
+
+    expect(monthEndSeries([brokerage], "2026-10")).toEqual([
+      { month: "2026-09", cents: 40_000 },
+      { month: "2026-10", cents: 45_000 },
+    ]);
+  });
+});
+
+describe("/api/v1/dashboard's Investments", () => {
+  it("is the total of the investment, retirement and insurance Accounts and its change since last month's end", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const personal = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));
+    const joint = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Joint" }));
+    const account = (name: string, type: string, collectionId: string) =>
+      created(send(app, "POST", "/api/v1/accounts", cookie, { name, type, collectionId }));
+    const checking = await account("Checking", "checking", personal.id);
+    const brokerage = await account("Brokerage", "investment", joint.id);
+    const ira = await account("IRA", "retirement", personal.id);
+    const policy = await account("Life policy", "insurance", joint.id);
+    async function snapshot(accountId: string, date: string, amountCents: number) {
+      expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status).toBe(201);
+    }
+
+    // Accounts of every type in view, but no balances yet.
+    expect((await dashboardOf(app, cookie)).body.finance.investments).toBeNull();
+    // A checking balance isn't an investment.
+    await snapshot(checking.id, "2026-10-01", 900_000);
+    expect((await dashboardOf(app, cookie)).body.finance.investments).toBeNull();
+
+    expect(
+      (
+        await send(app, "PUT", "/api/v1/baseline", cookie, {
+          // The IRA's balance on Dec 31 2025.
+          startMonth: "2025-01",
+          incomeCents: 0,
+          expenseCents: 0,
+          balances: [{ accountId: ira.id, amountCents: 1_000_000 }],
+        })
+      ).status,
+    ).toBe(200);
+    await snapshot(ira.id, "2026-10-10", 1_050_000);
+    await snapshot(brokerage.id, "2026-09-15", 200_000);
+    await snapshot(brokerage.id, "2026-10-15", 180_000);
+    // First recorded this month: it counts in the total, and changes from its own first balance.
+    await snapshot(policy.id, "2026-10-05", 300_000);
+    await snapshot(policy.id, "2026-10-18", 310_000);
+
+    // 10,500 + 1,800 + 3,100, in both Collections; up 500 on the IRA's Baseline balance, down 200 in the brokerage,
+    // up 100 on the policy.
+    expect((await dashboardOf(app, cookie)).body.finance.investments).toEqual({
+      totalCents: 1_540_000,
+      changeCents: 40_000,
+    });
+    // The Investments page's total on this month's last day.
+    const page = (await (await send(app, "GET", "/api/v1/investments?date=2026-10-31", cookie)).json()) as {
+      totalCents: number;
+    };
+    expect(page.totalCents).toBe(1_540_000);
+  });
+});
+
+describe("/api/v1/dashboard's Investments month-end series", () => {
+  it("is the investment, retirement and insurance Accounts' total at each month-end from the first with a balance", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const personal = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));
+    const joint = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Joint" }));
+    const account = (name: string, type: string, collectionId: string) =>
+      created(send(app, "POST", "/api/v1/accounts", cookie, { name, type, collectionId }));
+    const checking = await account("Checking", "checking", personal.id);
+    const brokerage = await account("Brokerage", "investment", joint.id);
+    const ira = await account("IRA", "retirement", personal.id);
+    const policy = await account("Life policy", "insurance", joint.id);
+    async function snapshot(accountId: string, date: string, amountCents: number) {
+      expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status).toBe(201);
+    }
+
+    // A checking balance isn't an investment: still no series.
+    await snapshot(checking.id, "2026-01-01", 900_000);
+    expect((await dashboardOf(app, cookie)).body.finance.investmentsSeries).toEqual([]);
+
+    await snapshot(ira.id, "2026-07-10", 1_000_000);
+    await snapshot(brokerage.id, "2026-08-15", 200_000);
+    await snapshot(ira.id, "2026-09-10", 1_050_000);
+    await snapshot(policy.id, "2026-10-05", 300_000);
+
+    const { investmentsSeries, investments } = (await dashboardOf(app, cookie)).body.finance;
+
+    // From July, the first month with an investment balance, not January's checking one; across both Collections.
+    expect(investmentsSeries).toEqual([
+      { month: "2026-07", cents: 1_000_000 },
+      { month: "2026-08", cents: 1_200_000 },
+      { month: "2026-09", cents: 1_250_000 },
+      { month: "2026-10", cents: 1_550_000 },
+    ]);
+    // The last point is the headline total.
+    expect(investments?.totalCents).toBe(1_550_000);
+  });
+
+  it("is one point when only this month has an investment balance", async () => {
+    const { app, signUp } = await setup();
+    const cookie = await signUp("Avery", "avery@example.com");
+    const personal = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));
+    const ira = await created(
+      send(app, "POST", "/api/v1/accounts", cookie, { name: "IRA", type: "retirement", collectionId: personal.id }),
+    );
+    const body = { accountId: ira.id, date: "2026-10-01", amountCents: 10_000 };
+    expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, body)).status).toBe(201);
+
+    expect((await dashboardOf(app, cookie)).body.finance.investmentsSeries).toEqual([{ month: "2026-10", cents: 10_000 }]);
   });
 });
