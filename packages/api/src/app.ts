@@ -28,6 +28,7 @@ import { preferencesRoutes } from "./routes/preferences";
 import { reminderSweepRoutes, type QStashSigningKeys } from "./routes/reminder-sweep";
 import { remindersRoutes } from "./routes/reminders";
 import { serviceRecordsRoutes } from "./routes/service-records";
+import { supportAccessRoutes } from "./routes/support-access";
 import { transactionsRoutes } from "./routes/transactions";
 import { transfersRoutes } from "./routes/transfers";
 import { vehiclesRoutes } from "./routes/vehicles";
@@ -63,6 +64,7 @@ export function createApp(deps: AppDeps) {
     .route("/dashboard", dashboardRoutes(deps))
     .route("/connected-accounts", connectedAccountsRoutes(deps))
     .route("/preferences", preferencesRoutes(deps))
+    .route("/support-access", supportAccessRoutes(deps))
     .route("/household", householdRoutes(deps))
     .route("/calendars", calendarsRoutes(deps))
     .route("/budget", budgetRoutes(deps))

@@ -7,6 +7,7 @@ export {
   type LoggedAction,
 } from "./action-log";
 export { listUsers, type AdminUser } from "./admin-users";
+export { getSupportAccess, SUPPORT_ACCESS_HOURS, type SupportAccess } from "./support-access";
 export { createAdministrator, isAdministrator, listAdministrators, type ListedAdministrator } from "./administrators";
 export { createApp, type AppDeps, type AppType } from "./app";
 export {

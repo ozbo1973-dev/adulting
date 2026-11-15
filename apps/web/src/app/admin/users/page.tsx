@@ -59,6 +59,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
               <TableHead>Role</TableHead>
               <TableHead>Joined</TableHead>
               <TableHead>Last sign-in (UTC)</TableHead>
+              <TableHead>Support Access (UTC)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -81,6 +82,7 @@ function UserRow({ user }: { user: AdminUser }) {
       <TableCell>{user.role ? ROLE_NAMES[user.role] : "—"}</TableCell>
       <TableCell>{dateFormat.format(user.joinedAt)}</TableCell>
       <TableCell>{user.lastSignedInAt ? dateTimeFormat.format(user.lastSignedInAt) : "Never"}</TableCell>
+      <TableCell>{user.supportAccessEndsAt ? `On until ${dateTimeFormat.format(user.supportAccessEndsAt)}` : "Off"}</TableCell>
     </TableRow>
   );
 }

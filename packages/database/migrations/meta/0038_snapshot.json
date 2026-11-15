@@ -1,5 +1,5 @@
 {
-  "id": "5956ab80-b787-43f7-b621-9695ac14edef",
+  "id": "eb716f57-ac70-436d-ad26-2ddcfc0e4be3",
   "prevId": "346d0de4-ee88-4609-87c4-8c998319f9de",
   "version": "7",
   "dialect": "postgresql",
@@ -452,6 +452,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "support_access_ends_at": {
+          "name": "support_access_ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -544,93 +550,6 @@
         }
       },
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.administrator_action": {
-      "name": "administrator_action",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "administrator_id": {
-          "name": "administrator_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "administrator_email": {
-          "name": "administrator_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject_id": {
-          "name": "subject_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "administrator_action_at_idx": {
-          "name": "administrator_action_at_idx",
-          "columns": [
-            {
-              "expression": "at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "administrator_action_administrator_id_user_id_fk": {
-          "name": "administrator_action_administrator_id_user_id_fk",
-          "tableFrom": "administrator_action",
-          "tableTo": "user",
-          "columnsFrom": [
-            "administrator_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

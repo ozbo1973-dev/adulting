@@ -4,6 +4,7 @@ import { and, asc, eq, ilike, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { ADMINISTRATOR_ROLE } from "./administrators";
 import { containing } from "./list-filters";
+import { supportAccessAt } from "./support-access";
 
 /** A user as the admin Users list shows them. Administrators are never one. */
 export type AdminUser = {
@@ -18,13 +19,15 @@ export type AdminUser = {
   joinedAt: Date;
   /** Null if they never have. */
   lastSignedInAt: Date | null;
+  /** When their Support Access ends while it's on; null while it's off. */
+  supportAccessEndsAt: Date | null;
 };
 
 /**
  * Every user by name, or those whose name or email contains `search` in any case. Our own query, not the `admin`
  * plugin's (ADR 0007).
  */
-export async function listUsers(db: Database, { search }: AdminUserFilter = {}): Promise<AdminUser[]> {
+export async function listUsers(db: Database, { search }: AdminUserFilter = {}, now = new Date()): Promise<AdminUser[]> {
   const { user, householdMember } = schema;
   const owner = alias(householdMember, "owner_member");
   const ownerUser = alias(user, "owner_user");
@@ -38,6 +41,7 @@ export async function listUsers(db: Database, { search }: AdminUserFilter = {}):
       role: householdMember.role,
       joinedAt: user.createdAt,
       lastSignedInAt: user.lastSignedInAt,
+      supportAccessEndsAt: user.supportAccessEndsAt,
     })
     .from(user)
     .leftJoin(householdMember, eq(householdMember.userId, user.id))
@@ -50,8 +54,9 @@ export async function listUsers(db: Database, { search }: AdminUserFilter = {}):
       ),
     )
     .orderBy(asc(user.name), asc(user.email));
-  return rows.map(({ householdId, ownerName, ...row }) => ({
+  return rows.map(({ householdId, ownerName, supportAccessEndsAt, ...row }) => ({
     ...row,
+    supportAccessEndsAt: supportAccessAt(supportAccessEndsAt, now),
     household: householdId ? { id: householdId, ownerName } : null,
   }));
 }
