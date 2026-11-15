@@ -3,6 +3,8 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@adulting/validation";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
+import { admin } from "better-auth/plugins/admin";
+import { isAdministrator } from "./administrators";
 import type { SendEmail } from "./email";
 import { checkCalendarLinkRequest } from "./calendar-connections";
 import { ensureHousehold } from "./households";
@@ -33,6 +35,25 @@ export type OAuthClient = { clientId: string; clientSecret: string };
 /** The tenant id on every personal (consumer) Microsoft account's tokens. */
 export const MICROSOFT_PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
+/** The `admin` plugin's HTTP endpoints, each switched off. A ticket that needs one over HTTP guards it, then drops it here. */
+const ADMIN_PLUGIN_PATHS = [
+  "set-role",
+  "get-user",
+  "create-user",
+  "update-user",
+  "list-users",
+  "list-user-sessions",
+  "unban-user",
+  "ban-user",
+  "impersonate-user",
+  "stop-impersonating",
+  "revoke-user-session",
+  "revoke-user-sessions",
+  "remove-user",
+  "set-user-password",
+  "has-permission",
+].map((path) => `/admin/${path}`);
+
 export function createAuth({
   db,
   baseURL,
@@ -62,6 +83,8 @@ export function createAuth({
       user: {
         create: {
           after: async (user) => {
+            // An Administrator isn't in any Household.
+            if (isAdministrator(user)) return;
             await ensureHousehold(db, user.id);
           },
         },
@@ -132,6 +155,11 @@ export function createAuth({
         return body && { context: { body } };
       }),
     },
+    // For the Administrator role and, later, Support Access sessions only (ADR 0007). Listing and deleting users is ours.
+    plugins: [admin()],
+    // None of the plugin's endpoints answers over HTTP: removing a user or setting a role there would skip Households
+    // and the Administrator rules. The server can still call them, as `createAdministrator` does.
+    disabledPaths: ADMIN_PLUGIN_PATHS,
     rateLimit: { enabled: true, storage: "database" },
     advanced: {
       // Better Auth awaits emails unless a handler is set, and logs failures itself before handing

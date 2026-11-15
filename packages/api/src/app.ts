@@ -5,6 +5,7 @@ import type { InviteMail } from "./household-invites";
 import type { ReminderMailer } from "./reminder-email";
 import { requireSession } from "./middleware/require-session";
 import { accountsRoutes } from "./routes/accounts";
+import { adminRoutes } from "./routes/admin";
 import { appointmentsRoutes } from "./routes/appointments";
 import { balanceSnapshotsRoutes } from "./routes/balance-snapshots";
 import { baselineRoutes } from "./routes/baseline";
@@ -55,6 +56,8 @@ export function createApp(deps: AppDeps) {
     .route("/health", healthRoutes(deps))
     // Public too, for QStash, which signs each request instead.
     .route("/reminder-sweep", reminderSweepRoutes(deps))
+    // For Administrators, who have no Household, so it's ahead of the Household-scoped session check; it has its own.
+    .route("/admin", adminRoutes(deps))
     .use(requireSession(deps.getAuth, deps.getDb))
     .route("/me", meRoutes(deps))
     .route("/dashboard", dashboardRoutes(deps))

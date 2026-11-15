@@ -1,4 +1,5 @@
-import { callerFor, getDashboard, getPreferences, type AuthSession } from "@adulting/api";
+import { callerFor, getDashboard, getPreferences, isAdministrator, type AuthSession } from "@adulting/api";
+import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell/app-shell";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -7,12 +8,15 @@ import { HealthStatus } from "@/components/health-status";
 import { Homepage } from "@/components/home/homepage";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { getDb } from "@/server/db";
-import { getSession } from "@/server/session";
+import { ADMIN_AREA, getSession } from "@/server/session";
 
 /** The public homepage for visitors, and the dashboard once signed in. */
 export default async function Home() {
   const session = await getSession();
-  return session ? <Dashboard user={session.user} /> : <Homepage />;
+  if (!session) return <Homepage />;
+  // An Administrator has no Household, so no dashboard: signing in, they land here and go on to the admin area.
+  if (isAdministrator(session.user)) redirect(ADMIN_AREA);
+  return <Dashboard user={session.user} />;
 }
 
 /** The signed-in landing page: what needs attention across the user's finances, Vehicles and Appointments. */

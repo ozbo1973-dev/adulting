@@ -246,6 +246,13 @@
       "when": 1794312991801,
       "tag": "0034_household_member_joined_at",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794758193082,
+      "tag": "0035_administrators",
+      "breakpoints": true
     }
   ]
 }

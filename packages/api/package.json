@@ -11,7 +11,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "db:seed": "tsx src/seed/run.ts",
-    "reminders:sweep": "tsx src/reminder-sweep-run.ts"
+    "reminders:sweep": "tsx src/reminder-sweep-run.ts",
+    "admin:create": "tsx src/administrator-create-run.ts"
   },
   "dependencies": {
     "@adulting/database": "workspace:*",

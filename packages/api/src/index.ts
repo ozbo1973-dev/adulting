@@ -1,3 +1,4 @@
+export { createAdministrator, isAdministrator } from "./administrators";
 export { createApp, type AppDeps, type AppType } from "./app";
 export {
   createAuth,
