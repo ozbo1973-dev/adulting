@@ -8,31 +8,53 @@ import { dueDateLine } from "@/components/dashboard/dashboard-text";
 import { nextDueDescription } from "@/components/vehicles/vehicle-text";
 import { EmptyState } from "@/components/empty-state";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 const linkClass = "text-sm underline-offset-4 hover:underline";
 
-/** A dashboard section: a titled card, with a link to where its figures come from. */
+/**
+ * Lifts a link or control inside a card that `linksWholeCard` above the card's own link, so it stays clickable on its
+ * own. Anything without it, such as a figure or a chart, is part of the card's link.
+ */
+export const aboveCardLink = "relative z-10";
+
+/**
+ * A dashboard section: a titled card, with a link to where its figures come from.
+ *
+ * With `linksWholeCard`, a click anywhere on the card follows that link: the link stretches over the card (the
+ * stretched-link pattern), so keyboard and screen-reader users still meet one link, its label, rather than a link
+ * wrapped around other links. Links and controls inside the card need `aboveCardLink`.
+ */
 function Section({
   title,
   href,
   linkLabel,
+  linksWholeCard = false,
   children,
 }: {
   title: string;
   href: string;
   linkLabel: string;
+  linksWholeCard?: boolean;
   children: React.ReactNode;
 }) {
   const id = `dashboard-${title.toLowerCase().replace(/\W+/g, "-")}`;
   return (
     <section aria-labelledby={id}>
-      <Card>
+      <Card className={cn(linksWholeCard && "relative transition-colors hover:bg-muted/40")}>
         <CardHeader>
           <h2 id={id} className="text-lg font-semibold">
             {title}
           </h2>
           <CardAction>
-            <Link href={href} className={linkClass}>
+            <Link
+              href={href}
+              className={cn(
+                linkClass,
+                linksWholeCard &&
+                  "after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50",
+              )}
+            >
               {linkLabel}
             </Link>
           </CardAction>
@@ -58,9 +80,11 @@ function signedCents(cents: number) {
   return cents < 0 ? `−${formatCents(-cents)}` : `+${formatCents(cents)}`;
 }
 
-function BudgetSection({ monthSummary }: { monthSummary: Dashboard["finance"]["monthSummary"] }) {
+function BudgetSection({ finance: { month, monthSummary } }: { finance: Dashboard["finance"] }) {
+  // Until this month's Budget Month is started there's none to open, so the card goes to where it's started.
+  const href = monthSummary ? `/finance/budget/${month}` : "/finance/budget";
   return (
-    <Section title="Budget" href="/finance/budget" linkLabel="View budget">
+    <Section title="Budget" href={href} linkLabel="View budget" linksWholeCard>
       {monthSummary ? (
         <Figure
           label="Saved this month"
@@ -70,7 +94,7 @@ function BudgetSection({ monthSummary }: { monthSummary: Dashboard["finance"]["m
       ) : (
         <EmptyState>
           This month&rsquo;s budget isn&rsquo;t started yet.{" "}
-          <Link href="/finance/budget" className="underline underline-offset-4">
+          <Link href="/finance/budget" className={cn(aboveCardLink, "underline underline-offset-4")}>
             Start it
           </Link>{" "}
           to track this month&rsquo;s savings.
@@ -83,13 +107,13 @@ function BudgetSection({ monthSummary }: { monthSummary: Dashboard["finance"]["m
 function NetWorthSection({ finance: { hasAccounts, netWorth } }: { finance: Dashboard["finance"] }) {
   if (!hasAccounts) {
     return (
-      <Section title="Net Worth" href="/finance/accounts" linkLabel="Add your accounts">
+      <Section title="Net Worth" href="/finance/accounts" linkLabel="Add your accounts" linksWholeCard>
         <EmptyState>No accounts yet. Add your accounts and their balances to see your net worth here.</EmptyState>
       </Section>
     );
   }
   return (
-    <Section title="Net Worth" href="/finance/net-worth" linkLabel="View net worth">
+    <Section title="Net Worth" href="/finance/net-worth" linkLabel="View net worth" linksWholeCard>
       {netWorth ? (
         <Figure
           label="Estimated net worth"
@@ -99,7 +123,7 @@ function NetWorthSection({ finance: { hasAccounts, netWorth } }: { finance: Dash
       ) : (
         <EmptyState>
           No balances yet.{" "}
-          <Link href="/finance/accounts" className="underline underline-offset-4">
+          <Link href="/finance/accounts" className={cn(aboveCardLink, "underline underline-offset-4")}>
             Record your accounts&rsquo; balances
           </Link>{" "}
           to see your net worth.
@@ -250,7 +274,7 @@ export function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-6 lg:grid-cols-2">
-        <BudgetSection monthSummary={dashboard.finance.monthSummary} />
+        <BudgetSection finance={dashboard.finance} />
         <NetWorthSection finance={dashboard.finance} />
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-2">

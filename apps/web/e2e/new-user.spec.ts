@@ -79,8 +79,18 @@ test.describe("signed out", () => {
     // The emailed link verifies the address and signs the new user in.
     await page.goto(await verificationLink(email));
     await expect(page.getByText(`Welcome, ${name}`)).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole("region", { name: "Budget" })).toContainText("budget isn’t started yet");
-    await expect(page.getByRole("region", { name: "Net Worth" })).toContainText("No accounts yet.");
+    const budget = page.getByRole("region", { name: "Budget" });
+    await expect(budget).toContainText("budget isn’t started yet");
+    const netWorth = page.getByRole("region", { name: "Net Worth" });
+    await expect(netWorth).toContainText("No accounts yet.");
+    // With no Budget Month to open, the whole Budget card goes to where the first one is started.
+    await expect(budget.getByRole("link", { name: "View budget" })).toHaveAttribute("href", "/finance/budget");
+    await expect(netWorth.getByRole("link")).toHaveCount(1);
+    await expect(netWorth.getByRole("link", { name: "Add your accounts" })).toHaveAttribute("href", "/finance/accounts");
+    // The empty state's own link sits above the card's, and still goes where it goes.
+    await budget.getByRole("link", { name: "Start it" }).click();
+    await expect(page).toHaveURL("/finance/budget", { timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Budget", level: 1 })).toBeVisible();
 
     await clickUntil(page.getByRole("button", { name: "Sign out" }), () =>
       expect(page).toHaveURL("/sign-in", { timeout: TRY_TIMEOUT }),

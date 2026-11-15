@@ -112,6 +112,32 @@ test("on a wide screen, sets the finance cards in a row above two columns: Due d
   expect(reminders.y).toBeGreaterThanOrEqual(appointments.y + appointments.height);
 });
 
+test("makes each whole finance card one link: Budget to this month's Budget Month, Net Worth to the Net worth page", async ({
+  page,
+}) => {
+  await openDashboard(page);
+
+  // One link per card, so keyboard and screen-reader users meet each card once.
+  const budget = page.getByRole("region", { name: "Budget" });
+  await expect(budget.getByRole("link")).toHaveCount(1);
+  await expect(budget.getByRole("link", { name: "View budget" })).toHaveAttribute(
+    "href",
+    /^\/finance\/budget\/\d{4}-\d\d$/,
+  );
+  const netWorth = page.getByRole("region", { name: "Net Worth" });
+  await expect(netWorth.getByRole("link")).toHaveCount(1);
+  await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
+
+  // A click anywhere on the card, here on its headline figure, follows it.
+  await budget.getByText("Saved this month").click({ force: true });
+  await expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d\d$/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^\w+ \d{4}$/);
+
+  await openDashboard(page);
+  await netWorth.getByText("Estimated net worth").click({ force: true });
+  await expect(page).toHaveURL(/\/finance\/net-worth$/, { timeout: 20_000 });
+});
+
 test("links each Due Date listed to it on the Due Dates page", async ({ page }) => {
   await openDashboard(page);
 
