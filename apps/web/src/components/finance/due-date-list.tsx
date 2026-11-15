@@ -22,7 +22,7 @@ import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
-import { usePaidDateOffer } from "./due-date-transaction";
+import { PaidDateActions } from "./due-date-transaction";
 import { CategoryName } from "./archived-mark";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -290,7 +290,7 @@ function DueDateRow({
   );
 }
 
-/** One date of a Due Date, with its controls, and the Transaction it offers once marked paid. */
+/** One date of a Due Date, with its controls, which offer its Transaction once it is marked paid. */
 function DueDateDate({
   dueDate,
   onDate,
@@ -299,24 +299,20 @@ function DueDateDate({
   categories,
 }: Collections & { dueDate: DueDate; onDate: DueDateOnDate; today: string }) {
   const { date, status } = onDate;
-  const { actions, offer } = usePaidDateOffer({
-    idPrefix: `due-date-${dueDate.id}-${date}-transaction`,
-    dueDateId: dueDate.id,
-    title: dueDate.title,
-    paidDate: onDate,
-    today,
-    collections,
-    categories,
-  });
   return (
-    <li className="flex flex-col gap-2 text-sm">
-      <div className="flex items-center justify-between gap-3">
-        <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
-          {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
-        </span>
-        {actions}
-      </div>
-      {offer}
+    <li className="flex items-center justify-between gap-3 text-sm">
+      <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
+        {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
+      </span>
+      <PaidDateActions
+        idPrefix={`due-date-${dueDate.id}-${date}-transaction`}
+        dueDateId={dueDate.id}
+        title={dueDate.title}
+        paidDate={onDate}
+        today={today}
+        collections={collections}
+        categories={categories}
+      />
     </li>
   );
 }

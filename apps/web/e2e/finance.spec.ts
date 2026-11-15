@@ -328,6 +328,11 @@ test("marks a due date's next date paid, clearing its Due Soon, and undoes it", 
   await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
 
   await row.getByRole("button", { name: /^Mark .* paid$/ }).click();
+  // Closing the Transaction it offers, here by Esc, skips it: the date stays paid.
+  const offer = page.getByRole("dialog", { name: /^Record E2E phone bill transaction for / });
+  await expect(offer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(offer).toHaveCount(0);
   await expect(row.getByText("Due soon", { exact: true })).toHaveCount(0);
   await expect(upcoming.getByText("Due soon", { exact: true })).toHaveCount(0);
   await expect(upcoming.getByRole("button", { name: /^Undo .* paid$/ })).toBeVisible();
@@ -357,7 +362,7 @@ test("marks a due date paid and saves the transaction it offers, skipping it and
   const dates = row.getByRole("list", { name: "E2E gas bill dates" });
   const today = dates.getByRole("listitem").first();
   await today.getByRole("button", { name: /^Mark .* paid$/ }).click();
-  const offer = row.getByRole("form", { name: /^Record E2E gas bill transaction for / });
+  const offer = page.getByRole("dialog", { name: /^Record E2E gas bill transaction for / });
   await expect(offer.getByLabel("Description")).toHaveValue("E2E gas bill");
   await expect(offer.getByLabel("Amount")).toHaveValue("61.25");
   await expect(offer.getByLabel("Category").locator("option:checked")).toHaveText("Utilities");
@@ -409,7 +414,7 @@ test("asks before undoing a paid date with a transaction, deleting both, and und
   await expect(row).toBeVisible();
 
   const today = row.getByRole("list", { name: "E2E water bill dates" }).getByRole("listitem").first();
-  const offer = row.getByRole("form", { name: /^Record E2E water bill transaction for / });
+  const offer = page.getByRole("dialog", { name: /^Record E2E water bill transaction for / });
   const undo = today.getByRole("button", { name: /^Undo .* paid$/ });
   const mark = today.getByRole("button", { name: /^Mark .* paid$/ });
 
@@ -423,6 +428,7 @@ test("asks before undoing a paid date with a transaction, deleting both, and und
   await mark.click();
   await offer.getByLabel("Amount").fill("49.75");
   await offer.getByRole("button", { name: "Save transaction" }).click();
+  await expect(offer).toHaveCount(0);
   await expect(today).toContainText("Transaction recorded");
 
   // Cancelling changes nothing.
@@ -465,6 +471,11 @@ test("lists an Overdue due date first, clears it when its date is marked paid, b
     await passed.getByRole("button", { name: /^Mark .* paid$/ }).click();
     await expect(water.getByText("Overdue", { exact: true })).toHaveCount(0, { timeout: 2_000 });
   }).toPass();
+  // Clicking outside the Transaction it offers skips it.
+  const offer = page.getByRole("dialog", { name: /^Record Water bill transaction for / });
+  await expect(offer).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(offer).toHaveCount(0);
   // Still listed, paid, so marking it can be undone; undone, it's Overdue again, as the seed left it.
   await expect(passed).toContainText("Was due");
   await passed.getByRole("button", { name: /^Undo .* paid$/ }).click();
