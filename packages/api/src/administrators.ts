@@ -1,4 +1,6 @@
+import { schema, type Database } from "@adulting/database";
 import { passwordSchema } from "@adulting/validation";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Auth } from "./auth";
 
@@ -8,6 +10,12 @@ export const ADMINISTRATOR_ROLE = "admin";
 /** Whether `user` is an Administrator: someone who runs Adulting itself, and isn't in any Household. */
 export function isAdministrator(user: { id: string; role?: unknown }) {
   return user.role === ADMINISTRATOR_ROLE;
+}
+
+/** Whether the user with `userId` is an Administrator. False for nobody. */
+export async function isAdministratorId(db: Database, userId: string) {
+  const [row] = await db.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, userId));
+  return row?.role === ADMINISTRATOR_ROLE;
 }
 
 export const administratorInputSchema = z.object({

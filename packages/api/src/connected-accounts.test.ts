@@ -1,6 +1,8 @@
 import { schema } from "@adulting/database";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { testAdministrator } from "./administrator-test-helpers";
+import { createAdministrator } from "./administrators";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
 import { householdOf } from "./households";
@@ -51,7 +53,7 @@ afterEach(() => {
 });
 
 async function setup() {
-  const { app, db, outbox } = await testApp({
+  const { app, auth, db, outbox } = await testApp({
     auth: {
       socialProviders: {
         google: { clientId: "google-client", clientSecret: "google-secret" },
@@ -59,7 +61,7 @@ async function setup() {
       },
     },
   });
-  return { app, db, outbox, providers: fakeProviders() };
+  return { app, auth, db, outbox, providers: fakeProviders() };
 }
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
@@ -212,6 +214,26 @@ describe("Sign in with Microsoft", () => {
     // No user was created for that email, and nobody was emailed on the signer's behalf.
     expect(signUp.status).toBe(200);
     expect(outbox.map((email) => email.subject)).toEqual(["Verify your Adulting email"]);
+  });
+});
+
+describe("an Administrator's email", () => {
+  // They sign in with a password and TOTP only: a provider's sign-in would skip the code.
+  it.each([
+    ["google", { sub: "google-ada", email: testAdministrator.email, email_verified: true, name: "Ada" }],
+    ["microsoft", { oid: "microsoft-ada", tid: personalTenant, email: testAdministrator.email, name: "Ada" }],
+  ] as const)("can't sign in with %s", async (provider, identity) => {
+    const { app, auth, db, providers } = await setup();
+    const administrator = await createAdministrator(auth, testAdministrator);
+    providers.willSignInAs(provider, identity);
+
+    const callback = await signInWith(app, provider);
+
+    expect(errorFrom(callback)).toBe("administrator_social_sign_in");
+    expect(cookiesFrom(callback)).not.toContain("session_token");
+    expect(await db.select().from(schema.authAccount).where(eq(schema.authAccount.userId, administrator.id))).toEqual([
+      expect.objectContaining({ providerId: "credential" }),
+    ]);
   });
 });
 

@@ -253,6 +253,13 @@
       "when": 1794758193082,
       "tag": "0035_administrators",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794759906773,
+      "tag": "0036_administrator_two_factor",
+      "breakpoints": true
     }
   ]
 }
