@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { actUntil, clickUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
+import { expect, test, type Page } from "@playwright/test";
+import { actUntil, clickUntil, openDialog, submitUntilSent, TRY_TIMEOUT } from "./retry";
 
 // One flow per Vehicles page action, each sending every HTTP method the page uses through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts), whose seeded "Work truck" has stale mileage.
@@ -47,16 +47,6 @@ function openAddVehicle(page: Page) {
   return openDialog(page, page.getByRole("button", { name: "Add a vehicle" }), "Add a vehicle");
 }
 
-/** Opens the dialog named `name` that `trigger` opens; a click before hydration does nothing, so it's retried. */
-async function openDialog(page: Page, trigger: Locator, name: string) {
-  const dialog = page.getByRole("dialog", { name });
-  await expect(async () => {
-    await trigger.click();
-    await expect(dialog).toBeVisible({ timeout: 1_000 });
-  }).toPass();
-  return dialog;
-}
-
 /** Opens the Add a maintenance item dialog on a Vehicle's page. */
 function openAddItem(page: Page) {
   return openDialog(page, page.getByRole("button", { name: "Add maintenance item" }), "Add a maintenance item");
@@ -65,11 +55,7 @@ function openAddItem(page: Page) {
 test("adds a vehicle, edits its details, archives it and unarchives it from the list", async ({ page }) => {
   await addVehicle(page, "E2E Outback");
 
-  const edit = page.getByRole("dialog", { name: "Edit E2E Outback" });
-  await expect(async () => {
-    await page.getByRole("button", { name: "Edit details" }).click();
-    await expect(edit).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  const edit = await openDialog(page, page.getByRole("button", { name: "Edit details" }), "Edit E2E Outback");
   await expect(edit.getByLabel("Make")).toHaveValue("Subaru");
   await edit.getByLabel("Model").fill("Outback");
   await edit.getByLabel("Year").fill("2020");
@@ -175,7 +161,7 @@ test("adds a maintenance item, overrides its next due date, and deletes it", asy
 
   const oilChange = page.getByRole("listitem", { name: "Oil change" });
   let form = await openAddItem(page);
-  await form.getByLabel("Item").fill("Oil change");
+  await form.getByLabel("Item", { exact: true }).fill("Oil change");
   await form.getByLabel("Every (months)").fill("6");
   await form.getByLabel("Every (miles)").fill("5,000");
   await form.getByLabel("Last done", { exact: true }).fill("2020-01-15");
@@ -186,7 +172,7 @@ test("adds a maintenance item, overrides its next due date, and deletes it", asy
   await expect(oilChange).toContainText("Next due Jul 15, 2020");
 
   const edit = await openDialog(page, oilChange.getByRole("button", { name: "Edit Oil change" }), "Edit Oil change");
-  await expect(edit.getByLabel("Item")).toHaveValue("Oil change");
+  await expect(edit.getByLabel("Item", { exact: true })).toHaveValue("Oil change");
   await edit.getByLabel("Next due date (optional)").fill("2099-01-01");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toHaveCount(0);
@@ -195,7 +181,7 @@ test("adds a maintenance item, overrides its next due date, and deletes it", asy
 
   // A second mode, so the form's repeat choice goes through too.
   form = await openAddItem(page);
-  await form.getByLabel("Item").fill("Registration renewal");
+  await form.getByLabel("Item", { exact: true }).fill("Registration renewal");
   await form.getByLabel("Repeats").selectOption({ label: "On a fixed date" });
   await form.getByLabel("Every (months)").fill("12");
   await form.getByLabel("Next due date").fill("2099-03-31");
@@ -213,7 +199,7 @@ test("logs a service record that completes maintenance items, edits it, deletes 
   await addVehicle(page, "E2E Crosstrek");
   const oilChange = page.getByRole("listitem", { name: "Oil change" });
   let itemForm = await openAddItem(page);
-  await itemForm.getByLabel("Item").fill("Oil change");
+  await itemForm.getByLabel("Item", { exact: true }).fill("Oil change");
   await itemForm.getByLabel("Every (months)").fill("6");
   await itemForm.getByLabel("Last done", { exact: true }).fill("2020-01-15");
   await itemForm.getByRole("button", { name: "Add item" }).click();
@@ -221,7 +207,7 @@ test("logs a service record that completes maintenance items, edits it, deletes 
   await expect(oilChange).toContainText("Overdue");
   const recall = page.getByRole("listitem", { name: "Recall fix" });
   itemForm = await openAddItem(page);
-  await itemForm.getByLabel("Item").fill("Recall fix");
+  await itemForm.getByLabel("Item", { exact: true }).fill("Recall fix");
   await itemForm.getByLabel("Repeats").selectOption({ label: "One-time" });
   await itemForm.getByLabel("Due date").fill("2099-01-01");
   await itemForm.getByRole("button", { name: "Add item" }).click();
@@ -262,7 +248,7 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   await addVehicle(page, "E2E Forester");
   const oilChange = page.getByRole("listitem", { name: "Oil change" });
   const itemForm = await openAddItem(page);
-  await itemForm.getByLabel("Item").fill("Oil change");
+  await itemForm.getByLabel("Item", { exact: true }).fill("Oil change");
   await itemForm.getByLabel("Every (months)").fill("6");
   await itemForm.getByLabel("Last done", { exact: true }).fill("2020-01-15");
   await itemForm.getByRole("button", { name: "Add item" }).click();

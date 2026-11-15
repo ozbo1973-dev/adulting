@@ -21,6 +21,20 @@ export function clickUntil(button: Locator, done: () => Promise<void>) {
 }
 
 /**
+ * Clicks `trigger` until the dialog named `name` shows, and returns it: a click before hydration does nothing, so
+ * it's tried again. Once the dialog is open it isn't clicked again, however slowly it appeared: the modal covers the
+ * trigger, so another click would wait on it until the test times out.
+ */
+export async function openDialog(page: Page, trigger: Locator, name: string) {
+  const dialog = page.getByRole("dialog", { name });
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await trigger.click({ timeout: TRY_TIMEOUT });
+    await expect(dialog).toBeVisible({ timeout: TRY_TIMEOUT });
+  }).toPass();
+  return dialog;
+}
+
+/**
  * Does `act`, which submits a form, until it sends `method` to `path`: a submit before hydration reloads the page
  * instead of sending it, so it's tried again. Once sent it isn't repeated, however slow the refresh after it, so a
  * slow refresh can't add the record twice.
