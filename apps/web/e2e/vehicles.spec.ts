@@ -110,15 +110,15 @@ test("records, edits and deletes a mileage reading", async ({ page }) => {
 
   const readings = page.getByRole("table", { name: "Mileage readings" });
   const form = await openDialog(page, page.getByRole("button", { name: "Record a reading" }), "Record a mileage reading");
-  await form.getByLabel("Mileage").fill("12,345");
+  await form.getByLabel("Mileage", { exact: true }).fill("12,345");
   await form.getByRole("button", { name: "Add" }).click();
   await expect(form).toHaveCount(0);
   const row = readings.getByRole("row").filter({ hasText: "12,345 mi" });
   await expect(row).toBeVisible();
 
   const edit = await openDialog(page, row.getByRole("button", { name: /^Edit the reading for / }), /^Edit the reading for /);
-  await expect(edit.getByLabel("Mileage")).toHaveValue("12345");
-  await edit.getByLabel("Mileage").fill("12,400");
+  await expect(edit.getByLabel("Mileage", { exact: true })).toHaveValue("12345");
+  await edit.getByLabel("Mileage", { exact: true }).fill("12,400");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toHaveCount(0);
   const edited = readings.getByRole("row").filter({ hasText: "12,400 mi" });
