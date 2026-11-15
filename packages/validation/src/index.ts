@@ -1,4 +1,10 @@
-export { ADMIN_USER_SEARCH_MAX_LENGTH, adminUserFilterSchema, type AdminUserFilter } from "./admin";
+export {
+  ADMIN_USER_SEARCH_MAX_LENGTH,
+  administratorAddSchema,
+  adminUserFilterSchema,
+  type AdministratorAdd,
+  type AdminUserFilter,
+} from "./admin";
 export { householdInviteAcceptSchema, householdInviteCreateSchema, type HouseholdInviteAccept, type HouseholdInviteCreate } from "./households";
 export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordSchema } from "./auth";
 export { migrationEnvSchema, seedEnvSchema, serverEnvSchema, sweepEnvSchema, type ServerEnv } from "./env";

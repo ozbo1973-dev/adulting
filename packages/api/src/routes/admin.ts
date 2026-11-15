@@ -1,12 +1,33 @@
-import { adminUserFilterSchema } from "@adulting/validation";
+import { administratorAddSchema, adminUserFilterSchema } from "@adulting/validation";
 import { Hono } from "hono";
+import { listActions } from "../action-log";
 import { listUsers } from "../admin-users";
+import { addAdministrator, listAdministrators, type AddAdministratorFailure } from "../administrators";
 import type { AppDeps } from "../app";
-import { queryParams } from "../contract-params";
+import { jsonBody, queryParams } from "../contract-params";
+import { isFailure } from "../failure";
 import { requireAdministrator, type AdministratorEnv } from "../middleware/require-session";
+import { refuseWith, type Refusal } from "./refusal";
+
+/** How each failure of adding an Administrator is answered. */
+function addAdministratorRefusalFor(failure: AddAdministratorFailure): Refusal {
+  switch (failure.error) {
+    case "user_email":
+      return { status: 409, message: "That email is a user's. An Administrator needs an email no user has." };
+    case "administrator_email":
+      return { status: 409, message: "That email is already an Administrator's." };
+    case "email_failed":
+      return {
+        status: 502,
+        message: "They were added, but their email couldn't be sent. They can choose a password with “Forgot password” at sign-in.",
+      };
+  }
+}
+
+const addAdministratorFailureResponse = refuseWith(addAdministratorRefusalFor);
 
 /** The admin area's API. Every route under it is for signed-in Administrators only. */
-export function adminRoutes({ getAuth, getDb }: AppDeps) {
+export function adminRoutes({ getAuth, getDb, getInviteMail }: AppDeps) {
   return (
     new Hono<AdministratorEnv>()
       .use(requireAdministrator(getAuth))
@@ -19,6 +40,19 @@ export function adminRoutes({ getAuth, getDb }: AppDeps) {
       .get("/users", queryParams(adminUserFilterSchema), async (c) => {
         const users = await listUsers(getDb(), c.req.valid("query"));
         return c.json({ users }, 200);
+      })
+      .get("/administrators", async (c) => {
+        return c.json({ administrators: await listAdministrators(getDb()) }, 200);
+      })
+      // Add Administrator.
+      .post("/administrators", jsonBody(administratorAddSchema), async (c) => {
+        const result = await addAdministrator(getDb(), getAuth(), c.get("user"), c.req.valid("json"), getInviteMail());
+        if (isFailure(result)) return addAdministratorFailureResponse(c, result);
+        return c.json(result, 201);
+      })
+      // The Action log, newest first.
+      .get("/actions", async (c) => {
+        return c.json({ actions: await listActions(getDb()) }, 200);
       })
   );
 }

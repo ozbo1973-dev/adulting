@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { nameSchema } from "./profile";
 
 // The contract for /api/v1/admin, shared by the API and the web app.
 
@@ -10,3 +11,11 @@ export const adminUserFilterSchema = z.object({
 });
 
 export type AdminUserFilter = z.infer<typeof adminUserFilterSchema>;
+
+/** Add Administrator: their name and email, in the lower case Better Auth stores. They set a password from the email they're sent. */
+export const administratorAddSchema = z.strictObject({
+  name: nameSchema,
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address")),
+});
+
+export type AdministratorAdd = z.infer<typeof administratorAddSchema>;

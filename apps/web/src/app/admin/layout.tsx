@@ -18,6 +18,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <Link href="/admin/users" className="underline-offset-4 hover:underline">
               Users
             </Link>
+            <Link href="/admin/administrators" className="underline-offset-4 hover:underline">
+              Administrators
+            </Link>
+            <Link href="/admin/actions" className="underline-offset-4 hover:underline">
+              Action log
+            </Link>
           </nav>
         </div>
         <div className="flex items-center gap-2">

@@ -1,0 +1,41 @@
+import { listAdministrators } from "@adulting/api";
+import { AddAdministrator } from "@/components/admin/add-administrator";
+import { PageHeader } from "@/components/app-shell/page-header";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getDb } from "@/server/db";
+import { requireAdministrator } from "@/server/session";
+
+// An Administrator has no time zone preference of their own, so dates are shown in UTC.
+const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+/** Every Administrator, with Add Administrator. There's always one: whoever is looking. */
+export default async function AdminAdministratorsPage() {
+  await requireAdministrator();
+  const administrators = await listAdministrators(getDb());
+
+  return (
+    <>
+      <PageHeader title="Administrators" description="The people who run Adulting." actions={<AddAdministrator />} />
+      <Table aria-label="Administrators">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead>Added</TableHead>
+            <TableHead>Two-factor</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {administrators.map((administrator) => (
+            <TableRow key={administrator.id}>
+              <TableCell className="font-medium">{administrator.name}</TableCell>
+              <TableCell>{administrator.email}</TableCell>
+              <TableCell>{dateFormat.format(administrator.addedAt)}</TableCell>
+              <TableCell>{administrator.twoFactorEnabled ? "Set up" : "Not set up yet"}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </>
+  );
+}

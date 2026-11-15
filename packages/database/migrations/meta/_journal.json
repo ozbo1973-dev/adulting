@@ -267,6 +267,13 @@
       "when": 1794761230034,
       "tag": "0037_administrator_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1794762520258,
+      "tag": "0038_action_log",
+      "breakpoints": true
     }
   ]
 }
