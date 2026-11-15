@@ -216,14 +216,19 @@ test("logs a service record that completes maintenance items, edits it, deletes 
   await expect(recall).toContainText("Not due yet");
   await expect(page.getByText("No service records yet.")).toBeVisible();
 
-  const form = page.getByRole("form", { name: "Log a service record" });
+  const form = await openDialog(
+    page,
+    page.getByRole("button", { name: "Log a service record", exact: true }),
+    "Log a service record",
+  );
   const records = page.getByRole("table", { name: "Service records" });
-  await form.getByLabel("Mileage at service").fill("20,000");
-  await form.getByLabel("Cost (optional)").fill("89.95");
-  await form.getByLabel("Shop (optional)").fill("Main St Auto");
-  await form.getByLabel("Oil change").check();
-  await form.getByLabel("Recall fix").check();
+  await form.getByLabel("Mileage at service", { exact: true }).fill("20,000");
+  await form.getByLabel("Cost (optional)", { exact: true }).fill("89.95");
+  await form.getByLabel("Shop (optional)", { exact: true }).fill("Main St Auto");
+  await form.getByLabel("Oil change", { exact: true }).check();
+  await form.getByLabel("Recall fix", { exact: true }).check();
   await form.getByRole("button", { name: "Log service record" }).click();
+  await expect(form).toHaveCount(0);
   const record = records.getByRole("row", { name: /^Service on/ });
   await expect(record).toContainText("20,000 mi");
   await expect(record).toContainText("$89.95");
@@ -232,9 +237,11 @@ test("logs a service record that completes maintenance items, edits it, deletes 
   // Done today, so it's next due six months on.
   await expect(oilChange).toContainText("Not due yet");
 
-  await record.getByRole("button", { name: /^Edit Service on/ }).click();
-  await record.getByLabel("Shop (optional)").fill("Quick Lube");
-  await record.getByRole("button", { name: "Save" }).click();
+  const edit = await openDialog(page, record.getByRole("button", { name: /^Edit Service on/ }), /^Edit Service on/);
+  await expect(edit.getByLabel("Shop (optional)", { exact: true })).toHaveValue("Main St Auto");
+  await edit.getByLabel("Shop (optional)", { exact: true }).fill("Quick Lube");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   await expect(record).toContainText("Quick Lube");
 
   await record.getByRole("button", { name: "Delete" }).click();
@@ -291,16 +298,18 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   await prompt.getByRole("link", { name: "Log service record" }).click();
   await expect(page.getByRole("heading", { name: "E2E Forester", level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("No service records yet.")).toBeVisible();
-  const recordForm = page.getByRole("form", { name: "Log a service record" });
-  await expect(recordForm.getByLabel("Date")).toHaveValue("2024-05-02");
-  await expect(recordForm.getByLabel("Shop (optional)")).toHaveValue("Main St Auto");
-  await expect(recordForm.getByLabel("Oil change")).toBeChecked();
+  // The link opens the Add dialog already filled in from the Appointment.
+  const recordForm = page.getByRole("dialog", { name: "Log a service record" });
+  await expect(recordForm.getByLabel("Date", { exact: true })).toHaveValue("2024-05-02");
+  await expect(recordForm.getByLabel("Shop (optional)", { exact: true })).toHaveValue("Main St Auto");
+  await expect(recordForm.getByLabel("Oil change", { exact: true })).toBeChecked();
 
   const record = page.getByRole("table", { name: "Service records" }).getByRole("row", { name: /^Service on/ });
   await submitUntilSent(page, "POST", "/api/v1/service-records", async () => {
-    await recordForm.getByLabel("Mileage at service").fill("61,000");
-    await recordForm.getByRole("button", { name: "Log service record" }).click();
+    await recordForm.getByLabel("Mileage at service", { exact: true }).fill("61,000", { timeout: TRY_TIMEOUT });
+    await recordForm.getByRole("button", { name: "Log service record" }).click({ timeout: TRY_TIMEOUT });
   });
+  await expect(recordForm).toHaveCount(0);
   await expect(record).toBeVisible();
   await expect(record).toContainText("May 2, 2024");
   await expect(record).toContainText("Oil change");

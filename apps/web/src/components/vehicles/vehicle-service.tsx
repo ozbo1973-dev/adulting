@@ -10,6 +10,7 @@ import {
 } from "@adulting/validation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -25,8 +26,8 @@ import { formatMileage, serviceRecordFields, type ServiceRecordDraft } from "./v
 type Items = Pick<MaintenanceItem, "id" | "name">[];
 
 /**
- * A Vehicle's service history, newest first, changed in place, with a form to log a service that completes any
- * of its Maintenance Items `items`, started from `draft` when there is one.
+ * A Vehicle's service history, newest first, added and edited in a dialog; a logged service completes the
+ * Maintenance Items of `items` ticked in it. With a `draft`, the dialog to log one starts open and filled in from it.
  */
 export function VehicleService({
   vehicleId,
@@ -77,49 +78,21 @@ export function VehicleService({
             </TableBody>
           </Table>
         )}
-        <NewRecordForm vehicleId={vehicleId} items={items} today={today} draft={draft} />
+        <div id="log-service">
+          <NewRecordDialog vehicleId={vehicleId} items={items} today={today} draft={draft} />
+        </div>
       </CardContent>
     </Card>
   );
 }
 
 function RecordRow({ record, items, today }: { record: ServiceRecord; items: Items; today: string }) {
-  const { run, submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
+  const { run, error, pending } = useApiAction();
   const param = { id: record.id };
   const label = `Service on ${formatCalendarDate(record.date)}`;
+  const editTitle = `Edit ${label}`;
 
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(serviceRecordUpdateSchema, serviceRecordFields(event.currentTarget), (json) =>
-      getApiClient().api.v1["service-records"][":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
-
-  const message = error && <FormMessage tone="error">{error}</FormMessage>;
-
-  return editing ? (
-    <TableRow aria-label={label}>
-      <TableCell colSpan={7} className="whitespace-normal">
-        <form onSubmit={onSave} className="flex flex-col gap-3 py-2">
-          <RecordInputs idPrefix={`edit-${record.id}`} record={record} items={items} today={today} />
-          <p className="text-sm text-muted-foreground">
-            Ticking an item completes it. Unticking one leaves it as it is.
-          </p>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-        {message}
-      </TableCell>
-    </TableRow>
-  ) : (
+  return (
     <TableRow aria-label={label}>
       <TableCell className="font-medium">{formatCalendarDate(record.date)}</TableCell>
       <TableCell className="text-right text-muted-foreground tabular-nums">{formatMileage(record.mileage)}</TableCell>
@@ -135,22 +108,41 @@ function RecordRow({ record, items, today }: { record: ServiceRecord; items: Ite
       <TableCell className="whitespace-normal text-muted-foreground">{record.notes}</TableCell>
       <TableCell className="text-right">
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="sm" aria-label={`Edit ${label}`} onClick={() => setEditing(true)}>
-            Edit
-          </Button>
+          <FormDialog
+            title={editTitle}
+            trigger={
+              <Button variant="ghost" size="sm" aria-label={editTitle}>
+                Edit
+              </Button>
+            }
+            save={(form, submit) =>
+              submit(serviceRecordUpdateSchema, serviceRecordFields(form), (json) =>
+                getApiClient().api.v1["service-records"][":id"].$patch({ param, json }),
+              )
+            }
+          >
+            <RecordInputs idPrefix={`edit-${record.id}`} record={record} items={items} today={today} />
+            <p className="text-sm text-muted-foreground">
+              Ticking an item completes it. Unticking one leaves it as it is.
+            </p>
+          </FormDialog>
           <DeleteButton
             confirmation={`Delete the service on ${formatCalendarDate(record.date)}? The items it completed stay as they are.`}
             disabled={pending}
             onConfirm={() => run(() => getApiClient().api.v1["service-records"][":id"].$delete({ param }))}
           />
         </div>
-        {message}
+        {error && <FormMessage tone="error">{error}</FormMessage>}
       </TableCell>
     </TableRow>
   );
 }
 
-function NewRecordForm({
+/**
+ * A button that opens the dialog to log a Service Record. With a `draft`, from an Appointment's "Log service
+ * record", the dialog starts open and filled in from it, and logging it drops the draft from the URL.
+ */
+function NewRecordDialog({
   vehicleId,
   items,
   today,
@@ -161,46 +153,34 @@ function NewRecordForm({
   today: string;
   draft?: ServiceRecordDraft;
 }) {
-  const { submit, error, pending } = useApiAction();
   const router = useRouter();
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const saved = await submit(serviceRecordCreateSchema, { vehicleId, ...serviceRecordFields(form) }, (json) =>
-      getApiClient().api.v1["service-records"].$post({ json }),
-    );
-    if (!saved) return;
-    // One from an Appointment is logged: the page drops the draft, and the form, keyed by it, starts afresh.
-    if (draft) router.replace(`/vehicles/${vehicleId}`, { scroll: false });
-    else form.reset();
-  }
+  const [open, setOpen] = useState(draft !== undefined);
 
   return (
-    <Card className="border-dashed py-4 shadow-none">
-      <CardContent className="px-4">
-        <form
-          key={draft ? "draft" : "blank"}
-          id="log-service"
-          onSubmit={onSubmit}
-          aria-label="Log a service record"
-          className="flex flex-col gap-3"
-        >
-          <span className="text-sm font-medium">Log a service record</span>
-          {draft && <p className="text-sm text-muted-foreground">For your appointment, {draft.from}. Check it and add the mileage.</p>}
-          <RecordInputs idPrefix="new-record" items={items} today={today} draft={draft} />
-          <p className="text-sm text-muted-foreground">
-            Each item ticked is next due from this service. Log a renewal here too, with the fee as the cost.
-          </p>
-          <div>
-            <Button type="submit" disabled={pending}>
-              Log service record
-            </Button>
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </form>
-      </CardContent>
-    </Card>
+    <FormDialog
+      title="Log a service record"
+      submitLabel="Log service record"
+      trigger={<Button>Log a service record</Button>}
+      open={open}
+      onOpenChange={setOpen}
+      save={async (form, submit) => {
+        const saved = await submit(serviceRecordCreateSchema, { vehicleId, ...serviceRecordFields(form) }, (json) =>
+          getApiClient().api.v1["service-records"].$post({ json }),
+        );
+        if (saved && draft) router.replace(`/vehicles/${vehicleId}`, { scroll: false });
+        return saved;
+      }}
+    >
+      {draft && (
+        <p className="text-sm text-muted-foreground">
+          For your appointment, {draft.from}. Check it and add the mileage.
+        </p>
+      )}
+      <RecordInputs idPrefix="new-record" items={items} today={today} draft={draft} />
+      <p className="text-sm text-muted-foreground">
+        Each item ticked is next due from this service. Log a renewal here too, with the fee as the cost.
+      </p>
+    </FormDialog>
   );
 }
 
