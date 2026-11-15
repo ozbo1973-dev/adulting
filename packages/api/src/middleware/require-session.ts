@@ -3,6 +3,7 @@ import { createMiddleware } from "hono/factory";
 import { isAdministrator } from "../administrators";
 import type { Auth, AuthSession } from "../auth";
 import { callerFor, type Caller } from "../households";
+import { isEndedSupportAccessSession } from "../support-access";
 
 export type SessionEnv = {
   Variables: { user: AuthSession["user"]; session: AuthSession["session"]; caller: Caller };
@@ -22,6 +23,8 @@ export function requireSession(getAuth: () => Auth, getDb: () => Database) {
     const result = await getAuth().api.getSession({ headers: c.req.raw.headers });
     if (!result) return c.json({ error: "unauthorized" } as const, 401);
     if (isAdministrator(result.user)) return c.json({ error: "administrator" } as const, 403);
+    // An Administrator's Support Access session lasts only while the user's Support Access is on.
+    if (await isEndedSupportAccessSession(getDb(), result)) return c.json({ error: "unauthorized" } as const, 401);
     c.set("user", result.user);
     c.set("session", result.session);
     c.set("caller", await callerFor(getDb(), result.user));

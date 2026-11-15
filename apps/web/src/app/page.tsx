@@ -8,7 +8,7 @@ import { HealthStatus } from "@/components/health-status";
 import { Homepage } from "@/components/home/homepage";
 import { DefaultTimeZone } from "@/components/profile/default-time-zone";
 import { getDb } from "@/server/db";
-import { ADMIN_AREA, getSession } from "@/server/session";
+import { ADMIN_AREA, getSession, viewingAs } from "@/server/session";
 
 /** The public homepage for visitors, and the dashboard once signed in. */
 export default async function Home() {
@@ -16,11 +16,12 @@ export default async function Home() {
   if (!session) return <Homepage />;
   // An Administrator has no Household, so no dashboard: signing in, they land here and go on to the admin area.
   if (isAdministrator(session.user)) redirect(ADMIN_AREA);
-  return <Dashboard user={session.user} />;
+  return <Dashboard session={session} />;
 }
 
 /** The signed-in landing page: what needs attention across the user's finances, Vehicles and Appointments. */
-async function Dashboard({ user }: { user: AuthSession["user"] }) {
+async function Dashboard({ session }: { session: AuthSession }) {
+  const { user } = session;
   // The saved time zone, null until there is one, so DefaultTimeZone can save the browser's; the dashboard's is UTC by then.
   const caller = await callerFor(getDb(), user);
   const [dashboard, { timeZone }] = await Promise.all([
@@ -29,7 +30,7 @@ async function Dashboard({ user }: { user: AuthSession["user"] }) {
   ]);
 
   return (
-    <AppShell unreadReminders={dashboard.reminders.unreadCount}>
+    <AppShell unreadReminders={dashboard.reminders.unreadCount} viewingAs={viewingAs(session)}>
       <PageContent width="wide">
         <PageHeader title="Dashboard" />
         <DefaultTimeZone timeZone={timeZone} />
