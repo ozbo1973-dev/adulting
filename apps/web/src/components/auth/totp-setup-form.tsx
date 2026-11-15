@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Field } from "@/components/auth/form-parts";
 import { FormMessage } from "@/components/forms/form-message";
@@ -14,8 +15,9 @@ function setupKeyIn(totpURI: string) {
 }
 
 /**
- * An Administrator's TOTP setup: their password gets a secret for their authenticator app, and a code from the app
- * confirms it. Confirming signs them in afresh, with TOTP on, so the admin area opens.
+ * An Administrator's TOTP setup: their password gets a secret for their authenticator app, shown as a QR code with its
+ * setup key and link as fallbacks, and a code from the app confirms it. Confirming signs them in afresh, with TOTP on,
+ * so the admin area opens.
  */
 export function TotpSetupForm() {
   const router = useRouter();
@@ -73,12 +75,21 @@ export function TotpSetupForm() {
     <form onSubmit={onCode} className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">Add Adulting to your authenticator app</h2>
       <p className="text-sm text-muted-foreground">
-        In your authenticator app, add an account with this setup key, or{" "}
+        Scan this QR code with your authenticator app. Or add an account in it with the setup key below, or{" "}
         <a href={totpURI} className="underline underline-offset-4">
           open it in the app
         </a>{" "}
         on this device. Then enter the 6-digit code it shows.
       </p>
+      <QRCodeSVG
+        value={totpURI}
+        size={192}
+        marginSize={2}
+        title="QR code for your authenticator app"
+        role="img"
+        aria-label="QR code for your authenticator app"
+        className="self-center rounded-md"
+      />
       <p className="rounded-md border bg-muted px-3 py-2 text-center font-mono text-sm break-all" aria-label="Setup key">
         {setupKeyIn(totpURI)}
       </p>
