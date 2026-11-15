@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openDialog } from "./retry";
 
 // The shell every signed-in page renders in: the sidebar's navigation, its drawer on mobile, and the two content
 // widths. Starts signed in as the demo user (see sign-in.setup.ts), whom the seed gives an unread Reminder and a Work truck.
@@ -76,12 +77,7 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("region", { name: "Finances" })).toBeVisible({ timeout: 20_000 });
     await expect(sidebarNav(page)).toBeHidden();
 
-    // A click before hydration does nothing, so it's retried until the drawer opens.
-    const menu = page.getByRole("button", { name: "Toggle sidebar" });
-    await expect(async () => {
-      await menu.click({ timeout: 2_000 });
-      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2_000 });
-    }).toPass();
+    await openDialog(page, page.getByRole("button", { name: "Toggle sidebar" }), "Sidebar");
 
     await page.getByRole("dialog").getByRole("link", { name: "Appointments" }).click();
     await expect(page.getByRole("heading", { name: "Appointments", level: 1 })).toBeVisible({ timeout: 20_000 });

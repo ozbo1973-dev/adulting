@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { actUntil, clickUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
+import { actUntil, clickUntil, openDialog, submitUntilSent, TRY_TIMEOUT } from "./retry";
 import { bringAppointmentRemindersDue, runReminderSweep, verificationLink } from "./server";
 
 // The journeys of someone new to Adulting, in order: signing up, setting up their finances, and getting Reminders.
@@ -136,19 +136,25 @@ test.describe("signed in", () => {
     await expect(summary).toContainText("Add a balance snapshot to see this month's starting and ending balances.");
     await page.getByRole("link", { name: "Add a snapshot for Joint Checking" }).click();
     await expect(page.getByRole("heading", { name: "Joint Checking" })).toBeVisible({ timeout: 20_000 });
+    const snapshot = await openDialog(page, page.getByRole("button", { name: "Record a balance" }), "Record a balance");
     await submitUntilSent(page, "POST", "/api/v1/balance-snapshots", async () => {
-      await page.getByLabel("Date").fill(`${month}-01`);
-      await page.getByLabel(/Balance/).fill("1,000");
-      await page.getByRole("button", { name: "Add" }).click();
+      await snapshot.getByLabel("Date", { exact: true }).fill(`${month}-01`);
+      await snapshot.getByLabel("Balance", { exact: true }).fill("1,000");
+      await snapshot.getByRole("button", { name: "Add" }).click();
     });
+    await expect(snapshot).toHaveCount(0);
     await expect(page.getByRole("row").filter({ hasText: "$1,000.00" })).toBeVisible();
 
     await page.goto("/finance/transactions");
-    const record = page.getByRole("form", { name: "Record a transaction" });
     for (const [description, amount, category] of [
       ["Paycheck", "2500", "Paycheck"],
       ["Weekly shop", "150", "Groceries"],
     ] as const) {
+      const record = await openDialog(
+        page,
+        page.getByRole("button", { name: "Record a transaction" }),
+        "Record a transaction",
+      );
       await submitUntilSent(page, "POST", "/api/v1/transactions", async () => {
         await record.getByLabel("Amount").fill(amount);
         await record.getByLabel("Description").fill(description);
@@ -157,6 +163,7 @@ test.describe("signed in", () => {
         await record.getByRole("button", { name: "Add" }).click();
       });
       await expect(page.getByRole("row").filter({ hasText: description })).toBeVisible();
+      await expect(record).toHaveCount(0);
     }
 
     await page.goto("/finance/budget");
@@ -171,18 +178,21 @@ test.describe("signed in", () => {
     test.slow();
     const title = "Annual checkup";
     await page.goto("/appointments");
-    const form = page.getByRole("form", { name: "Add an appointment" });
+    const form = await openDialog(
+      page,
+      page.getByRole("button", { name: "Add appointment", exact: true }),
+      "Add an appointment",
+    );
     const row = page.getByRole("list", { name: "Upcoming appointments" }).getByRole("listitem", { name: title });
-    await submitUntilSent(page, "POST", "/api/v1/appointments", async () => {
-      await form.getByLabel("Title").fill(title);
-      await form.getByLabel("Date").fill(denverDate(1));
-      await form.getByLabel("Time").fill("09:30");
-      await form.getByLabel("Location (optional)").fill("Elm Street Clinic");
-      await form.getByLabel("1 day before").uncheck();
-      await form.getByLabel("2 hours before").uncheck();
-      await form.getByLabel("15 minutes before").check();
-      await form.getByRole("button", { name: "Add appointment" }).click();
-    });
+    await form.getByLabel("Title", { exact: true }).fill(title);
+    await form.getByLabel("Date", { exact: true }).fill(denverDate(1));
+    await form.getByLabel("Time", { exact: true }).fill("09:30");
+    await form.getByLabel("Location (optional)", { exact: true }).fill("Elm Street Clinic");
+    await form.getByLabel("1 day before", { exact: true }).uncheck();
+    await form.getByLabel("2 hours before", { exact: true }).uncheck();
+    await form.getByLabel("15 minutes before", { exact: true }).check();
+    await form.getByRole("button", { name: "Add appointment" }).click();
+    await expect(form).toHaveCount(0);
     await expect(row).toBeVisible();
     await expect(row).toContainText("Reminders: 15 minutes before");
 
@@ -214,8 +224,8 @@ test.describe("signed in", () => {
     await expect(section).toContainText("No due dates yet.", { timeout: 20_000 });
     await section.getByRole("link", { name: "Add a due date" }).click();
     await expect(page).toHaveURL(/\/finance\/due-dates$/, { timeout: 20_000 });
-    const form = page.getByRole("form", { name: "Add a due date" });
     const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Water bill" });
+    const form = await openDialog(page, page.getByRole("button", { name: "Add a due date" }), "Add a due date");
     // Due tomorrow, within the 3 days it reminds before, so the next sweep sends its Reminder.
     await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
       await form.getByLabel("Title").fill("Water bill");

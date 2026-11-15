@@ -9,11 +9,12 @@ import {
   textFromCents,
 } from "@adulting/shared";
 import { DUE_DATE_TITLE_MAX_LENGTH, dueDateCreateSchema, dueDateUpdateSchema } from "@adulting/validation";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -21,7 +22,7 @@ import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
-import { usePaidDateOffer } from "./due-date-transaction";
+import { PaidDateActions } from "./due-date-transaction";
 import { CategoryName } from "./archived-mark";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -135,7 +136,7 @@ function DueDateFields({
 type TransactionCategories = { transactionCategories: Category[] };
 
 /**
- * The user's Due Dates, soonest next first, with a form to add one and every change made in place, and each paid
+ * The user's Due Dates, soonest next first, with a button to add one, each row's edit and delete, and each paid
  * date's Transaction to record.
  */
 export function DueDateList({
@@ -147,7 +148,9 @@ export function DueDateList({
 }: Collections & TransactionCategories & { dueDates: DueDate[]; today: string }) {
   return (
     <div className="flex flex-col gap-6">
-      <NewDueDateForm collections={collections} categories={categories} today={today} />
+      <div>
+        <NewDueDateDialog collections={collections} categories={categories} today={today} />
+      </div>
       <Card>
         <CardHeader>
           <h2 className="text-lg font-semibold">{dueDates.length === 1 ? "1 due date" : `${dueDates.length} due dates`}</h2>
@@ -175,35 +178,18 @@ export function DueDateList({
   );
 }
 
-function NewDueDateForm({ collections, categories, today }: Collections & { today: string }) {
-  const { submit, error, pending } = useApiAction();
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const saved = await submit(dueDateCreateSchema, dueDateFields(form), (json) =>
-      getApiClient().api.v1["due-dates"].$post({ json }),
-    );
-    if (saved) form.reset();
-  }
-
+function NewDueDateDialog({ collections, categories, today }: Collections & { today: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Add a due date</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} aria-label="Add a due date" className="flex flex-col gap-3">
-          <DueDateFields idPrefix="new-due-date" collections={collections} categories={categories} today={today} />
-          <div>
-            <Button type="submit" disabled={pending}>
-              Add
-            </Button>
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </form>
-      </CardContent>
-    </Card>
+    <FormDialog
+      title="Add a due date"
+      submitLabel="Add"
+      trigger={<Button>Add a due date</Button>}
+      save={(form, submit) =>
+        submit(dueDateCreateSchema, dueDateFields(form), (json) => getApiClient().api.v1["due-dates"].$post({ json }))
+      }
+    >
+      <DueDateFields idPrefix="new-due-date" collections={collections} categories={categories} today={today} />
+    </FormDialog>
   );
 }
 
@@ -225,8 +211,7 @@ function DueDateRow({
   transactionCategories,
   today,
 }: Collections & TransactionCategories & { dueDate: DueDate; today: string }) {
-  const { run, submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
+  const { run, error, pending } = useApiAction();
   const param = { id: dueDate.id };
   const details = [
     schedule(dueDate),
@@ -236,66 +221,56 @@ function DueDateRow({
     `reminds ${dueDate.reminderDays === 1 ? "1 day" : `${dueDate.reminderDays} days`} before`,
   ].filter((detail) => detail !== undefined && detail !== null);
 
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(dueDateUpdateSchema, dueDateFields(event.currentTarget), (json) =>
-      getApiClient().api.v1["due-dates"][":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
-
   return (
     <li id={`due-date-${dueDate.id}`} aria-label={dueDate.title} className="flex flex-col gap-2 py-3">
-      {editing ? (
-        <form onSubmit={onSave} aria-label={`Edit ${dueDate.title}`} className="flex flex-col gap-3">
-          <DueDateFields
-            idPrefix={`due-date-${dueDate.id}`}
-            dueDate={dueDate}
-            collections={collections}
-            categories={categories}
-            today={today}
-          />
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <div className="flex flex-col">
-            <span className="flex flex-wrap items-center gap-2 font-medium">
-              {dueDate.title}
-              {dueDate.status !== null && <DueStatusBadge status={dueDate.status} />}
-            </span>
-            <span className="text-sm text-muted-foreground">
-              {details.map((detail, index) => (
-                <Fragment key={index}>
-                  {index > 0 && " · "}
-                  {detail}
-                </Fragment>
-              ))}
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            {dueDate.amountCents !== null && <span className="font-medium tabular-nums">{formatCents(dueDate.amountCents)}</span>}
-            <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                Edit
-              </Button>
-              <DeleteButton
-                confirmation={`Delete ${dueDate.title}? Its reminders still to send are deleted too.`}
-                disabled={pending}
-                onConfirm={() => run(() => getApiClient().api.v1["due-dates"][":id"].$delete({ param }))}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="flex flex-col">
+          <span className="flex flex-wrap items-center gap-2 font-medium">
+            {dueDate.title}
+            {dueDate.status !== null && <DueStatusBadge status={dueDate.status} />}
+          </span>
+          <span className="text-sm text-muted-foreground">
+            {details.map((detail, index) => (
+              <Fragment key={index}>
+                {index > 0 && " · "}
+                {detail}
+              </Fragment>
+            ))}
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          {dueDate.amountCents !== null && <span className="font-medium tabular-nums">{formatCents(dueDate.amountCents)}</span>}
+          <div className="flex gap-1">
+            <FormDialog
+              title={`Edit ${dueDate.title}`}
+              trigger={
+                <Button variant="ghost" size="sm">
+                  Edit
+                </Button>
+              }
+              save={(form, submit) =>
+                submit(dueDateUpdateSchema, dueDateFields(form), (json) =>
+                  getApiClient().api.v1["due-dates"][":id"].$patch({ param, json }),
+                )
+              }
+            >
+              <DueDateFields
+                idPrefix={`due-date-${dueDate.id}`}
+                dueDate={dueDate}
+                collections={collections}
+                categories={categories}
+                today={today}
               />
-            </div>
+            </FormDialog>
+            <DeleteButton
+              confirmation={`Delete ${dueDate.title}? Its reminders still to send are deleted too.`}
+              disabled={pending}
+              onConfirm={() => run(() => getApiClient().api.v1["due-dates"][":id"].$delete({ param }))}
+            />
           </div>
         </div>
-      )}
-      {!editing && dueDate.dates.length > 0 && (
+      </div>
+      {dueDate.dates.length > 0 && (
         // Each date beside its own button, so it's plain which date each marks; the row's one badge is its status.
         <ul aria-label={`${dueDate.title} dates`} className="flex flex-col gap-1">
           {dueDate.dates.map((onDate) => (
@@ -315,7 +290,7 @@ function DueDateRow({
   );
 }
 
-/** One date of a Due Date, with its controls, and the Transaction it offers once marked paid. */
+/** One date of a Due Date, with its controls, which offer its Transaction once it is marked paid. */
 function DueDateDate({
   dueDate,
   onDate,
@@ -324,24 +299,20 @@ function DueDateDate({
   categories,
 }: Collections & { dueDate: DueDate; onDate: DueDateOnDate; today: string }) {
   const { date, status } = onDate;
-  const { actions, offer } = usePaidDateOffer({
-    idPrefix: `due-date-${dueDate.id}-${date}-transaction`,
-    dueDateId: dueDate.id,
-    title: dueDate.title,
-    paidDate: onDate,
-    today,
-    collections,
-    categories,
-  });
   return (
-    <li className="flex flex-col gap-2 text-sm">
-      <div className="flex items-center justify-between gap-3">
-        <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
-          {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
-        </span>
-        {actions}
-      </div>
-      {offer}
+    <li className="flex items-center justify-between gap-3 text-sm">
+      <span className={status === "overdue" ? "text-destructive" : "text-muted-foreground"}>
+        {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
+      </span>
+      <PaidDateActions
+        idPrefix={`due-date-${dueDate.id}-${date}-transaction`}
+        dueDateId={dueDate.id}
+        title={dueDate.title}
+        paidDate={onDate}
+        today={today}
+        collections={collections}
+        categories={categories}
+      />
     </li>
   );
 }

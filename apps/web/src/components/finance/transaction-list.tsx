@@ -20,11 +20,11 @@ import {
 } from "@adulting/validation";
 import Form from "next/form";
 import Link from "next/link";
-import { useState } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -81,9 +81,6 @@ function CategoryOptions({ categories }: { categories: Category[] }) {
     </>
   );
 }
-
-/** The Transactions table's column count, which a row being edited spans. */
-const COLUMNS = 6;
 
 const isLiability = (account: Account) => accountKind(account.type) === "liability";
 
@@ -228,7 +225,7 @@ export function TransactionFields({
   );
 }
 
-/** The filtered Transactions, newest first, with totals, a form to record one and every change made in place. */
+/** The filtered Transactions, newest first, with totals, a button to record one and each row's edit and delete. */
 export function TransactionList({
   transactions,
   collections,
@@ -245,7 +242,9 @@ export function TransactionList({
   return (
     <div className="flex flex-col gap-6">
       {hasCashAccount && categories.some((category) => !category.archived) ? (
-        <NewTransactionForm collections={collections} categories={categories} today={today} />
+        <div>
+          <NewTransactionDialog collections={collections} categories={categories} today={today} />
+        </div>
       ) : (
         <EmptyState>
           To record transactions, first add a checking, savings or cash{" "}
@@ -311,35 +310,18 @@ export function TransactionList({
   );
 }
 
-function NewTransactionForm({ collections, categories, today }: BudgetParts & { today: string }) {
-  const { submit, error, pending } = useApiAction();
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const saved = await submit(transactionCreateSchema, transactionFields(form), (json) =>
-      getApiClient().api.v1.transactions.$post({ json }),
-    );
-    if (saved) form.reset();
-  }
-
+function NewTransactionDialog({ collections, categories, today }: BudgetParts & { today: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Record a transaction</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} aria-label="Record a transaction" className="flex flex-col gap-3">
-          <TransactionFields idPrefix="new-transaction" collections={collections} categories={categories} today={today} />
-          <div>
-            <Button type="submit" disabled={pending}>
-              Add
-            </Button>
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </form>
-      </CardContent>
-    </Card>
+    <FormDialog
+      title="Record a transaction"
+      submitLabel="Add"
+      trigger={<Button>Record a transaction</Button>}
+      save={(form, submit) =>
+        submit(transactionCreateSchema, transactionFields(form), (json) => getApiClient().api.v1.transactions.$post({ json }))
+      }
+    >
+      <TransactionFields idPrefix="new-transaction" collections={collections} categories={categories} today={today} />
+    </FormDialog>
   );
 }
 
@@ -349,8 +331,7 @@ function TransactionRow({
   categories,
   today,
 }: BudgetParts & { transaction: Transaction; today: string }) {
-  const { run, submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
+  const { run, error, pending } = useApiAction();
   const param = { id: transaction.id };
   const accounts = collections.flatMap((collection) => collection.accounts);
   const account = accounts.find((candidate) => candidate.id === transaction.accountId);
@@ -358,41 +339,6 @@ function TransactionRow({
   const paid = accounts.find((candidate) => candidate.id === transaction.liabilityAccountId);
   const category = categories.find((candidate) => candidate.id === transaction.categoryId);
   const sign = category?.type === "income" ? "+" : "−";
-
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(transactionUpdateSchema, transactionFields(event.currentTarget), (json) =>
-      getApiClient().api.v1.transactions[":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
-
-  if (editing) {
-    return (
-      <TableRow>
-        <TableCell colSpan={COLUMNS} className="whitespace-normal">
-          <form onSubmit={onSave} aria-label={`Edit ${transaction.description}`} className="flex flex-col gap-3 py-2">
-            <TransactionFields
-              idPrefix={`transaction-${transaction.id}`}
-              transaction={transaction}
-              collections={collections}
-              categories={categories}
-              today={today}
-            />
-            <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={pending}>
-                Save
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                Cancel
-              </Button>
-            </div>
-            {error && <FormMessage tone="error">{error}</FormMessage>}
-          </form>
-        </TableCell>
-      </TableRow>
-    );
-  }
 
   return (
     <TableRow>
@@ -413,9 +359,27 @@ function TransactionRow({
       </TableCell>
       <TableCell>
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
+          <FormDialog
+            title={`Edit ${transaction.description}`}
+            trigger={
+              <Button variant="ghost" size="sm">
+                Edit
+              </Button>
+            }
+            save={(form, submit) =>
+              submit(transactionUpdateSchema, transactionFields(form), (json) =>
+                getApiClient().api.v1.transactions[":id"].$patch({ param, json }),
+              )
+            }
+          >
+            <TransactionFields
+              idPrefix={`transaction-${transaction.id}`}
+              transaction={transaction}
+              collections={collections}
+              categories={categories}
+              today={today}
+            />
+          </FormDialog>
           <DeleteButton
             confirmation={`Delete "${transaction.description}" from ${formatCalendarDate(transaction.date)}?`}
             disabled={pending}

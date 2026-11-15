@@ -2,8 +2,8 @@
 
 import type { Vehicle } from "@adulting/api";
 import { SUGGESTED_MAINTENANCE_ITEMS, textFromCents, type MaintenanceSuggestion } from "@adulting/shared";
-import { VEHICLE_NAME_MAX_LENGTH, vehicleCreateSchema, vehicleUpdateSchema } from "@adulting/validation";
-import { useState } from "react";
+import { VEHICLE_NAME_MAX_LENGTH, vehicleUpdateSchema } from "@adulting/validation";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
-import { startingItems, suggestionField, vehicleFields } from "./vehicle-text";
+import { startingItems, suggestionField, vehicleCreateNamingItems, vehicleFields } from "./vehicle-text";
 
 /** The name, identifying details and purchase information of a Vehicle form; `idPrefix` keeps ids unique. */
 function VehicleInputs({ idPrefix, vehicle }: { idPrefix: string; vehicle?: Vehicle }) {
@@ -103,61 +103,32 @@ function StartingList() {
   );
 }
 
-/** Adds a Vehicle, with the Maintenance Items ticked from the starting list; only its name is needed. */
-export function NewVehicleForm() {
-  const { run, error, setError, pending } = useApiAction();
-
-  // Parsed here rather than with `submit`, to name the item a problem is with.
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const maintenanceItems = startingItems(new FormData(form), SUGGESTED_MAINTENANCE_ITEMS);
-    const parsed = vehicleCreateSchema.safeParse({ ...vehicleFields(form), maintenanceItems });
-    if (!parsed.success) {
-      const [issue] = parsed.error.issues;
-      // An item's issue is named after the item, e.g. "Registration renewal: Enter the date it next falls due".
-      const [field, index] = issue?.path ?? [];
-      const item = field === "maintenanceItems" && typeof index === "number" ? maintenanceItems[index] : undefined;
-      setError(item ? `${item.name}: ${issue?.message}` : issue?.message);
-      return;
-    }
-    if (await run(() => getApiClient().api.v1.vehicles.$post({ json: parsed.data }))) form.reset();
-  }
-
+/**
+ * A button that opens the add-Vehicle dialog: its details and the starting list's ticked Maintenance Items. Only
+ * its name is needed.
+ */
+export function NewVehicleDialog() {
   return (
-    <Card className="border-dashed">
-      <CardHeader>
-        <CardTitle>Add a vehicle</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          <VehicleInputs idPrefix="new-vehicle" />
-          <StartingList />
-          <div>
-            <Button type="submit" disabled={pending}>
-              Add vehicle
-            </Button>
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </form>
-      </CardContent>
-    </Card>
+    <FormDialog
+      title="Add a vehicle"
+      submitLabel="Add vehicle"
+      trigger={<Button>Add a vehicle</Button>}
+      save={(form, submit) => {
+        const maintenanceItems = startingItems(new FormData(form), SUGGESTED_MAINTENANCE_ITEMS);
+        return submit(vehicleCreateNamingItems, { ...vehicleFields(form), maintenanceItems }, (json) =>
+          getApiClient().api.v1.vehicles.$post({ json }),
+        );
+      }}
+    >
+      <VehicleInputs idPrefix="new-vehicle" />
+      <StartingList />
+    </FormDialog>
   );
 }
 
-/** A Vehicle's details, editable in place. */
+/** A Vehicle's details, with an Edit that opens them in a dialog. */
 export function VehicleDetails({ vehicle, children }: { vehicle: Vehicle; children: React.ReactNode }) {
-  const { submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
-
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const param = { id: vehicle.id };
-    const saved = await submit(vehicleUpdateSchema, vehicleFields(event.currentTarget), (json) =>
-      getApiClient().api.v1.vehicles[":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
+  const param = { id: vehicle.id };
 
   return (
     <Card>
@@ -165,32 +136,25 @@ export function VehicleDetails({ vehicle, children }: { vehicle: Vehicle; childr
         <CardTitle>
           <h2 className="text-lg">Details</h2>
         </CardTitle>
-        {!editing && (
-          <CardAction>
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-              Edit details
-            </Button>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {editing ? (
-          <form onSubmit={onSave} className="flex flex-col gap-3">
+        <CardAction>
+          <FormDialog
+            title={`Edit ${vehicle.name}`}
+            trigger={
+              <Button variant="ghost" size="sm">
+                Edit details
+              </Button>
+            }
+            save={(form, submit) =>
+              submit(vehicleUpdateSchema, vehicleFields(form), (json) =>
+                getApiClient().api.v1.vehicles[":id"].$patch({ param, json }),
+              )
+            }
+          >
             <VehicleInputs idPrefix="edit-vehicle" vehicle={vehicle} />
-            <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={pending}>
-                Save
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        ) : (
-          children
-        )}
-        {error && <FormMessage tone="error">{error}</FormMessage>}
-      </CardContent>
+          </FormDialog>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">{children}</CardContent>
     </Card>
   );
 }

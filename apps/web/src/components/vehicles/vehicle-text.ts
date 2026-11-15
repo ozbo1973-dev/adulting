@@ -1,6 +1,6 @@
 import type { Appointment, MaintenanceItem, Vehicle } from "@adulting/api";
 import { formatCalendarDate, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
-import type { StartingItem } from "@adulting/validation";
+import { vehicleCreateSchema, type StartingItem } from "@adulting/validation";
 // Relative, not "@/lib/form-fields": Vitest doesn't resolve the "@/" alias, and this module's tests import it.
 import { formFields } from "../../lib/form-fields";
 
@@ -58,6 +58,22 @@ export function startingItems(data: FormData, suggestions: readonly MaintenanceS
     }
   });
 }
+
+/**
+ * The add-Vehicle contract, but a problem with a starting item is named after the item, e.g.
+ * "Registration renewal: Enter the date it next falls due".
+ */
+export const vehicleCreateNamingItems = {
+  safeParse(input: { maintenanceItems: readonly StartingItem[]; [field: string]: unknown }) {
+    const parsed = vehicleCreateSchema.safeParse(input);
+    if (parsed.success) return parsed;
+    const [issue] = parsed.error.issues;
+    const [field, index] = issue?.path ?? [];
+    const item = field === "maintenanceItems" && typeof index === "number" ? input.maintenanceItems[index] : undefined;
+    const message = item ? `${item.name}: ${issue?.message}` : (issue?.message ?? "");
+    return { success: false as const, error: { issues: [{ message }] } };
+  },
+};
 
 /** How each repeat mode reads in a Maintenance Item form. */
 export const repeatLabels: Record<MaintenanceRepeat, string> = {

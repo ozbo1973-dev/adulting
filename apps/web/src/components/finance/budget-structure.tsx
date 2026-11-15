@@ -11,6 +11,7 @@ import {
 } from "@adulting/validation";
 import Link from "next/link";
 import { useState } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ import { AccountWebsite } from "./account-website";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
-/** The Budget's Collections and their Accounts, with every change to them made in place. */
+/** The Budget's Collections and their Accounts: one-field changes made in place, an Account's edit in a dialog. */
 export function BudgetStructure({ budget }: { budget: Budget }) {
   return (
     <div className="flex flex-col gap-6">
@@ -167,87 +168,96 @@ function NewAccountForm({ collectionId }: { collectionId: string }) {
   );
 }
 
-function AccountRow({ account, collections }: { account: Account; collections: Collection[] }) {
-  const { run, submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
-  const param = { id: account.id };
+/** An Account edit form's fields, as the API takes them. */
+function accountFields(form: HTMLFormElement) {
+  const data = new FormData(form);
+  return {
+    name: data.get("name"),
+    type: data.get("type"),
+    collectionId: data.get("collectionId"),
+    website: data.get("website"),
+  };
+}
 
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const input = {
-      name: data.get("name"),
-      type: data.get("type"),
-      collectionId: data.get("collectionId"),
-      website: data.get("website"),
-    };
-    const saved = await submit(accountUpdateSchema, input, (json) =>
-      getApiClient().api.v1.accounts[":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
+/** The fields of an Account's edit form, prefilled. */
+function AccountFields({ account, collections }: { account: Account; collections: Collection[] }) {
+  const id = (field: string) => `account-${account.id}-${field}`;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id("name")}>Account name</Label>
+        <Input id={id("name")} name="name" defaultValue={account.name} maxLength={FINANCE_NAME_MAX_LENGTH} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={id("type")}>Account type</Label>
+          <AccountTypeSelect id={id("type")} name="type" defaultValue={account.type} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={id("collection")}>Collection</Label>
+          <NativeSelect id={id("collection")} name="collectionId" defaultValue={account.collectionId}>
+            {collections.map((collection) => (
+              <option key={collection.id} value={collection.id}>
+                {collection.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id("website")}>Website (optional)</Label>
+        <WebsiteInput id={id("website")} defaultValue={account.website ?? ""} />
+      </div>
+    </div>
+  );
+}
+
+function AccountRow({ account, collections }: { account: Account; collections: Collection[] }) {
+  const { run, error, pending } = useApiAction();
+  const param = { id: account.id };
 
   return (
     <li className="flex flex-col gap-2 py-3">
-      {editing ? (
-        <form onSubmit={onSave} className="flex flex-col gap-2">
-          <Input
-            name="name"
-            aria-label="Account name"
-            defaultValue={account.name}
-            maxLength={FINANCE_NAME_MAX_LENGTH}
-            autoFocus
-          />
-          <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-            <AccountTypeSelect name="type" aria-label="Account type" defaultValue={account.type} />
-            <NativeSelect name="collectionId" aria-label="Collection" defaultValue={account.collectionId}>
-              {collections.map((collection) => (
-                <option key={collection.id} value={collection.id}>
-                  {collection.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <WebsiteInput defaultValue={account.website ?? ""} />
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col">
-            <Link href={`/finance/accounts/${account.id}`} className="font-medium underline-offset-4 hover:underline">
-              {account.name}
-            </Link>
-            <div className="flex flex-wrap items-center gap-x-3">
-              <span className="text-sm text-muted-foreground">{accountTypeLabel(account.type)}</span>
-              <AccountWebsite website={account.website} />
-            </div>
-          </div>
-          <div className="flex gap-1">
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-            <DeleteButton
-              confirmation={`Delete the account "${account.name}" and its balance history?`}
-              disabled={pending}
-              onConfirm={() => run(() => getApiClient().api.v1.accounts[":id"].$delete({ param }))}
-            />
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col">
+          <Link href={`/finance/accounts/${account.id}`} className="font-medium underline-offset-4 hover:underline">
+            {account.name}
+          </Link>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <span className="text-sm text-muted-foreground">{accountTypeLabel(account.type)}</span>
+            <AccountWebsite website={account.website} />
           </div>
         </div>
-      )}
+        <div className="flex gap-1">
+          <FormDialog
+            title={`Edit ${account.name}`}
+            trigger={
+              <Button variant="ghost" size="sm">
+                Edit
+              </Button>
+            }
+            save={(form, submit) =>
+              submit(accountUpdateSchema, accountFields(form), (json) =>
+                getApiClient().api.v1.accounts[":id"].$patch({ param, json }),
+              )
+            }
+          >
+            <AccountFields account={account} collections={collections} />
+          </FormDialog>
+          <DeleteButton
+            confirmation={`Delete the account "${account.name}" and its balance history?`}
+            disabled={pending}
+            onConfirm={() => run(() => getApiClient().api.v1.accounts[":id"].$delete({ param }))}
+          />
+        </div>
+      </div>
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </li>
   );
 }
 
 /** An Account's optional Website. Plain text, not `type="url"`, so a bare domain like `wellsfargo.com` is taken. */
-function WebsiteInput(props: { defaultValue?: string; className?: string }) {
+function WebsiteInput(props: { id?: string; defaultValue?: string; className?: string }) {
   return (
     <Input
       name="website"

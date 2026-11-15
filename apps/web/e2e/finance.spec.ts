@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { clickUntil, submitUntilSent, TRY_TIMEOUT } from "./retry";
+import { clickUntil, openDialog, TRY_TIMEOUT } from "./retry";
 
 // One flow per finance page, each sending every HTTP method the page uses through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts).
@@ -119,9 +119,10 @@ test("adds a collection with an account, renames the account, then deletes both"
   await collection.getByRole("button", { name: "Add", exact: true }).click();
 
   const account = collection.getByRole("listitem").filter({ hasText: "Ally Savings" });
-  await account.getByRole("button", { name: "Edit" }).click();
-  await collection.getByLabel("Account name").fill("Ally High Yield");
-  await formWith(page, "Account name").getByRole("button", { name: "Save" }).click();
+  const edit = await openDialog(page, account.getByRole("button", { name: "Edit" }), "Edit Ally Savings");
+  await edit.getByLabel("Account name", { exact: true }).fill("Ally High Yield");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   const renamed = collection.getByRole("listitem").filter({ hasText: "Ally High Yield" });
   await renamed.getByRole("button", { name: "Delete" }).click();
   await expect(renamed).toHaveCount(0);
@@ -149,15 +150,14 @@ test("gives an account a Website, shown on the list and the account's page, then
   await expect(listed).toHaveAttribute("href", "https://bank.example.com");
   await expect(listed).toHaveText("bank.example.com");
 
-  // An address that isn't a website is turned away before it's sent.
-  const edit = formWith(page, "Account name");
-  await clickUntil(account.getByRole("button", { name: "Edit" }), () => expect(edit).toBeVisible());
-  await edit.getByLabel("Website (optional)").fill("javascript:alert(1)");
+  // An address that isn't a website is turned away before it's sent, and the dialog stays open with the error.
+  const edit = await openDialog(page, account.getByRole("button", { name: "Edit" }), "Edit E2E Bank");
+  await edit.getByLabel("Website (optional)", { exact: true }).fill("javascript:alert(1)");
   await edit.getByRole("button", { name: "Save" }).click();
-  // While editing, the name is only in the field, so the row's message is found from its Collection.
-  await expect(collection.getByRole("alert")).toHaveText("Enter a website address");
-  await edit.getByLabel("Website (optional)").fill("https://www.online.example.com/login");
+  await expect(edit.getByRole("alert")).toHaveText("Enter a website address");
+  await edit.getByLabel("Website (optional)", { exact: true }).fill("https://www.online.example.com/login");
   await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   const changed = websiteOf(account, "online.example.com");
   await expect(changed).toHaveAttribute("href", "https://www.online.example.com/login");
 
@@ -171,10 +171,10 @@ test("gives an account a Website, shown on the list and the account's page, then
   await expect(onPage).toHaveAttribute("title", "https://www.online.example.com/login");
 
   await page.goto("/finance/accounts");
-  await clickUntil(account.getByRole("button", { name: "Edit" }), () => expect(edit).toBeVisible());
-  await edit.getByLabel("Website (optional)").fill("");
-  await edit.getByRole("button", { name: "Save" }).click();
-  await expect(account.getByRole("button", { name: "Edit" })).toBeVisible();
+  const clear = await openDialog(page, account.getByRole("button", { name: "Edit" }), "Edit E2E Bank");
+  await clear.getByLabel("Website (optional)", { exact: true }).fill("");
+  await clear.getByRole("button", { name: "Save" }).click();
+  await expect(clear).toHaveCount(0);
   await expect(account.getByRole("link", { name: /Open the website/ })).toHaveCount(0);
 
   await account.getByRole("button", { name: "Delete" }).click();
@@ -183,9 +183,56 @@ test("gives an account a Website, shown on the list and the account's page, then
   await expect(collection).toHaveCount(0);
 });
 
+test("records, edits and deletes an account's balance, each in a dialog", async ({ page }) => {
+  await page.goto("/finance/accounts");
+  await page.getByLabel("New collection").fill("E2E balances");
+  await page.getByRole("button", { name: "Add collection" }).click();
+  const collection = page.locator("section").filter({ has: page.getByRole("heading", { name: "E2E balances" }) });
+  await collection.getByLabel("Add an account").fill("E2E Savings");
+  await collection.getByLabel("Account type").selectOption({ label: "Savings" });
+  await collection.getByRole("button", { name: "Add", exact: true }).click();
+  await collection.getByRole("link", { name: "E2E Savings" }).click();
+  // `pnpm dev` compiles the account page on its first visit, which can outlast the default wait.
+  await expect(page.getByRole("heading", { name: "E2E Savings" })).toBeVisible({ timeout: 20_000 });
+
+  // The button is there with no balances yet; a failed save keeps the dialog open with the error inside.
+  const record = await openDialog(page, page.getByRole("button", { name: "Record a balance" }), "Record a balance");
+  await record.getByLabel("Balance", { exact: true }).fill("lots");
+  await record.getByRole("button", { name: "Add" }).click();
+  await expect(record.getByRole("alert")).toHaveText("Enter an amount in dollars and cents");
+  await record.getByLabel("Balance", { exact: true }).fill("1,234.56");
+  await record.getByRole("button", { name: "Add" }).click();
+  await expect(record).toHaveCount(0);
+  const row = page.getByRole("row").filter({ hasText: "$1,234.56" });
+  await expect(row).toBeVisible();
+
+  // Esc closes the edit without saving it.
+  let edit = await openDialog(page, row.getByRole("button", { name: "Edit" }), /^Edit the balance for /);
+  await expect(edit.getByLabel("Balance", { exact: true })).toHaveValue("1234.56");
+  await edit.getByLabel("Balance", { exact: true }).fill("9");
+  await page.keyboard.press("Escape");
+  await expect(edit).toHaveCount(0);
+  await expect(row).toBeVisible();
+
+  edit = await openDialog(page, row.getByRole("button", { name: "Edit" }), /^Edit the balance for /);
+  await edit.getByLabel("Balance", { exact: true }).fill("2,000");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
+  const edited = page.getByRole("row").filter({ hasText: "$2,000.00" });
+  await edited.getByRole("button", { name: "Delete" }).click();
+  await expect(edited).toHaveCount(0);
+
+  await page.goto("/finance/accounts");
+  const account = collection.getByRole("listitem").filter({ hasText: "E2E Savings" });
+  await account.getByRole("button", { name: "Delete" }).click();
+  await expect(account).toHaveCount(0);
+  await collection.getByRole("button", { name: "Delete" }).click();
+  await expect(collection).toHaveCount(0);
+});
+
 test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await page.goto("/finance/transactions");
-  const form = page.getByRole("form", { name: "Record a transaction" });
+  const form = await openDialog(page, page.getByRole("button", { name: "Record a transaction" }), "Record a transaction");
   await form.getByLabel("Amount").fill("12.34");
   await form.getByLabel("Description").fill("E2E coffee");
   await form.getByLabel("Category").selectOption({ label: "Dining out" });
@@ -194,10 +241,13 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
 
   const row = page.getByRole("row").filter({ hasText: "E2E coffee" });
   await expect(row).toContainText("$12.34");
+  await expect(form).toHaveCount(0);
   await row.getByRole("button", { name: "Edit" }).click();
-  const edit = page.getByRole("form", { name: "Edit E2E coffee" });
+  const edit = page.getByRole("dialog", { name: "Edit E2E coffee" });
+  await expect(edit.getByLabel("Amount")).toHaveValue("12.34");
   await edit.getByLabel("Amount").fill("15");
   await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$15.00");
 
   await page.getByLabel("Search descriptions").fill("e2e coffee");
@@ -211,7 +261,7 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
 
 test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await page.goto("/finance/transfers");
-  const form = page.getByRole("form", { name: "Record a transfer" });
+  const form = await openDialog(page, page.getByRole("button", { name: "Record a transfer" }), "Record a transfer");
   await form.getByLabel("Amount").fill("250");
   await form.getByLabel("From", { exact: true }).selectOption({ label: "Wells Fargo Joint" });
   await form.getByLabel("To", { exact: true }).selectOption({ label: "Ally Savings" });
@@ -221,10 +271,13 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   const row = page.getByRole("row").filter({ hasText: "E2E rainy day" });
   await expect(row).toContainText("$250.00");
   await expect(row).toContainText("Wells Fargo Joint (Personal) → Ally Savings (Personal)");
+  await expect(form).toHaveCount(0);
   await row.getByRole("button", { name: "Edit" }).click();
-  const edit = page.getByRole("form", { name: "Edit E2E rainy day" });
+  const edit = page.getByRole("dialog", { name: "Edit E2E rainy day" });
+  await expect(edit.getByLabel("Amount")).toHaveValue("250.00");
   await edit.getByLabel("Amount").fill("300");
   await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$300.00");
 
   await page.getByLabel("Search descriptions").fill("e2e rainy");
@@ -235,6 +288,11 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await row.getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);
 });
+
+/** Opens the Due Dates page's Add dialog. */
+function openAddDueDate(page: Page) {
+  return openDialog(page, page.getByRole("button", { name: "Add a due date" }), "Add a due date");
+}
 
 test("adds, edits and deletes a due date, listing its next occurrences and its category", async ({ page }) => {
   await page.goto("/finance/due-dates");
@@ -255,18 +313,16 @@ test("adds, edits and deletes a due date, listing its next occurrences and its c
     page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Estimated tax payment" }).getByText("Due soon"),
   ).toHaveCount(0);
 
-  const form = page.getByRole("form", { name: "Add a due date" });
   const dueDates = page.getByRole("list", { name: "Due dates" });
   const row = dueDates.getByRole("listitem", { name: "E2E water bill" });
-  // An add before hydration reloads the page instead, so it's retried until it sends.
-  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
-    await form.getByLabel("Title").fill("E2E water bill");
-    await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
-    await form.getByLabel("Amount (optional)").fill("45");
-    await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
-    await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
-    await form.getByRole("button", { name: "Add" }).click();
-  });
+  const form = await openAddDueDate(page);
+  await form.getByLabel("Title").fill("E2E water bill");
+  await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
+  await form.getByLabel("Amount (optional)").fill("45");
+  await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+  await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
+  await form.getByRole("button", { name: "Add" }).click();
+  await expect(form).toHaveCount(0);
   await expect(row).toBeVisible();
   await expect(row).toContainText("$45.00");
   await expect(row).toContainText("Wells Fargo Joint · Utilities");
@@ -276,13 +332,15 @@ test("adds, edits and deletes a due date, listing its next occurrences and its c
   ).toContainText("Utilities");
 
   await row.getByRole("button", { name: "Edit" }).click();
-  const edit = page.getByRole("form", { name: "Edit E2E water bill" });
+  const edit = page.getByRole("dialog", { name: "Edit E2E water bill" });
+  await expect(edit.getByLabel("Amount (optional)")).toHaveValue("45.00");
   await edit.getByLabel("Amount (optional)").fill("50");
   await edit.getByLabel("Remind me (days before)").fill("5");
   // Only expense Categories are offered.
   await expect(edit.getByLabel("Category (optional)").getByRole("option", { name: "Salary" })).toHaveCount(0);
   await edit.getByLabel("Category (optional)").selectOption({ label: "No category" });
   await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$50.00");
   await expect(row).toContainText("reminds 5 days before");
   await expect(row).not.toContainText("Utilities");
@@ -293,19 +351,22 @@ test("adds, edits and deletes a due date, listing its next occurrences and its c
 
 test("marks a due date's next date paid, clearing its Due Soon, and undoes it", async ({ page }) => {
   await page.goto("/finance/due-dates");
-  const form = page.getByRole("form", { name: "Add a due date" });
   const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E phone bill" });
   const upcoming = page.getByRole("table", { name: "Upcoming due dates" }).getByRole("row", { name: /E2E phone bill/ });
   // Due today, the form's date unless changed: Due Soon.
-  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
-    await form.getByLabel("Title").fill("E2E phone bill");
-    await form.getByRole("button", { name: "Add" }).click();
-  });
+  const form = await openAddDueDate(page);
+  await form.getByLabel("Title").fill("E2E phone bill");
+  await form.getByRole("button", { name: "Add" }).click();
   await expect(row).toBeVisible();
   await expect(row.getByText("Due soon", { exact: true })).toBeVisible();
   await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
 
   await row.getByRole("button", { name: /^Mark .* paid$/ }).click();
+  // Closing the Transaction it offers, here by Esc, skips it: the date stays paid.
+  const offer = page.getByRole("dialog", { name: /^Record E2E phone bill transaction for / });
+  await expect(offer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(offer).toHaveCount(0);
   await expect(row.getByText("Due soon", { exact: true })).toHaveCount(0);
   await expect(upcoming.getByText("Due soon", { exact: true })).toHaveCount(0);
   await expect(upcoming.getByRole("button", { name: /^Undo .* paid$/ })).toBeVisible();
@@ -320,24 +381,22 @@ test("marks a due date's next date paid, clearing its Due Soon, and undoes it", 
 
 test("marks a due date paid and saves the transaction it offers, skipping it and recording it later", async ({ page }) => {
   await page.goto("/finance/due-dates");
-  const form = page.getByRole("form", { name: "Add a due date" });
   const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E gas bill" });
   // Due today, the form's date unless changed.
-  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
-    await form.getByLabel("Title").fill("E2E gas bill");
-    await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
-    await form.getByLabel("Amount (optional)").fill("61.25");
-    await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
-    await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
-    await form.getByRole("button", { name: "Add" }).click();
-  });
+  const form = await openAddDueDate(page);
+  await form.getByLabel("Title").fill("E2E gas bill");
+  await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
+  await form.getByLabel("Amount (optional)").fill("61.25");
+  await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+  await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
+  await form.getByRole("button", { name: "Add" }).click();
   await expect(row).toBeVisible();
 
   // Marking it paid offers its Transaction, prefilled from the Due Date; skipping leaves it paid with none.
   const dates = row.getByRole("list", { name: "E2E gas bill dates" });
   const today = dates.getByRole("listitem").first();
   await today.getByRole("button", { name: /^Mark .* paid$/ }).click();
-  const offer = row.getByRole("form", { name: /^Record E2E gas bill transaction for / });
+  const offer = page.getByRole("dialog", { name: /^Record E2E gas bill transaction for / });
   await expect(offer.getByLabel("Description")).toHaveValue("E2E gas bill");
   await expect(offer.getByLabel("Amount")).toHaveValue("61.25");
   await expect(offer.getByLabel("Category").locator("option:checked")).toHaveText("Utilities");
@@ -378,20 +437,18 @@ test("asks before undoing a paid date with a transaction, deleting both, and und
   });
 
   await page.goto("/finance/due-dates");
-  const form = page.getByRole("form", { name: "Add a due date" });
   const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E water bill" });
-  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
-    await form.getByLabel("Title").fill("E2E water bill");
-    await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
-    await form.getByLabel("Amount (optional)").fill("48.10");
-    await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
-    await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
-    await form.getByRole("button", { name: "Add" }).click();
-  });
+  const form = await openAddDueDate(page);
+  await form.getByLabel("Title").fill("E2E water bill");
+  await form.getByLabel("Repeats").selectOption({ label: "Monthly" });
+  await form.getByLabel("Amount (optional)").fill("48.10");
+  await form.getByLabel("Account (optional)").selectOption({ label: "Wells Fargo Joint" });
+  await form.getByLabel("Category (optional)").selectOption({ label: "Utilities" });
+  await form.getByRole("button", { name: "Add" }).click();
   await expect(row).toBeVisible();
 
   const today = row.getByRole("list", { name: "E2E water bill dates" }).getByRole("listitem").first();
-  const offer = row.getByRole("form", { name: /^Record E2E water bill transaction for / });
+  const offer = page.getByRole("dialog", { name: /^Record E2E water bill transaction for / });
   const undo = today.getByRole("button", { name: /^Undo .* paid$/ });
   const mark = today.getByRole("button", { name: /^Mark .* paid$/ });
 
@@ -405,6 +462,7 @@ test("asks before undoing a paid date with a transaction, deleting both, and und
   await mark.click();
   await offer.getByLabel("Amount").fill("49.75");
   await offer.getByRole("button", { name: "Save transaction" }).click();
+  await expect(offer).toHaveCount(0);
   await expect(today).toContainText("Transaction recorded");
 
   // Cancelling changes nothing.
@@ -443,10 +501,15 @@ test("lists an Overdue due date first, clears it when its date is marked paid, b
   await expect(water.getByText("Overdue", { exact: true })).toHaveAttribute("data-variant", "destructive");
   await expect(waterDates.getByText("Overdue", { exact: true })).toHaveCount(0);
 
-  await expect(async () => {
-    await passed.getByRole("button", { name: /^Mark .* paid$/ }).click();
-    await expect(water.getByText("Overdue", { exact: true })).toHaveCount(0, { timeout: 2_000 });
-  }).toPass();
+  // Marking it paid offers its Transaction; clicking outside that skips it.
+  const offer = await openDialog(
+    page,
+    passed.getByRole("button", { name: /^Mark .* paid$/ }),
+    /^Record Water bill transaction for /,
+  );
+  await expect(water.getByText("Overdue", { exact: true })).toHaveCount(0);
+  await page.mouse.click(5, 5);
+  await expect(offer).toHaveCount(0);
   // Still listed, paid, so marking it can be undone; undone, it's Overdue again, as the seed left it.
   await expect(passed).toContainText("Was due");
   await passed.getByRole("button", { name: /^Undo .* paid$/ }).click();
@@ -454,13 +517,11 @@ test("lists an Overdue due date first, clears it when its date is marked paid, b
   await expect(passed.getByRole("button", { name: /^Mark .* paid$/ })).toBeVisible();
 
   // A new one on Autopay, due today: Due Soon, and marked as Autopay.
-  const form = page.getByRole("form", { name: "Add a due date" });
   const autopay = dueDates.getByRole("listitem", { name: "E2E autopay bill" });
-  await submitUntilSent(page, "POST", "/api/v1/due-dates", async () => {
-    await form.getByLabel("Title").fill("E2E autopay bill");
-    await form.getByLabel(/^Autopay/).check();
-    await form.getByRole("button", { name: "Add" }).click();
-  });
+  const form = await openAddDueDate(page);
+  await form.getByLabel("Title").fill("E2E autopay bill");
+  await form.getByLabel(/^Autopay/).check();
+  await form.getByRole("button", { name: "Add" }).click();
   await expect(autopay).toBeVisible();
   await expect(autopay).toContainText("Autopay");
   await expect(autopay.getByText("Due soon", { exact: true })).toBeVisible();
@@ -471,26 +532,27 @@ test("lists an Overdue due date first, clears it when its date is marked paid, b
 
 test("refuses a due date amount it can't read, on adding and editing", async ({ page }) => {
   await page.goto("/finance/due-dates");
-  const form = page.getByRole("form", { name: "Add a due date" });
   const dueDates = page.getByRole("list", { name: "Due dates" });
-  // A submit before hydration reloads the page instead, so it's retried until the refusal shows.
-  await expect(async () => {
-    await form.getByLabel("Title").fill("E2E unreadable amount");
-    await form.getByLabel("Amount (optional)").fill("12.3.4");
-    await form.getByRole("button", { name: "Add" }).click();
-    await expect(form.getByRole("alert")).toHaveText("Enter an amount in dollars and cents", { timeout: 2_000 });
-  }).toPass();
+  // A failed save keeps the dialog open with the refusal inside; Esc closes it.
+  const form = await openAddDueDate(page);
+  await form.getByLabel("Title").fill("E2E unreadable amount");
+  await form.getByLabel("Amount (optional)").fill("12.3.4");
+  await form.getByRole("button", { name: "Add" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Enter an amount in dollars and cents");
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
   await expect(dueDates.getByRole("listitem", { name: "E2E unreadable amount" })).toHaveCount(0);
 
   // The seed's Due Date keeps its amount when an edit's amount can't be read.
   const row = dueDates.getByRole("listitem", { name: "Joint Citi Card payment" });
   await expect(row).toContainText("$642.50");
   await row.getByRole("button", { name: "Edit" }).click();
-  const edit = page.getByRole("form", { name: "Edit Joint Citi Card payment" });
+  const edit = page.getByRole("dialog", { name: "Edit Joint Citi Card payment" });
   await edit.getByLabel("Amount (optional)").fill("abc");
   await edit.getByRole("button", { name: "Save" }).click();
-  await expect(row.getByRole("alert")).toHaveText("Enter an amount in dollars and cents");
+  await expect(edit.getByRole("alert")).toHaveText("Enter an amount in dollars and cents");
   await edit.getByRole("button", { name: "Cancel" }).click();
+  await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$642.50");
 });
 

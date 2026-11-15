@@ -13,11 +13,11 @@ import {
 } from "@adulting/shared";
 import { balanceSnapshotCreateSchema, balanceSnapshotUpdateSchema } from "@adulting/validation";
 import Link from "next/link";
-import { useState } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -37,9 +37,41 @@ function snapshotFields(form: HTMLFormElement) {
   return { date: data.get("date"), amountCents: centsFromText(String(data.get("amount") ?? "")) };
 }
 
+/** A snapshot form's date and amount, empty but for today for a new one. `idPrefix` keeps each form's labels apart. */
+function SnapshotFields({
+  idPrefix,
+  label,
+  snapshot,
+  today,
+}: {
+  idPrefix: string;
+  label: string;
+  snapshot?: BalanceSnapshot;
+  today?: string;
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${idPrefix}-date`}>Date</Label>
+        <Input id={`${idPrefix}-date`} name="date" type="date" defaultValue={snapshot?.date ?? today} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${idPrefix}-amount`}>{label}</Label>
+        <Input
+          id={`${idPrefix}-amount`}
+          name="amount"
+          inputMode="decimal"
+          placeholder="e.g. 1,234.56"
+          defaultValue={snapshot ? textFromCents(snapshot.amountCents) : undefined}
+        />
+      </div>
+    </div>
+  );
+}
+
 /**
  * An Account's latest balance and its Balance Snapshot history, newest first, each with its change from the
- * one before, changed in place.
+ * one before, with a button to record one and each row's edit and delete.
  */
 export function AccountBalances({ account, today }: { account: AccountWithSnapshots; today: string }) {
   const latest = balanceAsOf(account.snapshots, today);
@@ -60,11 +92,13 @@ export function AccountBalances({ account, today }: { account: AccountWithSnapsh
               </p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">No balance yet. Add one below.</p>
+            <p className="text-sm text-muted-foreground">No balance yet. Record one below.</p>
           )}
         </CardContent>
       </Card>
-      <NewSnapshotForm account={account} today={today} />
+      <div>
+        <NewSnapshotDialog account={account} today={today} />
+      </div>
       <Card>
         <CardHeader>
           <h2 className="text-lg font-semibold">History</h2>
@@ -108,42 +142,20 @@ export function AccountBalances({ account, today }: { account: AccountWithSnapsh
   );
 }
 
-function NewSnapshotForm({ account, today }: { account: AccountWithSnapshots; today: string }) {
-  const { submit, error, pending } = useApiAction();
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const saved = await submit(balanceSnapshotCreateSchema, { accountId: account.id, ...snapshotFields(form) }, (json) =>
-      getApiClient().api.v1["balance-snapshots"].$post({ json }),
-    );
-    if (saved) form.reset();
-  }
-
+function NewSnapshotDialog({ account, today }: { account: AccountWithSnapshots; today: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Record a balance</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="new-snapshot-date">Date</Label>
-              <Input id="new-snapshot-date" name="date" type="date" defaultValue={today} className="sm:w-44" />
-            </div>
-            <div className="flex flex-1 flex-col gap-1">
-              <Label htmlFor="new-snapshot-amount">{balanceLabel(account)}</Label>
-              <Input id="new-snapshot-amount" name="amount" inputMode="decimal" placeholder="e.g. 1,234.56" />
-            </div>
-            <Button type="submit" disabled={pending}>
-              Add
-            </Button>
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </form>
-      </CardContent>
-    </Card>
+    <FormDialog
+      title="Record a balance"
+      submitLabel="Add"
+      trigger={<Button>Record a balance</Button>}
+      save={(form, submit) =>
+        submit(balanceSnapshotCreateSchema, { accountId: account.id, ...snapshotFields(form) }, (json) =>
+          getApiClient().api.v1["balance-snapshots"].$post({ json }),
+        )
+      }
+    >
+      <SnapshotFields idPrefix="new-snapshot" label={balanceLabel(account)} today={today} />
+    </FormDialog>
   );
 }
 
@@ -159,43 +171,8 @@ function SnapshotRow({
   kind: AccountKind;
   label: string;
 }) {
-  const { run, submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
+  const { run, error, pending } = useApiAction();
   const param = { id: snapshot.id };
-
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(balanceSnapshotUpdateSchema, snapshotFields(event.currentTarget), (json) =>
-      getApiClient().api.v1["balance-snapshots"][":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
-
-  if (editing) {
-    return (
-      <TableRow>
-        <TableCell colSpan={4} className="whitespace-normal">
-          <form onSubmit={onSave} className="flex flex-wrap gap-2 py-1 sm:flex-nowrap">
-            <Input name="date" type="date" aria-label="Date" defaultValue={snapshot.date} className="sm:w-44" />
-            <Input
-              name="amount"
-              aria-label={label}
-              inputMode="decimal"
-              defaultValue={textFromCents(snapshot.amountCents)}
-              autoFocus
-            />
-            <Button type="submit" size="sm" disabled={pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-          </form>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </TableCell>
-      </TableRow>
-    );
-  }
 
   return (
     <TableRow>
@@ -218,9 +195,21 @@ function SnapshotRow({
           </Link>
         ) : (
           <div className="flex justify-end gap-1">
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-              Edit
-            </Button>
+            <FormDialog
+              title={`Edit the balance for ${formatCalendarDate(snapshot.date)}`}
+              trigger={
+                <Button variant="ghost" size="sm">
+                  Edit
+                </Button>
+              }
+              save={(form, submit) =>
+                submit(balanceSnapshotUpdateSchema, snapshotFields(form), (json) =>
+                  getApiClient().api.v1["balance-snapshots"][":id"].$patch({ param, json }),
+                )
+              }
+            >
+              <SnapshotFields idPrefix={`snapshot-${snapshot.id}`} label={label} snapshot={snapshot} />
+            </FormDialog>
             <DeleteButton
               confirmation={`Delete the balance for ${formatCalendarDate(snapshot.date)}?`}
               disabled={pending}

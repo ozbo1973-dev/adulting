@@ -10,16 +10,17 @@ import {
 } from "@adulting/validation";
 import { appointmentLinkLabel, appointmentWhen, reminderOffsetLabel } from "@adulting/shared";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { VariantProps } from "class-variance-authority";
 import { useState } from "react";
+import { FormDialog } from "@/components/forms/form-dialog";
+import { useDraftDialog } from "@/components/forms/use-draft-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { ReminderChoices } from "@/components/reminders/reminder-choices";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Badge, type badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -39,7 +40,7 @@ import {
 } from "./appointment-text";
 
 /**
- * A list of Appointments, each changed in place; `userTimeZone` is the user's now. `calendars` are those they can
+ * A list of Appointments, each edited in a dialog; `userTimeZone` is the user's now. `calendars` are those they can
  * be added to, while connected calendars are switched on.
  */
 export function AppointmentList({
@@ -83,25 +84,17 @@ function AppointmentRow({
   userTimeZone: string;
   calendars?: CalendarOptions;
 }) {
-  const { run, submit, error, pending } = useApiAction();
-  const [editing, setEditing] = useState(false);
+  const { run, error, pending } = useApiAction();
   // Asks, once it's marked done, whether to log a Service Record; dismissing it logs nothing.
   const [prompting, setPrompting] = useState(false);
   const param = { id: appointment.id };
   const forWhat = appointmentLinkLabel(appointment);
+  const editTitle = `Edit ${appointment.title}`;
   // Where a done Appointment for a Vehicle is logged as a Service Record, prefilled from it.
   const logService =
     appointment.done && appointment.vehicle
       ? `/vehicles/${appointment.vehicle.id}?fromAppointment=${appointment.id}#log-service`
       : undefined;
-
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const saved = await submit(appointmentUpdateSchema, appointmentFields(event.currentTarget), (json) =>
-      getApiClient().api.v1.appointments[":id"].$patch({ param, json }),
-    );
-    if (saved) setEditing(false);
-  }
 
   const setCancelled = (cancelled: boolean) =>
     run(() => getApiClient().api.v1.appointments[":id"].$patch({ param, json: { cancelled } }));
@@ -116,92 +109,90 @@ function AppointmentRow({
   return (
     // Reminder emails link here by its id.
     <li id={`appointment-${appointment.id}`} aria-label={appointment.title} className="flex scroll-mt-4 flex-col gap-2 p-4">
-      {editing ? (
-        <form onSubmit={onSave} className="flex flex-col gap-3">
-          <AppointmentInputs
-            idPrefix={`edit-${appointment.id}`}
-            appointment={appointment}
-            links={links}
-            reminderMinutes={appointment.reminderMinutes}
-            calendars={calendars}
-          />
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn("font-medium", appointment.cancelled && "line-through")}>{appointment.title}</span>
+            {appointment.cancelled && <Badge variant="outline">Cancelled</Badge>}
+            {appointment.done && <Badge variant="secondary">Done</Badge>}
           </div>
-        </form>
-      ) : (
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={cn("font-medium", appointment.cancelled && "line-through")}>{appointment.title}</span>
-              {appointment.cancelled && <Badge variant="outline">Cancelled</Badge>}
-              {appointment.done && <Badge variant="secondary">Done</Badge>}
-            </div>
-            <span className="text-sm">{appointmentWhen(appointment, userTimeZone)}</span>
-            {appointment.location && <span className="text-sm text-muted-foreground">{appointment.location}</span>}
-            {forWhat && <span className="text-sm text-muted-foreground">For {forWhat}</span>}
-            {appointment.notes && <span className="text-sm text-muted-foreground">{appointment.notes}</span>}
-            <span className="text-sm text-muted-foreground">{remindersText(appointment.reminderMinutes)}</span>
-            {appointment.calendar && (
-              <CalendarStatus
-                calendar={appointment.calendar}
-                label={calendarLabel(calendars, appointment.calendar)}
-                pending={pending}
-                onRetry={() => void retryCalendar()}
-              />
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <Button asChild variant="ghost" size="sm">
-              {/* A one-off copy: later edits don't reach a calendar it's imported into. */}
-              <a href={`/api/v1/appointments/${appointment.id}/ics`} download>
-                Download .ics
-              </a>
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-            {/* Still there once the prompt is dismissed, or after a reload. */}
-            {logService && !prompting && (
-              <Button asChild variant="ghost" size="sm">
-                <Link href={logService}>Log service record</Link>
-              </Button>
-            )}
-            {appointment.done ? (
-              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setDone(false)}>
-                Mark not done
-              </Button>
-            ) : appointment.cancelled ? (
-              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setCancelled(false)}>
-                Restore
-              </Button>
-            ) : (
-              <>
-                <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setDone(true)}>
-                  Mark done
-                </Button>
-                <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setCancelled(true)}>
-                  Cancel appointment
-                </Button>
-              </>
-            )}
-            <DeleteButton
-              confirmation={
-                appointment.calendar
-                  ? `Delete ${appointment.title}? Its event is deleted from ${appointment.calendar.owner.isCaller ? "your calendar" : `${appointment.calendar.owner.name}'s calendar`} too.`
-                  : `Delete ${appointment.title}? A calendar you imported its .ics file into keeps its copy.`
-              }
-              disabled={pending}
-              onConfirm={() => run(() => getApiClient().api.v1.appointments[":id"].$delete({ param }))}
+          <span className="text-sm">{appointmentWhen(appointment, userTimeZone)}</span>
+          {appointment.location && <span className="text-sm text-muted-foreground">{appointment.location}</span>}
+          {forWhat && <span className="text-sm text-muted-foreground">For {forWhat}</span>}
+          {appointment.notes && <span className="text-sm text-muted-foreground">{appointment.notes}</span>}
+          <span className="text-sm text-muted-foreground">{remindersText(appointment.reminderMinutes)}</span>
+          {appointment.calendar && (
+            <CalendarStatus
+              calendar={appointment.calendar}
+              label={calendarLabel(calendars, appointment.calendar)}
+              pending={pending}
+              onRetry={() => void retryCalendar()}
             />
-          </div>
+          )}
         </div>
-      )}
+        <div className="flex flex-wrap items-center gap-1">
+          <Button asChild variant="ghost" size="sm">
+            {/* A one-off copy: later edits don't reach a calendar it's imported into. */}
+            <a href={`/api/v1/appointments/${appointment.id}/ics`} download>
+              Download .ics
+            </a>
+          </Button>
+          <FormDialog
+            title={editTitle}
+            trigger={
+              <Button variant="ghost" size="sm" aria-label={editTitle}>
+                Edit
+              </Button>
+            }
+            save={(form, submit) =>
+              submit(appointmentUpdateSchema, appointmentFields(form), (json) =>
+                getApiClient().api.v1.appointments[":id"].$patch({ param, json }),
+              )
+            }
+          >
+            <AppointmentInputs
+              idPrefix={`edit-${appointment.id}`}
+              appointment={appointment}
+              links={links}
+              reminderMinutes={appointment.reminderMinutes}
+              calendars={calendars}
+            />
+          </FormDialog>
+          {/* Still there once the prompt is dismissed, or after a reload. */}
+          {logService && !prompting && (
+            <Button asChild variant="ghost" size="sm">
+              <Link href={logService}>Log service record</Link>
+            </Button>
+          )}
+          {appointment.done ? (
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setDone(false)}>
+              Mark not done
+            </Button>
+          ) : appointment.cancelled ? (
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setCancelled(false)}>
+              Restore
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setDone(true)}>
+                Mark done
+              </Button>
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void setCancelled(true)}>
+                Cancel appointment
+              </Button>
+            </>
+          )}
+          <DeleteButton
+            confirmation={
+              appointment.calendar
+                ? `Delete ${appointment.title}? Its event is deleted from ${appointment.calendar.owner.isCaller ? "your calendar" : `${appointment.calendar.owner.name}'s calendar`} too.`
+                : `Delete ${appointment.title}? A calendar you imported its .ics file into keeps its copy.`
+            }
+            disabled={pending}
+            onConfirm={() => run(() => getApiClient().api.v1.appointments[":id"].$delete({ param }))}
+          />
+        </div>
+      </div>
       {prompting && logService && (
         <Card
           role="group"
@@ -294,10 +285,11 @@ function remindersText(reminderMinutes: number[]) {
 }
 
 /**
- * The form to add an Appointment, starting on `today` in the user's time zone with the user's default Reminders, or
- * as `draft` says when one is being scheduled from a Maintenance Item.
+ * A button that opens the dialog to add an Appointment, starting on `today` in the user's time zone with the user's
+ * default Reminders. With a `draft`, from "Schedule" on a Maintenance Item, the dialog starts open and filled in from
+ * it, and closing it, saved or not, drops the draft from the URL.
  */
-export function NewAppointmentForm({
+export function NewAppointmentDialog({
   links,
   today,
   defaultReminderMinutes,
@@ -310,44 +302,33 @@ export function NewAppointmentForm({
   draft?: AppointmentDraft;
   calendars?: CalendarOptions;
 }) {
-  const { submit, error, pending } = useApiAction();
-  const router = useRouter();
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const saved = await submit(appointmentCreateSchema, appointmentFields(form), (json) =>
-      getApiClient().api.v1.appointments.$post({ json }),
-    );
-    if (!saved) return;
-    // A scheduled one is added: the page drops the draft, and the form, keyed by it, starts afresh.
-    if (draft) router.replace("/appointments", { scroll: false });
-    else form.reset();
-  }
+  const { open, onOpenChange } = useDraftDialog(draft, "/appointments");
 
   return (
     // "Schedule" on a Maintenance Item links here.
-    <Card id="new-appointment" className="scroll-mt-4 border-dashed">
-      <CardContent>
-        <form key={draft?.link} onSubmit={onSubmit} aria-label="Add an appointment" className="flex flex-col gap-3">
-          <span className="font-semibold">Add an appointment</span>
-          <AppointmentInputs
-            idPrefix="new-appointment"
-            links={links}
-            today={today}
-            reminderMinutes={defaultReminderMinutes}
-            draft={draft}
-            calendars={calendars}
-          />
-          <div>
-            <Button type="submit" disabled={pending}>
-              Add appointment
-            </Button>
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </form>
-      </CardContent>
-    </Card>
+    <div id="new-appointment" className="scroll-mt-4">
+      <FormDialog
+        title="Add an appointment"
+        submitLabel="Add appointment"
+        trigger={<Button>Add appointment</Button>}
+        open={open}
+        onOpenChange={onOpenChange}
+        save={(form, submit) =>
+          submit(appointmentCreateSchema, appointmentFields(form), (json) =>
+            getApiClient().api.v1.appointments.$post({ json }),
+          )
+        }
+      >
+        <AppointmentInputs
+          idPrefix="new-appointment"
+          links={links}
+          today={today}
+          reminderMinutes={defaultReminderMinutes}
+          draft={draft}
+          calendars={calendars}
+        />
+      </FormDialog>
+    </div>
   );
 }
 
