@@ -1,6 +1,7 @@
 import { getAdminHousehold } from "@adulting/api";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DeleteUser } from "@/components/admin/delete-user";
 import { MakeOwner } from "@/components/admin/make-owner";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -45,9 +46,11 @@ export default async function AdminHouseholdPage({ params }: PageProps<"/admin/h
               <TableCell>{person.email}</TableCell>
               <TableCell>{ROLE_NAMES[person.role]}</TableCell>
               <TableCell>{dateFormat.format(person.joinedAt)}</TableCell>
-              {/* Each person's own acts (Delete user) go here too. */}
               <TableCell className="text-right">
-                {person.role === "partner" && <MakeOwner householdId={household.id} partner={person} ownerName={household.ownerName} />}
+                <div className="flex justify-end gap-2">
+                  {person.role === "partner" && <MakeOwner householdId={household.id} partner={person} ownerName={household.ownerName} />}
+                  <DeleteUser householdId={household.id} person={person} soleOwner={person.role === "owner" && household.people.length === 1} />
+                </div>
               </TableCell>
             </TableRow>
           ))}
