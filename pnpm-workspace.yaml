@@ -7,3 +7,5 @@ allowBuilds:
 overrides:
   # pnpm 11.9 drops esbuild 0.28.2's platform binaries on install; pin the previous patch.
   esbuild@0.28: 0.28.1
+  # drizzle-kit's @esbuild-kit loader pins esbuild ~0.18 (GHSA-67mh-4wv8-2f99); lift it to a patched line.
+  "@esbuild-kit/core-utils>esbuild": ^0.25.12
