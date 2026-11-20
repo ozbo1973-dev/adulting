@@ -1,3 +1,18 @@
+export {
+  ACTION_LOG_LIMIT,
+  listActions,
+  type ActingAdministrator,
+  type ActionSubject,
+  type AdministratorActionKind,
+  type LoggedAction,
+} from "./action-log";
+export { getManagedHousehold, type ManagedHousehold } from "./household-administration";
+export { listUsers, type ListedUser } from "./listed-users";
+export { getSupportAccess, type SupportAccess } from "./support-access";
+export { supportAccessNoticeFor, type SupportAccessNotice } from "./support-access-notice";
+export { endIfSupportAccessOver, type SupportAccessSession } from "./support-access-sessions";
+export { ADMINISTRATOR_SESSION_COOKIE, SUPPORT_ACCESS_RETURN_PATH } from "./support-access-return";
+export { createAdministrator, isAdministrator, listAdministrators, type ListedAdministrator } from "./administrators";
 export { createApp, type AppDeps, type AppType } from "./app";
 export {
   createAuth,
@@ -42,7 +57,7 @@ export {
   type DueDateOnDate,
   type UpcomingDueDate,
 } from "./due-dates";
-export { createEmailSender, type Email, type SendEmail, type SendEmailOptions } from "./email";
+export { createEmailSender, type AppMailer, type Email, type SendEmail, type SendEmailOptions } from "./email";
 export {
   enabledCalendarProviders,
   listCalendarConnections,
@@ -58,7 +73,6 @@ export {
   getHouseholdDetails,
   type HouseholdDetails,
   type HouseholdPerson,
-  type InviteMail,
   type InviteView,
   type JoinWarning,
   type PendingInvite,

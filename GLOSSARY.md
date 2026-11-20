@@ -28,6 +28,10 @@ _Avoid_: Admin, superuser, staff, Owner
 A user's permission for an Administrator to use Adulting as them, switched on by the user for 24 hours and off sooner if they choose. While using it, an Administrator can do what the user can, except change how they sign in or who is in their Household.
 _Avoid_: Impersonation consent, sharing, delegation
 
+**Action log**:
+The record of everything Administrators have done: who did it, what, to whom, and when. Entries are never changed, and still read the same once whoever they name is gone.
+_Avoid_: Audit trail, history, activity feed
+
 ### Finance
 
 **Baseline**:

@@ -4,7 +4,7 @@ import { createApp } from "./app";
 import type { Appointment } from "./appointments";
 import { connectCalendar, fakeGoogle } from "./fake-google";
 import type { CalendarConnections } from "./calendar-connections";
-import { origin, post, testApp, unsentInviteMail } from "./test-helpers";
+import { origin, post, testApp, unsentAppMail } from "./test-helpers";
 
 const personal = { id: "avery@gmail.com", summary: "Avery", accessRole: "owner", primary: true };
 const work = { id: "work@group.calendar.google.com", summary: "Work", accessRole: "owner" };
@@ -292,7 +292,7 @@ describe("choosing a calendar", () => {
 
   it("refuses a calendar, and offers no retry, while Google Calendar is switched off", async () => {
     const { db, auth, cookie, accountId } = await connected();
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isGoogleCalendarEnabled: () => false });
+    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isGoogleCalendarEnabled: () => false });
 
     const res = await send(switchedOff, "POST", "/api/v1/appointments", cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
     const appointment = await addAppointment(switchedOff, cookie, { ...oilChange, calendar: null });
@@ -322,7 +322,7 @@ describe("writes left waiting", () => {
   it("records a change made while Google Calendar is switched off, and carries it out on retry once it's on", async () => {
     const { app, db, auth, google, cookie, accountId } = await connected();
     const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isGoogleCalendarEnabled: () => false });
+    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isGoogleCalendarEnabled: () => false });
 
     const cancelled = (await (await send(switchedOff, "PATCH", `/api/v1/appointments/${appointment.id}`, cookie, { cancelled: true })).json()) as Appointment;
     const retried = (await (await send(app, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie)).json()) as Appointment;

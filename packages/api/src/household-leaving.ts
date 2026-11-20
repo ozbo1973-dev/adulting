@@ -1,6 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import { and, eq } from "drizzle-orm";
-import { isPending, type InviteMail } from "./household-invites";
+import { sendNotices, type AppMailer } from "./email";
+import { isPending } from "./household-invites";
 import { moveMember } from "./household-move";
 import { householdOf, lockForOwnerAndPartner, lockHousehold, peopleIn, type Caller, type PartnerActFailure } from "./households";
 
@@ -30,14 +31,10 @@ export async function leaveHousehold(db: Database, { userId, householdId: id }: 
 export type RemoveFailure = PartnerActFailure;
 
 /** Tells `email` they've been removed and that they now have their own Household. */
-async function sendRemovedEmail(mail: InviteMail, email: string, ownerName: string) {
+async function sendRemovedEmail(mail: AppMailer, email: string, ownerName: string) {
   const text = `${ownerName} removed you from their Household on Adulting.\n\nYou now have your own Household, with a copy of the records as they stood when you were removed. Sign in to carry on:\n\n${mail.appUrl}\n`;
-  try {
-    await mail.sendEmail({ to: email, subject: `${ownerName} removed you from their Adulting Household`, text });
-  } catch (error) {
-    // They're removed either way; the next time they sign in, their own Household is what they see.
-    console.error("Couldn't email a removed Partner", error);
-  }
+  // They're removed either way; the next time they sign in, their own Household is what they see.
+  await sendNotices(mail, [{ to: email, subject: `${ownerName} removed you from their Adulting Household`, text }], "a removed Partner");
 }
 
 /** The Owner removes a Partner from their Household, the Partner keeping a copy of its records, and tells them by email. */
@@ -45,7 +42,7 @@ export async function removePartner(
   db: Database,
   owner: Caller,
   partnerId: string,
-  mail: InviteMail,
+  mail: AppMailer,
 ): Promise<{ removed: true } | RemoveFailure> {
   const result = await db.transaction(async (tx): Promise<{ email: string } | RemoveFailure> => {
     const partner = await lockForOwnerAndPartner(tx, owner, partnerId);

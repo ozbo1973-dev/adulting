@@ -5,7 +5,7 @@ import type { CalendarConnections } from "./calendar-connections";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
 import { connectOutlook, fakeMicrosoft, startOutlookConnect } from "./fake-microsoft";
-import { cookiesFrom, linkIn, origin, post, testApp, unsentInviteMail } from "./test-helpers";
+import { cookiesFrom, linkIn, origin, post, testApp, unsentAppMail } from "./test-helpers";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -141,7 +141,7 @@ describe("connecting an Outlook calendar", () => {
     microsoft.willGrant(OUTLOOK_CALENDAR_SCOPES);
     await connectOutlook(app, session);
 
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getInviteMail: unsentInviteMail, isOutlookCalendarEnabled: () => false });
+    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isOutlookCalendarEnabled: () => false });
 
     expect((await connectedAccounts(switchedOff, session)).connectedAccounts).toMatchObject([{ uses: ["sign-in"] }]);
   });

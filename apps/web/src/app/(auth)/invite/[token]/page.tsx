@@ -3,9 +3,10 @@ import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { FormMessage } from "@/components/forms/form-message";
 import { AcceptInvite } from "@/components/settings/accept-invite";
+import { NotDuringSupportAccess } from "@/components/settings/not-during-support-access";
 import { buttonVariants } from "@/components/ui/button";
 import { getDb } from "@/server/db";
-import { getSession } from "@/server/session";
+import { getSession, viewingAs } from "@/server/session";
 
 export default async function InvitePage({ params }: PageProps<"/invite/[token]">) {
   const { token } = await params;
@@ -59,6 +60,15 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
         </div>
       );
     case "ready":
+      // Joining moves the user out of their Household, which an Administrator using Support Access can't.
+      if (session && viewingAs(session)) {
+        return (
+          <div className="flex flex-col gap-4">
+            <h2 className="text-lg font-semibold">Join {view.ownerName}&apos;s Household</h2>
+            <NotDuringSupportAccess what="accept an invite to another Household" />
+          </div>
+        );
+      }
       return <AcceptInvite token={token} ownerName={view.ownerName} warning={view.warning} />;
   }
 }

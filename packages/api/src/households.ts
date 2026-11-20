@@ -51,6 +51,16 @@ export async function lockForOwnerAndPartner(tx: Writer, owner: Caller, partnerI
   return partner;
 }
 
+/**
+ * Locks the Household in `tx` and checks that `partnerId` is still one of its Partners, for an Administrator's act on
+ * them: there's no Owner to check, as the act is for an Owner who is gone.
+ */
+export async function lockForPartner(tx: Writer, householdId: string, partnerId: string): Promise<boolean> {
+  await lockHousehold(tx, householdId);
+  const partner = await householdOf(tx, partnerId);
+  return partner?.id === householdId && partner.role === "partner";
+}
+
 /** How many people are in the Household. */
 export async function peopleIn(db: Writer, householdId: string) {
   const [row] = await db.select({ people: count() }).from(schema.householdMember).where(eq(schema.householdMember.householdId, householdId));

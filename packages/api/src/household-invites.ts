@@ -1,8 +1,9 @@
 import { schema, type Database } from "@adulting/database";
 import type { HouseholdInviteAccept, HouseholdInviteCreate } from "@adulting/validation";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { whoseEmail } from "./administrators";
 import { syncCalendarEvents, type CalendarProviders } from "./calendar-sync";
-import type { SendEmail } from "./email";
+import type { AppMailer } from "./email";
 import { unlessTaken } from "./failure";
 import { moveMember } from "./household-move";
 import { recordTables } from "./household-tables";
@@ -15,9 +16,6 @@ const invite = schema.householdInvite;
 /** How long an invite's link works, from when it's sent. */
 const INVITE_LIFETIME_MS = 7 * 86_400_000;
 
-/** What emailing an invite takes: the sender, and the app's origin for the link. */
-export type InviteMail = { sendEmail: SendEmail; appUrl: string };
-
 export type HouseholdPerson = { userId: string; name: string; email: string; role: schema.HouseholdRole };
 export type PendingInvite = { id: string; email: string; expiresAt: Date };
 
@@ -29,6 +27,7 @@ export type InviteFailure =
   | { error: "not_found" }
   | { error: "already_in_household" }
   | { error: "already_invited" }
+  | { error: "administrator_email" }
   | { error: "email_failed" };
 
 /** An invite whose link still works: neither accepted nor cancelled, and not past its expiry. */
@@ -67,7 +66,7 @@ async function isInHousehold(db: Writer, householdId: string, email: string) {
   return row !== undefined;
 }
 
-async function sendInvite(mail: InviteMail, to: string, inviterName: string, token: string): Promise<{ error: "email_failed" } | undefined> {
+async function sendInvite(mail: AppMailer, to: string, inviterName: string, token: string): Promise<{ error: "email_failed" } | undefined> {
   const link = `${mail.appUrl}/invite/${token}`;
   const text = `${inviterName} invited you to share their Household on Adulting.\n\nAccept by opening this link within 7 days:\n\n${link}\n\nIf you weren't expecting this, ignore this email.`;
   try {
@@ -84,13 +83,15 @@ export async function inviteToHousehold(
   db: Database,
   caller: Caller,
   { email }: HouseholdInviteCreate,
-  mail: InviteMail,
+  mail: AppMailer,
 ): Promise<PendingInvite | InviteFailure> {
   const { householdId, name: inviterName } = caller;
   const { token, tokenHash, expiresAt } = newToken();
   const result = await db.transaction(async (tx): Promise<PendingInvite | InviteFailure> => {
     if (!(await lockAsOwner(tx, caller))) return { error: "owner_only" };
     if (await isInHousehold(tx, householdId, email)) return { error: "already_in_household" };
+    // An Administrator isn't in any Household, and their email is never also a user's.
+    if ((await whoseEmail(tx, email)) === "administrator") return { error: "administrator_email" };
     // An expired invite no longer counts as pending, but the unique index can't know that.
     await tx
       .update(invite)
@@ -117,7 +118,7 @@ export async function inviteToHousehold(
 }
 
 /** Sends a new link for a pending invite, restarting its 7 days; the old link stops working. */
-export async function resendInvite(db: Database, caller: Caller, id: string, mail: InviteMail): Promise<PendingInvite | InviteFailure> {
+export async function resendInvite(db: Database, caller: Caller, id: string, mail: AppMailer): Promise<PendingInvite | InviteFailure> {
   const { token, tokenHash, expiresAt } = newToken();
   const result = await db.transaction(async (tx): Promise<PendingInvite | InviteFailure> => {
     if (!(await lockAsOwner(tx, caller))) return { error: "owner_only" };

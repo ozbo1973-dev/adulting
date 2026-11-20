@@ -246,6 +246,55 @@
       "when": 1794312991801,
       "tag": "0034_household_member_joined_at",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794758193082,
+      "tag": "0035_administrators",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794759806397,
+      "tag": "0036_user_last_signed_in_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1794761230034,
+      "tag": "0037_administrator_two_factor",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1794762288512,
+      "tag": "0038_user_support_access_ends_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1794762955817,
+      "tag": "0039_action_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1794766120007,
+      "tag": "0040_user_support_access_used",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1794770883162,
+      "tag": "0041_action_log_seq",
+      "breakpoints": true
     }
   ]
 }

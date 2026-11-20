@@ -7,6 +7,23 @@ export type SendEmailOptions = { idempotencyKey?: string };
 
 export type SendEmail = (email: Email, options?: SendEmailOptions) => Promise<void>;
 
+/** What emailing people about the app takes: the sender, and the app's origin for links into it. */
+export type AppMailer = { sendEmail: SendEmail; appUrl: string };
+
+/**
+ * Sends each of `emails` about an act already made, once its transaction has committed. A failure is logged as
+ * couldn't email `about`, and never fails the act, which stands either way.
+ */
+export async function sendNotices(mail: AppMailer, emails: Email[], about: string) {
+  for (const email of emails) {
+    try {
+      await mail.sendEmail(email);
+    } catch (error) {
+      console.error(`Couldn't email ${about}`, error);
+    }
+  }
+}
+
 /** Sends through Resend when an API key is set; otherwise logs the email so local links can be followed. */
 export function createEmailSender({ resendApiKey, from }: { resendApiKey?: string; from: string }): SendEmail {
   if (!resendApiKey) {

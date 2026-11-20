@@ -1,5 +1,5 @@
 import "server-only";
-import { createEmailSender, createReminderMailer, type InviteMail, type ReminderMailer } from "@adulting/api";
+import { createEmailSender, createReminderMailer, type AppMailer, type ReminderMailer } from "@adulting/api";
 import { getServerEnv } from "./env";
 
 /** Sends through Resend once RESEND_API_KEY is set; otherwise prints each email to the server's console. */
@@ -10,7 +10,7 @@ export function emailSender() {
 }
 
 /** What Household invites are emailed with, linking back to the app at BETTER_AUTH_URL. */
-export function getInviteMail(): InviteMail {
+export function getAppMailer(): AppMailer {
   return { sendEmail: emailSender(), appUrl: getServerEnv().BETTER_AUTH_URL };
 }
 
