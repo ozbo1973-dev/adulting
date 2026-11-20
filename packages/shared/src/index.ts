@@ -40,6 +40,7 @@ export {
 } from "./baseline";
 export { addMonths, formatMonth, lastDayOf, monthIn, monthOf, yearLabel } from "./budget-month";
 export { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
+export { formatInstantIn } from "./instant";
 export { CATEGORY_TYPES, byStanding, type CategoryType } from "./category-types";
 export {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
@@ -129,6 +130,7 @@ export {
   type PlanLine,
 } from "./plan-vs-actual";
 export { withDefaults, type EffectivePreferences, type SavedPreferences } from "./preferences";
+export { SUPPORT_ACCESS_HOURS } from "./support-access";
 export {
   yearTotals,
   type BaselineCashFlow,

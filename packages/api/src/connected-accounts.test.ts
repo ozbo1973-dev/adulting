@@ -1,6 +1,7 @@
 import { schema } from "@adulting/database";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createAdministrator } from "./administrators";
 import type { SignInMethods } from "./connected-accounts";
 import type { Email } from "./email";
 import { householdOf } from "./households";
@@ -51,7 +52,7 @@ afterEach(() => {
 });
 
 async function setup() {
-  const { app, db, outbox } = await testApp({
+  const { app, auth, db, outbox } = await testApp({
     auth: {
       socialProviders: {
         google: { clientId: "google-client", clientSecret: "google-secret" },
@@ -59,7 +60,7 @@ async function setup() {
       },
     },
   });
-  return { app, db, outbox, providers: fakeProviders() };
+  return { app, auth, db, outbox, providers: fakeProviders() };
 }
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
@@ -369,5 +370,26 @@ describe("unlinking a sign-in method", () => {
     const res = await unlink(app, session, methods.password!.id);
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe("an Administrator's email", () => {
+  const administrator = { name: "Ada", email: "ada@adulting.example", password: "a long admin password" };
+
+  it.each([
+    ["google", { sub: "google-789", email: administrator.email, email_verified: true, name: "Ada" }],
+    ["microsoft", { oid: "microsoft-789", tid: personalTenant, email: administrator.email, name: "Ada" }],
+  ] as const)("can't be signed up or signed in with through %s", async (provider, identity) => {
+    const { app, auth, db, providers } = await setup();
+    await createAdministrator(auth, administrator);
+    providers.willSignInAs(provider, identity);
+
+    const callback = await signInWith(app, provider);
+
+    expect(errorFrom(callback)).toBe("administrator_social_sign_in");
+    expect(callback.headers.get("set-cookie") ?? "").not.toContain("session_token=");
+    expect(await db.select({ email: schema.user.email }).from(schema.user)).toEqual([{ email: administrator.email }]);
+    expect(await db.select().from(schema.authAccount).where(eq(schema.authAccount.providerId, provider))).toEqual([]);
+    expect(await db.select().from(schema.household)).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@
 // as the auth tables do. Deleting a user then deletes everything it owns, which the dev seed relies on
 // to reset the demo user (packages/api/src/seed).
 export * from "./auth";
+export * from "./action-log";
 export * from "./appointments";
 export * from "./calendars";
 export * from "./finance";

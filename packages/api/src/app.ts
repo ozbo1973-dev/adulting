@@ -1,10 +1,11 @@
 import type { Database } from "@adulting/database";
 import { Hono } from "hono";
 import type { Auth } from "./auth";
-import type { InviteMail } from "./household-invites";
+import type { AppMailer } from "./email";
 import type { ReminderMailer } from "./reminder-email";
 import { requireSession } from "./middleware/require-session";
 import { accountsRoutes } from "./routes/accounts";
+import { adminAreaRoutes } from "./routes/admin";
 import { appointmentsRoutes } from "./routes/appointments";
 import { balanceSnapshotsRoutes } from "./routes/balance-snapshots";
 import { baselineRoutes } from "./routes/baseline";
@@ -27,6 +28,10 @@ import { preferencesRoutes } from "./routes/preferences";
 import { reminderSweepRoutes, type QStashSigningKeys } from "./routes/reminder-sweep";
 import { remindersRoutes } from "./routes/reminders";
 import { serviceRecordsRoutes } from "./routes/service-records";
+import { refuseDuringSupportAccess } from "./support-access-limits";
+import { supportAccessRoutes } from "./routes/support-access";
+import { supportAccessNoticeRoutes } from "./routes/support-access-notice";
+import { supportAccessSessionRoutes } from "./routes/support-access-session";
 import { transactionsRoutes } from "./routes/transactions";
 import { transfersRoutes } from "./routes/transfers";
 import { vehiclesRoutes } from "./routes/vehicles";
@@ -41,7 +46,7 @@ export type AppDeps = {
   /** What the reminder sweep emails Reminders with; without it, as without the signing keys, it can't be triggered. */
   getReminderMailer?: () => ReminderMailer;
   /** What Household invites, and word of a Partner's removal, are emailed with. */
-  getInviteMail: () => InviteMail;
+  getAppMailer: () => AppMailer;
   /** Whether Google Calendar is switched on; off, its endpoints answer 404 and no account is labelled for calendars. */
   isGoogleCalendarEnabled?: () => boolean;
   /** Whether Outlook calendars are switched on; off, likewise for Microsoft accounts. */
@@ -55,11 +60,16 @@ export function createApp(deps: AppDeps) {
     .route("/health", healthRoutes(deps))
     // Public too, for QStash, which signs each request instead.
     .route("/reminder-sweep", reminderSweepRoutes(deps))
+    // For Administrators, who have no Household, so it's ahead of the Household-scoped session check; it has its own.
+    .route("/admin", adminAreaRoutes(deps))
     .use(requireSession(deps.getAuth, deps.getDb))
     .route("/me", meRoutes(deps))
     .route("/dashboard", dashboardRoutes(deps))
     .route("/connected-accounts", connectedAccountsRoutes(deps))
     .route("/preferences", preferencesRoutes(deps))
+    .route("/support-access", supportAccessRoutes(deps))
+    .route("/support-access-session", supportAccessSessionRoutes(deps))
+    .route("/support-access-notice", supportAccessNoticeRoutes(deps))
     .route("/household", householdRoutes(deps))
     .route("/calendars", calendarsRoutes(deps))
     .route("/budget", budgetRoutes(deps))
@@ -83,6 +93,8 @@ export function createApp(deps: AppDeps) {
     .route("/reminders", remindersRoutes(deps));
 
   return new Hono()
+    // Ahead of everything, Better Auth's endpoints included: what an Administrator using Support Access can't do.
+    .use("/api/*", refuseDuringSupportAccess(deps.getAuth))
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))
     .route("/api/v1", v1);
 }

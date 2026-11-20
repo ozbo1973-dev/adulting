@@ -10,6 +10,27 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  // The `admin` plugin's fields (ADR 0007). `role` is "admin" for an Administrator, else "user" (null before the plugin).
+  // Banning is out of scope, but the plugin reads and writes these columns.
+  role: text("role"),
+  banned: boolean("banned").default(false),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires", { withTimezone: true }),
+  // The `twoFactor` plugin's: true once TOTP is set up. Required for Administrators, unused by everyone else.
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  /** When they last signed in, kept past sign-out (a session row isn't). Null if never; Support Access sessions don't count. */
+  lastSignedInAt: timestamp("last_signed_in_at", { withTimezone: true }),
+  /**
+   * When the user's Support Access ends: it's on while this is in the future. Null if they never switched it on or
+   * switched it off; a past time is simply off, so nothing needs to run when it ends.
+   */
+  supportAccessEndsAt: timestamp("support_access_ends_at", { withTimezone: true }),
+  /**
+   * The banner telling the user their Support Access was used: when the latest Support Access session started, and
+   * the Administrator's name then. Both null once the user dismisses it, or if it was never used.
+   */
+  supportAccessUsedAt: timestamp("support_access_used_at", { withTimezone: true }),
+  supportAccessUsedBy: text("support_access_used_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -29,6 +50,8 @@ export const session = pgTable(
       .$onUpdate(() => new Date()),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    /** The Administrator using Adulting as this session's user, for a Support Access session (the `admin` plugin's). */
+    impersonatedBy: text("impersonated_by"),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -82,3 +105,20 @@ export const rateLimit = pgTable("rate_limit", {
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
+
+/** The `twoFactor` plugin's TOTP secret and backup codes for a user, both encrypted. `verified` is false mid-setup. */
+export const twoFactor = pgTable(
+  "two_factor",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  },
+  (table) => [index("two_factor_user_id_idx").on(table.userId), index("two_factor_secret_idx").on(table.secret)],
+);
