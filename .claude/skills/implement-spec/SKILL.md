@@ -16,6 +16,8 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 **Implementer subagents** should be run in the background where possible for maximum concurrency.
 
+**CI** runs the full suites (lint, typecheck, unit, e2e) on remote machines for every push to the integration branch once its PR exists. Read it instead of running the full suites locally: after each push, `gh pr checks <pr> --watch` in the background. A red run is a new ticket on the frontier; a cancelled run was superseded by a later push.
+
 ## Steps
 
 1. Read the spec and tickets to understand the task graph.
@@ -33,8 +35,8 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
 
-7. Once all tickets are complete, call the Skill tool with `code-review` on the integration branch. Fix all issues raised by the code review in a single **implementer subagent**.
+7. Once all tickets are complete, call the Skill tool with `code-review` on the integration branch. Group its findings by the area of code they touch (a module, a page, the e2e specs), and give each group to its own **implementer subagent**, merged like a ticket. A finding that touches every area, such as a rename, is its own group and runs before the rest. Done when every finding is fixed or reported back as disputed.
 
-8. If a draft PR exists, mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
+8. Once CI is green on the integration branch tip, mark a draft PR ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
 
 9. Clean up all **implementer subagent** worktrees.
