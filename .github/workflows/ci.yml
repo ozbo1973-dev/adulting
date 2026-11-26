@@ -23,7 +23,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       # Database tests run on in-memory PGlite, so no Postgres service is needed.
-      - run: pnpm test
+      # vitest.config.mts caps workers at 2 for an 8 GB laptop; the runner has 4 cores and 16 GB.
+      - run: pnpm test --maxWorkers=4
 
   # Builds the app and drives its pages in a browser, so a request that never reaches the API fails here.
   e2e:
