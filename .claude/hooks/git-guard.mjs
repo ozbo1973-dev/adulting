@@ -1,9 +1,10 @@
 // Pure matching logic for the block-main-git hook: no I/O, no git calls.
 //
-// Known limits: a commit's branch is the one checked out in the hook's cwd, so
-// `git -C <other-worktree> commit` or `cd <other-worktree> && git commit` is judged
-// by the cwd's branch. Words built at run time (`git push origin $(echo main)`) aren't
-// expanded. This is a guard against agent slips, not a sandbox.
+// A commit's branch is the one checked out where it runs: the hook's cwd, moved by each
+// `cd`/`pushd` before it and by `git -C`. Known limits: a `cd` the guard can't follow
+// (`cd -`, `cd "$DIR"`) falls back to the hook's cwd, and a `cd` inside `( ... )` is
+// treated as lasting past the `)`. Words built at run time (`git push origin $(echo main)`)
+// aren't expanded. This is a guard against agent slips, not a sandbox.
 
 const PROTECTED = "main";
 
@@ -34,19 +35,23 @@ const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
 
 /** @typedef {{ block: false } | { block: true, reason: string }} GuardResult */
 
+/** @typedef {(dirs: string[]) => string | null} BranchAt The branch checked out after `cd`-ing through `dirs` from the hook's cwd, or null if none. */
+
 /**
  * Decides whether a Bash command commits or pushes to `main`.
  *
  * @param {string} command The Bash command the agent wants to run.
- * @param {string | null} branch The branch checked out where it will run, or null if none.
+ * @param {string | null | BranchAt} branch The branch checked out where it will run, or a lookup by directory.
  * @returns {GuardResult}
  */
 export function checkGitCommand(command, branch) {
-  for (const invocation of gitInvocations(command)) {
-    if (invocation.subcommand === "commit" && branch === PROTECTED) {
+  const branchAt = typeof branch === "function" ? branch : () => branch;
+  for (const invocation of gitInvocations(command, [])) {
+    const here = branchAt(invocation.dirs);
+    if (invocation.subcommand === "commit" && here === PROTECTED) {
       return { block: true, reason: blockedMessage("commit on") };
     }
-    if (invocation.subcommand === "push" && pushTargetsMain(invocation.args, branch)) {
+    if (invocation.subcommand === "push" && pushTargetsMain(invocation.args, here)) {
       return { block: true, reason: blockedMessage("push to") };
     }
   }
@@ -69,22 +74,40 @@ function blockedMessage(action) {
  * `bash -c "..."`, `eval ...` or a prefix such as `sudo` or `env`.
  *
  * @param {string} command
- * @returns {Generator<{ subcommand: string, args: string[] }>}
+ * @param {string[]} startDirs Directories already `cd`-ed through before this command.
+ * @returns {Generator<{ subcommand: string, args: string[], dirs: string[] }>}
  */
-function* gitInvocations(command) {
+function* gitInvocations(command, startDirs) {
+  let dirs = startDirs;
   for (const words of splitCommands(command)) {
     const rest = stripPrefixes(words);
     const program = programName(rest[0]);
-    if (program === "eval") {
-      yield* gitInvocations(rest.slice(1).join(" "));
+    if (program === "cd" || program === "pushd") {
+      const target = cdTarget(rest.slice(1));
+      dirs = target === null ? [] : [...dirs, target];
+    } else if (program === "eval") {
+      yield* gitInvocations(rest.slice(1).join(" "), dirs);
     } else if (SHELLS.has(program ?? "")) {
       const script = shellScript(rest.slice(1));
-      if (script !== null) yield* gitInvocations(script);
+      if (script !== null) yield* gitInvocations(script, dirs);
     } else if (program === "git") {
       const invocation = parseGitArgs(rest.slice(1));
-      if (invocation) yield invocation;
+      if (invocation) yield { ...invocation, dirs: [...dirs, ...invocation.dirs] };
     }
   }
+}
+
+/**
+ * The directory a `cd` moves to, or null if it can't be known before the command runs.
+ *
+ * @param {string[]} args Arguments after `cd`.
+ * @returns {string | null}
+ */
+function cdTarget(args) {
+  const target = args.find((arg) => !/^-[LPe@]+$/.test(arg) && arg !== "--");
+  if (target === undefined) return "~";
+  if (target === "-" || target.includes("$")) return null;
+  return target;
 }
 
 /**
@@ -146,7 +169,8 @@ function splitCommands(command) {
     }
     if (quote) {
       if (char === quote) quote = null;
-      else if (char === "\\" && quote === '"' && i + 1 < command.length) word += command[++i];
+      // In double quotes a backslash escapes only these, so `"C:\Users"` keeps its backslash.
+      else if (char === "\\" && quote === '"' && '$`"\\\n'.includes(command[i + 1] ?? "")) word += command[++i];
       else word += char;
     } else if (char === "'" || char === '"') {
       quote = char;
@@ -224,16 +248,19 @@ function shellScript(args) {
  * Finds the git subcommand and its arguments, skipping git's global options.
  *
  * @param {string[]} args Arguments after `git`.
- * @returns {{ subcommand: string, args: string[] } | null}
+ * @returns {{ subcommand: string, args: string[], dirs: string[] } | null}
  */
 function parseGitArgs(args) {
+  /** @type {string[]} Each `-C <path>`, which git applies in order. */
+  const dirs = [];
   let i = 0;
   while (i < args.length && args[i].startsWith("-")) {
+    if (args[i] === "-C" && i + 1 < args.length) dirs.push(args[i + 1]);
     if (GLOBAL_OPTIONS_WITH_VALUE.has(args[i])) i++;
     i++;
   }
   if (i >= args.length) return null;
-  return { subcommand: args[i], args: args.slice(i + 1) };
+  return { subcommand: args[i], args: args.slice(i + 1), dirs };
 }
 
 /**

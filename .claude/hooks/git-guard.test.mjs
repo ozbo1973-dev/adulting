@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkGitCommand } from "./git-guard.mjs";
 
@@ -128,6 +129,47 @@ describe("checkGitCommand", () => {
     "",
   ])("allows `%s` while main is checked out", (command) => {
     expect(checkGitCommand(command, "main").block).toBe(false);
+  });
+
+  describe("judges the branch where the command runs", () => {
+    // The hook's cwd /repo has main checked out; the worktree /repo/wt has a feature branch.
+    /** @param {string[]} dirs */
+    const branchAt = (dirs) => {
+      const dir = path.posix.resolve("/repo", ...dirs);
+      if (dir === "/repo/wt" || dir.startsWith("/repo/wt/")) return FEATURE_BRANCH;
+      return dir.startsWith("/repo") ? "main" : null;
+    };
+
+    it.each([
+      'cd /repo/wt && git commit -m "x"',
+      'cd "/repo/wt" && git add . && git commit -m "x"',
+      'cd wt; git commit -m "x"',
+      'cd wt/apps && cd web && git commit -m "x"',
+      'git -C wt commit -m "x"',
+      'git -C /repo -C wt commit -m "x"',
+      "cd wt && git push",
+      'bash -c "cd wt && git commit -m x"',
+    ])("allows `%s` from main's checkout", (command) => {
+      expect(checkGitCommand(command, branchAt).block).toBe(false);
+    });
+
+    it.each([
+      'cd wt && cd .. && git commit -m "x"',
+      'cd wt && git -C .. commit -m "x"',
+      'cd wt && git commit -m "x" && cd .. && git push',
+      'cd wt && cd - && git commit -m "x"',
+      'cd "$WORKTREE" && git commit -m "x"',
+      "cd wt && git push origin HEAD:main",
+    ])("blocks `%s`, which commits or pushes on main", (command) => {
+      expect(checkGitCommand(command, branchAt).block).toBe(true);
+    });
+
+    it("keeps a Windows path's backslashes inside double quotes", () => {
+      /** @type {string[][]} */
+      const seen = [];
+      checkGitCommand('cd "C:\\Users\\me\\wt" && git commit -m "x"', (dirs) => (seen.push(dirs), null));
+      expect(seen).toEqual([["C:\\Users\\me\\wt"]]);
+    });
   });
 
   it("explains how to fix a blocked command", () => {

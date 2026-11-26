@@ -33,6 +33,8 @@ describe("block-main-git hook", () => {
   beforeAll(() => {
     repo = mkdtempSync(path.join(tmpdir(), "block-main-git-"));
     git("init", "--initial-branch=main");
+    git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-m", "init");
+    git("worktree", "add", "-b", "feature/worktree", path.join(repo, "wt"));
   });
 
   afterAll(() => {
@@ -54,6 +56,20 @@ describe("block-main-git hook", () => {
   it("blocks a push to main from a feature branch", () => {
     git("checkout", "-B", FEATURE_BRANCH);
     expect(runHook(hookInput("git push origin HEAD:main", repo)).code).toBe(2);
+  });
+
+  it("allows a commit that `cd`s into a feature-branch worktree while main is checked out in cwd", () => {
+    git("checkout", "-B", "main");
+    const worktree = path.join(repo, "wt");
+    expect(runHook(hookInput(`cd "${worktree}" && git commit -m "x"`, repo)).code).toBe(0);
+    expect(runHook(hookInput(`git -C wt commit -m "x"`, repo)).code).toBe(0);
+    expect(runHook(hookInput(`cd wt && cd .. && git commit -m "x"`, repo)).code).toBe(2);
+  });
+
+  it.runIf(process.platform === "win32")("reads Git Bash's /c/... paths", () => {
+    git("checkout", "-B", "main");
+    const bashPath = path.join(repo, "wt").replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`).replace(/\\/g, "/");
+    expect(runHook(hookInput(`cd "${bashPath}" && git commit -m "x"`, repo)).code).toBe(0);
   });
 
   it("falls back to its own working directory when the input's cwd doesn't exist", () => {
