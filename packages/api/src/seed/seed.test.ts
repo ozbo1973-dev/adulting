@@ -4,7 +4,8 @@ import { cookiesFrom, linkIn, post, testApp, testSecret } from "../test-helpers"
 import { DEMO_USER, seed } from ".";
 
 async function setup() {
-  const { app, db, outbox } = await testApp();
+  // The seed hashes the demo password with Better Auth's scrypt, as `pnpm db:seed` does, so sign-in checks it with that.
+  const { app, db, outbox } = await testApp({ auth: { passwordHashing: undefined } });
   return { app, db, outbox };
 }
 

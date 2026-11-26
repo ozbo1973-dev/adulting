@@ -31,6 +31,16 @@ export type AuthConfig = {
   googleCalendarEnabled?: boolean;
   /** Whether Outlook calendars are switched on; off, `link-social` refuses their scopes. */
   outlookCalendarEnabled?: boolean;
+  /**
+   * How passwords are hashed and checked; Better Auth's scrypt when left out, as everywhere but tests.
+   * Tests sign up several people each, and at ~100ms a hash, scrypt was most of their time.
+   */
+  passwordHashing?: PasswordHashing;
+};
+
+export type PasswordHashing = {
+  hash: (password: string) => Promise<string>;
+  verify: (data: { hash: string; password: string }) => Promise<boolean>;
 };
 
 export type SocialProvider = "google" | "microsoft";
@@ -76,6 +86,7 @@ export function createAuth({
   socialProviders = {},
   googleCalendarEnabled = false,
   outlookCalendarEnabled = false,
+  passwordHashing,
 }: AuthConfig) {
   return betterAuth({
     baseURL,
@@ -137,6 +148,7 @@ export function createAuth({
       minPasswordLength: PASSWORD_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
       revokeSessionsOnPasswordReset: true,
+      password: passwordHashing,
       sendResetPassword: ({ user, url }) =>
         sendEmail({
           to: user.email,
