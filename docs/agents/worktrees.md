@@ -12,7 +12,7 @@ For an agent in its own git worktree (`.claude/worktrees/<name>`), such as an `i
 Your shell starts in the worktree. Run each command there, with paths relative to it, one short command per call. A `cd "<absolute path>" && …` prefix or a long `&&` chain is refused as "too complex to verify that it stays inside the worktree".
 
 - **Unit tests:** `pnpm vitest run <file>` from the worktree root. The root `vitest.config.mts` holds the PGlite database setup, so a run from a package directory has no database.
-- **Lint:** `pnpm exec eslint --max-warnings 0 <changed files>`.
+- **Lint:** `pnpm lint:changed`, which lints what your branch changed since `main` (pass another base ref to compare with that).
 - **e2e:** needs the local Postgres and `.env`, which a worktree lacks; CI runs it on every push to a PR.
 
 ## Editing files
