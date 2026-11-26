@@ -48,6 +48,9 @@ export default defineConfig([
   },
   {
     files: ["packages/**/*.ts"],
+    // import/no-cycle parses every module it reaches; parsing dependencies' type declarations took
+    // 90% of its time. Workspace packages resolve to their source, outside node_modules, so are still followed.
+    settings: { "import/ignore": ["node_modules"] },
     rules: {
       // A module that imports one that imports it back can read the other's exports before they exist.
       "import/no-cycle": "error",
