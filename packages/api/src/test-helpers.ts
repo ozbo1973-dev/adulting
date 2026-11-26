@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { createTestDb } from "@adulting/database/testing";
 import { createApp, type AppDeps } from "./app";
-import { createAuth, type AuthConfig } from "./auth";
+import { createAuth, type AuthConfig, type PasswordHashing } from "./auth";
 import type { Email } from "./email";
 
 export const origin = "http://localhost:3000";
@@ -39,6 +40,14 @@ export function cookiesFrom(res: Response) {
 
 const testPassword = "correct horse battery";
 
+const sha256 = (password: string) => `sha256:${createHash("sha256").update(password).digest("hex")}`;
+
+/** Password hashing that takes microseconds, not scrypt's ~100ms; a wrong password is still refused. */
+export const quickPasswordHashing: PasswordHashing = {
+  hash: async (password) => sha256(password),
+  verify: async ({ hash, password }) => hash === sha256(password),
+};
+
 /** A signed-in person: who they are, and the cookie that carries their session. */
 export type SignedIn = { id: string; email: string; cookie: string };
 
@@ -57,7 +66,14 @@ export async function testApp(overrides: { app?: Partial<AppDeps>; auth?: Partia
     if (mail.failing) throw new Error("Resend is down");
     outbox.push(email);
   };
-  const auth = createAuth({ db, baseURL: origin, secret: testSecret, sendEmail, ...overrides.auth });
+  const auth = createAuth({
+    db,
+    baseURL: origin,
+    secret: testSecret,
+    sendEmail,
+    passwordHashing: quickPasswordHashing,
+    ...overrides.auth,
+  });
   const app = createApp({
     getDb: () => db,
     getAuth: () => auth,
