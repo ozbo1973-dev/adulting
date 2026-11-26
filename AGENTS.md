@@ -21,3 +21,7 @@ Adding or changing a finance page or view: see `docs/agents/finance-view.md` for
 ### Reminder sources
 
 Adding Reminders to a record, or changing how one's are sent: see `docs/agents/reminder-source.md`.
+
+### Worktrees
+
+Working in a git worktree (`.claude/worktrees/`): see `docs/agents/worktrees.md` for setup, running tests, and migrations.
