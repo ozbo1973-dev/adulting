@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, formatMonth, lastDayOf, monthIn, monthOf } from "./budget-month";
+import { addMonths, formatMonth, formatShortMonth, lastDayOf, monthIn, monthOf } from "./budget-month";
 
 describe("budget months", () => {
   it("is the month a calendar date falls in", () => {
@@ -29,5 +29,10 @@ describe("budget months", () => {
   it("shows a month for people", () => {
     expect(formatMonth("2026-10")).toBe("October 2026");
     expect(formatMonth("2027-01")).toBe("January 2027");
+  });
+
+  it("shows a month's short name", () => {
+    expect(formatShortMonth("2026-10")).toBe("Oct");
+    expect(formatShortMonth("2026-01")).toBe("Jan");
   });
 });

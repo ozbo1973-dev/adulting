@@ -1,10 +1,9 @@
 "use client";
 
+import { formatShortMonth } from "@adulting/shared";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { lineChartText, type MonthEndPoint } from "@/components/dashboard/dashboard-text";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-
-const shortMonth = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short" });
 
 /**
  * A dashboard card's line of an amount at each month-end, such as Net Worth's, with its text version for screen
@@ -36,7 +35,7 @@ export function MonthEndLineChart({
             axisLine={false}
             tickMargin={8}
             minTickGap={16}
-            tickFormatter={(month: string) => shortMonth.format(new Date(`${month}-01T00:00:00Z`))}
+            tickFormatter={formatShortMonth}
           />
           <YAxis hide domain={["auto", "auto"]} />
           <Line
