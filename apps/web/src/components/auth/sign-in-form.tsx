@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Field } from "@/components/auth/form-parts";
+import { useAuthAction } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -22,8 +23,7 @@ export function SignInForm({
   destination?: string;
 }) {
   const router = useRouter();
-  const [error, setError] = useState(initialError);
-  const [pending, setPending] = useState(false);
+  const { run, pending, error } = useAuthAction(initialError);
   /** Set once the password is right for someone with TOTP (an Administrator): a code from their app finishes signing in. */
   const [askingForCode, setAskingForCode] = useState(false);
 
@@ -35,38 +35,31 @@ export function SignInForm({
   async function onCode(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get("code")).replace(/\s/g, "");
-    setPending(true);
-    setError(undefined);
-    const { error } = await authClient.twoFactor.verifyTotp({ code });
-    setPending(false);
-    if (error) {
-      setError(error.message ?? "That code didn't match. Try the one your app shows now.");
-      return;
-    }
-    signedIn();
+    const verified = await run(
+      () => authClient.twoFactor.verifyTotp({ code }),
+      "That code didn't match. Try the one your app shows now.",
+    );
+    if (verified) signedIn();
   }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setPending(true);
-    setError(undefined);
-    const { data, error } = await authClient.signIn.email({
-      email: String(form.get("email")),
-      password: String(form.get("password")),
-      // Also where a fresh verification link would lead; left off for the dashboard, as Better Auth then doesn't redirect.
-      ...(destination === "/" ? {} : { callbackURL: destination }),
-    });
-    setPending(false);
-    if (error) {
-      setError(
+    const data = await run(
+      () =>
+        authClient.signIn.email({
+          email: String(form.get("email")),
+          password: String(form.get("password")),
+          // Also where a fresh verification link would lead; left off for the dashboard, as Better Auth then doesn't redirect.
+          ...(destination === "/" ? {} : { callbackURL: destination }),
+        }),
+      ({ status, message }) =>
         // 403: email not verified; Better Auth has just sent a fresh verification link.
-        error.status === 403
+        status === 403
           ? "Verify your email before signing in. We've sent you a new verification link."
-          : (error.message ?? "Couldn't sign in. Try again."),
-      );
-      return;
-    }
+          : (message ?? "Couldn't sign in. Try again."),
+    );
+    if (!data) return;
     if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
       setAskingForCode(true);
       return;
