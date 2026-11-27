@@ -16,7 +16,7 @@ function setupKeyIn(totpURI: string) {
 }
 
 /** Shown when starting setup fails, or starts something other than TOTP. */
-const startFailed ="Couldn't start setting up your authenticator app. Try again.";
+const startFailedMessage = "Couldn't start setting up your authenticator app. Try again.";
 
 /**
  * An Administrator's TOTP setup: their password gets a secret for their authenticator app, shown as a QR code with its
@@ -34,11 +34,11 @@ export function TotpSetupForm() {
     // The client types enable's data as `any`; this is what Better Auth's endpoint returns.
     const data = await run<{ method: "otp" } | { method: "totp"; totpURI: string }>(
       () => authClient.twoFactor.enable({ password, method: "totp" }),
-      startFailed,
+      startFailedMessage,
     );
     if (!data) return;
     if (data.method !== "totp") {
-      setError(startFailed);
+      setError(startFailedMessage);
       return;
     }
     setTotpURI(data.totpURI);
