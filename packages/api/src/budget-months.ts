@@ -5,6 +5,7 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { budgetIdFor, unlessTaken, type BudgetFailure } from "./budget";
 import { isFailure } from "./failure";
 import { categoryColumns, type Category } from "./categories";
+import { householdRowsById } from "./household-rows-by-id";
 import { actualsForMonth } from "./transactions";
 
 /** A Category in one Budget Month's plan, with that month's planned amount in cents. */
@@ -156,10 +157,8 @@ export async function planCategory(
 ): Promise<PlannedCategory | BudgetFailure> {
   const budgetMonth = await findMonth(db, householdId, month);
   if (!budgetMonth) return { error: "not_found" };
-  const [category] = await db
-    .select({ archived: categoryColumns.archived })
-    .from(schema.category)
-    .where(and(eq(schema.category.id, categoryId), eq(schema.category.householdId, householdId)));
+  const categories = await householdRowsById(db, householdId, schema.category, [categoryId], { archived: categoryColumns.archived });
+  const category = categories.get(categoryId);
   if (!category) return { error: "category_not_found" };
   // An archived Category's existing plan lines stay editable, but it joins no plan it isn't already in.
   if (category.archived && (await plannedCategories(db, budgetMonth.id, categoryId)).length === 0) {
