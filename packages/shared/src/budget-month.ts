@@ -35,7 +35,7 @@ export function formatMonth(month: string) {
 const shortMonth = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short" });
 
 /** A month's short name for people, e.g. "2026-10" → "Oct". */
-export function formatShortMonth(month: string) {
+export function formatShortMonth(month: string): string {
   return shortMonth.format(new Date(`${month}-01T00:00:00Z`));
 }
 
