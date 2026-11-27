@@ -3,6 +3,7 @@ import { isCashAccount } from "@adulting/shared";
 import type { TransferCreate, TransferFilter, TransferUpdate } from "@adulting/validation";
 import { and, desc, eq, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import type { BudgetFailure } from "./budget";
+import { householdRowsById } from "./household-rows-by-id";
 import { containing, monthRange } from "./list-filters";
 
 /**
@@ -81,12 +82,11 @@ async function refusal(
   householdId: string,
   { fromAccountId, toAccountId }: Pick<Transfer, "fromAccountId" | "toAccountId">,
 ): Promise<BudgetFailure | undefined> {
-  const accounts = await db
-    .select({ id: schema.account.id, type: schema.account.type })
-    .from(schema.account)
-    .where(and(inArray(schema.account.id, [fromAccountId, toAccountId]), eq(schema.account.householdId, householdId)));
-  const from = accounts.find((account) => account.id === fromAccountId);
-  if (!from || !accounts.some((account) => account.id === toAccountId)) return { error: "account_not_found" };
+  const accounts = await householdRowsById(db, householdId, schema.account, [fromAccountId, toAccountId], {
+    type: schema.account.type,
+  });
+  const from = accounts.get(fromAccountId);
+  if (!from || !accounts.has(toAccountId)) return { error: "account_not_found" };
   if (!isCashAccount(from.type)) return { error: "transfer_not_from_cash" };
   if (fromAccountId === toAccountId) return { error: "transfer_to_same_account" };
   return undefined;
