@@ -2,6 +2,7 @@ import { schema, type Database } from "@adulting/database";
 import { completeMaintenance, type DatedMileage, type MaintenanceSchedule } from "@adulting/shared";
 import type { ServiceRecordCreate, ServiceRecordFilter, ServiceRecordUpdate } from "@adulting/validation";
 import { and, asc, desc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
+import { householdRowsById } from "./household-rows-by-id";
 import type { Caller } from "./households";
 import { itemColumns } from "./maintenance-items";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
@@ -132,11 +133,8 @@ export async function createServiceRecord(
   { householdId, userId }: Caller,
   { maintenanceItemIds, ...input }: ServiceRecordCreate,
 ): Promise<ServiceRecord | VehicleFailure> {
-  const [vehicle] = await db
-    .select({ id: schema.vehicle.id })
-    .from(schema.vehicle)
-    .where(and(eq(schema.vehicle.id, input.vehicleId), eq(schema.vehicle.householdId, householdId)));
-  if (!vehicle) return { error: "vehicle_not_found" };
+  const vehicles = await householdRowsById(db, householdId, schema.vehicle, [input.vehicleId]);
+  if (!vehicles.has(input.vehicleId)) return { error: "vehicle_not_found" };
   if (await isAfterToday(db, userId, input.date)) return { error: "service_in_future" };
   const items = await itemsOnVehicle(db, householdId, input.vehicleId, maintenanceItemIds);
   if (items === undefined) return { error: "item_not_on_vehicle" };
