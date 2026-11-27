@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Field } from "@/components/auth/form-parts";
+import { useAuthAction } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -14,6 +15,9 @@ function setupKeyIn(totpURI: string) {
   return secret.match(/.{1,4}/g)?.join(" ") ?? secret;
 }
 
+/** Shown when starting setup fails, or starts something other than TOTP. */
+const startFailed ="Couldn't start setting up your authenticator app. Try again.";
+
 /**
  * An Administrator's TOTP setup: their password gets a secret for their authenticator app, shown as a QR code with its
  * setup key and link as fallbacks, and a code from the app confirms it. Confirming signs them in afresh, with TOTP on,
@@ -22,18 +26,19 @@ function setupKeyIn(totpURI: string) {
 export function TotpSetupForm() {
   const router = useRouter();
   const [totpURI, setTotpURI] = useState<string>();
-  const [error, setError] = useState<string>();
-  const [pending, setPending] = useState(false);
+  const { run, pending, error, setError } = useAuthAction();
 
   async function onPassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const password = String(new FormData(event.currentTarget).get("password"));
-    setPending(true);
-    setError(undefined);
-    const { data, error } = await authClient.twoFactor.enable({ password, method: "totp" });
-    setPending(false);
-    if (error || data.method !== "totp") {
-      setError(error?.message ?? "Couldn't start setting up your authenticator app. Try again.");
+    // The client types enable's data as `any`; this is what Better Auth's endpoint returns.
+    const data = await run<{ method: "otp" } | { method: "totp"; totpURI: string }>(
+      () => authClient.twoFactor.enable({ password, method: "totp" }),
+      startFailed,
+    );
+    if (!data) return;
+    if (data.method !== "totp") {
+      setError(startFailed);
       return;
     }
     setTotpURI(data.totpURI);
@@ -42,14 +47,11 @@ export function TotpSetupForm() {
   async function onCode(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get("code")).replace(/\s/g, "");
-    setPending(true);
-    setError(undefined);
-    const { error } = await authClient.twoFactor.verifyTotp({ code });
-    setPending(false);
-    if (error) {
-      setError(error.message ?? "That code didn't match. Try the one your app shows now.");
-      return;
-    }
+    const verified = await run(
+      () => authClient.twoFactor.verifyTotp({ code }),
+      "That code didn't match. Try the one your app shows now.",
+    );
+    if (!verified) return;
     router.replace("/admin");
     router.refresh();
   }
