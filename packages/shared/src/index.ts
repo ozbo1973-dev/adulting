@@ -42,6 +42,7 @@ export { addMonths, formatMonth, lastDayOf, monthIn, monthOf, yearLabel } from "
 export { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { formatInstantIn } from "./instant";
 export { CATEGORY_TYPES, byStanding, type CategoryType } from "./category-types";
+export { counted } from "./counted";
 export {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   DEFAULT_DUE_DATE_REMINDER_EMAILS,

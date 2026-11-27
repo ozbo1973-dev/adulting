@@ -1,11 +1,7 @@
+import { counted } from "@adulting/shared";
 import type { BudgetFailure } from "../budget";
 import type { CategoryUse } from "../categories";
 import { refuseWith, type Refusal } from "./refusal";
-
-/** `count` of `noun`, e.g. "1 transaction" or "3 transfers". */
-function counted(count: number, noun: string) {
-  return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
-}
 
 /** What a Category in use has: its Transactions, its planned amounts, or both. */
 function categoryUse({ transactions, plannedMonths }: CategoryUse) {
