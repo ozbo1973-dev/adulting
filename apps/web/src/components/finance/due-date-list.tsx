@@ -2,6 +2,7 @@
 
 import type { Category, Collection, DueDate, DueDateOnDate } from "@adulting/api";
 import {
+  counted,
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   DUE_DATE_REMINDER_MAX_DAYS,
   formatCalendarDate,
@@ -126,7 +127,7 @@ export function DueDateList({
       </div>
       <Card>
         <CardHeader>
-          <h2 className="text-lg font-semibold">{dueDates.length === 1 ? "1 due date" : `${dueDates.length} due dates`}</h2>
+          <h2 className="text-lg font-semibold">{counted(dueDates.length, "due date")}</h2>
         </CardHeader>
         <CardContent>
           {dueDates.length === 0 ? (
@@ -191,7 +192,7 @@ function DueDateRow({
     dueDate.account?.name,
     dueDate.category && <CategoryName category={dueDate.category} />,
     dueDate.autopay ? "Autopay" : undefined,
-    `reminds ${dueDate.reminderDays === 1 ? "1 day" : `${dueDate.reminderDays} days`} before`,
+    `reminds ${counted(dueDate.reminderDays, "day")} before`,
   ].filter((detail) => detail !== undefined && detail !== null);
 
   return (
