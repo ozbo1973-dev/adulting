@@ -1,16 +1,9 @@
 import type { Appointment, MaintenanceItem, Vehicle } from "@adulting/api";
-import { formatCalendarDate, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
+import { formatCalendarDate, formatMileage, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
 import { vehicleCreateSchema, type StartingItem } from "@adulting/validation";
 import { formFields } from "@/lib/form-fields";
 
 // Formatting and form parsing for Vehicles, in a plain module so server components can call it too.
-
-const miles = new Intl.NumberFormat("en-US");
-
-/** A mileage for people, e.g. 43760 → "43,760 mi". */
-export function formatMileage(mileage: number) {
-  return `${miles.format(mileage)} mi`;
-}
 
 /** What identifies a Vehicle beyond its name, e.g. "2019 Honda Civic"; empty when none is known. */
 export function vehicleDescription(vehicle: Pick<Vehicle, "year" | "make" | "model">) {

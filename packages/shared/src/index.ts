@@ -106,7 +106,7 @@ export {
   type RemindedMaintenanceItem,
 } from "./maintenance-reminders";
 export { SUGGESTED_MAINTENANCE_ITEMS, type MaintenanceSuggestion } from "./maintenance-suggestions";
-export { latestMileage, staleMileageDays, type DatedMileage } from "./mileage";
+export { formatMileage, latestMileage, staleMileageDays, type DatedMileage } from "./mileage";
 export { centsFromText, formatCents, textFromCents } from "./money";
 export {
   monthlySummary,

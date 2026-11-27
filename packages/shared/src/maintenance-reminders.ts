@@ -4,6 +4,7 @@ import { instantIn } from "./appointment-ics";
 import type { ReminderSend, ReminderText } from "./appointment-reminders";
 import { addDays, formatCalendarDate } from "./calendar-date";
 import { nextDue, type DueSoonWindow, type MaintenanceSchedule, type NextDue } from "./maintenance";
+import { formatMileage } from "./mileage";
 
 /** When date-based Reminders are sent until the user chooses their own: 08:00 in their time zone. */
 export const DEFAULT_REMINDER_SEND_TIME = "08:00";
@@ -82,8 +83,6 @@ export function maintenanceReminderSends(
   });
 }
 
-const miles = new Intl.NumberFormat("en-US");
-
 /**
  * The Reminder of an item becoming Due Soon or Overdue, e.g. "Oil change is due soon" with "Blue Civic: due Dec 1,
  * 2026 or at 45,000 mi". It names when, not how soon, as it may be read long after it's sent.
@@ -101,7 +100,7 @@ export function maintenanceReminder({
 }): ReminderText {
   const points = [
     next.date === null ? null : formatCalendarDate(next.date),
-    next.mileage === null ? null : `at ${miles.format(next.mileage)} mi`,
+    next.mileage === null ? null : `at ${formatMileage(next.mileage)}`,
   ].filter((point) => point !== null);
   const due = kind === "overdue" ? "was due" : "due";
   return {
