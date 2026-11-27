@@ -1,5 +1,5 @@
 import type { Appointment, MaintenanceItem, Vehicle } from "@adulting/api";
-import { formatCalendarDate, formatMileage, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
+import { counted, formatCalendarDate, formatMileage, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
 import { vehicleCreateSchema, type StartingItem } from "@adulting/validation";
 import { formFields } from "@/lib/form-fields";
 
@@ -77,7 +77,7 @@ export const repeatLabels: Record<MaintenanceRepeat, string> = {
 /** How often an item comes round, e.g. "Every 6 months or 5,000 mi, from when last done". */
 export function scheduleDescription(item: Pick<MaintenanceItem, "repeat" | "intervalMonths" | "intervalMiles">) {
   const every = [
-    item.intervalMonths === null ? null : item.intervalMonths === 1 ? "1 month" : `${item.intervalMonths} months`,
+    item.intervalMonths === null ? null : counted(item.intervalMonths, "month"),
     item.intervalMiles === null ? null : formatMileage(item.intervalMiles),
   ].filter((part) => part !== null);
   switch (item.repeat) {

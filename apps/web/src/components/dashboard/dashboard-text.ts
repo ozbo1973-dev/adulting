@@ -1,5 +1,5 @@
 import type { Dashboard, DashboardDueDate } from "@adulting/api";
-import { formatCalendarDate, formatCents, formatMonth } from "@adulting/shared";
+import { counted, formatCalendarDate, formatCents, formatMonth } from "@adulting/shared";
 
 /** One point of a dashboard line chart: an amount at a month-end. */
 export type MonthEndPoint = Dashboard["finance"]["netWorthSeries"][number];
@@ -32,7 +32,7 @@ export function dueDateLine({
   moreDates,
   autopay,
 }: Pick<DashboardDueDate, "status" | "date" | "moreDates" | "autopay">) {
-  const more = moreDates === 0 ? "" : ` and ${moreDates} more ${moreDates === 1 ? "date" : "dates"}`;
+  const more = moreDates === 0 ? "" : ` and ${counted(moreDates, "more date")}`;
   const when = status === "due_soon" ? `Due ${formatCalendarDate(date)}` : `Was due ${formatCalendarDate(date)}${more}`;
   return autopay ? `${when} · Autopay` : when;
 }

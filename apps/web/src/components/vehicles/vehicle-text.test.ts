@@ -1,6 +1,12 @@
 import type { MaintenanceSuggestion } from "@adulting/shared";
 import { describe, expect, it } from "vitest";
-import { serviceRecordFromAppointment, startingItems, suggestionField, vehicleCreateNamingItems } from "./vehicle-text";
+import {
+  scheduleDescription,
+  serviceRecordFromAppointment,
+  startingItems,
+  suggestionField,
+  vehicleCreateNamingItems,
+} from "./vehicle-text";
 
 const suggestions: MaintenanceSuggestion[] = [
   { name: "Oil change", repeat: "from_completion", intervalMonths: 6, intervalMiles: 5_000, tickedByDefault: false },
@@ -104,5 +110,19 @@ describe("serviceRecordFromAppointment", () => {
       shop: null,
       maintenanceItemIds: [],
     });
+  });
+});
+
+describe("scheduleDescription", () => {
+  it("words the interval months, singular for one, with the miles", () => {
+    expect(scheduleDescription({ repeat: "from_completion", intervalMonths: 1, intervalMiles: null })).toBe(
+      "Every 1 month, from when last done",
+    );
+    expect(scheduleDescription({ repeat: "fixed_date", intervalMonths: 12, intervalMiles: null })).toBe(
+      "Every 12 months, on a fixed date",
+    );
+    expect(scheduleDescription({ repeat: "from_completion", intervalMonths: 6, intervalMiles: 5_000 })).toBe(
+      "Every 6 months or 5,000 mi, from when last done",
+    );
   });
 });
