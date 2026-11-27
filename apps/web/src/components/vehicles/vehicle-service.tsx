@@ -8,6 +8,7 @@ import {
   serviceRecordCreateSchema,
   serviceRecordUpdateSchema,
 } from "@adulting/validation";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { useDraftDialog } from "@/components/forms/use-draft-dialog";
 import { FormMessage } from "@/components/forms/form-message";
@@ -17,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { formatMileage, serviceRecordFields, type ServiceRecordDraft } from "./vehicle-text";
@@ -120,7 +120,7 @@ function RecordRow({ record, items, today }: { record: ServiceRecord; items: Ite
               )
             }
           >
-            <RecordInputs idPrefix={`edit-${record.id}`} record={record} items={items} today={today} />
+            <RecordInputs record={record} items={items} today={today} />
             <p className="text-sm text-muted-foreground">
               Ticking an item completes it. Unticking one leaves it as it is.
             </p>
@@ -172,7 +172,7 @@ function NewRecordDialog({
           For your appointment, {draft.from}. Check it and add the mileage.
         </p>
       )}
-      <RecordInputs idPrefix="new-record" items={items} today={today} draft={draft} />
+      <RecordInputs items={items} today={today} draft={draft} />
       <p className="text-sm text-muted-foreground">
         Each item ticked is next due from this service. Log a renewal here too, with the fee as the cost.
       </p>
@@ -180,25 +180,22 @@ function NewRecordDialog({
   );
 }
 
-/** The fields of a Service Record form, with a box to tick for each item it completes; `idPrefix` keeps ids unique. */
+/** The fields of a Service Record form, with a box to tick for each item it completes. */
 function RecordInputs({
-  idPrefix,
   record,
   items,
   today,
   draft,
 }: {
-  idPrefix: string;
   record?: ServiceRecord;
   items: Items;
   today: string;
   draft?: ServiceRecordDraft;
 }) {
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={`${idPrefix}-${name}`}>{label}</Label>
-      <Input id={`${idPrefix}-${name}`} name={name} {...props} />
-    </div>
+    <Field label={label}>
+      <Input name={name} {...props} />
+    </Field>
   );
   const completed = new Set(record?.maintenanceItems.map((item) => item.id) ?? draft?.maintenanceItemIds);
 

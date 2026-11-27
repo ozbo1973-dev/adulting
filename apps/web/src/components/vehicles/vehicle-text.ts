@@ -1,8 +1,7 @@
 import type { Appointment, MaintenanceItem, Vehicle } from "@adulting/api";
 import { formatCalendarDate, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
 import { vehicleCreateSchema, type StartingItem } from "@adulting/validation";
-// Relative, not "@/lib/form-fields": Vitest doesn't resolve the "@/" alias, and this module's tests import it.
-import { formFields } from "../../lib/form-fields";
+import { formFields } from "@/lib/form-fields";
 
 // Formatting and form parsing for Vehicles, in a plain module so server components can call it too.
 

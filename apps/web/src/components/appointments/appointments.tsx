@@ -11,7 +11,8 @@ import {
 import { appointmentLinkLabel, appointmentWhen, reminderOffsetLabel } from "@adulting/shared";
 import Link from "next/link";
 import type { VariantProps } from "class-variance-authority";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { useDraftDialog } from "@/components/forms/use-draft-dialog";
 import { FormMessage } from "@/components/forms/form-message";
@@ -151,7 +152,6 @@ function AppointmentRow({
             }
           >
             <AppointmentInputs
-              idPrefix={`edit-${appointment.id}`}
               appointment={appointment}
               links={links}
               reminderMinutes={appointment.reminderMinutes}
@@ -320,7 +320,6 @@ export function NewAppointmentDialog({
         }
       >
         <AppointmentInputs
-          idPrefix="new-appointment"
           links={links}
           today={today}
           reminderMinutes={defaultReminderMinutes}
@@ -333,11 +332,10 @@ export function NewAppointmentDialog({
 }
 
 /**
- * The fields of an Appointment form, `reminderMinutes` ticked; `idPrefix` keeps ids unique. "Add to calendar" is
+ * The fields of an Appointment form, `reminderMinutes` ticked. "Add to calendar" is
  * offered when `calendars` has any, or the Appointment is on one: ticked for a new Appointment, or as it is.
  */
 function AppointmentInputs({
-  idPrefix,
   appointment,
   links,
   today,
@@ -345,7 +343,6 @@ function AppointmentInputs({
   draft,
   calendars,
 }: {
-  idPrefix: string;
   appointment?: Appointment;
   links: LinkGroup[];
   today?: string;
@@ -354,10 +351,9 @@ function AppointmentInputs({
   calendars?: CalendarOptions;
 }) {
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={`${idPrefix}-${name}`}>{label}</Label>
-      <Input id={`${idPrefix}-${name}`} name={name} {...props} />
-    </div>
+    <Field label={label}>
+      <Input name={name} {...props} />
+    </Field>
   );
   const current =
     draft?.link ??
@@ -384,9 +380,8 @@ function AppointmentInputs({
         maxLength: APPOINTMENT_LOCATION_MAX_LENGTH,
         placeholder: "e.g. Main St Auto",
       })}
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${idPrefix}-for`}>For (optional)</Label>
-        <NativeSelect id={`${idPrefix}-for`} name="for" defaultValue={current}>
+      <Field label="For (optional)">
+        <NativeSelect name="for" defaultValue={current}>
           <option value="">Nothing in particular</option>
           {/* Its link, kept on an archived Vehicle that isn't otherwise offered. */}
           {current !== "" && !offered.includes(current) && appointment && (
@@ -402,7 +397,7 @@ function AppointmentInputs({
             </optgroup>
           ))}
         </NativeSelect>
-      </div>
+      </Field>
       <div className="sm:col-span-2">
         {field("notes", "Notes (optional)", {
           defaultValue: appointment?.notes ?? "",
@@ -412,21 +407,20 @@ function AppointmentInputs({
       <div className="sm:col-span-2">
         <ReminderChoices legend="Remind me" selected={reminderMinutes} />
       </div>
-      {calendars && <CalendarInputs idPrefix={idPrefix} appointment={appointment} calendars={calendars} />}
+      {calendars && <CalendarInputs appointment={appointment} calendars={calendars} />}
     </div>
   );
 }
 
 /** "Add to calendar", and which one: at most one connected calendar per Appointment. */
 function CalendarInputs({
-  idPrefix,
   appointment,
   calendars,
 }: {
-  idPrefix: string;
   appointment?: Appointment;
   calendars: CalendarOptions;
 }) {
+  const addToCalendarId = useId();
   const currentCalendar = appointment?.calendar ?? null;
   // Someone else's calendar: only they can move it or take it off, so saving the form leaves it alone.
   if (currentCalendar && !currentCalendar.owner.isCaller) return null;
@@ -438,16 +432,15 @@ function CalendarInputs({
       <div className="flex items-center gap-2 pb-2">
         <input
           type="checkbox"
-          id={`${idPrefix}-add-to-calendar`}
+          id={addToCalendarId}
           name="addToCalendar"
           defaultChecked={appointment ? appointment.calendar !== null : true}
           className="size-4"
         />
-        <Label htmlFor={`${idPrefix}-add-to-calendar`}>Add to calendar</Label>
+        <Label htmlFor={addToCalendarId}>Add to calendar</Label>
       </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${idPrefix}-calendar`}>Calendar</Label>
-        <NativeSelect id={`${idPrefix}-calendar`} name="calendar" defaultValue={current ?? calendars.defaultValue}>
+      <Field label="Calendar">
+        <NativeSelect name="calendar" defaultValue={current ?? calendars.defaultValue}>
           {/* Its calendar, kept when its account can't list it now. */}
           {currentCalendar && current !== undefined && !offered.includes(current) && (
             <option value={current}>{calendarName(calendars, currentCalendar)}</option>
@@ -458,7 +451,7 @@ function CalendarInputs({
             </option>
           ))}
         </NativeSelect>
-      </div>
+      </Field>
     </div>
   );
 }

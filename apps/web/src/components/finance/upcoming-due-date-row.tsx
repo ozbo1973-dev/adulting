@@ -40,7 +40,6 @@ export function UpcomingDueDateRow({
       </TableCell>
       <TableCell className="text-right">
         <PaidDateActions
-          idPrefix={`upcoming-${occurrence.dueDateId}-${occurrence.date}-transaction`}
           dueDateId={occurrence.dueDateId}
           title={occurrence.title}
           paidDate={occurrence}

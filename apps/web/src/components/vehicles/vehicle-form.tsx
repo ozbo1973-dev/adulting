@@ -3,6 +3,7 @@
 import type { Vehicle } from "@adulting/api";
 import { SUGGESTED_MAINTENANCE_ITEMS, textFromCents, type MaintenanceSuggestion } from "@adulting/shared";
 import { VEHICLE_NAME_MAX_LENGTH, vehicleUpdateSchema } from "@adulting/validation";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -13,13 +14,12 @@ import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
 import { startingItems, suggestionField, vehicleCreateNamingItems, vehicleFields } from "./vehicle-text";
 
-/** The name, identifying details and purchase information of a Vehicle form; `idPrefix` keeps ids unique. */
-function VehicleInputs({ idPrefix, vehicle }: { idPrefix: string; vehicle?: Vehicle }) {
+/** The name, identifying details and purchase information of a Vehicle form. */
+function VehicleInputs({ vehicle }: { vehicle?: Vehicle }) {
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={`${idPrefix}-${name}`}>{label}</Label>
-      <Input id={`${idPrefix}-${name}`} name={name} {...props} />
-    </div>
+    <Field label={label}>
+      <Input name={name} {...props} />
+    </Field>
   );
 
   return (
@@ -120,7 +120,7 @@ export function NewVehicleDialog() {
         );
       }}
     >
-      <VehicleInputs idPrefix="new-vehicle" />
+      <VehicleInputs />
       <StartingList />
     </FormDialog>
   );
@@ -150,7 +150,7 @@ export function VehicleDetails({ vehicle, children }: { vehicle: Vehicle; childr
               )
             }
           >
-            <VehicleInputs idPrefix="edit-vehicle" vehicle={vehicle} />
+            <VehicleInputs vehicle={vehicle} />
           </FormDialog>
         </CardAction>
       </CardHeader>

@@ -1,5 +1,4 @@
-// Relative, not "@/lib/form-fields": Vitest doesn't resolve the "@/" alias, and this module's tests import it.
-import { formFields } from "../../lib/form-fields";
+import { formFields } from "@/lib/form-fields";
 
 // Form parsing for the Budget's records, in a plain module so its tests can call it.
 // An amount that can't be read is NaN, not left out, so an edit's partial contract refuses it instead of keeping the old one.
