@@ -10,20 +10,20 @@ import {
 } from "@adulting/shared";
 import { DUE_DATE_TITLE_MAX_LENGTH, dueDateCreateSchema, dueDateUpdateSchema } from "@adulting/validation";
 import { Fragment } from "react";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
-import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { PaidDateActions } from "./due-date-transaction";
 import { CategoryName } from "./archived-mark";
+import { dueDateFields } from "./finance-text";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -34,76 +34,51 @@ const anyAccount = () => true;
 
 const repeatLabels = { monthly: "Monthly", yearly: "Yearly" } as const;
 
-/** A Due Date form's fields, as the API takes them; a blank amount, Account, Category or repeat is none. */
-function dueDateFields(form: HTMLFormElement) {
-  const { text, optionalText, cents, whole } = formFields(form);
-  return {
-    title: text("title"),
-    date: text("date"),
-    repeat: optionalText("repeat"),
-    amountCents: cents("amount"),
-    accountId: optionalText("accountId"),
-    categoryId: optionalText("categoryId"),
-    reminderDays: whole("reminderDays"),
-    autopay: text("autopay") === "on",
-  };
-}
-
-/** The fields of a Due Date, empty for a new one. `idPrefix` keeps each form's labels to its own fields. */
+/** The fields of a Due Date, empty for a new one. */
 function DueDateFields({
-  idPrefix,
   dueDate,
   today,
   collections,
   categories,
-}: Collections & { idPrefix: string; dueDate?: DueDate; today: string }) {
-  const id = (field: string) => `${idPrefix}-${field}`;
+}: Collections & { dueDate?: DueDate; today: string }) {
   // An archived Category takes no new Due Dates, but one already set stays offered, marked, so saving keeps it.
   const kept = dueDate?.category?.archived ? dueDate.category : undefined;
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="flex flex-col gap-1 sm:col-span-2">
-        <Label htmlFor={id("title")}>Title</Label>
+      <Field label="Title" className="sm:col-span-2">
         <Input
-          id={id("title")}
           name="title"
           placeholder="e.g. Rent"
           maxLength={DUE_DATE_TITLE_MAX_LENGTH}
           defaultValue={dueDate?.title}
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("date")}>Due on</Label>
-        <Input id={id("date")} name="date" type="date" defaultValue={dueDate?.date ?? today} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("repeat")}>Repeats</Label>
-        <NativeSelect id={id("repeat")} name="repeat" defaultValue={dueDate?.repeat ?? ""}>
+      </Field>
+      <Field label="Due on">
+        <Input name="date" type="date" defaultValue={dueDate?.date ?? today} />
+      </Field>
+      <Field label="Repeats">
+        <NativeSelect name="repeat" defaultValue={dueDate?.repeat ?? ""}>
           <option value="">Doesn&apos;t repeat</option>
           <option value="monthly">{repeatLabels.monthly}</option>
           <option value="yearly">{repeatLabels.yearly}</option>
         </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("amount")}>Amount (optional)</Label>
+      </Field>
+      <Field label="Amount (optional)">
         <Input
-          id={id("amount")}
           name="amount"
           inputMode="decimal"
           placeholder="e.g. 1850.00"
           defaultValue={dueDate === undefined || dueDate.amountCents === null ? undefined : textFromCents(dueDate.amountCents)}
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("account")}>Account (optional)</Label>
-        <NativeSelect id={id("account")} name="accountId" defaultValue={dueDate?.account?.id ?? ""}>
+      </Field>
+      <Field label="Account (optional)">
+        <NativeSelect name="accountId" defaultValue={dueDate?.account?.id ?? ""}>
           <option value="">No account</option>
           <AccountOptions collections={collections} include={anyAccount} />
         </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("category")}>Category (optional)</Label>
-        <NativeSelect id={id("category")} name="categoryId" defaultValue={dueDate?.category?.id ?? ""}>
+      </Field>
+      <Field label="Category (optional)">
+        <NativeSelect name="categoryId" defaultValue={dueDate?.category?.id ?? ""}>
           <option value="">No category</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
@@ -112,18 +87,16 @@ function DueDateFields({
           ))}
           {kept && <option value={kept.id}>{kept.name} (archived)</option>}
         </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("reminderDays")}>Remind me (days before)</Label>
+      </Field>
+      <Field label="Remind me (days before)">
         <Input
-          id={id("reminderDays")}
           name="reminderDays"
           type="number"
           min={0}
           max={DUE_DATE_REMINDER_MAX_DAYS}
           defaultValue={dueDate?.reminderDays ?? DEFAULT_DUE_DATE_REMINDER_DAYS}
         />
-      </div>
+      </Field>
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input type="checkbox" name="autopay" defaultChecked={dueDate?.autopay ?? false} className="size-4 accent-primary" />
         Autopay (paid automatically, so it&apos;s never overdue)
@@ -188,7 +161,7 @@ function NewDueDateDialog({ collections, categories, today }: Collections & { to
         submit(dueDateCreateSchema, dueDateFields(form), (json) => getApiClient().api.v1["due-dates"].$post({ json }))
       }
     >
-      <DueDateFields idPrefix="new-due-date" collections={collections} categories={categories} today={today} />
+      <DueDateFields collections={collections} categories={categories} today={today} />
     </FormDialog>
   );
 }
@@ -255,7 +228,6 @@ function DueDateRow({
               }
             >
               <DueDateFields
-                idPrefix={`due-date-${dueDate.id}`}
                 dueDate={dueDate}
                 collections={collections}
                 categories={categories}
@@ -305,7 +277,6 @@ function DueDateDate({
         {date < today ? "Was due" : "Due"} {formatCalendarDate(date)}
       </span>
       <PaidDateActions
-        idPrefix={`due-date-${dueDate.id}-${date}-transaction`}
         dueDateId={dueDate.id}
         title={dueDate.title}
         paidDate={onDate}

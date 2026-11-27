@@ -1,6 +1,9 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // The web app's "@/" alias, from apps/web/tsconfig.json, so its modules' tests resolve what they import.
+  resolve: { alias: [{ find: /^@\//, replacement: fileURLToPath(new URL("./apps/web/src/", import.meta.url)) }] },
   test: {
     include: ["{apps,packages}/*/src/**/*.test.{ts,tsx}", ".claude/hooks/**/*.test.mjs"],
     environment: "node",

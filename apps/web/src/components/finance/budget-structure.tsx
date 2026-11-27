@@ -11,6 +11,7 @@ import {
 } from "@adulting/validation";
 import Link from "next/link";
 import { useState } from "react";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
@@ -22,6 +23,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { AccountTypeSelect } from "./account-type-select";
 import { AccountWebsite } from "./account-website";
+import { accountFields } from "./finance-text";
+import { CollectionOptions } from "./transaction-list";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -146,8 +149,7 @@ function NewAccountForm({ collectionId }: { collectionId: string }) {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = new FormData(form);
-    const input = { name: data.get("name"), type: data.get("type"), collectionId, website: data.get("website") };
+    const input = { ...accountFields(form), collectionId };
     const saved = await submit(accountCreateSchema, input, (json) => getApiClient().api.v1.accounts.$post({ json }));
     if (saved) form.reset();
   }
@@ -168,46 +170,26 @@ function NewAccountForm({ collectionId }: { collectionId: string }) {
   );
 }
 
-/** An Account edit form's fields, as the API takes them. */
-function accountFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  return {
-    name: data.get("name"),
-    type: data.get("type"),
-    collectionId: data.get("collectionId"),
-    website: data.get("website"),
-  };
-}
-
 /** The fields of an Account's edit form, prefilled. */
 function AccountFields({ account, collections }: { account: Account; collections: Collection[] }) {
-  const id = (field: string) => `account-${account.id}-${field}`;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("name")}>Account name</Label>
-        <Input id={id("name")} name="name" defaultValue={account.name} maxLength={FINANCE_NAME_MAX_LENGTH} />
-      </div>
+      <Field label="Account name">
+        <Input name="name" defaultValue={account.name} maxLength={FINANCE_NAME_MAX_LENGTH} />
+      </Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={id("type")}>Account type</Label>
-          <AccountTypeSelect id={id("type")} name="type" defaultValue={account.type} />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={id("collection")}>Collection</Label>
-          <NativeSelect id={id("collection")} name="collectionId" defaultValue={account.collectionId}>
-            {collections.map((collection) => (
-              <option key={collection.id} value={collection.id}>
-                {collection.name}
-              </option>
-            ))}
+        <Field label="Account type">
+          <AccountTypeSelect name="type" defaultValue={account.type} />
+        </Field>
+        <Field label="Collection">
+          <NativeSelect name="collectionId" defaultValue={account.collectionId}>
+            <CollectionOptions collections={collections} />
           </NativeSelect>
-        </div>
+        </Field>
       </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("website")}>Website (optional)</Label>
-        <WebsiteInput id={id("website")} defaultValue={account.website ?? ""} />
-      </div>
+      <Field label="Website (optional)">
+        <WebsiteInput defaultValue={account.website ?? ""} />
+      </Field>
     </div>
   );
 }

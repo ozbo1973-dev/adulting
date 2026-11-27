@@ -9,6 +9,7 @@ import {
 } from "@adulting/validation";
 import Link from "next/link";
 import { useState } from "react";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
@@ -17,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { DueStatusBadge } from "@/components/due-status/due-status-badge";
@@ -126,7 +126,7 @@ function ItemRow({ item }: { item: MaintenanceItem }) {
               )
             }
           >
-            <ItemInputs idPrefix={`edit-${item.id}`} item={item} />
+            <ItemInputs item={item} />
           </FormDialog>
           <DeleteButton
             confirmation={`Delete ${item.name}?`}
@@ -153,22 +153,21 @@ function NewItemDialog({ vehicleId }: { vehicleId: string }) {
         )
       }
     >
-      <ItemInputs idPrefix="new-item" />
+      <ItemInputs />
     </FormDialog>
   );
 }
 
 /**
- * The fields of a Maintenance Item form, showing those its repeat mode uses; `idPrefix` keeps ids unique.
+ * The fields of a Maintenance Item form, showing those its repeat mode uses.
  * Repeating from completion, a next due date or mileage given is the manual override.
  */
-function ItemInputs({ idPrefix, item }: { idPrefix: string; item?: MaintenanceItem }) {
+function ItemInputs({ item }: { item?: MaintenanceItem }) {
   const [repeat, setRepeat] = useState<MaintenanceRepeat>(item?.repeat ?? "from_completion");
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={`${idPrefix}-${name}`}>{label}</Label>
-      <Input id={`${idPrefix}-${name}`} name={name} {...props} />
-    </div>
+    <Field label={label}>
+      <Input name={name} {...props} />
+    </Field>
   );
   const months = () =>
     field("intervalMonths", "Every (months)", {
@@ -188,10 +187,8 @@ function ItemInputs({ idPrefix, item }: { idPrefix: string; item?: MaintenanceIt
         placeholder: "e.g. Oil change",
         maxLength: MAINTENANCE_ITEM_NAME_MAX_LENGTH,
       })}
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${idPrefix}-repeat`}>Repeats</Label>
+      <Field label="Repeats">
         <NativeSelect
-          id={`${idPrefix}-repeat`}
           name="repeat"
           value={repeat}
           onChange={(event) => setRepeat(event.target.value as MaintenanceRepeat)}
@@ -202,7 +199,7 @@ function ItemInputs({ idPrefix, item }: { idPrefix: string; item?: MaintenanceIt
             </option>
           ))}
         </NativeSelect>
-      </div>
+      </Field>
       {repeat === "from_completion" && (
         <>
           {months()}

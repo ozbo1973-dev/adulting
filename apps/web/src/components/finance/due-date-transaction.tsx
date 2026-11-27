@@ -8,7 +8,8 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 import { DueDatePaidButton } from "./due-date-paid-button";
-import { TransactionFields, transactionFields } from "./transaction-list";
+import { transactionFields } from "./finance-text";
+import { TransactionFields } from "./transaction-list";
 
 /** One date of a Due Date, as far as its paid mark and its Transaction go. */
 type PaidDate = Pick<DueDateOnDate, "date" | "paid" | "linkedTransaction" | "prefill">;
@@ -18,8 +19,6 @@ type TransactionParts = { collections: Collection[]; categories: Category[] };
 
 /** One date of a Due Date, with what its offered Transaction is prefilled and recorded with. */
 type PaidDateOffer = TransactionParts & {
-  /** Keeps the offered Transaction's labels to its own fields. */
-  idPrefix: string;
   dueDateId: string;
   title: string;
   paidDate: PaidDate;
@@ -72,7 +71,6 @@ export function PaidDateActions({ dueDateId, paidDate, ...offer }: PaidDateOffer
  * paid (ADR 0005).
  */
 function PaidDateTransactionDialog({
-  idPrefix,
   dueDateId,
   title,
   paidDate,
@@ -101,7 +99,6 @@ function PaidDateTransactionDialog({
         Record the transaction for {title}, due {when}? Check it matches what was paid.
       </p>
       <TransactionFields
-        idPrefix={idPrefix}
         transaction={paidDate.prefill}
         today={today}
         collections={collections}

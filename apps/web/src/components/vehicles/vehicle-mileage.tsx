@@ -4,6 +4,7 @@ import type { MileageReading, VehicleWithReadings } from "@adulting/api";
 import { formatCalendarDate, staleMileageDays } from "@adulting/shared";
 import { mileageReadingCreateSchema, mileageReadingUpdateSchema } from "@adulting/validation";
 import { useId } from "react";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
@@ -152,30 +153,26 @@ export function StaleMileagePrompt({
 }
 
 /** The date and mileage inputs of the add and edit dialogs, prefilled from `reading` when editing. */
-function ReadingInputs({ idPrefix, reading, today }: { idPrefix: string; reading?: MileageReading; today: string }) {
+function ReadingInputs({ reading, today }: { reading?: MileageReading; today: string }) {
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${idPrefix}-date`}>Date</Label>
+      <Field label="Date">
         <Input
-          id={`${idPrefix}-date`}
           name="date"
           type="date"
           defaultValue={reading?.date ?? today}
           max={today}
           className="sm:w-44"
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${idPrefix}-mileage`}>Mileage</Label>
+      </Field>
+      <Field label="Mileage">
         <Input
-          id={`${idPrefix}-mileage`}
           name="mileage"
           inputMode="numeric"
           placeholder="e.g. 43,760"
           defaultValue={reading?.mileage}
         />
-      </div>
+      </Field>
     </>
   );
 }
@@ -193,7 +190,7 @@ function NewReadingDialog({ vehicleId, today }: { vehicleId: string; today: stri
         )
       }
     >
-      <ReadingInputs idPrefix="new-reading" today={today} />
+      <ReadingInputs today={today} />
     </FormDialog>
   );
 }
@@ -222,7 +219,7 @@ function ReadingRow({ reading, today }: { reading: MileageReading; today: string
               )
             }
           >
-            <ReadingInputs idPrefix={`edit-${reading.id}`} reading={reading} today={today} />
+            <ReadingInputs reading={reading} today={today} />
           </FormDialog>
           <DeleteButton
             confirmation={`Delete the mileage reading for ${formatCalendarDate(reading.date)}?`}

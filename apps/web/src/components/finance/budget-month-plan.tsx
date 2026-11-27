@@ -4,7 +4,6 @@ import type { BudgetMonth, Category } from "@adulting/api";
 import {
   CATEGORY_TYPES,
   addMonths,
-  centsFromText,
   formatCents,
   formatMonth,
   planVsActual,
@@ -26,6 +25,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getApiClient } from "@/lib/api-client";
 import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
+import { plannedAmountFields } from "./finance-text";
 import { budgetMonthHref } from "./month-summary";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -250,8 +250,7 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const amount = String(new FormData(event.currentTarget).get("amount") ?? "");
-    const saved = await submit(plannedAmountSchema, { plannedCents: centsFromText(amount) }, (json) =>
+    const saved = await submit(plannedAmountSchema, plannedAmountFields(event.currentTarget), (json) =>
       plannedRoute().$put({ param, json }),
     );
     if (saved) setEditing(false);

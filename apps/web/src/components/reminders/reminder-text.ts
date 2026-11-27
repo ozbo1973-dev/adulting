@@ -1,5 +1,4 @@
-// Relative, not "@/lib/form-fields": Vitest doesn't resolve the "@/" alias, and appointment-text's tests import this module.
-import { formFields } from "../../lib/form-fields";
+import { formFields } from "@/lib/form-fields";
 
 // Form parsing for Reminders, in a plain module that plain modules (e.g. appointment-text.ts) can import too.
 
