@@ -5,6 +5,7 @@ import {
   CATEGORY_TYPES,
   accountKind,
   byStanding,
+  counted,
   formatCalendarDate,
   formatCents,
   isCashAccount,
@@ -217,7 +218,7 @@ export function TransactionList({
       <Card>
         <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4">
           <h2 className="text-lg font-semibold">
-            {transactions.length === 1 ? "1 transaction" : `${transactions.length} transactions`}
+            {counted(transactions.length, "transaction")}
           </h2>
           <dl className="flex gap-4 text-sm tabular-nums">
             <div className="flex gap-1">

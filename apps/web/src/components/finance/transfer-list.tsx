@@ -1,7 +1,7 @@
 "use client";
 
 import type { Account, Collection, Transfer } from "@adulting/api";
-import { formatCalendarDate, formatCents, isCashAccount, textFromCents } from "@adulting/shared";
+import { counted, formatCalendarDate, formatCents, isCashAccount, textFromCents } from "@adulting/shared";
 import {
   TRANSACTION_DESCRIPTION_MAX_LENGTH,
   transferCreateSchema,
@@ -116,7 +116,7 @@ export function TransferList({ transfers, collections, today }: Collections & { 
       )}
       <Card>
         <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <h2 className="text-lg font-semibold">{transfers.length === 1 ? "1 transfer" : `${transfers.length} transfers`}</h2>
+          <h2 className="text-lg font-semibold">{counted(transfers.length, "transfer")}</h2>
           <dl className="flex gap-1 text-sm tabular-nums">
             <dt className="text-muted-foreground">Transferred</dt>
             <dd className="font-semibold">{formatCents(total)}</dd>
