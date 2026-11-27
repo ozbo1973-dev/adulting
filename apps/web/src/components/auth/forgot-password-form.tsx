@@ -3,30 +3,27 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Field } from "@/components/auth/form-parts";
+import { useAuthAction } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 export function ForgotPasswordForm() {
-  const [error, setError] = useState<string>();
+  const { run, pending, error } = useAuthAction();
   const [sent, setSent] = useState(false);
-  const [pending, setPending] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setPending(true);
-    setError(undefined);
-    const { error } = await authClient.requestPasswordReset({
-      email: String(form.get("email")),
-      redirectTo: "/reset-password",
-    });
-    setPending(false);
-    if (error) {
-      setError(error.message ?? "Couldn't send a reset link. Try again.");
-      return;
-    }
-    setSent(true);
+    const requested = await run(
+      () =>
+        authClient.requestPasswordReset({
+          email: String(form.get("email")),
+          redirectTo: "/reset-password",
+        }),
+      "Couldn't send a reset link. Try again.",
+    );
+    if (requested) setSent(true);
   }
 
   if (sent) {
