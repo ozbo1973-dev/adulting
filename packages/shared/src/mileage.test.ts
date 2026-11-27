@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { latestMileage, staleMileageDays } from "./mileage";
+import { formatMileage, latestMileage, staleMileageDays } from "./mileage";
+
+describe("format mileage", () => {
+  it("names a mileage in miles, grouped by thousands", () => {
+    expect(formatMileage(0)).toBe("0 mi");
+    expect(formatMileage(43_760)).toBe("43,760 mi");
+    expect(formatMileage(1_234_567)).toBe("1,234,567 mi");
+  });
+});
 
 describe("latest mileage", () => {
   it("is the reading with the latest date, whatever the order given", () => {

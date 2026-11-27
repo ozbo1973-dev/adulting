@@ -5,6 +5,13 @@ import { daysBetween } from "./calendar-date";
 /** A mileage as of a calendar date ("YYYY-MM-DD"), from a Mileage Reading or a Service Record. */
 export type DatedMileage = { date: string; mileage: number };
 
+const miles = new Intl.NumberFormat("en-US");
+
+/** A mileage for people, e.g. 43760 → "43,760 mi". */
+export function formatMileage(mileage: number): string {
+  return `${miles.format(mileage)} mi`;
+}
+
 /** How old the latest reading may get, in days, before the user is asked to update it. */
 const STALE_MILEAGE_DAYS = 30;
 
