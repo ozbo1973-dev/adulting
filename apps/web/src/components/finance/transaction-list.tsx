@@ -17,21 +17,21 @@ import {
   transactionUpdateSchema,
   type TransactionFilter,
 } from "@adulting/validation";
-import Form from "next/form";
 import Link from "next/link";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
 import { transactionFields } from "./finance-text";
+import { ListFilters } from "./list-filters";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -53,6 +53,15 @@ export function AccountOptions({ collections, include }: { collections: Collecti
       </optgroup>
     );
   });
+}
+
+/** Options for each of `collections`. */
+export function CollectionOptions({ collections }: { collections: Collection[] }) {
+  return collections.map((collection) => (
+    <option key={collection.id} value={collection.id}>
+      {collection.name}
+    </option>
+  ));
 }
 
 /** Options for `categories`: active ones by type, then archived ones, marked, under their own heading. */
@@ -87,81 +96,46 @@ const isLiability = (account: Account) => accountKind(account.type) === "liabili
 /** Narrows the list by month, Category, Account and Collection, and searches descriptions; the filters live in the URL. */
 export function TransactionFilters({ filters, collections, categories }: BudgetParts & { filters: TransactionFilter }) {
   return (
-    <Card>
-      <CardContent>
-        {/* Remounted per filter set, so the fields show the filters in the URL after each navigation. */}
-        <Form key={JSON.stringify(filters)} action="/finance/transactions" className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="filter-month">Month (leave blank for all)</Label>
-              <Input id="filter-month" name="month" type="month" defaultValue={filters.month ?? ""} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="filter-q">Search descriptions</Label>
-              <Input id="filter-q" name="q" type="search" defaultValue={filters.q ?? ""} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="filter-category">Category</Label>
-              <NativeSelect id="filter-category" name="categoryId" defaultValue={filters.categoryId ?? ""}>
-                <option value="">All categories</option>
-                <CategoryOptions categories={categories} />
-              </NativeSelect>
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="filter-account">Account</Label>
-              <NativeSelect id="filter-account" name="accountId" defaultValue={filters.accountId ?? ""}>
-                <option value="">All accounts</option>
-                <AccountOptions collections={collections} include={(account) => isCashAccount(account.type)} />
-              </NativeSelect>
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="filter-collection">Collection</Label>
-              <NativeSelect id="filter-collection" name="collectionId" defaultValue={filters.collectionId ?? ""}>
-                <option value="">All collections</option>
-                {collections.map((collection) => (
-                  <option key={collection.id} value={collection.id}>
-                    {collection.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button type="submit" variant="outline">
-              Filter
-            </Button>
-            <Link href="/finance/transactions" className="text-sm underline-offset-4 hover:underline">
-              This month
-            </Link>
-          </div>
-        </Form>
-      </CardContent>
-    </Card>
+    <ListFilters action="/finance/transactions" filters={filters}>
+      <Field label="Category">
+        <NativeSelect name="categoryId" defaultValue={filters.categoryId ?? ""}>
+          <option value="">All categories</option>
+          <CategoryOptions categories={categories} />
+        </NativeSelect>
+      </Field>
+      <Field label="Account">
+        <NativeSelect name="accountId" defaultValue={filters.accountId ?? ""}>
+          <option value="">All accounts</option>
+          <AccountOptions collections={collections} include={(account) => isCashAccount(account.type)} />
+        </NativeSelect>
+      </Field>
+      <Field label="Collection">
+        <NativeSelect name="collectionId" defaultValue={filters.collectionId ?? ""}>
+          <option value="">All collections</option>
+          <CollectionOptions collections={collections} />
+        </NativeSelect>
+      </Field>
+    </ListFilters>
   );
 }
 
 /**
  * The fields of a Transaction, filled from `transaction`: one being edited, or one offered prefilled, whose blanks
- * (null) are left empty. Empty for a new one. `idPrefix` keeps each form's labels to its own fields.
+ * (null) are left empty. Empty for a new one.
  */
 export function TransactionFields({
-  idPrefix,
   transaction,
   today,
   collections,
   categories,
-}: BudgetParts & { idPrefix: string; transaction?: TransactionPrefill; today: string }) {
-  const id = (field: string) => `${idPrefix}-${field}`;
+}: BudgetParts & { transaction?: TransactionPrefill; today: string }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("date")}>Date</Label>
-        <Input id={id("date")} name="date" type="date" defaultValue={transaction?.date ?? today} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("amount")}>Amount</Label>
+      <Field label="Date">
+        <Input name="date" type="date" defaultValue={transaction?.date ?? today} />
+      </Field>
+      <Field label="Amount">
         <Input
-          id={id("amount")}
           name="amount"
           inputMode="decimal"
           placeholder="e.g. 84.12"
@@ -169,20 +143,17 @@ export function TransactionFields({
             transaction === undefined || transaction.amountCents === null ? undefined : textFromCents(transaction.amountCents)
           }
         />
-      </div>
-      <div className="flex flex-col gap-1 sm:col-span-2">
-        <Label htmlFor={id("description")}>Description</Label>
+      </Field>
+      <Field label="Description" className="sm:col-span-2">
         <Input
-          id={id("description")}
           name="description"
           placeholder="e.g. Corner market"
           maxLength={TRANSACTION_DESCRIPTION_MAX_LENGTH}
           defaultValue={transaction?.description}
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("category")}>Category</Label>
-        <NativeSelect id={id("category")} name="categoryId" defaultValue={transaction?.categoryId ?? ""}>
+      </Field>
+      <Field label="Category">
+        <NativeSelect name="categoryId" defaultValue={transaction?.categoryId ?? ""}>
           <option value="" disabled>
             Choose a category
           </option>
@@ -191,23 +162,21 @@ export function TransactionFields({
             categories={categories.filter((category) => !category.archived || category.id === transaction?.categoryId)}
           />
         </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("account")}>Account</Label>
-        <NativeSelect id={id("account")} name="accountId" defaultValue={transaction?.accountId ?? ""}>
+      </Field>
+      <Field label="Account">
+        <NativeSelect name="accountId" defaultValue={transaction?.accountId ?? ""}>
           <option value="" disabled>
             Choose a cash account
           </option>
           <AccountOptions collections={collections} include={(account) => isCashAccount(account.type)} />
         </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1 sm:col-span-2">
-        <Label htmlFor={id("liability")}>Pays off (card or loan payments only)</Label>
-        <NativeSelect id={id("liability")} name="liabilityAccountId" defaultValue={transaction?.liabilityAccountId ?? ""}>
+      </Field>
+      <Field label="Pays off (card or loan payments only)" className="sm:col-span-2">
+        <NativeSelect name="liabilityAccountId" defaultValue={transaction?.liabilityAccountId ?? ""}>
           <option value="">Nothing</option>
           <AccountOptions collections={collections} include={isLiability} />
         </NativeSelect>
-      </div>
+      </Field>
     </div>
   );
 }
@@ -307,7 +276,7 @@ function NewTransactionDialog({ collections, categories, today }: BudgetParts & 
         submit(transactionCreateSchema, transactionFields(form), (json) => getApiClient().api.v1.transactions.$post({ json }))
       }
     >
-      <TransactionFields idPrefix="new-transaction" collections={collections} categories={categories} today={today} />
+      <TransactionFields collections={collections} categories={categories} today={today} />
     </FormDialog>
   );
 }
@@ -360,7 +329,6 @@ function TransactionRow({
             }
           >
             <TransactionFields
-              idPrefix={`transaction-${transaction.id}`}
               transaction={transaction}
               collections={collections}
               categories={categories}

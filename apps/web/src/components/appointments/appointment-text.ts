@@ -1,8 +1,7 @@
 import type { AppointmentCalendar, CalendarConnections, MaintenanceItem, Vehicle } from "@adulting/api";
 import type { CalendarChoice, CalendarProviderId } from "@adulting/validation";
 import { appointmentLinkLabel } from "@adulting/shared";
-// Relative, not "@/lib/form-fields": Vitest doesn't resolve the "@/" alias, and this module's tests import it.
-import { formFields } from "../../lib/form-fields";
+import { formFields } from "@/lib/form-fields";
 import { reminderMinutesFrom } from "../reminders/reminder-text";
 
 // Formatting and form parsing for Appointments, in a plain module so server components can call it too.

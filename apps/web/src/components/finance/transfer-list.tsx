@@ -8,21 +8,21 @@ import {
   transferUpdateSchema,
   type TransferFilter,
 } from "@adulting/validation";
-import Form from "next/form";
 import Link from "next/link";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { transferFields } from "./finance-text";
-import { AccountOptions } from "./transaction-list";
+import { ListFilters } from "./list-filters";
+import { AccountOptions, CollectionOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
 type Collections = { collections: Collection[] };
@@ -33,104 +33,62 @@ const anyAccount = () => true;
 /** Narrows the list by month, Account and Collection, and searches descriptions; the filters live in the URL. */
 export function TransferFilters({ filters, collections }: Collections & { filters: TransferFilter }) {
   return (
-    <Card>
-      <CardContent>
-        {/* Remounted per filter set, so the fields show the filters in the URL after each navigation. */}
-        <Form key={JSON.stringify(filters)} action="/finance/transfers" className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="filter-month">Month (leave blank for all)</Label>
-              <Input id="filter-month" name="month" type="month" defaultValue={filters.month ?? ""} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="filter-q">Search descriptions</Label>
-              <Input id="filter-q" name="q" type="search" defaultValue={filters.q ?? ""} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="filter-account">Account (from or to)</Label>
-              <NativeSelect id="filter-account" name="accountId" defaultValue={filters.accountId ?? ""}>
-                <option value="">All accounts</option>
-                <AccountOptions collections={collections} include={anyAccount} />
-              </NativeSelect>
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="filter-collection">Collection (from or to)</Label>
-              <NativeSelect id="filter-collection" name="collectionId" defaultValue={filters.collectionId ?? ""}>
-                <option value="">All collections</option>
-                {collections.map((collection) => (
-                  <option key={collection.id} value={collection.id}>
-                    {collection.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button type="submit" variant="outline">
-              Filter
-            </Button>
-            <Link href="/finance/transfers" className="text-sm underline-offset-4 hover:underline">
-              This month
-            </Link>
-          </div>
-        </Form>
-      </CardContent>
-    </Card>
+    <ListFilters action="/finance/transfers" filters={filters}>
+      <Field label="Account (from or to)">
+        <NativeSelect name="accountId" defaultValue={filters.accountId ?? ""}>
+          <option value="">All accounts</option>
+          <AccountOptions collections={collections} include={anyAccount} />
+        </NativeSelect>
+      </Field>
+      <Field label="Collection (from or to)">
+        <NativeSelect name="collectionId" defaultValue={filters.collectionId ?? ""}>
+          <option value="">All collections</option>
+          <CollectionOptions collections={collections} />
+        </NativeSelect>
+      </Field>
+    </ListFilters>
   );
 }
 
-/** The fields of a Transfer, empty for a new one. `idPrefix` keeps each form's labels to its own fields. */
-function TransferFields({
-  idPrefix,
-  transfer,
-  today,
-  collections,
-}: Collections & { idPrefix: string; transfer?: Transfer; today: string }) {
-  const id = (field: string) => `${idPrefix}-${field}`;
+/** The fields of a Transfer, empty for a new one. */
+function TransferFields({ transfer, today, collections }: Collections & { transfer?: Transfer; today: string }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("date")}>Date</Label>
-        <Input id={id("date")} name="date" type="date" defaultValue={transfer?.date ?? today} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("amount")}>Amount</Label>
+      <Field label="Date">
+        <Input name="date" type="date" defaultValue={transfer?.date ?? today} />
+      </Field>
+      <Field label="Amount">
         <Input
-          id={id("amount")}
           name="amount"
           inputMode="decimal"
           placeholder="e.g. 500.00"
           defaultValue={transfer ? textFromCents(transfer.amountCents) : undefined}
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("from")}>From</Label>
-        <NativeSelect id={id("from")} name="fromAccountId" defaultValue={transfer?.fromAccountId ?? ""}>
+      </Field>
+      <Field label="From">
+        <NativeSelect name="fromAccountId" defaultValue={transfer?.fromAccountId ?? ""}>
           <option value="" disabled>
             Choose a cash account
           </option>
           <AccountOptions collections={collections} include={isCash} />
         </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id("to")}>To</Label>
-        <NativeSelect id={id("to")} name="toAccountId" defaultValue={transfer?.toAccountId ?? ""}>
+      </Field>
+      <Field label="To">
+        <NativeSelect name="toAccountId" defaultValue={transfer?.toAccountId ?? ""}>
           <option value="" disabled>
             Choose an account
           </option>
           <AccountOptions collections={collections} include={anyAccount} />
         </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1 sm:col-span-2">
-        <Label htmlFor={id("description")}>Description (optional)</Label>
+      </Field>
+      <Field label="Description (optional)" className="sm:col-span-2">
         <Input
-          id={id("description")}
           name="description"
           placeholder="e.g. Monthly savings"
           maxLength={TRANSACTION_DESCRIPTION_MAX_LENGTH}
           defaultValue={transfer?.description}
         />
-      </div>
+      </Field>
     </div>
   );
 }
@@ -203,7 +161,7 @@ function NewTransferDialog({ collections, today }: Collections & { today: string
         submit(transferCreateSchema, transferFields(form), (json) => getApiClient().api.v1.transfers.$post({ json }))
       }
     >
-      <TransferFields idPrefix="new-transfer" collections={collections} today={today} />
+      <TransferFields collections={collections} today={today} />
     </FormDialog>
   );
 }
@@ -245,7 +203,7 @@ function TransferRow({ transfer, collections, today }: Collections & { transfer:
               )
             }
           >
-            <TransferFields idPrefix={`transfer-${transfer.id}`} transfer={transfer} collections={collections} today={today} />
+            <TransferFields transfer={transfer} collections={collections} today={today} />
           </FormDialog>
           <DeleteButton
             confirmation={`Delete the ${formatCents(transfer.amountCents)} transfer from ${formatCalendarDate(transfer.date)}?`}

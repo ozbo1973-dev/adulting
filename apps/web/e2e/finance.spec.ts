@@ -743,7 +743,7 @@ test("marks the archived category in past months, its transactions and year tota
 
   // Still offered by the filter, marked, to find its Transactions.
   await page.goto("/finance/transactions?month=");
-  await page.locator("#filter-category").selectOption({ label: `${archived} (archived)` });
+  await page.getByLabel("Category", { exact: true }).selectOption({ label: `${archived} (archived)` });
   await page.getByRole("button", { name: "Filter" }).click();
   await expect(page).toHaveURL(/categoryId=/);
   const used = page.getByRole("row").filter({ hasText: "The Atlantic" });

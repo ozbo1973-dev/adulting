@@ -12,13 +12,13 @@ import {
 } from "@adulting/shared";
 import { balanceSnapshotCreateSchema, balanceSnapshotUpdateSchema } from "@adulting/validation";
 import Link from "next/link";
+import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
@@ -31,34 +31,29 @@ function balanceLabel(account: AccountWithSnapshots) {
   return accountKind(account.type) === "liability" ? "Amount owed" : "Balance";
 }
 
-/** A snapshot form's date and amount, empty but for today for a new one. `idPrefix` keeps each form's labels apart. */
+/** A snapshot form's date and amount, empty but for today for a new one. */
 function SnapshotFields({
-  idPrefix,
   label,
   snapshot,
   today,
 }: {
-  idPrefix: string;
   label: string;
   snapshot?: BalanceSnapshot;
   today?: string;
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${idPrefix}-date`}>Date</Label>
-        <Input id={`${idPrefix}-date`} name="date" type="date" defaultValue={snapshot?.date ?? today} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${idPrefix}-amount`}>{label}</Label>
+      <Field label="Date">
+        <Input name="date" type="date" defaultValue={snapshot?.date ?? today} />
+      </Field>
+      <Field label={label}>
         <Input
-          id={`${idPrefix}-amount`}
           name="amount"
           inputMode="decimal"
           placeholder="e.g. 1,234.56"
           defaultValue={snapshot ? textFromCents(snapshot.amountCents) : undefined}
         />
-      </div>
+      </Field>
     </div>
   );
 }
@@ -148,7 +143,7 @@ function NewSnapshotDialog({ account, today }: { account: AccountWithSnapshots; 
         )
       }
     >
-      <SnapshotFields idPrefix="new-snapshot" label={balanceLabel(account)} today={today} />
+      <SnapshotFields label={balanceLabel(account)} today={today} />
     </FormDialog>
   );
 }
@@ -202,7 +197,7 @@ function SnapshotRow({
                 )
               }
             >
-              <SnapshotFields idPrefix={`snapshot-${snapshot.id}`} label={label} snapshot={snapshot} />
+              <SnapshotFields label={label} snapshot={snapshot} />
             </FormDialog>
             <DeleteButton
               confirmation={`Delete the balance for ${formatCalendarDate(snapshot.date)}?`}

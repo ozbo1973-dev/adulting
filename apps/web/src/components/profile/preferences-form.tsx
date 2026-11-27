@@ -10,6 +10,7 @@ import {
 } from "@adulting/shared";
 import { preferencesUpdateSchema, type Preferences } from "@adulting/validation";
 import { useState, useSyncExternalStore } from "react";
+import { Field } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { ReminderChoices } from "@/components/reminders/reminder-choices";
@@ -159,26 +160,22 @@ function DueSoonFields({ days, miles, readOnly }: { days: number | null; miles: 
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">Due soon</legend>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="dueSoonDays">Days before the due date</Label>
+        <Field label="Days before the due date">
           <Input
-            id="dueSoonDays"
             name="dueSoonDays"
             inputMode="numeric"
             readOnly={readOnly}
             defaultValue={days ?? DEFAULT_DUE_SOON_WINDOW.days}
           />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="dueSoonMiles">Miles before the due mileage</Label>
+        </Field>
+        <Field label="Miles before the due mileage">
           <Input
-            id="dueSoonMiles"
             name="dueSoonMiles"
             inputMode="numeric"
             readOnly={readOnly}
             defaultValue={miles ?? DEFAULT_DUE_SOON_WINDOW.miles}
           />
-        </div>
+        </Field>
       </div>
       <p className="text-sm text-muted-foreground">
         A maintenance item shows as due soon within either of these of its next due date or mileage.

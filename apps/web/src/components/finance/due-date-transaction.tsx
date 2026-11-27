@@ -19,8 +19,6 @@ type TransactionParts = { collections: Collection[]; categories: Category[] };
 
 /** One date of a Due Date, with what its offered Transaction is prefilled and recorded with. */
 type PaidDateOffer = TransactionParts & {
-  /** Keeps the offered Transaction's labels to its own fields. */
-  idPrefix: string;
   dueDateId: string;
   title: string;
   paidDate: PaidDate;
@@ -73,7 +71,6 @@ export function PaidDateActions({ dueDateId, paidDate, ...offer }: PaidDateOffer
  * paid (ADR 0005).
  */
 function PaidDateTransactionDialog({
-  idPrefix,
   dueDateId,
   title,
   paidDate,
@@ -102,7 +99,6 @@ function PaidDateTransactionDialog({
         Record the transaction for {title}, due {when}? Check it matches what was paid.
       </p>
       <TransactionFields
-        idPrefix={idPrefix}
         transaction={paidDate.prefill}
         today={today}
         collections={collections}

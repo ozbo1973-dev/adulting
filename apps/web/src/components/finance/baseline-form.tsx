@@ -3,6 +3,7 @@
 import type { Account, Baseline } from "@adulting/api";
 import { accountKind, accountTypeLabel, textFromCents } from "@adulting/shared";
 import { baselineInputSchema } from "@adulting/validation";
+import { Field } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -67,26 +68,22 @@ export function BaselineForm({
             </span>
           </div>
           <div className="flex flex-wrap gap-4">
-            <div className="flex flex-1 flex-col gap-1">
-              <Label htmlFor="baseline-income">Income for the period</Label>
+            <Field label="Income for the period" className="flex-1">
               <Input
-                id="baseline-income"
                 name="income"
                 inputMode="decimal"
                 placeholder="e.g. 98,400.00"
                 defaultValue={baseline ? textFromCents(baseline.incomeCents) : ""}
               />
-            </div>
-            <div className="flex flex-1 flex-col gap-1">
-              <Label htmlFor="baseline-expenses">Expenses for the period</Label>
+            </Field>
+            <Field label="Expenses for the period" className="flex-1">
               <Input
-                id="baseline-expenses"
                 name="expenses"
                 inputMode="decimal"
                 placeholder="e.g. 89,650.00"
                 defaultValue={baseline ? textFromCents(baseline.expenseCents) : ""}
               />
-            </div>
+            </Field>
           </div>
           <span className="text-xs text-muted-foreground">
             One total each for your whole budget, not by category or collection.
