@@ -1,6 +1,7 @@
 "use client";
 
 import type { CalendarConnection, CalendarConnections } from "@adulting/api";
+import { counted } from "@adulting/shared";
 import { CALENDAR_SCOPES, defaultCalendarSchema, type CalendarProviderId, type CalendarScope } from "@adulting/validation";
 import { useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
@@ -200,7 +201,7 @@ function AccountStatus({ account }: { account: CalendarConnection }) {
   }
   return (
     <span className="text-sm text-muted-foreground">
-      {account.calendars.length === 1 ? "1 calendar you own" : `${account.calendars.length} calendars you own`}
+      {counted(account.calendars.length, "calendar")} you own
     </span>
   );
 }
