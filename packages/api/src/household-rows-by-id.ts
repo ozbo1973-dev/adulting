@@ -18,11 +18,11 @@ export async function householdRowsById<Columns extends SelectedFields = Record<
   ids: readonly (string | null | undefined)[],
   columns?: Columns,
 ): Promise<Map<string, { id: string } & SelectResultFields<Columns>>> {
-  const wanted = [...new Set(ids.filter((id) => id != null))];
-  if (wanted.length === 0) return new Map();
+  const distinctIds = [...new Set(ids.filter((id) => id != null))];
+  if (distinctIds.length === 0) return new Map();
   const rows = (await db
     .select({ ...columns, id: table.id })
     .from(table)
-    .where(and(inArray(table.id, wanted), eq(table.householdId, householdId)))) as ({ id: string } & SelectResultFields<Columns>)[];
+    .where(and(inArray(table.id, distinctIds), eq(table.householdId, householdId)))) as ({ id: string } & SelectResultFields<Columns>)[];
   return new Map(rows.map((row) => [row.id, row]));
 }
