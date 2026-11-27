@@ -7,7 +7,7 @@ import { useState } from "react";
 type ErrorBody = { message?: string; issues?: { message: string }[] };
 
 /** A contract from `@adulting/validation`, as far as checking a form's input goes. */
-type Contract<T> = {
+export type Contract<T> = {
   safeParse(
     input: unknown,
   ): { success: true; data: T } | { success: false; error: { issues: readonly { message: string }[] } };

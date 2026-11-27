@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import type { Contract } from "@/components/forms/use-api-action";
+
 /** A Better Auth client call's error, as far as choosing a message goes. Empty when the call threw. */
 type AuthError = { status?: number; message?: string };
 
@@ -16,14 +18,10 @@ type AuthResult<T> = { data: T; error: null } | { data: null; error: AuthError }
  */
 type Fallback = string | ((error: AuthError) => string);
 
-/** A contract from `@adulting/validation`, as far as checking a form's input goes. */
-type Contract<T> = {
-  safeParse(
-    input: unknown,
-  ): { success: true; data: T } | { success: false; error: { issues: readonly { message: string }[] } };
-};
-
-/** Runs one Better Auth client call, resolving to its data or to the message to show. Never throws. */
+/**
+ * Runs one Better Auth client call, resolving to its data or to the message to show. Never throws. When the
+ * call throws, a function `fallback` is called with `{}`.
+ */
 export async function attempt<T>(
   call: () => Promise<AuthResult<T>>,
   fallback: Fallback,
