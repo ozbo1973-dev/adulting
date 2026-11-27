@@ -8,6 +8,7 @@ import {
   type MaintenanceItemUpdate,
 } from "@adulting/validation";
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
+import { householdRowsById } from "./household-rows-by-id";
 import type { Caller } from "./households";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { maintenanceStatusOf } from "./maintenance-status";
@@ -87,11 +88,8 @@ export async function createMaintenanceItem(
   caller: Caller,
   { vehicleId, name, ...schedule }: MaintenanceItemCreate,
 ): Promise<MaintenanceItem | VehicleFailure> {
-  const [vehicle] = await db
-    .select({ id: schema.vehicle.id })
-    .from(schema.vehicle)
-    .where(and(eq(schema.vehicle.id, vehicleId), eq(schema.vehicle.householdId, caller.householdId)));
-  if (!vehicle) return { error: "vehicle_not_found" };
+  const vehicles = await householdRowsById(db, caller.householdId, schema.vehicle, [vehicleId]);
+  if (!vehicles.has(vehicleId)) return { error: "vehicle_not_found" };
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.maintenanceItem)
