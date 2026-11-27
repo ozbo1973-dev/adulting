@@ -24,6 +24,7 @@ import {
 } from "./calendar-sync";
 import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
+import { householdRowsById } from "./household-rows-by-id";
 import type { Caller } from "./households";
 import type { Writer } from "./writer";
 import { isId } from "./id-param";
@@ -183,21 +184,17 @@ async function checkedLinks(
 ): Promise<AppointmentLinks | AppointmentFailure> {
   const { vehicleId = null, maintenanceItemId } = requested;
   if (maintenanceItemId !== null) {
-    const [item] = await db
-      .select({ vehicleId: schema.maintenanceItem.vehicleId })
-      .from(schema.maintenanceItem)
-      .where(and(eq(schema.maintenanceItem.id, maintenanceItemId), eq(schema.maintenanceItem.householdId, householdId)));
+    const item = (
+      await householdRowsById(db, householdId, schema.maintenanceItem, [maintenanceItemId], {
+        vehicleId: schema.maintenanceItem.vehicleId,
+      })
+    ).get(maintenanceItemId);
     if (!item) return { error: "link_not_found" };
     if (requested.vehicleId !== undefined && vehicleId !== item.vehicleId) return { error: "item_not_on_vehicle" };
     return { vehicleId: item.vehicleId, maintenanceItemId };
   }
-  if (vehicleId !== null) {
-    const [vehicle] = await db
-      .select({ id: schema.vehicle.id })
-      .from(schema.vehicle)
-      .where(and(eq(schema.vehicle.id, vehicleId), eq(schema.vehicle.householdId, householdId)));
-    if (!vehicle) return { error: "link_not_found" };
-  }
+  const vehicles = await householdRowsById(db, householdId, schema.vehicle, [vehicleId]);
+  if (vehicleId !== null && !vehicles.has(vehicleId)) return { error: "link_not_found" };
   return { vehicleId, maintenanceItemId: null };
 }
 
