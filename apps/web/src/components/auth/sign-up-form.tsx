@@ -4,6 +4,7 @@ import { PASSWORD_MIN_LENGTH, passwordSchema } from "@adulting/validation";
 import Link from "next/link";
 import { useState } from "react";
 import { Field } from "@/components/auth/form-parts";
+import { useAuthAction } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -16,32 +17,26 @@ export function SignUpForm({
   /** Where the verification link leads; an invite's page when they came from its link. */
   destination?: string;
 }) {
-  const [error, setError] = useState<string>();
+  const { submit, pending, error } = useAuthAction();
   const [sentTo, setSentTo] = useState<string>();
-  const [pending, setPending] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email"));
-    const password = passwordSchema.safeParse(form.get("password"));
-    if (!password.success) {
-      setError(password.error.issues[0]?.message);
-      return;
-    }
-    setPending(true);
-    setError(undefined);
-    const { error } = await authClient.signUp.email({
-      name: String(form.get("name")),
-      email,
-      password: password.data,
-      callbackURL: destination,
-    });
-    setPending(false);
-    if (error) {
-      setError(error.message ?? "Couldn't create your account. Try again.");
-      return;
-    }
+    const created = await submit(
+      passwordSchema,
+      form.get("password"),
+      (password) =>
+        authClient.signUp.email({
+          name: String(form.get("name")),
+          email,
+          password,
+          callbackURL: destination,
+        }),
+      "Couldn't create your account. Try again.",
+    );
+    if (!created) return;
     setSentTo(email);
   }
 
