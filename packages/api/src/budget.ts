@@ -49,7 +49,8 @@ export { unlessTaken } from "./failure";
 
 const collectionColumns = { id: schema.collection.id, name: schema.collection.name };
 
-const accountColumns = {
+/** The columns of an Account, as `Account` has them. */
+export const accountColumns = {
   id: schema.account.id,
   name: schema.account.name,
   type: schema.account.type,
