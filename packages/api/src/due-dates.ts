@@ -21,6 +21,7 @@ import { withLinkedTransactions, withPaidDates, type LinkedTransaction } from ".
 import { scheduleDueDateReminders } from "./due-date-reminders";
 import { effectivePreferences } from "./effective-preferences";
 import { isFailure } from "./failure";
+import { householdRowsById } from "./household-rows-by-id";
 import type { Caller } from "./households";
 import { isId } from "./id-param";
 import { createTransaction, deleteTransaction, type Transaction } from "./transactions";
@@ -244,16 +245,6 @@ export async function listUpcomingDueDates(db: Database, caller: Caller): Promis
   return occurrences.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Whether `accountId`, if given, is one of the user's Accounts. */
-async function ownsAccount(db: Database, householdId: string, accountId: string | null | undefined) {
-  if (accountId === null || accountId === undefined) return true;
-  const [row] = await db
-    .select({ id: schema.account.id })
-    .from(schema.account)
-    .where(and(eq(schema.account.id, accountId), eq(schema.account.householdId, householdId)));
-  return row !== undefined;
-}
-
 /**
  * Why `categoryId`, if given, can't be set on one of the user's Due Dates: it must be one of their expense Categories,
  * and an active one unless it's the Due Date's `currentCategoryId` already, which an archived one keeps.
@@ -264,11 +255,13 @@ async function categoryRefusal(
   categoryId: string | null | undefined,
   currentCategoryId?: string,
 ): Promise<DueDateFailure | undefined> {
-  if (categoryId === null || categoryId === undefined) return undefined;
-  const [category] = await db
-    .select({ type: schema.category.type, archivedAt: schema.category.archivedAt })
-    .from(schema.category)
-    .where(and(eq(schema.category.id, categoryId), eq(schema.category.householdId, householdId)));
+  if (categoryId == null) return undefined;
+  const category = (
+    await householdRowsById(db, householdId, schema.category, [categoryId], {
+      type: schema.category.type,
+      archivedAt: schema.category.archivedAt,
+    })
+  ).get(categoryId);
   if (!category) return { error: "category_not_found" };
   if (category.type !== "expense") return { error: "category_not_expense" };
   if (category.archivedAt !== null && categoryId !== currentCategoryId) return { error: "category_archived" };
@@ -284,7 +277,8 @@ export async function createDueDate(
   caller: Caller,
   { reminderDays = DEFAULT_DUE_DATE_REMINDER_DAYS, ...input }: DueDateCreate,
 ): Promise<DueDate | DueDateFailure> {
-  if (!(await ownsAccount(db, caller.householdId, input.accountId))) return { error: "account_not_found" };
+  const accounts = await householdRowsById(db, caller.householdId, schema.account, [input.accountId]);
+  if (input.accountId != null && !accounts.has(input.accountId)) return { error: "account_not_found" };
   const refused = await categoryRefusal(db, caller.householdId, input.categoryId);
   if (refused) return refused;
   const { today } = await effectivePreferences(db, caller.userId);
@@ -311,7 +305,8 @@ export async function updateDueDate(
 ): Promise<DueDate | DueDateFailure> {
   const current = await getDueDate(db, caller, id);
   if (!current) return { error: "not_found" };
-  if (!(await ownsAccount(db, caller.householdId, update.accountId))) return { error: "account_not_found" };
+  const accounts = await householdRowsById(db, caller.householdId, schema.account, [update.accountId]);
+  if (update.accountId != null && !accounts.has(update.accountId)) return { error: "account_not_found" };
   const refused = await categoryRefusal(db, caller.householdId, update.categoryId, current.category?.id);
   if (refused) return refused;
   if (Object.keys(update).length > 0) {
