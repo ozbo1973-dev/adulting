@@ -1,5 +1,5 @@
 import { listVehicles, type Vehicle } from "@adulting/api";
-import { formatCalendarDate } from "@adulting/shared";
+import { formatCalendarDate, formatMileage } from "@adulting/shared";
 import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArchiveButton, NewVehicleDialog } from "@/components/vehicles/vehicle-form";
 import { EmptyState } from "@/components/empty-state";
-import { formatMileage, vehicleDescription } from "@/components/vehicles/vehicle-text";
+import { vehicleDescription } from "@/components/vehicles/vehicle-text";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 

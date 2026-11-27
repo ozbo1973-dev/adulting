@@ -1,16 +1,9 @@
 import type { Appointment, MaintenanceItem, Vehicle } from "@adulting/api";
-import { formatCalendarDate, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
+import { counted, formatCalendarDate, formatMileage, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
 import { vehicleCreateSchema, type StartingItem } from "@adulting/validation";
 import { formFields } from "@/lib/form-fields";
 
 // Formatting and form parsing for Vehicles, in a plain module so server components can call it too.
-
-const miles = new Intl.NumberFormat("en-US");
-
-/** A mileage for people, e.g. 43760 → "43,760 mi". */
-export function formatMileage(mileage: number) {
-  return `${miles.format(mileage)} mi`;
-}
 
 /** What identifies a Vehicle beyond its name, e.g. "2019 Honda Civic"; empty when none is known. */
 export function vehicleDescription(vehicle: Pick<Vehicle, "year" | "make" | "model">) {
@@ -84,7 +77,7 @@ export const repeatLabels: Record<MaintenanceRepeat, string> = {
 /** How often an item comes round, e.g. "Every 6 months or 5,000 mi, from when last done". */
 export function scheduleDescription(item: Pick<MaintenanceItem, "repeat" | "intervalMonths" | "intervalMiles">) {
   const every = [
-    item.intervalMonths === null ? null : item.intervalMonths === 1 ? "1 month" : `${item.intervalMonths} months`,
+    item.intervalMonths === null ? null : counted(item.intervalMonths, "month"),
     item.intervalMiles === null ? null : formatMileage(item.intervalMiles),
   ].filter((part) => part !== null);
   switch (item.repeat) {

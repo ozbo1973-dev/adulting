@@ -1,7 +1,7 @@
 "use client";
 
 import type { MileageReading, VehicleWithReadings } from "@adulting/api";
-import { formatCalendarDate, staleMileageDays } from "@adulting/shared";
+import { formatCalendarDate, formatMileage, staleMileageDays } from "@adulting/shared";
 import { mileageReadingCreateSchema, mileageReadingUpdateSchema } from "@adulting/validation";
 import { useId } from "react";
 import { Field } from "@/components/forms/field";
@@ -17,7 +17,6 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
-import { formatMileage } from "./vehicle-text";
 
 /** The date and mileage fields of a reading form, as the API takes them. */
 function readingFields(form: HTMLFormElement) {

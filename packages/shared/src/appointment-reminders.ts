@@ -1,6 +1,7 @@
 // When an Appointment's Reminders are sent, and what they say.
 
 import { appointmentWhen } from "./appointment-ics";
+import { counted } from "./counted";
 
 const MINUTE = 60_000;
 
@@ -52,7 +53,7 @@ export function reminderOffsetLabel(minutes: number) {
   if (minutes === 0) return "At the start";
   const unit = OFFSET_UNITS.find((each) => minutes % each.minutes === 0)!;
   const count = minutes / unit.minutes;
-  return `${count} ${unit.name}${count === 1 ? "" : "s"} before`;
+  return `${counted(count, unit.name)} before`;
 }
 
 /** What a Reminder says in the app. */

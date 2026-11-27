@@ -1,7 +1,7 @@
 "use client";
 
 import type { MaintenanceItem, ServiceRecord } from "@adulting/api";
-import { formatCalendarDate, formatCents, textFromCents } from "@adulting/shared";
+import { formatCalendarDate, formatCents, formatMileage, textFromCents } from "@adulting/shared";
 import {
   SERVICE_RECORD_NOTES_MAX_LENGTH,
   SERVICE_RECORD_SHOP_MAX_LENGTH,
@@ -20,7 +20,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
-import { formatMileage, serviceRecordFields, type ServiceRecordDraft } from "./vehicle-text";
+import { serviceRecordFields, type ServiceRecordDraft } from "./vehicle-text";
 
 type Items = Pick<MaintenanceItem, "id" | "name">[];
 

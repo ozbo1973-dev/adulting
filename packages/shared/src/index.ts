@@ -38,10 +38,11 @@ export {
   baselineLabel,
   baselineYear,
 } from "./baseline";
-export { addMonths, formatMonth, lastDayOf, monthIn, monthOf, yearLabel } from "./budget-month";
+export { addMonths, formatMonth, formatShortMonth, lastDayOf, monthIn, monthOf, yearLabel } from "./budget-month";
 export { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { formatInstantIn } from "./instant";
 export { CATEGORY_TYPES, byStanding, type CategoryType } from "./category-types";
+export { counted } from "./counted";
 export {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   DEFAULT_DUE_DATE_REMINDER_EMAILS,
@@ -105,7 +106,7 @@ export {
   type RemindedMaintenanceItem,
 } from "./maintenance-reminders";
 export { SUGGESTED_MAINTENANCE_ITEMS, type MaintenanceSuggestion } from "./maintenance-suggestions";
-export { latestMileage, staleMileageDays, type DatedMileage } from "./mileage";
+export { formatMileage, latestMileage, staleMileageDays, type DatedMileage } from "./mileage";
 export { centsFromText, formatCents, textFromCents } from "./money";
 export {
   monthlySummary,
