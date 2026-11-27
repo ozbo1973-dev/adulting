@@ -22,6 +22,20 @@ Read at review. Each rule is a judgement call that no lint, typecheck or test ca
 
 **Every list the user sees sorts on a unique key.** Lint rejects sorting by `createdAt` (order by `seq` for creation order; see `eslint.config.mjs`), but not other keys that can tie, such as a name or a date. End the `ORDER BY` on a key that is unique and means something; ids are random, so they break ties but don't order rows by when they were added. A test of the order adds rows in the same instant (`vi.useFakeTimers({ toFake: ["Date"] })`).
 
+## Modules
+
+Modules should be deep: a lot of behaviour behind a small interface. The terms used here (module, interface, seam, adapter, depth, leverage, locality) are defined in `.claude/skills/codebase-design/SKILL.md`.
+
+**The second copy goes into a module.** If the diff writes logic that already exists elsewhere, it uses that module, or makes it deeper, instead of copying it. Examples are reading a form, checking that a record is the Household's, a form's pending and error state, and the "1 thing / n things" wording. Search for the logic before writing it. If no module exists yet and the diff makes the second copy, extract one. The finance readers in `finance-text.ts` and `Field` in `components/forms/field.tsx` were both extracted this way. Before them, each form read its amounts and wired its label ids by hand, and one copy silently dropped an amount it couldn't read.
+
+**A new module passes the deletion test.** Imagine deleting it. If its callers would get more complex, it is earning its keep. If its callers would barely change, it is a pass-through: it only renames a call, or its interface is about as large as its body. Reject pass-throughs. A generic `deleteX(table, householdId, id)` that wraps a three-line delete is one. So is a route builder whose options repeat every line of the route it builds.
+
+**Keep the interface small; one caller's needs stay with that caller.** When the diff adds a prop, option or flag to a shared module, ask how many callers need it. If only one does, that caller keeps its own version and the module stays as it is. For example, baseline "Starts" builds its own field rather than giving `Field` a `hint` prop. Social sign-in keeps its own pending state rather than adding a "which provider" mode to a shared hook.
+
+**Tests go through the interface.** A module's tests call it the way its callers do. A test that reaches past the interface into internals, or mocks a dependency the module creates itself, means the module is the wrong shape. The fix is to change the module: accept the dependency as a parameter, or return a result instead of causing a side effect.
+
+**A seam needs two adapters.** Don't add an interface, injection point or option for variation that doesn't exist yet. With one adapter, the seam is hypothetical. A real second adapter, such as the fake Google calendar beside the real one, justifies it.
+
 ## Pages
 
 **Every API request a page sends is covered by a flow in `apps/web/e2e/`.** API tests call the Hono app directly and never pass through Next's route handler or the page's client code. When the diff adds a page, or a button or form that calls the API, check that a Playwright flow clicks it.
