@@ -20,10 +20,10 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { DueStatusBadge } from "@/components/due-status/due-status-badge";
 import { getApiClient } from "@/lib/api-client";
-import { formFields } from "@/lib/form-fields";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { PaidDateActions } from "./due-date-transaction";
 import { CategoryName } from "./archived-mark";
+import { dueDateFields } from "./finance-text";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -33,21 +33,6 @@ type Collections = { collections: Collection[]; categories: Category[] };
 const anyAccount = () => true;
 
 const repeatLabels = { monthly: "Monthly", yearly: "Yearly" } as const;
-
-/** A Due Date form's fields, as the API takes them; a blank amount, Account, Category or repeat is none. */
-function dueDateFields(form: HTMLFormElement) {
-  const { text, optionalText, cents, whole } = formFields(form);
-  return {
-    title: text("title"),
-    date: text("date"),
-    repeat: optionalText("repeat"),
-    amountCents: cents("amount"),
-    accountId: optionalText("accountId"),
-    categoryId: optionalText("categoryId"),
-    reminderDays: whole("reminderDays"),
-    autopay: text("autopay") === "on",
-  };
-}
 
 /** The fields of a Due Date, empty for a new one. `idPrefix` keeps each form's labels to its own fields. */
 function DueDateFields({

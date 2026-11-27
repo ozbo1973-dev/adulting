@@ -1,7 +1,7 @@
 "use client";
 
 import type { Account, Collection, Transfer } from "@adulting/api";
-import { centsFromText, formatCalendarDate, formatCents, isCashAccount, textFromCents } from "@adulting/shared";
+import { formatCalendarDate, formatCents, isCashAccount, textFromCents } from "@adulting/shared";
 import {
   TRANSACTION_DESCRIPTION_MAX_LENGTH,
   transferCreateSchema,
@@ -21,6 +21,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { DeleteButton } from "@/components/forms/delete-button";
+import { transferFields } from "./finance-text";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -76,18 +77,6 @@ export function TransferFilters({ filters, collections }: Collections & { filter
       </CardContent>
     </Card>
   );
-}
-
-/** A Transfer form's fields, as the API takes them. */
-function transferFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  return {
-    date: data.get("date"),
-    amountCents: centsFromText(String(data.get("amount") ?? "")),
-    description: data.get("description") ?? undefined,
-    fromAccountId: data.get("fromAccountId"),
-    toAccountId: data.get("toAccountId"),
-  };
 }
 
 /** The fields of a Transfer, empty for a new one. `idPrefix` keeps each form's labels to its own fields. */

@@ -8,7 +8,8 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 import { DueDatePaidButton } from "./due-date-paid-button";
-import { TransactionFields, transactionFields } from "./transaction-list";
+import { transactionFields } from "./finance-text";
+import { TransactionFields } from "./transaction-list";
 
 /** One date of a Due Date, as far as its paid mark and its Transaction go. */
 type PaidDate = Pick<DueDateOnDate, "date" | "paid" | "linkedTransaction" | "prefill">;

@@ -5,7 +5,6 @@ import {
   CATEGORY_TYPES,
   accountKind,
   byStanding,
-  centsFromText,
   formatCalendarDate,
   formatCents,
   isCashAccount,
@@ -32,6 +31,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getApiClient } from "@/lib/api-client";
 import { CategoryName } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
+import { transactionFields } from "./finance-text";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -138,19 +138,6 @@ export function TransactionFilters({ filters, collections, categories }: BudgetP
       </CardContent>
     </Card>
   );
-}
-
-/** A Transaction form's fields, as the API takes them; no liability means it isn't a payment. */
-export function transactionFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  return {
-    date: data.get("date"),
-    amountCents: centsFromText(String(data.get("amount") ?? "")),
-    description: data.get("description"),
-    categoryId: data.get("categoryId"),
-    accountId: data.get("accountId"),
-    liabilityAccountId: data.get("liabilityAccountId") || null,
-  };
 }
 
 /**

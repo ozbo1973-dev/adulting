@@ -4,7 +4,6 @@ import type { AccountWithSnapshots, BalanceSnapshot } from "@adulting/api";
 import {
   accountKind,
   balanceAsOf,
-  centsFromText,
   changeLabel,
   formatCalendarDate,
   formatCents,
@@ -23,18 +22,13 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
+import { snapshotFields } from "./finance-text";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
 /** What a balance is called: a liability's is the positive amount owed. */
 function balanceLabel(account: AccountWithSnapshots) {
   return accountKind(account.type) === "liability" ? "Amount owed" : "Balance";
-}
-
-/** The date and amount fields of a snapshot form, as the API takes them. */
-function snapshotFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  return { date: data.get("date"), amountCents: centsFromText(String(data.get("amount") ?? "")) };
 }
 
 /** A snapshot form's date and amount, empty but for today for a new one. `idPrefix` keeps each form's labels apart. */

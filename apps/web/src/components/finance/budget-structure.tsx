@@ -22,6 +22,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { AccountTypeSelect } from "./account-type-select";
 import { AccountWebsite } from "./account-website";
+import { accountFields } from "./finance-text";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
@@ -146,8 +147,7 @@ function NewAccountForm({ collectionId }: { collectionId: string }) {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = new FormData(form);
-    const input = { name: data.get("name"), type: data.get("type"), collectionId, website: data.get("website") };
+    const input = { ...accountFields(form), collectionId };
     const saved = await submit(accountCreateSchema, input, (json) => getApiClient().api.v1.accounts.$post({ json }));
     if (saved) form.reset();
   }
@@ -166,17 +166,6 @@ function NewAccountForm({ collectionId }: { collectionId: string }) {
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </form>
   );
-}
-
-/** An Account edit form's fields, as the API takes them. */
-function accountFields(form: HTMLFormElement) {
-  const data = new FormData(form);
-  return {
-    name: data.get("name"),
-    type: data.get("type"),
-    collectionId: data.get("collectionId"),
-    website: data.get("website"),
-  };
 }
 
 /** The fields of an Account's edit form, prefilled. */
