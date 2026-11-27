@@ -3,6 +3,7 @@ import { accountKind, isCashAccount, type AccountType } from "@adulting/shared";
 import type { AccountCreate, AccountUpdate, CollectionInput } from "@adulting/validation";
 import { and, asc, count, eq, notExists, type SQL } from "drizzle-orm";
 import type { CategoryUse } from "./categories";
+import { householdRowsById } from "./household-rows-by-id";
 import { transactionsUsingAccount } from "./transactions";
 import { transfersUsingAccount } from "./transfers";
 
@@ -70,11 +71,6 @@ export async function budgetIdFor(db: Database, householdId: string): Promise<st
   const [row] = await db.select({ id: schema.budget.id }).from(schema.budget).where(eq(schema.budget.householdId, householdId));
   if (!row) throw new Error("the Household no longer exists");
   return row.id;
-}
-
-async function ownsCollection(db: Database, householdId: string, id: string) {
-  const [row] = await db.select({ id: schema.collection.id }).from(schema.collection).where(ownCollection(householdId, id));
-  return row !== undefined;
 }
 
 /** The Household's Accounts that match `where`, oldest first. */
@@ -146,7 +142,7 @@ export async function deleteCollection(
     )
     .returning({ id: schema.collection.id });
   if (deleted.length > 0) return { deleted: true };
-  if (!(await ownsCollection(db, householdId, id))) return { error: "not_found" };
+  if (!(await householdRowsById(db, householdId, schema.collection, [id])).has(id)) return { error: "not_found" };
   const [{ accounts } = { accounts: 0 }] = await db
     .select({ accounts: count() })
     .from(schema.account)
@@ -156,7 +152,8 @@ export async function deleteCollection(
 
 /** Adds an Account to one of the Household's Collections. */
 export async function createAccount(db: Database, householdId: string, input: AccountCreate): Promise<Account | BudgetFailure> {
-  if (!(await ownsCollection(db, householdId, input.collectionId))) return { error: "collection_not_found" };
+  const collections = await householdRowsById(db, householdId, schema.collection, [input.collectionId]);
+  if (!collections.has(input.collectionId)) return { error: "collection_not_found" };
   const [row] = await db
     .insert(schema.account)
     .values({ householdId, ...input })
@@ -176,9 +173,8 @@ export async function updateAccount(
 ): Promise<Account | BudgetFailure> {
   const [current] = await accountsWhere(db, householdId, eq(schema.account.id, id));
   if (!current) return { error: "not_found" };
-  if (update.collectionId !== undefined && !(await ownsCollection(db, householdId, update.collectionId))) {
-    return { error: "collection_not_found" };
-  }
+  const collections = await householdRowsById(db, householdId, schema.collection, [update.collectionId]);
+  if (update.collectionId !== undefined && !collections.has(update.collectionId)) return { error: "collection_not_found" };
   if (Object.keys(update).length === 0) return current;
   if (update.type !== undefined && accountKind(update.type) !== accountKind(current.type)) {
     const { inAccount, paying } = await transactionsUsingAccount(db, householdId, id);

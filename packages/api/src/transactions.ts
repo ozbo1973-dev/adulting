@@ -3,6 +3,7 @@ import { accountKind, isCashAccount, type ActualLine } from "@adulting/shared";
 import type { BudgetMonthView, TransactionCreate, TransactionFilter, TransactionUpdate } from "@adulting/validation";
 import { and, desc, eq, gte, ilike, inArray, lt, sql, sum } from "drizzle-orm";
 import type { BudgetFailure } from "./budget";
+import { householdRowsById } from "./household-rows-by-id";
 import { containing, monthRange } from "./list-filters";
 import type { Writer } from "./writer";
 
@@ -123,16 +124,16 @@ async function refusal(
   { accountId, categoryId, liabilityAccountId }: Pick<Transaction, "accountId" | "categoryId" | "liabilityAccountId">,
   currentCategoryId?: string,
 ): Promise<BudgetFailure | undefined> {
-  const accountIds = liabilityAccountId === null ? [accountId] : [accountId, liabilityAccountId];
-  const accounts = await db
-    .select({ id: schema.account.id, type: schema.account.type })
-    .from(schema.account)
-    .where(and(inArray(schema.account.id, accountIds), eq(schema.account.householdId, householdId)));
-  const typeOf = (id: string) => accounts.find((account) => account.id === id)?.type;
-  const [category] = await db
-    .select({ type: schema.category.type, archivedAt: schema.category.archivedAt })
-    .from(schema.category)
-    .where(and(eq(schema.category.id, categoryId), eq(schema.category.householdId, householdId)));
+  const accounts = await householdRowsById(db, householdId, schema.account, [accountId, liabilityAccountId], {
+    type: schema.account.type,
+  });
+  const typeOf = (id: string) => accounts.get(id)?.type;
+  const category = (
+    await householdRowsById(db, householdId, schema.category, [categoryId], {
+      type: schema.category.type,
+      archivedAt: schema.category.archivedAt,
+    })
+  ).get(categoryId);
 
   const accountType = typeOf(accountId);
   if (!accountType) return { error: "account_not_found" };
