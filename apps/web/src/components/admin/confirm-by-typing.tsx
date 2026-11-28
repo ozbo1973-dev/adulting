@@ -34,7 +34,7 @@ export function ConfirmByTyping({
   trigger: React.ReactElement;
   /** What must be typed, exactly, to confirm. */
   expected: string;
-  /** What `expected` is, for the field's label: "Blake's email". */
+  /** What `expected` is, for the field's label "Type Blake's email to confirm": "Blake's email". */
   what: string;
   confirmLabel: string;
   destructive?: boolean;
@@ -74,9 +74,9 @@ export function ConfirmByTyping({
         <form onSubmit={onSubmit} aria-label={title} className="flex flex-col gap-4">
           <div className="text-sm text-muted-foreground">{children}</div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={fieldId}>
-              Type {what}, <span className="font-medium text-foreground">{expected}</span>, to confirm
-            </Label>
+            <Label htmlFor={fieldId}>Type {what} to confirm</Label>
+            {/* Outside the label, so selecting it with the mouse doesn't focus the field. */}
+            <p className="break-all text-sm font-medium text-foreground select-text">{expected}</p>
             <Input id={fieldId} value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" spellCheck={false} />
           </div>
           {error && <FormMessage tone="error">{error}</FormMessage>}
