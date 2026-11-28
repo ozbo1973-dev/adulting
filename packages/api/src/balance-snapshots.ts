@@ -2,7 +2,8 @@ import { schema, type Database } from "@adulting/database";
 import { accountKind } from "@adulting/shared";
 import type { BalanceSnapshotCreate, BalanceSnapshotUpdate } from "@adulting/validation";
 import { and, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
-import { accountsWhere, unlessTaken, type Account, type BudgetFailure } from "./budget";
+import { accountColumns, accountsWhere, unlessTaken, type Account, type BudgetFailure } from "./budget";
+import { householdRowsById } from "./household-rows-by-id";
 import { isId } from "./id-param";
 
 /**
@@ -42,12 +43,6 @@ function ownSnapshot(householdId: string, id: string) {
   return and(eq(schema.balanceSnapshot.id, id), eq(schema.balanceSnapshot.householdId, householdId));
 }
 
-/** One of the Household's Accounts, or undefined if they have no such Account. */
-async function ownAccount(db: Database, householdId: string, id: string) {
-  const [row] = await accountsWhere(db, householdId, eq(schema.account.id, id));
-  return row;
-}
-
 /** Why a snapshot can't go on `account`, if it can't: a liability's balance is a positive amount owed. */
 function amountRefused(account: Account, amountCents: number): BudgetFailure | undefined {
   if (accountKind(account.type) === "liability" && amountCents < 0) return { error: "negative_amount_owed" };
@@ -81,7 +76,9 @@ export async function createBalanceSnapshot(
   householdId: string,
   input: BalanceSnapshotCreate,
 ): Promise<BalanceSnapshot | BudgetFailure> {
-  const account = await ownAccount(db, householdId, input.accountId);
+  const account = (await householdRowsById(db, householdId, schema.account, [input.accountId], accountColumns)).get(
+    input.accountId,
+  );
   if (!account) return { error: "account_not_found" };
   const refused = amountRefused(account, input.amountCents);
   if (refused) return refused;
@@ -105,7 +102,9 @@ export async function updateBalanceSnapshot(
   if (!current) return { error: "not_found" };
   if (current.baseline) return { error: "baseline_balance" };
   const changed = { ...current, ...update };
-  const account = await ownAccount(db, householdId, changed.accountId);
+  const account = (await householdRowsById(db, householdId, schema.account, [changed.accountId], accountColumns)).get(
+    changed.accountId,
+  );
   if (!account) return { error: update.accountId === undefined ? "not_found" : "account_not_found" };
   if (Object.keys(update).length === 0) return current;
   const refused = amountRefused(account, changed.amountCents);

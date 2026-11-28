@@ -10,6 +10,7 @@ import {
 } from "@adulting/validation";
 import { and, asc, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { effectivePreferences } from "./effective-preferences";
+import { householdRowsById } from "./household-rows-by-id";
 import type { Caller } from "./households";
 import { unlessTaken } from "./failure";
 import { isId } from "./id-param";
@@ -198,8 +199,8 @@ export async function createMileageReading(
   { householdId, userId }: Caller,
   input: MileageReadingCreate,
 ): Promise<MileageReading | VehicleFailure> {
-  const [vehicle] = await db.select({ id: schema.vehicle.id }).from(schema.vehicle).where(ownVehicle(householdId, input.vehicleId));
-  if (!vehicle) return { error: "vehicle_not_found" };
+  const vehicles = await householdRowsById(db, householdId, schema.vehicle, [input.vehicleId]);
+  if (!vehicles.has(input.vehicleId)) return { error: "vehicle_not_found" };
   if (await isAfterToday(db, userId, input.date)) return { error: "reading_in_future" };
   return onePerDate(() =>
     db.transaction(async (tx) => {
