@@ -167,4 +167,48 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("heading", { name: "Appointments", level: 1 })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("dialog")).toBeHidden();
   });
+
+  test("keeps the drawer open while Setup opens and closes, and closes it after following a Setup page", async ({ page }) => {
+    await page.goto("/finance/budget");
+    await expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d{2}$/, { timeout: 20_000 });
+
+    const drawer = await openDialog(page, page.getByRole("button", { name: "Toggle sidebar" }), "Sidebar");
+    const setup = drawer.getByRole("button", { name: "Setup", exact: true });
+    await expect(setup).toHaveAttribute("aria-expanded", "false");
+
+    await setup.click();
+    await expect(setup).toHaveAttribute("aria-expanded", "true");
+    await expect(drawer).toBeVisible();
+    for (const name of setupPages) await expect(drawer.getByRole("link", { name })).toBeVisible();
+
+    await setup.click();
+    await expect(setup).toHaveAttribute("aria-expanded", "false");
+    await expect(drawer).toBeVisible();
+    for (const name of setupPages) await expect(drawer.getByRole("link", { name })).toBeHidden();
+
+    await setup.click();
+    await drawer.getByRole("link", { name: "Categories" }).click();
+    await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("dialog")).toBeHidden();
+  });
+
+  test("shows the drawer expanded, with Setup, even when the desktop sidebar is collapsed to icons", async ({ page }) => {
+    // The cookie the desktop sidebar's toggle writes when it collapses.
+    await page.context().addCookies([{ name: "sidebar_state", value: "false", url: "http://localhost:3000" }]);
+    await page.goto("/finance/budget");
+    await expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d{2}$/, { timeout: 20_000 });
+
+    const drawer = await openDialog(page, page.getByRole("button", { name: "Toggle sidebar" }), "Sidebar");
+    // Expanded: Setup shows, closed, and the flat icon-mode copies of its pages don't.
+    const setup = drawer.getByRole("button", { name: "Setup", exact: true });
+    await expect(setup).toBeVisible();
+    await expect(drawer.getByRole("list", { name: "Finance" }).getByRole("link")).toHaveText(everydayPages);
+    for (const name of setupPages) await expect(drawer.getByRole("link", { name })).toBeHidden();
+
+    await setup.click();
+    await expect(drawer.getByRole("list", { name: "Finance" }).getByRole("link")).toHaveText([
+      ...everydayPages,
+      ...setupPages,
+    ]);
+  });
 });
