@@ -16,6 +16,8 @@ The page calls the loader directly (`getNetWorth(getDb(), household.id, view)`);
 
 ## Gotchas
 
+- **A new page goes at the top level of the Finance nav.** Add its `financeNav` item among the everyday pages, before the ones marked `group: "setup"`. Mark it `group: "setup"` only if it's set-once configuration (as Accounts, Categories, Due Dates and Baseline are); the sidebar groups those under Setup.
+
 - **Pages don't set their own outer layout.** The `(app)` route group's layout renders the AppShell (sidebar and `main`); a page returns `<PageContent>` (`width="wide"` for tables and side-by-side figures, narrow otherwise) with a `<PageHeader title actions? />` first. Both are in `apps/web/src/components/app-shell/`.
 
 - **Server components can't call helpers exported from a `"use client"` module.** Typecheck and lint pass; the page fails at render. Shared formatting helpers live in plain modules such as `apps/web/src/components/finance/category-figures.ts`.

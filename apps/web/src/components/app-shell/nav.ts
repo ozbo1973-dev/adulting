@@ -19,18 +19,21 @@ import {
 /** A page in the sidebar. */
 export type NavItem = { label: string; href: string; icon: LucideIcon };
 
-/** Finance's pages, nested under it in the sidebar. */
-export const financeNav: NavItem[] = [
+/** A Finance page. `group: "setup"` marks set-once configuration, which the sidebar groups under Setup. */
+export type FinanceNavItem = NavItem & { group?: "setup" };
+
+/** Finance's pages, nested under it in the sidebar: one flat list, in display order. */
+export const financeNav: FinanceNavItem[] = [
   { label: "Budget", href: "/finance/budget", icon: Wallet },
   { label: "Transactions", href: "/finance/transactions", icon: Receipt },
   { label: "Transfers", href: "/finance/transfers", icon: ArrowLeftRight },
-  { label: "Accounts", href: "/finance/accounts", icon: Landmark },
-  { label: "Categories", href: "/finance/categories", icon: Tags },
-  { label: "Due Dates", href: "/finance/due-dates", icon: CalendarClock },
   { label: "Net Worth", href: "/finance/net-worth", icon: ChartLine },
   { label: "Investments", href: "/finance/investments", icon: TrendingUp },
   { label: "Year Totals", href: "/finance/year-totals", icon: Sigma },
-  { label: "Baseline", href: "/finance/baseline", icon: PiggyBank },
+  { label: "Accounts", href: "/finance/accounts", icon: Landmark, group: "setup" },
+  { label: "Categories", href: "/finance/categories", icon: Tags, group: "setup" },
+  { label: "Due Dates", href: "/finance/due-dates", icon: CalendarClock, group: "setup" },
+  { label: "Baseline", href: "/finance/baseline", icon: PiggyBank, group: "setup" },
 ];
 
 export const vehiclesNav: NavItem = { label: "Vehicles", href: "/vehicles", icon: Car };

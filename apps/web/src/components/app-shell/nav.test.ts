@@ -13,6 +13,27 @@ describe("financeNav", () => {
     expect(pages.length).toBeGreaterThan(0);
     expect(financeNav.map(({ href }) => href).sort()).toEqual(pages.sort());
   });
+
+  it("lists the everyday pages first, then the four Setup pages, in that order", () => {
+    expect(financeNav.map(({ label }) => label)).toEqual([
+      "Budget",
+      "Transactions",
+      "Transfers",
+      "Net Worth",
+      "Investments",
+      "Year Totals",
+      "Accounts",
+      "Categories",
+      "Due Dates",
+      "Baseline",
+    ]);
+    expect(financeNav.filter(({ group }) => group === "setup").map(({ label }) => label)).toEqual([
+      "Accounts",
+      "Categories",
+      "Due Dates",
+      "Baseline",
+    ]);
+  });
 });
 
 describe("currentNavHref", () => {
