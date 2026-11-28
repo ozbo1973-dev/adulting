@@ -36,7 +36,8 @@ const setupNav = financeNav.filter((item) => item.group === "setup");
  * It collapses to icons on desktop and is a drawer on mobile, which closes once a link is followed.
  */
 export function AppSidebar({ unreadReminders }: { unreadReminders: number }) {
-  const current = currentNavHref(usePathname());
+  const pathname = usePathname();
+  const current = currentNavHref(pathname);
   const { setOpenMobile } = useSidebar();
   const financeLabelId = useId();
 
@@ -59,7 +60,7 @@ export function AppSidebar({ unreadReminders }: { unreadReminders: number }) {
                 {everydayNav.map((item) => (
                   <NavLink key={item.href} item={item} current={current} />
                 ))}
-                <SetupGroup current={current} />
+                <SetupGroup pathname={pathname} current={current} />
                 {/* Icon mode has no Setup: its pages show as ordinary links, which are hidden otherwise. */}
                 {setupNav.map((item) => (
                   <NavLink
@@ -99,10 +100,18 @@ export function AppSidebar({ unreadReminders }: { unreadReminders: number }) {
 
 /**
  * Finance's Setup pages under one item that opens and closes, shown only while the sidebar is expanded.
- * Its state is held here and never remembered between visits.
+ * It starts open on a Setup page and opens on each move to one, detail pages included; elsewhere only the user
+ * opens or closes it. Its state is held here and never remembered between visits.
  */
-function SetupGroup({ current }: { current: string | undefined }) {
-  const [open, setOpen] = useState(false);
+function SetupGroup({ pathname, current }: { pathname: string; current: string | undefined }) {
+  const onSetupPage = setupNav.some((item) => item.href === current);
+  const [open, setOpen] = useState(onSetupPage);
+  // Adjusted during render rather than in an effect, so the sidebar never paints closed on a Setup page.
+  const [shownPathname, setShownPathname] = useState(pathname);
+  if (pathname !== shownPathname) {
+    setShownPathname(pathname);
+    if (onSetupPage) setOpen(true);
+  }
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen} className="group/collapsible">
       <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">

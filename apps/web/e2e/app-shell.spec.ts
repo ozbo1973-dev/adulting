@@ -108,9 +108,54 @@ test("groups the set-once Finance pages under Setup, which opens and closes by h
   // A Setup page is marked current inside Setup; Setup itself isn't a page.
   await nav.getByRole("link", { name: "Categories" }).click();
   await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
-  await toggleSetup(page, true);
+  await expect(setup).toHaveAttribute("aria-expanded", "true");
   await expect(nav.getByRole("link", { name: "Categories" })).toHaveAttribute("aria-current", "page");
   await expect(setup).not.toHaveAttribute("aria-current");
+});
+
+test("opens Setup by itself on its pages, detail pages included, and leaves it as it is elsewhere", async ({ page }) => {
+  // Landing on a Setup page: Setup is open and the page is current.
+  await page.goto("/finance/categories");
+  const nav = sidebarNav(page);
+  await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
+  const setup = setupButton(page);
+  await expect(setup).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link", { name: "Categories" })).toHaveAttribute("aria-current", "page");
+
+  // Leaving Setup for Budget leaves it open.
+  await nav.getByRole("link", { name: "Budget", exact: true }).click();
+  await expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d{2}$/, { timeout: 20_000 });
+  await expect(setup).toHaveAttribute("aria-expanded", "true");
+
+  // Closed by hand outside Setup, it opens again on reaching a Setup page from elsewhere: here, a dashboard link.
+  await toggleSetup(page, false);
+  await nav.getByRole("link", { name: "Adulting" }).click();
+  await expect(page).toHaveURL("/", { timeout: 20_000 });
+  await expect(setup).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("region", { name: "Due dates" }).getByRole("link", { name: "All due dates" }).click();
+  await expect(page).toHaveURL(/\/finance\/due-dates$/, { timeout: 20_000 });
+  await expect(setup).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link", { name: "Due Dates" })).toHaveAttribute("aria-current", "page");
+
+  // Closed by hand on a Setup page, it stays closed until the next navigation into Setup.
+  await toggleSetup(page, false);
+  await nav.getByRole("link", { name: "Transactions" }).click();
+  await expect(page).toHaveURL(/\/finance\/transactions$/, { timeout: 20_000 });
+  await expect(setup).toHaveAttribute("aria-expanded", "false");
+
+  // Into Setup again it opens; closed there and on to one Account's detail page, it opens again and Accounts is current.
+  await page.goto("/finance/accounts");
+  await expect(setup).toHaveAttribute("aria-expanded", "true", { timeout: 20_000 });
+  await toggleSetup(page, false);
+  await page.getByRole("main").getByRole("link", { name: "Ally Savings" }).click();
+  await expect(page).toHaveURL(/\/finance\/accounts\/[^/]+$/, { timeout: 20_000 });
+  await expect(setup).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link", { name: "Accounts" })).toHaveAttribute("aria-current", "page");
+
+  // The open state isn't remembered between visits: a fresh load outside Setup starts closed.
+  await page.goto("/finance/budget");
+  await expect(nav).toBeVisible({ timeout: 20_000 });
+  await expect(setup).toHaveAttribute("aria-expanded", "false");
 });
 
 test("shows all ten Finance pages as icons with tooltips, and no Setup, once the sidebar is collapsed", async ({ page }) => {
