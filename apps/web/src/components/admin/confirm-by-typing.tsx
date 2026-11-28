@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { ClipboardCopy } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
@@ -46,14 +47,30 @@ export function ConfirmByTyping({
   const fieldId = useId();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const [copied, setCopied] = useState(false);
   const { run, error, setError, pending } = useApiAction();
 
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (!next) {
       setTyped("");
+      setCopied(false);
       setError(undefined);
     }
+  }
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  /** Copies `expected` for pasting into the field. A browser that blocks or lacks the Clipboard API changes nothing: the value can still be selected by hand. */
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(expected);
+      setCopied(true);
+    } catch {}
   }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -76,7 +93,15 @@ export function ConfirmByTyping({
           <div className="flex flex-col gap-1">
             <Label htmlFor={fieldId}>Type {what} to confirm</Label>
             {/* Outside the label, so selecting it with the mouse doesn't focus the field. */}
-            <p className="break-all text-sm font-medium text-foreground select-text">{expected}</p>
+            <div className="flex items-center gap-2">
+              <p className="break-all text-sm font-medium text-foreground select-text">{expected}</p>
+              <Button type="button" variant="ghost" size="icon" aria-label={`Copy ${what}`} onClick={copy}>
+                <ClipboardCopy />
+              </Button>
+              <span aria-live="polite" className="text-sm text-muted-foreground">
+                {copied && "Copied"}
+              </span>
+            </div>
             <Input id={fieldId} value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" spellCheck={false} />
           </div>
           {error && <FormMessage tone="error">{error}</FormMessage>}

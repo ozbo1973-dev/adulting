@@ -44,8 +44,18 @@ test("an Administrator makes a Partner the Owner, deletes a user, then deletes t
     await expect(row(blake.email)).toContainText("Owner");
     await expect(row(avery.email)).toContainText("Partner");
 
-    // Delete user: a Partner goes, and the Household carries on.
-    await confirmByTyping(page, `Delete ${casey.name}`, `Delete ${casey.name}`, casey.email, "Delete user");
+    // Delete user: a Partner goes, and the Household carries on. The email is copied and pasted rather than typed.
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    const dialog = await openDialog(page, page.getByRole("button", { name: `Delete ${casey.name}`, exact: true }), `Delete ${casey.name}`);
+    await dialog.getByRole("button", { name: `Copy ${casey.name}'s email` }).click();
+    await expect(dialog.getByText("Copied", { exact: true })).toBeVisible();
+    const field = dialog.getByLabel(/to confirm$/);
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect(field).toHaveValue(casey.email);
+    await expect(dialog.getByRole("button", { name: "Delete user" })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Delete user" }).click();
+    await expect(dialog).toBeHidden({ timeout: 20_000 });
     await expect(row(casey.email)).toHaveCount(0, { timeout: 20_000 });
     await expect(row(avery.email)).toBeVisible();
 
