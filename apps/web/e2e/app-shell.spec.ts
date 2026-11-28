@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openDialog } from "./retry";
+import { openDialog, TRY_TIMEOUT } from "./retry";
 
 // The shell every signed-in page renders in: the sidebar's navigation, its drawer on mobile, and the two content
 // widths. Starts signed in as the demo user (see sign-in.setup.ts), whom the seed gives an unread Reminder and a Work truck.
@@ -8,6 +8,25 @@ import { openDialog } from "./retry";
 test.slow();
 
 const sidebarNav = (page: Page) => page.getByRole("navigation", { name: "Main" });
+/** The Finance section's page links in order, Setup's included while they show. */
+const financeLinks = (page: Page) => sidebarNav(page).getByRole("list", { name: "Finance" }).getByRole("link");
+const setupButton = (page: Page) => sidebarNav(page).getByRole("button", { name: "Setup", exact: true });
+
+const everydayPages = ["Budget", "Transactions", "Transfers", "Net Worth", "Investments", "Year Totals"];
+const setupPages = ["Accounts", "Categories", "Due Dates", "Baseline"];
+
+/**
+ * Clicks Setup until it's open, or closed when `open` is false: a click before hydration does nothing, so it's tried
+ * again. Once it's in the state asked for it isn't clicked again.
+ */
+async function toggleSetup(page: Page, open: boolean) {
+  const setup = setupButton(page);
+  const expanded = String(open);
+  await expect(async () => {
+    if ((await setup.getAttribute("aria-expanded")) !== expanded) await setup.click({ timeout: TRY_TIMEOUT });
+    await expect(setup).toHaveAttribute("aria-expanded", expanded, { timeout: TRY_TIMEOUT });
+  }).toPass();
+}
 
 /** The page header's width: the content column it spans. */
 async function contentWidth(page: Page) {
@@ -49,6 +68,71 @@ test("moves between areas with the sidebar, marking the current page, detail pag
   await nav.getByRole("link", { name: "Adulting" }).click();
   await expect(page).toHaveURL("/", { timeout: 20_000 });
   await expect(page.getByRole("region", { name: "Budget" })).toBeVisible({ timeout: 20_000 });
+});
+
+test("groups the set-once Finance pages under Setup, which opens and closes by hand, mouse or keyboard", async ({ page }) => {
+  await page.goto("/finance/budget");
+  const nav = sidebarNav(page);
+  await expect(nav).toBeVisible({ timeout: 20_000 });
+
+  // Setup starts closed: only the everyday pages show.
+  await expect(financeLinks(page)).toHaveText(everydayPages);
+  const setup = setupButton(page);
+  await expect(setup).toHaveAttribute("aria-expanded", "false");
+  for (const name of setupPages) await expect(nav.getByRole("link", { name })).toBeHidden();
+
+  await toggleSetup(page, true);
+  await expect(financeLinks(page)).toHaveText([...everydayPages, ...setupPages]);
+  await toggleSetup(page, false);
+  await expect(financeLinks(page)).toHaveText(everydayPages);
+
+  // Keyboard: Setup is the Tab stop after Year Totals, and the links inside it are skipped while it's closed.
+  await nav.getByRole("link", { name: "Year Totals" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(setup).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(nav.getByRole("link", { name: "Vehicles" })).toBeFocused();
+
+  // Enter and Space both toggle it.
+  await page.keyboard.press("Shift+Tab");
+  await expect(setup).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(setup).toHaveAttribute("aria-expanded", "true");
+  for (const name of setupPages) await expect(nav.getByRole("link", { name })).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(setup).toHaveAttribute("aria-expanded", "false");
+  for (const name of setupPages) await expect(nav.getByRole("link", { name })).toBeHidden();
+  await page.keyboard.press("Space");
+  await expect(setup).toHaveAttribute("aria-expanded", "true");
+
+  // A Setup page is marked current inside Setup; Setup itself isn't a page.
+  await nav.getByRole("link", { name: "Categories" }).click();
+  await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
+  await toggleSetup(page, true);
+  await expect(nav.getByRole("link", { name: "Categories" })).toHaveAttribute("aria-current", "page");
+  await expect(setup).not.toHaveAttribute("aria-current");
+});
+
+test("shows all ten Finance pages as icons with tooltips, and no Setup, once the sidebar is collapsed", async ({ page }) => {
+  await page.goto("/finance/budget");
+  const nav = sidebarNav(page);
+  await expect(nav).toBeVisible({ timeout: 20_000 });
+  const setup = setupButton(page);
+  await expect(setup).toBeVisible();
+
+  // A click before hydration does nothing, so it's tried again until Setup goes.
+  const toggle = page.getByRole("button", { name: "Toggle sidebar", exact: true });
+  await expect(async () => {
+    if (await setup.isVisible()) await toggle.click({ timeout: TRY_TIMEOUT });
+    await expect(setup).toBeHidden({ timeout: TRY_TIMEOUT });
+  }).toPass();
+
+  await expect(financeLinks(page)).toHaveText([...everydayPages, ...setupPages]);
+  for (const name of [...everydayPages, ...setupPages]) await expect(nav.getByRole("link", { name })).toBeVisible();
+
+  // Setup's pages have a tooltip like the rest.
+  await nav.getByRole("link", { name: "Baseline" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Baseline");
 });
 
 test("shows the dashboard, Transactions, Budget Months, Year totals and Net worth wide, and other pages narrow", async ({ page }) => {

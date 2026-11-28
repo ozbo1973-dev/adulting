@@ -1,10 +1,12 @@
 "use client";
 
+import { ChevronRight, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { MouseEvent } from "react";
+import { useId, useState, type MouseEvent } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sidebar,
   SidebarContent,
@@ -17,11 +19,17 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Wordmark } from "@/components/wordmark";
 import { appointmentsNav, currentNavHref, financeNav, remindersNav, settingsNav, vehiclesNav, type NavItem } from "./nav";
+
+const everydayNav = financeNav.filter((item) => item.group !== "setup");
+const setupNav = financeNav.filter((item) => item.group === "setup");
 
 /**
  * The signed-in sidebar: the wordmark, each area's pages, then Settings, the theme toggle and sign-out.
@@ -30,6 +38,7 @@ import { appointmentsNav, currentNavHref, financeNav, remindersNav, settingsNav,
 export function AppSidebar({ unreadReminders }: { unreadReminders: number }) {
   const current = currentNavHref(usePathname());
   const { setOpenMobile } = useSidebar();
+  const financeLabelId = useId();
 
   // Any link followed closes the mobile drawer; on desktop the drawer isn't open, so this does nothing.
   function closeOnLink(event: MouseEvent<HTMLElement>) {
@@ -44,11 +53,21 @@ export function AppSidebar({ unreadReminders }: { unreadReminders: number }) {
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
-            <SidebarGroupLabel>Finance</SidebarGroupLabel>
+            <SidebarGroupLabel id={financeLabelId}>Finance</SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
-                {financeNav.map((item) => (
+              <SidebarMenu aria-labelledby={financeLabelId}>
+                {everydayNav.map((item) => (
                   <NavLink key={item.href} item={item} current={current} />
+                ))}
+                <SetupGroup current={current} />
+                {/* Icon mode has no Setup: its pages show as ordinary links, which are hidden otherwise. */}
+                {setupNav.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    item={item}
+                    current={current}
+                    className="hidden group-data-[collapsible=icon]:block"
+                  />
                 ))}
               </SidebarMenu>
             </SidebarGroupContent>
@@ -78,12 +97,64 @@ export function AppSidebar({ unreadReminders }: { unreadReminders: number }) {
   );
 }
 
+/**
+ * Finance's Setup pages under one item that opens and closes, shown only while the sidebar is expanded.
+ * Its state is held here and never remembered between visits.
+ */
+function SetupGroup({ current }: { current: string | undefined }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Collapsible asChild open={open} onOpenChange={setOpen} className="group/collapsible">
+      <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
+        <CollapsibleTrigger asChild>
+          <SidebarMenuButton>
+            <Wrench aria-hidden="true" />
+            <span>Setup</span>
+            <ChevronRight
+              aria-hidden="true"
+              className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
+            />
+          </SidebarMenuButton>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SidebarMenuSub>
+            {setupNav.map((item) => {
+              const isCurrent = item.href === current;
+              const Icon = item.icon;
+              return (
+                <SidebarMenuSubItem key={item.href}>
+                  <SidebarMenuSubButton asChild isActive={isCurrent}>
+                    <Link href={item.href} aria-current={isCurrent ? "page" : undefined}>
+                      <Icon aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </Link>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              );
+            })}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
+  );
+}
+
 /** One page's link, marked current when `current` is its href. A count of `unread` shows beside it when above zero. */
-function NavLink({ item, current, unread = 0 }: { item: NavItem; current: string | undefined; unread?: number }) {
+function NavLink({
+  item,
+  current,
+  unread = 0,
+  className,
+}: {
+  item: NavItem;
+  current: string | undefined;
+  unread?: number;
+  className?: string;
+}) {
   const isCurrent = item.href === current;
   const Icon = item.icon;
   return (
-    <SidebarMenuItem>
+    <SidebarMenuItem className={className}>
       <SidebarMenuButton asChild isActive={isCurrent} tooltip={item.label}>
         <Link href={item.href} aria-current={isCurrent ? "page" : undefined}>
           <Icon aria-hidden="true" />
