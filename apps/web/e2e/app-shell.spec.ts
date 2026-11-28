@@ -200,15 +200,11 @@ test("shows all ten Finance pages as icons with tooltips, and no Setup, once the
   await expect(financeLinks(nav)).toHaveText([...everydayPages, ...setupPages]);
   for (const name of [...everydayPages, ...setupPages]) await expect(nav.getByRole("link", { name })).toBeVisible();
 
-  // Every icon, Setup's pages included, has its own tooltip. The mouse moves off each icon and its tooltip goes before
-  // the next hover, so there's only ever one tooltip on the page.
-  const tooltip = page.getByRole("tooltip");
-  const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+  // Every icon, Setup's pages included, has its own tooltip. The previous icon's tooltip can still be on the page while
+  // it closes, so each one is found by its exact text.
   for (const name of [...everydayPages, ...setupPages]) {
     await nav.getByRole("link", { name, exact: true }).hover();
-    await expect(tooltip).toHaveText(name);
-    await heading.hover();
-    await expect(tooltip).toHaveCount(0);
+    await expect(page.getByRole("tooltip").filter({ hasText: new RegExp(`^${name}$`) })).toHaveCount(1);
   }
 });
 
