@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { schema, type Database } from "@adulting/database";
-import { administratorAddSchema, passwordSchema, type AdministratorAdd } from "@adulting/validation";
+import { administratorAddSchema, passwordSchema, type AdministratorAdd, type AdministratorRemove } from "@adulting/validation";
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { recordAction, type ActingAdministrator } from "./action-log";
@@ -92,11 +92,15 @@ export async function listAdministrators(db: Database): Promise<ListedAdministra
 /** How long a new Administrator's set-password link works. */
 const SET_PASSWORD_LINK_LIFETIME_MS = 7 * 86_400_000;
 
-/** Why Remove Administrator was refused: they're not an Administrator, or they're the only one left. */
-export type RemoveAdministratorFailure = { error: "not_found" } | { error: "last_administrator" };
+/**
+ * Why Remove Administrator was refused: they're not an Administrator, their email wasn't typed exactly to confirm it,
+ * or they're the only one left.
+ */
+export type RemoveAdministratorFailure = { error: "not_found" } | { error: "email_mismatch" } | { error: "last_administrator" };
 
 /**
- * Remove Administrator: `by` removes the Administrator `administratorId` and records it in the Action log. Their
+ * Remove Administrator: `by` removes the Administrator `administratorId`, once `email` is exactly theirs, and records
+ * it in the Action log. Their
  * account is deleted, so their sessions end and they can't sign in. The last Administrator is never removed: every
  * Administrator's row is locked before they're counted, so of two removals made at once, the second counts after the
  * first has removed someone.
@@ -105,6 +109,7 @@ export async function removeAdministrator(
   db: Database,
   by: ActingAdministrator,
   administratorId: string,
+  { email }: AdministratorRemove,
 ): Promise<{ removed: true } | RemoveAdministratorFailure> {
   return db.transaction(async (tx) => {
     // Locked in one order, so two removals wait on each other rather than deadlock.
@@ -116,6 +121,7 @@ export async function removeAdministrator(
       .for("update");
     const removing = administrators.find((administrator) => administrator.id === administratorId);
     if (!removing) return { error: "not_found" } as const;
+    if (removing.email !== email) return { error: "email_mismatch" } as const;
     if (administrators.length === 1) return { error: "last_administrator" } as const;
     // A Support Access session they were using ends; their own sessions and two-factor secret go with them, by the
     // schema's cascades. The Action log keeps its entries.

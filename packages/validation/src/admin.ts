@@ -44,6 +44,16 @@ export const administratorDeleteUserSchema = z.strictObject({
 
 export type AdministratorDeleteUser = z.infer<typeof administratorDeleteUserSchema>;
 
+/**
+ * Remove Administrator: their email as the Administrator removing them typed it to confirm. The API checks it matches
+ * exactly, so it isn't lower-cased here.
+ */
+export const administratorRemoveSchema = z.strictObject({
+  email: z.string().trim(),
+});
+
+export type AdministratorRemove = z.infer<typeof administratorRemoveSchema>;
+
 /** Delete Household: its name as the Administrator typed it to confirm. The API checks it matches exactly. */
 export const administratorDeleteHouseholdSchema = z.strictObject({
   name: z.string().trim(),

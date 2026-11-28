@@ -8,8 +8,13 @@ type TestApp = Awaited<ReturnType<typeof testApp>>;
 
 const grace = { name: "Grace", email: "grace@adulting.example", password: "grace's long admin password" };
 
-function remove(t: TestApp, cookie: string, administratorId: string) {
-  return t.request("DELETE", `/api/v1/admin/administrators/${administratorId}`, cookie);
+function remove(t: TestApp, cookie: string, administratorId: string, email: string) {
+  return t.request("POST", `/api/v1/admin/administrators/${administratorId}/remove`, cookie, { email });
+}
+
+async function loggedActions(t: TestApp, cookie: string) {
+  const res = await t.request("GET", "/api/v1/admin/actions", cookie);
+  return ((await res.json()) as { actions: LoggedAction[] }).actions;
 }
 
 async function listAdministrators(t: TestApp, cookie: string) {
@@ -25,7 +30,7 @@ describe("removing an Administrator", () => {
     const { id } = await createAdministrator(t.auth, grace);
     const gracesSession = cookiesFrom(await signInWithPassword(t, grace));
 
-    const removed = await remove(t, ada.cookie, id);
+    const removed = await remove(t, ada.cookie, id, grace.email);
 
     expect(removed.status).toBe(204);
     expect((await listAdministrators(t, ada.cookie)).map((administrator) => administrator.email)).toEqual([ada.email]);
@@ -43,7 +48,7 @@ describe("removing an Administrator", () => {
     const viewing = cookiesFrom(await t.request("POST", `/api/v1/admin/users/${avery.id}/support-access-session`, removing.cookie, {}));
     expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(200);
 
-    await remove(t, ada.cookie, removing.id);
+    await remove(t, ada.cookie, removing.id, removing.email);
 
     expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
   });
@@ -53,18 +58,40 @@ describe("removing an Administrator", () => {
     const ada = await signInAsAdministrator(t);
     const { id } = await createAdministrator(t.auth, grace);
 
-    await remove(t, ada.cookie, id);
+    await remove(t, ada.cookie, id, grace.email);
 
-    const res = await t.request("GET", "/api/v1/admin/actions", ada.cookie);
-    const { actions } = (await res.json()) as { actions: LoggedAction[] };
-    expect(actions).toMatchObject([{ administratorEmail: ada.email, action: "removed_administrator", subject: grace.email }]);
+    expect(await loggedActions(t, ada.cookie)).toMatchObject([{ administratorEmail: ada.email, action: "removed_administrator", subject: grace.email }]);
+  });
+
+  it("refuses an email that isn't theirs exactly, removing no one and recording nothing", async () => {
+    const t = await testApp();
+    const ada = await signInAsAdministrator(t);
+    const { id } = await createAdministrator(t.auth, grace);
+
+    for (const typed of ["", "grace@adulting", ada.email, "Grace@Adulting.example"]) {
+      const removed = await remove(t, ada.cookie, id, typed);
+      expect(removed.status).toBe(400);
+      expect(await removed.json()).toMatchObject({ error: "email_mismatch" });
+    }
+
+    expect((await listAdministrators(t, ada.cookie)).map((administrator) => administrator.email)).toContain(grace.email);
+    expect((await loggedActions(t, ada.cookie)).filter((entry) => entry.action === "removed_administrator")).toEqual([]);
+    expect((await signInWithPassword(t, grace)).status).toBe(200);
+  });
+
+  it("accepts their email with spaces around it", async () => {
+    const t = await testApp();
+    const ada = await signInAsAdministrator(t);
+    const { id } = await createAdministrator(t.auth, grace);
+
+    expect((await remove(t, ada.cookie, id, `  ${grace.email} `)).status).toBe(204);
   });
 
   it("refuses to remove the last Administrator", async () => {
     const t = await testApp();
     const ada = await signInAsAdministrator(t);
 
-    const removed = await remove(t, ada.cookie, ada.id);
+    const removed = await remove(t, ada.cookie, ada.id, ada.email);
 
     expect(removed.status).toBe(409);
     expect(await removed.json()).toMatchObject({ error: "last_administrator" });
@@ -77,8 +104,8 @@ describe("removing an Administrator", () => {
     await createAdministrator(t.auth, grace);
     const avery = await t.signUp("Avery", "avery@example.com");
 
-    expect((await remove(t, ada.cookie, avery.id)).status).toBe(404);
-    expect((await remove(t, ada.cookie, "nobody")).status).toBe(404);
+    expect((await remove(t, ada.cookie, avery.id, avery.email)).status).toBe(404);
+    expect((await remove(t, ada.cookie, "nobody", "nobody@example.com")).status).toBe(404);
     expect((await t.signIn("avery@example.com")).id).toBe(avery.id);
   });
 
@@ -88,8 +115,8 @@ describe("removing an Administrator", () => {
     const graceUser = await createAdministrator(t.auth, grace);
 
     const results = await Promise.all([
-      removeAdministrator(t.db, { id: ada.id, email: ada.email }, graceUser.id),
-      removeAdministrator(t.db, { id: graceUser.id, email: graceUser.email }, ada.id),
+      removeAdministrator(t.db, { id: ada.id, email: ada.email }, graceUser.id, { email: graceUser.email }),
+      removeAdministrator(t.db, { id: graceUser.id, email: graceUser.email }, ada.id, { email: ada.email }),
     ]);
 
     expect(results).toEqual([{ removed: true }, { error: "last_administrator" }]);

@@ -7,6 +7,8 @@ export {
   administratorMakeOwnerSchema,
   administratorAddSchema,
   type AdministratorMakeOwner,
+  administratorRemoveSchema,
+  type AdministratorRemove,
   userListFilterSchema,
   type AdministratorAdd,
   type UserListFilter,

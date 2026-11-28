@@ -43,7 +43,7 @@ export default async function AdminAdministratorsPage() {
                   {administrator.id !== session.user.id && administrator.twoFactorEnabled && (
                     <ResetTwoFactor administratorId={administrator.id} name={administrator.name} />
                   )}
-                  <RemoveAdministrator administratorId={administrator.id} name={administrator.name} />
+                  <RemoveAdministrator administrator={administrator} />
                 </div>
               </TableCell>
             </TableRow>
