@@ -71,9 +71,9 @@ export function ConfirmByTyping({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={onSubmit} aria-label={title} className="flex flex-col gap-4">
+        <form onSubmit={onSubmit} aria-label={title} className="flex flex-col gap-5">
           <div className="text-sm text-muted-foreground">{children}</div>
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-2 border-t pt-5">
             <Label htmlFor={fieldId}>Type {what} to confirm</Label>
             {/* Outside the label, so selecting it with the mouse doesn't focus the field. */}
             <p className="break-all text-sm font-medium text-foreground select-text">{expected}</p>
