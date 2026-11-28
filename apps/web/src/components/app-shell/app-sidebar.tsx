@@ -3,7 +3,7 @@
 import { ChevronRight, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useId, useState, type MouseEvent } from "react";
+import { useId, useState, type ComponentProps, type MouseEvent } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -107,9 +107,9 @@ function SetupGroup({ pathname, current }: { pathname: string; current: string |
   const onSetupPage = setupNav.some((item) => item.href === current);
   const [open, setOpen] = useState(onSetupPage);
   // Adjusted during render rather than in an effect, so the sidebar never paints closed on a Setup page.
-  const [shownPathname, setShownPathname] = useState(pathname);
-  if (pathname !== shownPathname) {
-    setShownPathname(pathname);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     if (onSetupPage) setOpen(true);
   }
   return (
@@ -128,20 +128,13 @@ function SetupGroup({ pathname, current }: { pathname: string; current: string |
         </CollapsibleTrigger>
         <CollapsibleContent>
           <SidebarMenuSub>
-            {setupNav.map((item) => {
-              const isCurrent = item.href === current;
-              const Icon = item.icon;
-              return (
-                <SidebarMenuSubItem key={item.href}>
-                  <SidebarMenuSubButton asChild isActive={isCurrent}>
-                    <Link href={item.href} aria-current={isCurrent ? "page" : undefined}>
-                      <Icon aria-hidden="true" />
-                      <span>{item.label}</span>
-                    </Link>
-                  </SidebarMenuSubButton>
-                </SidebarMenuSubItem>
-              );
-            })}
+            {setupNav.map((item) => (
+              <SidebarMenuSubItem key={item.href}>
+                <SidebarMenuSubButton asChild isActive={item.href === current}>
+                  <PageLink item={item} current={current} />
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            ))}
           </SidebarMenuSub>
         </CollapsibleContent>
       </SidebarMenuItem>
@@ -161,16 +154,12 @@ function NavLink({
   unread?: number;
   className?: string;
 }) {
-  const isCurrent = item.href === current;
-  const Icon = item.icon;
   return (
     <SidebarMenuItem className={className}>
-      <SidebarMenuButton asChild isActive={isCurrent} tooltip={item.label}>
-        <Link href={item.href} aria-current={isCurrent ? "page" : undefined}>
-          <Icon aria-hidden="true" />
-          <span>{item.label}</span>
+      <SidebarMenuButton asChild isActive={item.href === current} tooltip={item.label}>
+        <PageLink item={item} current={current}>
           {unread > 0 && <span className="sr-only"> ({unread} unread)</span>}
-        </Link>
+        </PageLink>
       </SidebarMenuButton>
       {unread > 0 && (
         <SidebarMenuBadge aria-hidden="true" className="bg-primary text-primary-foreground">
@@ -178,5 +167,25 @@ function NavLink({
         </SidebarMenuBadge>
       )}
     </SidebarMenuItem>
+  );
+}
+
+/**
+ * A page's icon and label as a link, with `aria-current="page"` when `current` is its href; `children` follow the label.
+ * It is the `asChild` child of a sidebar button, so it passes on to the link the props that button merges in.
+ */
+function PageLink({
+  item,
+  current,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof Link>, "href"> & { item: NavItem; current: string | undefined }) {
+  const Icon = item.icon;
+  return (
+    <Link {...props} href={item.href} aria-current={item.href === current ? "page" : undefined}>
+      <Icon aria-hidden="true" />
+      <span>{item.label}</span>
+      {children}
+    </Link>
   );
 }
