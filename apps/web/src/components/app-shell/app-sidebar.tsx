@@ -116,7 +116,8 @@ function SetupGroup({ pathname, current }: { pathname: string; current: string |
     <Collapsible asChild open={open} onOpenChange={setOpen} className="group/collapsible">
       <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton>
+          {/* Active only while closed over the current page, which is otherwise marked itself; never aria-current. */}
+          <SidebarMenuButton isActive={onSetupPage && !open}>
             <Wrench aria-hidden="true" />
             <span>Setup</span>
             <ChevronRight

@@ -158,6 +158,32 @@ test("opens Setup by itself on its pages, detail pages included, and leaves it a
   await expect(setup).toHaveAttribute("aria-expanded", "false");
 });
 
+test("marks Setup active only while it's closed over the current page, and never as the current page", async ({ page }) => {
+  // On a Setup page with Setup open, only the page's sub-item is marked.
+  await page.goto("/finance/categories");
+  const nav = sidebarNav(page);
+  await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
+  const setup = setupButton(page);
+  const categories = nav.getByRole("link", { name: "Categories" });
+  await expect(setup).toHaveAttribute("aria-expanded", "true");
+  await expect(categories).toHaveAttribute("data-active", "true");
+  await expect(categories).toHaveAttribute("aria-current", "page");
+  await expect(setup).toHaveAttribute("data-active", "false");
+
+  // Closed by hand, Setup takes the active style in the page's place, but it isn't a page.
+  await toggleSetup(page, false);
+  await expect(setup).toHaveAttribute("data-active", "true");
+  await expect(setup).not.toHaveAttribute("aria-current");
+
+  // Outside Setup it's never active, closed or open.
+  await nav.getByRole("link", { name: "Transactions" }).click();
+  await expect(page).toHaveURL(/\/finance\/transactions$/, { timeout: 20_000 });
+  await expect(setup).toHaveAttribute("aria-expanded", "false");
+  await expect(setup).toHaveAttribute("data-active", "false");
+  await toggleSetup(page, true);
+  await expect(setup).toHaveAttribute("data-active", "false");
+});
+
 test("shows all ten Finance pages as icons with tooltips, and no Setup, once the sidebar is collapsed", async ({ page }) => {
   await page.goto("/finance/budget");
   const nav = sidebarNav(page);
