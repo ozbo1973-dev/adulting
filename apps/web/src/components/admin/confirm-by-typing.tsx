@@ -1,7 +1,7 @@
 "use client";
 
 import { ClipboardCopy } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
@@ -47,29 +47,30 @@ export function ConfirmByTyping({
   const fieldId = useId();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const [copied, setCopied] = useState(false);
+  /** How many copies have succeeded while "Copied" shows; 0 hides it. Each new count re-announces it. */
+  const [copies, setCopies] = useState(0);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { run, error, setError, pending } = useApiAction();
 
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (!next) {
       setTyped("");
-      setCopied(false);
+      clearTimeout(copiedTimer.current);
+      setCopies(0);
       setError(undefined);
     }
   }
 
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   /** Copies `expected` for pasting into the field. A browser that blocks or lacks the Clipboard API changes nothing: the value can still be selected by hand. */
   async function copy() {
     try {
       await navigator.clipboard.writeText(expected);
-      setCopied(true);
+      setCopies((count) => count + 1);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopies(0), 2000);
     } catch {}
   }
 
@@ -99,7 +100,8 @@ export function ConfirmByTyping({
                 <ClipboardCopy />
               </Button>
               <span aria-live="polite" className="text-sm text-muted-foreground">
-                {copied && "Copied"}
+                {/* A new key per copy replaces the text, so a screen reader hears "Copied" again. */}
+                {copies > 0 && <span key={copies}>Copied</span>}
               </span>
             </div>
             <Input id={fieldId} value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" spellCheck={false} />
