@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAsAdministrator } from "./people";
-import { openDialog } from "./retry";
+import { confirmByTyping, openDialog } from "./retry";
 import { createUser, joinHousehold } from "./server";
 
 // The admin area's Household page: Make Owner, Delete user and Delete Household, each confirmed by typing. The
@@ -19,14 +19,6 @@ async function openHouseholdOf(page: Page, email: string, householdName: string)
   await expect(page.getByRole("heading", { name: householdName })).toBeVisible({ timeout: 20_000 });
 }
 
-/** Opens the confirm dialog `title` with `trigger`, types `expected` into it, and confirms with `confirmLabel`. */
-async function confirmByTyping(page: Page, trigger: string, title: string, expected: string, confirmLabel: string) {
-  const dialog = await openDialog(page, page.getByRole("button", { name: trigger, exact: true }), title);
-  await dialog.getByLabel(/to confirm$/).fill(expected);
-  await dialog.getByRole("button", { name: confirmLabel }).click();
-  await expect(dialog).toBeHidden({ timeout: 20_000 });
-}
-
 test("an Administrator makes a Partner the Owner, deletes a user, then deletes the Household", async ({ browser }) => {
   for (const person of [avery, blake, casey]) await createUser(person.name, person.email);
   await joinHousehold(avery.email, blake.email);
@@ -39,7 +31,7 @@ test("an Administrator makes a Partner the Owner, deletes a user, then deletes t
     await expect(row(avery.email)).toContainText("Owner");
 
     // Make Owner: Blake runs it now, and Avery stays as a Partner.
-    await confirmByTyping(page, `Make ${blake.name} the Owner`, `Make ${blake.name} the Owner`, blake.email, "Make Owner");
+    await confirmByTyping(page, page.getByRole("button", { name: `Make ${blake.name} the Owner`, exact: true }), `Make ${blake.name} the Owner`, blake.email, "Make Owner");
     await expect(page.getByRole("heading", { name: `${blake.name}'s Household` })).toBeVisible({ timeout: 20_000 });
     await expect(row(blake.email)).toContainText("Owner");
     await expect(row(avery.email)).toContainText("Partner");
@@ -60,7 +52,7 @@ test("an Administrator makes a Partner the Owner, deletes a user, then deletes t
     await expect(row(avery.email)).toBeVisible();
 
     // Delete Household: it goes with everyone in it, and the page is left for the Users list.
-    await confirmByTyping(page, "Delete Household", `Delete ${blake.name}'s Household`, `${blake.name}'s Household`, "Delete Household");
+    await confirmByTyping(page, page.getByRole("button", { name: "Delete Household", exact: true }), `Delete ${blake.name}'s Household`, `${blake.name}'s Household`, "Delete Household");
     await expect(page).toHaveURL("/admin/users", { timeout: 20_000 });
     await page.goto(`/admin/users?search=${stamp}`);
     await expect(page.getByText(`No user's name or email contains “${stamp}”.`)).toBeVisible({ timeout: 20_000 });
