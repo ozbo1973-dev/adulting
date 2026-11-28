@@ -100,10 +100,9 @@ export type RemoveAdministratorFailure = { error: "not_found" } | { error: "emai
 
 /**
  * Remove Administrator: `by` removes the Administrator `administratorId`, once `email` is exactly theirs, and records
- * it in the Action log. Their
- * account is deleted, so their sessions end and they can't sign in. The last Administrator is never removed: every
- * Administrator's row is locked before they're counted, so of two removals made at once, the second counts after the
- * first has removed someone.
+ * it in the Action log. Their account is deleted, so their sessions end and they can't sign in. The last Administrator
+ * is never removed: every Administrator's row is locked before they're counted, so of two removals made at once, the
+ * second counts after the first has removed someone.
  */
 export async function removeAdministrator(
   db: Database,

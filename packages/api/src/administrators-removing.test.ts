@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { LoggedAction } from "./action-log";
 import { createAdministrator, removeAdministrator, type ListedAdministrator } from "./administrators";
-import { signInAsAdministrator, signInWithPassword } from "./administrator-test-helpers";
+import { loggedActions, signInAsAdministrator, signInWithPassword } from "./administrator-test-helpers";
 import { cookiesFrom, testApp } from "./test-helpers";
 
 type TestApp = Awaited<ReturnType<typeof testApp>>;
@@ -12,9 +11,9 @@ function remove(t: TestApp, cookie: string, administratorId: string, email: stri
   return t.request("POST", `/api/v1/admin/administrators/${administratorId}/remove`, cookie, { email });
 }
 
-async function loggedActions(t: TestApp, cookie: string) {
-  const res = await t.request("GET", "/api/v1/admin/actions", cookie);
-  return ((await res.json()) as { actions: LoggedAction[] }).actions;
+async function expectEmailMismatch(res: Response) {
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "email_mismatch", message: "Type the Administrator's email exactly as shown to confirm." });
 }
 
 async function listAdministrators(t: TestApp, cookie: string) {
@@ -63,20 +62,28 @@ describe("removing an Administrator", () => {
     expect(await loggedActions(t, ada.cookie)).toMatchObject([{ administratorEmail: ada.email, action: "removed_administrator", subject: grace.email }]);
   });
 
-  it("refuses an email that isn't theirs exactly, removing no one and recording nothing", async () => {
+  it("refuses an email that isn't theirs, removing no one and recording nothing", async () => {
     const t = await testApp();
     const ada = await signInAsAdministrator(t);
     const { id } = await createAdministrator(t.auth, grace);
 
-    for (const typed of ["", "grace@adulting", ada.email, "Grace@Adulting.example"]) {
-      const removed = await remove(t, ada.cookie, id, typed);
-      expect(removed.status).toBe(400);
-      expect(await removed.json()).toMatchObject({ error: "email_mismatch" });
+    for (const typed of ["", "grace@adulting", ada.email]) {
+      await expectEmailMismatch(await remove(t, ada.cookie, id, typed));
     }
 
     expect((await listAdministrators(t, ada.cookie)).map((administrator) => administrator.email)).toContain(grace.email);
     expect((await loggedActions(t, ada.cookie)).filter((entry) => entry.action === "removed_administrator")).toEqual([]);
     expect((await signInWithPassword(t, grace)).status).toBe(200);
+  });
+
+  it("refuses their email when it differs in case, removing no one", async () => {
+    const t = await testApp();
+    const ada = await signInAsAdministrator(t);
+    const { id } = await createAdministrator(t.auth, grace);
+
+    await expectEmailMismatch(await remove(t, ada.cookie, id, "Grace@Adulting.example"));
+
+    expect((await listAdministrators(t, ada.cookie)).map((administrator) => administrator.email)).toContain(grace.email);
   });
 
   it("accepts their email with spaces around it", async () => {

@@ -1,19 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LoggedAction } from "./action-log";
-import { signInAsAdministrator } from "./administrator-test-helpers";
+import { loggedActions, signInAsAdministrator } from "./administrator-test-helpers";
 import { testApp } from "./test-helpers";
-
-type TestApp = Awaited<ReturnType<typeof testApp>>;
 
 afterEach(() => {
   vi.useRealTimers();
 });
-
-async function actionLog(t: TestApp, cookie: string) {
-  const res = await t.request("GET", "/api/v1/admin/actions", cookie);
-  expect(res.status).toBe(200);
-  return ((await res.json()) as { actions: LoggedAction[] }).actions;
-}
 
 describe("the Action log", () => {
   it("records adding an Administrator: who, what, to whom and when", async () => {
@@ -23,7 +14,7 @@ describe("the Action log", () => {
 
     await t.request("POST", "/api/v1/admin/administrators", ada.cookie, { name: "Grace", email: "grace@adulting.example" });
 
-    const [entry, ...others] = await actionLog(t, ada.cookie);
+    const [entry, ...others] = await loggedActions(t, ada.cookie);
     expect(others).toEqual([]);
     expect(entry).toMatchObject({ administratorEmail: ada.email, action: "added_administrator", subject: "grace@adulting.example" });
     expect(new Date(entry!.at).getTime()).toBeGreaterThanOrEqual(before - 1000);
@@ -39,7 +30,7 @@ describe("the Action log", () => {
       await t.request("POST", "/api/v1/admin/administrators", ada.cookie, { name: "New", email });
     }
 
-    const entries = await actionLog(t, ada.cookie);
+    const entries = await loggedActions(t, ada.cookie);
     expect(entries.map((entry) => entry.subject)).toEqual([
       "fourth@adulting.example",
       "third@adulting.example",
@@ -54,7 +45,7 @@ describe("the Action log", () => {
 
     await t.request("POST", "/api/v1/admin/administrators", ada.cookie, { name: "Ada", email: ada.email });
 
-    expect(await actionLog(t, ada.cookie)).toEqual([]);
+    expect(await loggedActions(t, ada.cookie)).toEqual([]);
   });
 
   it("is for Administrators only", async () => {

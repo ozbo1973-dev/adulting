@@ -21,35 +21,35 @@ export const administratorAddSchema = z.strictObject({
 export type AdministratorAdd = z.infer<typeof administratorAddSchema>;
 
 /**
- * Make Owner: the Partner to make their Household's Owner, and their email as the Administrator typed it to confirm.
- * The API checks it matches exactly, so it isn't lower-cased here.
+ * An email as the Administrator typed it to confirm an act, with the spaces around it trimmed. The API checks it
+ * matches exactly, so it isn't lower-cased here.
  */
+const typedConfirmationEmail = z.string().trim();
+
+/** Make Owner: the Partner to make their Household's Owner, and their email as the Administrator typed it to confirm. */
 export const administratorMakeOwnerSchema = z.strictObject({
   userId: z.string().min(1),
-  email: z.string().trim(),
+  email: typedConfirmationEmail,
 });
 
 export type AdministratorMakeOwner = z.infer<typeof administratorMakeOwnerSchema>;
 
 /**
  * Delete user: the person to delete from the Household, and their email as the Administrator typed it to confirm.
- * The API checks it matches exactly, so it isn't lower-cased here. For an Owner with Partners, `newOwnerId` is the
- * Partner to make Owner in their place; without it, the Partner who joined first. It's ignored for anyone else.
+ * For an Owner with Partners, `newOwnerId` is the Partner to make Owner in their place; without it, the Partner who
+ * joined first. It's ignored for anyone else.
  */
 export const administratorDeleteUserSchema = z.strictObject({
   userId: z.string().min(1),
-  email: z.string().trim(),
+  email: typedConfirmationEmail,
   newOwnerId: z.string().min(1).optional(),
 });
 
 export type AdministratorDeleteUser = z.infer<typeof administratorDeleteUserSchema>;
 
-/**
- * Remove Administrator: their email as the Administrator removing them typed it to confirm. The API checks it matches
- * exactly, so it isn't lower-cased here.
- */
+/** Remove Administrator: their email as the Administrator removing them typed it to confirm. */
 export const administratorRemoveSchema = z.strictObject({
-  email: z.string().trim(),
+  email: typedConfirmationEmail,
 });
 
 export type AdministratorRemove = z.infer<typeof administratorRemoveSchema>;

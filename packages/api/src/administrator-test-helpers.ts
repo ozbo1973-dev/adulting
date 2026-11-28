@@ -1,3 +1,5 @@
+import { expect } from "vitest";
+import type { LoggedAction } from "./action-log";
 import { createAdministrator, type AdministratorInput } from "./administrators";
 import { cookiesFrom, post, type testApp } from "./test-helpers";
 
@@ -50,4 +52,11 @@ export async function signInAsAdministrator(t: T, administrator: AdministratorIn
   const signedIn = await signInWithPassword(t, administrator);
   const { cookie, secret } = await setUpTotp(t, cookiesFrom(signedIn), administrator.password);
   return { id: user.id, email: user.email, cookie, secret };
+}
+
+/** The Action log, newest first, as the Administrator signed in with `cookie` reads it in the admin area. */
+export async function loggedActions(t: T, cookie: string) {
+  const res = await t.request("GET", "/api/v1/admin/actions", cookie);
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { actions: LoggedAction[] }).actions;
 }
