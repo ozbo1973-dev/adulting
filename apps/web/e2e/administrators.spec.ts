@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAsAdministrator } from "./people";
-import { actUntil, openDialog, TRY_TIMEOUT } from "./retry";
+import { confirmByTyping, openDialog } from "./retry";
 
 // The admin area's Administrators page: Add Administrator, Reset 2FA for another one, and Remove. Every Administrator
 // here is made for the run.
@@ -38,14 +38,9 @@ test("an Administrator adds one, resets another's 2FA, and removes one", async (
     await gracesPage.reload();
     await expect(gracesPage).toHaveURL("/sign-in", { timeout: 20_000 });
 
-    // Remove, once confirmed: they're gone from the list.
-    page.on("dialog", (dialog) => dialog.accept());
-    const remove = row(added.email).getByRole("button", { name: `Remove ${added.name}` });
-    await actUntil(
-      remove,
-      () => remove.click({ timeout: TRY_TIMEOUT }),
-      () => expect(row(added.email)).toHaveCount(0, { timeout: TRY_TIMEOUT }),
-    );
+    // Remove, confirmed by typing their email: they're gone from the list.
+    await confirmByTyping(page, row(added.email).getByRole("button", { name: `Remove ${added.name}` }), `Remove ${added.name}`, added.email, "Remove Administrator");
+    await expect(row(added.email)).toHaveCount(0, { timeout: 20_000 });
     await expect(row(grace.email)).toBeVisible();
   } finally {
     await gracesPage.context().close();

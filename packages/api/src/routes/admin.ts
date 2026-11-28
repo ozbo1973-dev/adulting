@@ -3,6 +3,7 @@ import {
   administratorDeleteUserSchema,
   administratorMakeOwnerSchema,
   administratorAddSchema,
+  administratorRemoveSchema,
   userListFilterSchema,
 } from "@adulting/validation";
 import { Hono } from "hono";
@@ -60,6 +61,8 @@ function removeAdministratorRefusalFor(failure: RemoveAdministratorFailure): Ref
   switch (failure.error) {
     case "not_found":
       return { status: 404 };
+    case "email_mismatch":
+      return { status: 400, message: "Type the Administrator's email exactly as shown to confirm." };
     case "last_administrator":
       return { status: 409, message: "They're the only Administrator left. Add another before removing them." };
   }
@@ -142,8 +145,8 @@ export function adminAreaRoutes({ getAuth, getDb, getAppMailer }: AppDeps) {
         return c.json(result, 201);
       })
       // Remove Administrator: never the last one.
-      .delete("/administrators/:administratorId", async (c) => {
-        const result = await removeAdministrator(getDb(), c.get("user"), c.req.param("administratorId"));
+      .post("/administrators/:administratorId/remove", jsonBody(administratorRemoveSchema), async (c) => {
+        const result = await removeAdministrator(getDb(), c.get("user"), c.req.param("administratorId"), c.req.valid("json"));
         if (isFailure(result)) return removeAdministratorFailureResponse(c, result);
         return c.body(null, 204);
       })

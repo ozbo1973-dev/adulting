@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LoggedAction } from "./action-log";
-import { setUpTotp, signInAsAdministrator, signInWithPassword, testAdministrator } from "./administrator-test-helpers";
+import { loggedActions, setUpTotp, signInAsAdministrator, signInWithPassword, testAdministrator } from "./administrator-test-helpers";
 import { resetAdministratorTwoFactorByEmail } from "./administrator-two-factor-reset";
 import { cookiesFrom, testApp } from "./test-helpers";
 
@@ -10,11 +9,6 @@ const grace = { name: "Grace", email: "grace@adulting.example", password: "grace
 
 function resetTwoFactor(t: TestApp, cookie: string, administratorId: string) {
   return t.request("POST", `/api/v1/admin/administrators/${administratorId}/reset-two-factor`, cookie);
-}
-
-async function actionLog(t: TestApp, cookie: string) {
-  const res = await t.request("GET", "/api/v1/admin/actions", cookie);
-  return ((await res.json()) as { actions: LoggedAction[] }).actions;
 }
 
 /** Signs `administrator` in with their password, expecting no code to be asked for, then sets up TOTP again. */
@@ -63,7 +57,7 @@ describe("resetting another Administrator's 2FA", () => {
 
     await resetTwoFactor(t, ada.cookie, locked.id);
 
-    const [entry] = await actionLog(t, ada.cookie);
+    const [entry] = await loggedActions(t, ada.cookie);
     expect(entry).toMatchObject({ administratorEmail: ada.email, action: "reset_two_factor", subject: grace.email });
   });
 
@@ -76,7 +70,7 @@ describe("resetting another Administrator's 2FA", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "own_two_factor" });
     expect((await t.request("GET", "/api/v1/admin", ada.cookie)).status).toBe(200);
-    expect(await actionLog(t, ada.cookie)).toEqual([]);
+    expect(await loggedActions(t, ada.cookie)).toEqual([]);
   });
 
   it("is a 404 for a user who isn't an Administrator, and leaves them signed in", async () => {

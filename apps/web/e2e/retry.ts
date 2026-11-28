@@ -35,6 +35,17 @@ export async function openDialog(page: Page, trigger: Locator, name: string | Re
 }
 
 /**
+ * Opens the confirm dialog `title` with `trigger` (see openDialog), types `expected` into its "to confirm" field, and
+ * confirms with `confirmLabel`, waiting for the dialog to close.
+ */
+export async function confirmByTyping(page: Page, trigger: Locator, title: string | RegExp, expected: string, confirmLabel: string) {
+  const dialog = await openDialog(page, trigger, title);
+  await dialog.getByLabel(/to confirm$/).fill(expected);
+  await dialog.getByRole("button", { name: confirmLabel }).click();
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
+}
+
+/**
  * Does `act`, which submits a form, until it sends `method` to `path`: a submit before hydration reloads the page
  * instead of sending it, so it's tried again. Once sent it isn't repeated, however slow the refresh after it, so a
  * slow refresh can't add the record twice.
