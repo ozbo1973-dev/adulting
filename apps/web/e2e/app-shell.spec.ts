@@ -14,6 +14,8 @@ const setupButton = (page: Page) => sidebarNav(page).getByRole("button", { name:
 
 const everydayPages = ["Budget", "Transactions", "Transfers", "Net Worth", "Investments", "Year Totals"];
 const setupPages = ["Accounts", "Categories", "Due Dates", "Baseline"];
+/** All ten Finance pages in the sidebar's order, as they show with Setup open or in icon mode. */
+const financePages = [...everydayPages, ...setupPages];
 
 /**
  * Clicks Setup until it's open, or closed when `open` is false: a click before hydration does nothing, so it's tried
@@ -24,6 +26,24 @@ function toggleSetup(page: Page, open: boolean) {
   // Setup while it's still in the other state, which goes away once a click takes.
   const unchanged = setup.and(page.locator(`[aria-expanded="${String(!open)}"]`));
   return clickUntil(unchanged, () => expect(setup).toHaveAttribute("aria-expanded", String(open), { timeout: TRY_TIMEOUT }));
+}
+
+/**
+ * Hovers `trigger` and expects the tooltip `text`. The sidebar's tooltips share one provider, and once the pointer
+ * leaves an open one's trigger no other opens until a later move lands outside its grace area, toward the right of the
+ * trigger; the move that clears it opens nothing. So each try first moves the pointer, in steps, to the viewport's
+ * bottom right, clear of the sidebar and of that grace area, checks no tooltip shows, and only then hovers.
+ */
+async function expectTooltipOnHover(page: Page, trigger: Locator, text: string) {
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("The page has no viewport");
+  const tooltip = page.getByRole("tooltip");
+  await expect(async () => {
+    await page.mouse.move(viewport.width - 1, viewport.height - 1, { steps: 10 });
+    await expect(tooltip).toHaveCount(0, { timeout: TRY_TIMEOUT });
+    await trigger.hover({ timeout: TRY_TIMEOUT });
+    await expect(tooltip).toHaveText(text, { timeout: TRY_TIMEOUT });
+  }).toPass();
 }
 
 /** The page header's width: the content column it spans. */
@@ -80,7 +100,7 @@ test("groups the set-once Finance pages under Setup, which opens and closes by h
   for (const name of setupPages) await expect(nav.getByRole("link", { name })).toBeHidden();
 
   await toggleSetup(page, true);
-  await expect(financeLinks(nav)).toHaveText([...everydayPages, ...setupPages]);
+  await expect(financeLinks(nav)).toHaveText(financePages);
   await toggleSetup(page, false);
   await expect(financeLinks(nav)).toHaveText(everydayPages);
 
@@ -197,12 +217,11 @@ test("shows all ten Finance pages as icons with tooltips, and no Setup, once the
     () => expect(setup).toBeHidden({ timeout: TRY_TIMEOUT }),
   );
 
-  await expect(financeLinks(nav)).toHaveText([...everydayPages, ...setupPages]);
-  for (const name of [...everydayPages, ...setupPages]) await expect(nav.getByRole("link", { name })).toBeVisible();
+  await expect(financeLinks(nav)).toHaveText(financePages);
+  for (const name of financePages) await expect(nav.getByRole("link", { name })).toBeVisible();
 
-  // Setup's pages have a tooltip like the rest.
-  await nav.getByRole("link", { name: "Baseline" }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Baseline");
+  // Every icon has a tooltip, Setup's pages included.
+  for (const name of financePages) await expectTooltipOnHover(page, nav.getByRole("link", { name }), name);
 });
 
 test("shows the dashboard, Transactions, Budget Months, Year totals and Net worth wide, and other pages narrow", async ({ page }) => {
