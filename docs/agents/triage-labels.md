@@ -19,3 +19,7 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 | Label         | Meaning                                                                      |
 | ------------- | ---------------------------------------------------------------------------- |
 | `parent-spec` | A spec issue that tickets are created from; child tickets are its sub-issues |
+
+## Rejected enhancements
+
+The triage skill records rejected enhancements in `.out-of-scope/`. In this repo that folder is `docs/out-of-scope/`, next to `docs/adr/`. Read and write it wherever the skill says `.out-of-scope/`.

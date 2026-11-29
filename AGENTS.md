@@ -10,6 +10,8 @@ Issues and specs are tracked in GitHub Issues on `ozbo1973-dev/adulting` via the
 
 The five default triage labels, plus `parent-spec` to mark the spec issue that tickets hang off. See `docs/agents/triage-labels.md`.
 
+Rejected enhancements are recorded in `docs/out-of-scope/`, not the `.out-of-scope/` the triage skill names.
+
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
