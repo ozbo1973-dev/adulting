@@ -2,13 +2,15 @@ import { effectivePreferences, getBaseline, getBudget, listBudgetMonths } from "
 import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
-import { BaselineForm } from "@/components/finance/baseline-form";
+import { BaselineRunPrototype } from "@/components/finance/baseline-run-prototype";
 import { BaselineMark, BaselineNote } from "@/components/finance/baseline-mark";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 /** Adds, edits, moves or removes the user's one Baseline. Optional: the budget works without it. */
-export default async function BaselinePage() {
+// PROTOTYPE: renders the run-of-Baselines variants; ?variant=A|B|C, ?budgeting=0 pretends no Budget Months.
+export default async function BaselinePage({ searchParams }: { searchParams: Promise<{ budgeting?: string }> }) {
+  const { budgeting: budgetingParam } = await searchParams;
   const { user, caller } = await requireSession();
   const db = getDb();
   const [baseline, budget, months, { today }] = await Promise.all([
@@ -18,7 +20,8 @@ export default async function BaselinePage() {
     effectivePreferences(db, user.id),
   ]);
   // A new Baseline is offered for the year before the first Budget Month, or before this year with none yet.
-  const firstYear = Number((months[0]?.month ?? today).slice(0, 4));
+  const budgeting = months.length > 0 && budgetingParam !== "0";
+  const firstYear = Number(((budgeting ? months[0]?.month : undefined) ?? today).slice(0, 4));
 
   return (
     <PageContent>
@@ -42,10 +45,11 @@ export default async function BaselinePage() {
         )}
         <BaselineNote />
       </div>
-      <BaselineForm
+      <BaselineRunPrototype
         baseline={baseline}
         accounts={budget.collections.flatMap((collection) => collection.accounts)}
-        defaultStartMonth={`${firstYear - 1}-01`}
+        newestYear={firstYear - 1}
+        budgeting={budgeting}
       />
     </PageContent>
   );
