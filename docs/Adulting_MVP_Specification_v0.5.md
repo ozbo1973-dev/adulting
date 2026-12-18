@@ -19,7 +19,7 @@ The initial release focuses on **Finances** and **Vehicles**, supported by **Rem
 Deliver a responsive, secure **Next.js web application** with these capabilities:
 
 - **User accounts:** Sign in with email + password, Google or Microsoft; manage a profile and preferences; keep each user's records private.
-- **Finance management:** One **Budget** per user with **Collections** of **Accounts**; track income and expenses (cash basis), **Balance Snapshots**, debt, investments, retirement, annual changes, and an optional previous-year **Baseline**.
+- **Finance management:** One **Budget** per user with **Collections** of **Accounts**; track income and expenses (cash basis), **Balance Snapshots**, debt, investments, retirement, annual changes, and optional **Baselines** for up to 3 past years.
 - **Vehicle management:** Record **Vehicles**, **Maintenance Items**, **Service Records**, **Mileage Readings**, and related **Appointments**.
 - **Reminders:** Notify users in the application and by email about due dates, maintenance and appointments.
 - **Calendars:** `.ics` downloads for every Appointment at launch; Google Calendar and Microsoft Outlook connections built in the MVP and switched on when each is ready.
@@ -123,13 +123,14 @@ Basis: [ADR 0001 — cash-basis budget with snapshot balances](adr/0001-cash-bas
 - **Cash flow** (income, expenses, savings) and **balance movements** (by Account, by type, net worth) are separate sections, never combined.
 - **Year labels** show the months covered when partial, e.g. "2026 (Oct–Dec)".
 
-**Baseline** (optional, one only):
+**Baseline** (optional, up to 3, one per full calendar year, consecutive): see [A Household can enter a Baseline for up to 3 past years](https://github.com/ozbo1973-dev/adulting/issues/265).
 
-- Covers the calendar year before the user's first Budget Month. The user may choose a later start month (e.g. "2024 (Aug–Dec)").
+- Each covers one full calendar year before the user's first Budget Month.
 - **Balances:** a closing balance per Account as of **Dec 31** of that year, stored as Balance Snapshots tagged as Baseline. Accounts opened during the following year either have no Baseline balance (change measured from the year's first snapshot) or a Baseline balance of 0 (change measured from zero).
-- **Cash flow:** one total income and one total expenses for the Baseline period, budget-wide only. No per-Category or monthly breakdown; single-Collection views show no Baseline income/expense comparison.
+- **Cash flow:** one total income and one total expenses for the Baseline year, budget-wide only. No per-Category or monthly breakdown; single-Collection views show no Baseline income/expense comparison.
 - **Mid-year start:** a user starting in, say, October 2026 has a 2025 Baseline; the first Adulting year shows as "2026 (Oct–Dec)" with no pre-start figures, while per-Account changes still use the Dec 31 2025 balances.
-- **Overlap:** the Baseline year must end before the first Budget Month. While a Baseline exists, a Budget Month inside or before the Baseline year cannot be created; to add earlier months, the user first removes the Baseline or moves it to an earlier year.
+- **Overlap:** Baseline years end before the first Budget Month's year; a gap year is allowed. Creating a Budget Month in or before a Baseline year removes those Baselines after a confirmation; their Dec 31 balances stay as ordinary Balance Snapshots.
+- **Comparisons:** Baseline years appear in the Year Totals selector as "2024 (Baseline)", each compared with the Baseline year before it (cash flow and balances, no categories). The Budget's first year compares with the newest Baseline only when it is the year just before.
 - **Labelling:** Baseline figures are marked "Baseline (entered by you)" wherever they appear, with a note that they weren't calculated from Transactions.
 - **Onboarding:** an optional, skippable step, editable later. Without a Baseline, Year Totals shows Adulting years with no comparison column and a dismissible "Add a Baseline" prompt.
 
@@ -207,7 +208,7 @@ Unchanged from v0.4:
 - Bank/brokerage connections, spreadsheet import, advanced reporting, collaborative/shared household workflows, and richer AI agents.
 - Two-factor authentication; magic-link sign-in.
 - Microsoft work/school calendar accounts (after publisher verification) and shared calendars.
-- More than one Baseline year; split Transactions; mileage projection.
+- Split Transactions; mileage projection.
 - Separate API deployment, external-developer API documentation, or OpenAPI publication if later required.
 
 ## Launch Prerequisites
@@ -229,7 +230,7 @@ Unchanged from v0.4:
 ## Version 0.5 Decisions
 
 1. **Finance model:** one Budget with Collections of named, typed Accounts; cash-basis Transactions on cash Accounts only; Transfers separate; balances only from Balance Snapshots (liabilities positive); per-month plan copies; year totals keep cash flow and balance movement apart ([ADR 0001](adr/0001-cash-basis-budget-with-snapshot-balances.md)).
-2. **Baseline:** one optional prior calendar year; Dec 31 closing balances as Baseline-tagged snapshots plus two budget-wide income/expense totals; always labelled as user-entered; cannot overlap Budget Months.
+2. **Baseline:** up to 3 optional past calendar years, consecutive, each a full year; Dec 31 closing balances as Baseline-tagged snapshots plus two budget-wide income/expense totals per year; always labelled as user-entered; never overlap Budget Months.
 3. **Vehicle maintenance:** Maintenance Items repeat from completion or on a fixed date (yearly registration pre-ticked); whichever limit first; latest Mileage Reading only; one Due Soon and one Overdue Reminder per item.
 4. **Sign-in:** Better Auth with email + password (verified, 12+ characters), Google and Microsoft; same-email auto-linking; calendar connections double as sign-in.
 5. **Hosting and Reminders:** Vercel Hobby + QStash at launch (Pro + Cron once commercial); Neon Free; up to ~15 minutes late; date-based Reminders at 8:00 local; Appointments 1 day + 2 hours before.

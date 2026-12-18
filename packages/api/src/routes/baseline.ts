@@ -8,7 +8,7 @@ import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse } from "./budget-failure";
 
-/** The Household's Baseline: read as a run of years, oldest first; saved whole (created, edited or moved), and removed. */
+/** The Household's Baselines: read as a run of years, oldest first; saved as a whole run, answered the same way; and removed. */
 export function baselineRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {
@@ -18,7 +18,7 @@ export function baselineRoutes({ getDb }: AppDeps) {
     .put("/", jsonBody(baselineInputSchema), async (c) => {
       const result = await saveBaseline(getDb(), c.get("caller").householdId, c.req.valid("json"));
       if (isFailure(result)) return failureResponse(c, result);
-      return c.json(result, 200);
+      return c.json({ years: result }, 200);
     })
     .delete("/", async (c) => {
       const result = await deleteBaseline(getDb(), c.get("caller").householdId);

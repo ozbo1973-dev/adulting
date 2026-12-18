@@ -374,7 +374,7 @@ describe("year totals: Baseline", () => {
     });
   });
 
-  it("compares the year's cash flow with the Baseline's income and expenses when given one, however partial either is", () => {
+  it("compares the year's cash flow with the Baseline's income and expenses when given one, however partial the year is", () => {
     const { comparison, label } = yearTotals({
       year: "2026",
       months: ["2026-10", "2026-11", "2026-12"],
@@ -382,12 +382,12 @@ describe("year totals: Baseline", () => {
       plans: [],
       actuals: [{ categoryId: "salary", actualCents: 600_000 }],
       accounts: [],
-      baseline: { startMonth: "2025-08", incomeCents: 2_000_000, expenseCents: 2_300_000 },
+      baseline: { year: "2025", incomeCents: 2_000_000, expenseCents: 2_300_000 },
     });
 
     expect(label).toBe("2026 (Oct–Dec)");
     expect(comparison).toEqual({
-      label: "2025 (Aug–Dec)",
+      label: "2025",
       cashFlow: { incomeCents: 2_000_000, expenseCents: 2_300_000, savingsCents: -300_000 },
     });
   });

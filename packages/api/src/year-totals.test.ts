@@ -172,10 +172,14 @@ describe("year totals", () => {
     const { app } = context;
     const { cookie, checking, card, salary } = await withBudget("Avery", "avery@example.com", context, ["2026-10", "2026-12", "2027-01"]);
     await send(app, "PUT", "/api/v1/baseline", cookie, {
-      startMonth: "2024-08",
-      incomeCents: 2_000_000,
-      expenseCents: 1_700_000,
-      balances: [{ accountId: checking.id, amountCents: 300_000 }],
+      years: [
+        {
+          year: "2024",
+          incomeCents: 2_000_000,
+          expenseCents: 1_700_000,
+          balances: [{ accountId: checking.id, amountCents: 300_000 }],
+        },
+      ],
     });
     await transaction(app, cookie, checking.id, salary.id, "2026-10-15", 500_000);
     await snapshot(app, cookie, checking.id, "2026-12-31", 800_000);
@@ -190,7 +194,7 @@ describe("year totals", () => {
       label: "2026 (Oct–Dec)",
       cashFlow: { incomeCents: 500_000 },
       comparison: {
-        label: "2024 (Aug–Dec)",
+        label: "2024",
         cashFlow: { incomeCents: 2_000_000, expenseCents: 1_700_000, savingsCents: 300_000 },
       },
       balances: {

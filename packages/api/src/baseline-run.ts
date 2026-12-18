@@ -1,16 +1,12 @@
 import { schema, type Database } from "@adulting/database";
-import { baselineLabel, baselineYear } from "@adulting/shared";
 import { asc, eq, inArray } from "drizzle-orm";
 
 /**
- * The Household's Baseline: the month it starts, its year and label (e.g. "2025 (Aug–Dec)"), its budget-wide
- * income and expense totals, and each Account's Dec 31 balance, in Account order. An Account with no
- * Baseline balance isn't in `balances`.
+ * One of the Household's Baselines: its full calendar year, "YYYY", its budget-wide income and expense totals,
+ * and each Account's Dec 31 balance, in Account order. An Account with no Baseline balance isn't in `balances`.
  */
 export type Baseline = {
-  startMonth: string;
   year: string;
-  label: string;
   incomeCents: number;
   expenseCents: number;
   balances: { accountId: string; amountCents: number }[];
@@ -18,7 +14,7 @@ export type Baseline = {
 
 const baselineColumns = {
   id: schema.baseline.id,
-  startMonth: schema.baseline.startMonth,
+  year: schema.baseline.year,
   incomeCents: schema.baseline.incomeCents,
   expenseCents: schema.baseline.expenseCents,
 };
@@ -29,7 +25,7 @@ export async function getBaselineRun(db: Database, householdId: string): Promise
     .select(baselineColumns)
     .from(schema.baseline)
     .where(eq(schema.baseline.householdId, householdId))
-    .orderBy(asc(schema.baseline.startMonth));
+    .orderBy(asc(schema.baseline.year));
   if (rows.length === 0) return [];
   const balances = await db
     .select({
@@ -46,10 +42,8 @@ export async function getBaselineRun(db: Database, householdId: string): Promise
       ),
     )
     .orderBy(asc(schema.account.seq));
-  return rows.map(({ id, startMonth, incomeCents, expenseCents }) => ({
-    startMonth,
-    year: baselineYear(startMonth),
-    label: baselineLabel(startMonth),
+  return rows.map(({ id, year, incomeCents, expenseCents }) => ({
+    year,
     incomeCents,
     expenseCents,
     balances: balances

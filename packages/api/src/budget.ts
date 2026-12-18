@@ -39,8 +39,8 @@ export type BudgetFailure =
   | { error: "transfer_not_from_cash" }
   | { error: "transfer_to_same_account" }
   | { error: "account_has_transfers"; transfers: number }
-  | { error: "baseline_overlaps_budget" }
-  | { error: "baseline_date_taken" }
+  | { error: "baseline_overlaps_budget"; year: string }
+  | { error: "baseline_date_taken"; year: string; accountId: string }
   | { error: "baseline_balance" }
   | { error: "month_in_baseline"; baselineYear: string };
 

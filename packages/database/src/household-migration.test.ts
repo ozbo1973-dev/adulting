@@ -485,3 +485,68 @@ describe("the Action log's order migration", () => {
     expect(entries.rows.map((entry) => entry.subject)).toEqual(["first", "second", "third", "fourth"]);
   });
 });
+
+describe("the Baseline years migration", () => {
+  it("makes each Baseline its full year, figures and Dec 31 snapshots kept, and allows one Baseline per year", async () => {
+    const client = new PGlite();
+    onTestFinished(() => client.close());
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: await migrationsUpTo("0041_action_log_seq") });
+    /** A Household with a Budget, a checking Account and a Baseline starting `startMonth`, with a Dec 31 balance. */
+    async function householdWithBaseline(startMonth: string) {
+      const household = (await client.query<{ id: string }>(`INSERT INTO household DEFAULT VALUES RETURNING id`)).rows[0]!.id;
+      const budget = (await client.query<{ id: string }>(`INSERT INTO budget (household_id) VALUES ($1) RETURNING id`, [household]))
+        .rows[0]!.id;
+      const collection = (
+        await client.query<{ id: string }>(
+          `INSERT INTO collection (household_id, budget_id, name) VALUES ($1, $2, 'Personal') RETURNING id`,
+          [household, budget],
+        )
+      ).rows[0]!.id;
+      const account = (
+        await client.query<{ id: string }>(
+          `INSERT INTO account (household_id, collection_id, name, type) VALUES ($1, $2, 'Checking', 'checking') RETURNING id`,
+          [household, collection],
+        )
+      ).rows[0]!.id;
+      const baseline = (
+        await client.query<{ id: string }>(
+          `INSERT INTO baseline (household_id, budget_id, start_month, income_cents, expense_cents) VALUES ($1, $2, $3, 100, 50) RETURNING id`,
+          [household, budget, startMonth],
+        )
+      ).rows[0]!.id;
+      await client.query(
+        `INSERT INTO balance_snapshot (household_id, account_id, date, amount_cents, baseline_id) VALUES ($1, $2, $3, 4500, $4)`,
+        [household, account, `${startMonth.slice(0, 4)}-12-31`, baseline],
+      );
+      return { household, budget, baseline };
+    }
+    const partial = await householdWithBaseline("2024-08");
+    // A gap before the Budget: its first month is years after the Baseline.
+    const gap = await householdWithBaseline("2022-01");
+    await client.query(`INSERT INTO budget_month (household_id, budget_id, month) VALUES ($1, $2, '2025-01')`, [gap.household, gap.budget]);
+
+    await migrate(db, { migrationsFolder });
+
+    const baselines = await client.query(`SELECT id, household_id, year, income_cents, expense_cents FROM baseline ORDER BY year`);
+    expect(baselines.rows).toEqual([
+      { id: gap.baseline, household_id: gap.household, year: "2022", income_cents: 100, expense_cents: 50 },
+      { id: partial.baseline, household_id: partial.household, year: "2024", income_cents: 100, expense_cents: 50 },
+    ]);
+    const snapshots = await client.query(`SELECT baseline_id, date::text AS date, amount_cents FROM balance_snapshot ORDER BY date`);
+    expect(snapshots.rows).toEqual([
+      { baseline_id: gap.baseline, date: "2022-12-31", amount_cents: 4500 },
+      { baseline_id: partial.baseline, date: "2024-12-31", amount_cents: 4500 },
+    ]);
+
+    const another = (year: string) =>
+      client.query(`INSERT INTO baseline (household_id, budget_id, year, income_cents, expense_cents) VALUES ($1, $2, $3, 0, 0)`, [
+        partial.household,
+        partial.budget,
+        year,
+      ]);
+    await expect(another("2023")).resolves.toBeDefined();
+    await expect(another("2024")).rejects.toThrow(/baseline_household_id_year_unique/);
+    await expect(another("2024-01")).rejects.toThrow(/baseline_year_format/);
+  });
+});

@@ -32,6 +32,8 @@ export const seedBaseline: SeedPart = async ({ db, householdId }) => {
     while (addMonths(`${year + 1}-01`, months) < monthOf(oldest!.date)) months++;
     balances.push({ accountId: id, amountCents: oldest!.amountCents - months * (second!.amountCents - oldest!.amountCents) });
   }
-  const saved = await saveBaseline(db, householdId, { startMonth: `${year}-01`, incomeCents: 9_840_000, expenseCents: 8_965_000, balances });
+  const saved = await saveBaseline(db, householdId, {
+    years: [{ year: String(year), incomeCents: 9_840_000, expenseCents: 8_965_000, balances }],
+  });
   if (isFailure(saved)) throw new Error(`the seeded Baseline was refused: ${saved.error}`);
 };

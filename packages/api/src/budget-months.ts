@@ -1,5 +1,5 @@
 import { schema, type Database } from "@adulting/database";
-import { baselineBlocksMonth, baselineYear, newestBaseline, type ActualLine } from "@adulting/shared";
+import { baselineBlocksMonth, newestBaseline, type ActualLine } from "@adulting/shared";
 import type { BudgetMonthCreate, BudgetMonthView, PlannedAmount } from "@adulting/validation";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { getBaselineRun } from "./baseline-run";
@@ -102,8 +102,8 @@ export async function createBudgetMonth(
   input: BudgetMonthCreate,
 ): Promise<BudgetMonth | BudgetFailure> {
   const baseline = newestBaseline(await getBaselineRun(db, householdId));
-  if (baseline && baselineBlocksMonth(baseline.startMonth, input.month)) {
-    return { error: "month_in_baseline", baselineYear: baselineYear(baseline.startMonth) };
+  if (baseline && baselineBlocksMonth(baseline.year, input.month)) {
+    return { error: "month_in_baseline", baselineYear: baseline.year };
   }
   const budgetId = await budgetIdFor(db, householdId);
   const created = await unlessTaken(ONE_PER_MONTH, { error: "month_taken" }, () =>

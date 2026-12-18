@@ -8,7 +8,7 @@ import { BaselineMark, BaselineNote } from "@/components/finance/baseline-mark";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
-/** Adds, edits, moves or removes the user's Baseline: its newest year, the one before their budget. Optional: the budget works without it. */
+/** Adds, edits, moves or removes the user's Baseline: its newest year, the one before their budget, saved as a run of one. Optional: the budget works without it. */
 export default async function BaselinePage() {
   const { user, caller } = await requireSession();
   const db = getDb();
@@ -33,7 +33,7 @@ export default async function BaselinePage() {
         </p>
         {baseline ? (
           <p className="flex flex-wrap items-center gap-2">
-            Your Baseline covers {baseline.label}. <BaselineMark />
+            Your Baseline covers {baseline.year}. <BaselineMark />
           </p>
         ) : (
           <p>
@@ -47,7 +47,7 @@ export default async function BaselinePage() {
       <BaselineForm
         baseline={baseline}
         accounts={budget.collections.flatMap((collection) => collection.accounts)}
-        defaultStartMonth={`${firstYear - 1}-01`}
+        defaultYear={String(firstYear - 1)}
       />
     </PageContent>
   );

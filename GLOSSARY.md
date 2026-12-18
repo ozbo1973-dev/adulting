@@ -35,8 +35,8 @@ _Avoid_: Audit trail, history, activity feed
 ### Finance
 
 **Baseline**:
-Optional figures a user enters for the calendar year before the Household's first budget month (or a later-starting part of it): a closing balance per account as of Dec 31, and one income and one expense total for the whole budget. Used as the starting point for changes and year-over-year comparisons, and always shown as entered by the user. A Household has at most one Baseline.
-_Avoid_: Opening import, prior-year data, starting totals
+Optional figures a user enters for one full calendar year before the Household's first budget month: a closing balance per account as of Dec 31, and one income and one expense total for the whole budget. Used as the starting point for changes and year-over-year comparisons, and always shown as entered by the user. A Household has up to 3 Baselines, for consecutive years.
+_Avoid_: Opening import, prior-year data, starting totals, Baseline period
 
 **Budget**:
 A Household's single financial plan: its categories, budget months, and collections of accounts.

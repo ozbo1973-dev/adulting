@@ -1,7 +1,6 @@
 // Year Totals: one calendar year of the Budget. Cash flow (income, expenses, savings) comes from
 // Transactions and balance movements from Balance Snapshots; the two are never combined (ADR 0001).
 import { ACCOUNT_TYPES, type AccountType } from "./account-types";
-import { baselineLabel } from "./baseline";
 import { yearLabel } from "./budget-month";
 import type { CategoryType } from "./category-types";
 import { netWorth, type NetWorthAccount, type NetWorthChange, type NetWorthLine } from "./net-worth";
@@ -33,8 +32,8 @@ export type YearCashFlow = {
 /** What the year's cash flow is compared with: the Baseline's, entered by the user, by its label. */
 export type YearComparison = { label: string; cashFlow: YearCashFlow };
 
-/** A Baseline's period and its budget-wide income and expense totals, as the user entered them. */
-export type BaselineCashFlow = { startMonth: string; incomeCents: number; expenseCents: number };
+/** A Baseline's year and its budget-wide income and expense totals, as the user entered them. */
+export type BaselineCashFlow = { year: string; incomeCents: number; expenseCents: number };
 
 export type YearTotals = {
   year: string;
@@ -131,7 +130,7 @@ export function yearTotals({
     cashFlow: { incomeCents, expenseCents, savingsCents: incomeCents - expenseCents },
     comparison: baseline
       ? {
-          label: baselineLabel(baseline.startMonth),
+          label: baseline.year,
           cashFlow: {
             incomeCents: baseline.incomeCents,
             expenseCents: baseline.expenseCents,

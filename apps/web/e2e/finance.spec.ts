@@ -703,8 +703,10 @@ test("edits, removes and adds the Baseline, and remembers dismissing the prompt 
   await page.getByRole("link", { name: "Edit your Baseline" }).click();
   await expect(page).toHaveURL(/\/finance\/baseline$/);
   await expect(page.getByText(/Your Baseline covers \d{4}/)).toBeVisible();
+  // A Baseline is a full year: the form asks for the year, not a start month.
+  await expect(page.getByLabel("Year", { exact: true })).toHaveValue(/^\d{4}$/);
 
-  await page.getByLabel("Income for the period").fill("123,456.78");
+  await page.getByLabel("Income for the year").fill("123,456.78");
   await saveBaseline(page);
   await openFirstYear(page);
   await expect(page.getByRole("region", { name: "Cash flow" })).toContainText("$123,456.78");
@@ -725,8 +727,8 @@ test("edits, removes and adds the Baseline, and remembers dismissing the prompt 
   await expect(prompt).toHaveCount(0);
 
   await page.getByRole("main").getByRole("link", { name: "Baseline", exact: true }).click();
-  await page.getByLabel("Income for the period").fill("90,000");
-  await page.getByLabel("Expenses for the period").fill("80,000");
+  await page.getByLabel("Income for the year").fill("90,000");
+  await page.getByLabel("Expenses for the year").fill("80,000");
   await page.getByLabel("Wells Fargo Joint").fill("4,000");
   await saveBaseline(page);
   await expect(page.getByText(/Your Baseline covers \d{4}/)).toBeVisible();

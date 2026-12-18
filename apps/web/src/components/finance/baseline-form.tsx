@@ -16,18 +16,18 @@ import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
 /**
- * The user's one Baseline, saved whole: the month it starts, its income and expense totals, and each
- * Account's Dec 31 balance. A blank balance means the Account has none; 0 means it was at zero.
+ * One Baseline year, saved as the whole run: its year, its income and expense totals, and each Account's Dec 31
+ * balance. A blank balance means the Account has none; 0 means it was at zero.
  */
 export function BaselineForm({
   baseline,
   accounts,
-  defaultStartMonth,
+  defaultYear,
 }: {
   baseline?: Baseline;
   accounts: Account[];
-  /** The start month offered for a new Baseline, "YYYY-MM". */
-  defaultStartMonth: string;
+  /** The year offered for a new Baseline, "YYYY". */
+  defaultYear: string;
 }) {
   const { run, submit, error, pending } = useApiAction();
   const balanceOf = new Map(baseline?.balances.map((balance) => [balance.accountId, balance.amountCents]));
@@ -41,10 +41,14 @@ export function BaselineForm({
     });
     // A blank total is left out, so the contract asks for it.
     const input = {
-      startMonth: text("startMonth"),
-      incomeCents: cents("income") ?? undefined,
-      expenseCents: cents("expenses") ?? undefined,
-      balances,
+      years: [
+        {
+          year: text("year"),
+          incomeCents: cents("income") ?? undefined,
+          expenseCents: cents("expenses") ?? undefined,
+          balances,
+        },
+      ],
     };
     await submit(baselineInputSchema, input, (json) => getApiClient().api.v1.baseline.$put({ json }));
   }
@@ -54,21 +58,21 @@ export function BaselineForm({
       <Card>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="baseline-start">Starts</Label>
+            <Label htmlFor="baseline-year">Year</Label>
             <Input
-              id="baseline-start"
-              name="startMonth"
-              type="month"
-              defaultValue={baseline?.startMonth ?? defaultStartMonth}
+              id="baseline-year"
+              name="year"
+              inputMode="numeric"
+              placeholder="e.g. 2025"
+              defaultValue={baseline?.year ?? defaultYear}
               className="sm:w-48"
             />
             <span className="text-xs text-muted-foreground">
-              Its year must end before your first budget month. Start after January if you only have figures for part
-              of it.
+              A full calendar year, before the year of your first budget month.
             </span>
           </div>
           <div className="flex flex-wrap gap-4">
-            <Field label="Income for the period" className="flex-1">
+            <Field label="Income for the year" className="flex-1">
               <Input
                 name="income"
                 inputMode="decimal"
@@ -76,7 +80,7 @@ export function BaselineForm({
                 defaultValue={baseline ? textFromCents(baseline.incomeCents) : ""}
               />
             </Field>
-            <Field label="Expenses for the period" className="flex-1">
+            <Field label="Expenses for the year" className="flex-1">
               <Input
                 name="expenses"
                 inputMode="decimal"

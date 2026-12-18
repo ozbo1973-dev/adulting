@@ -57,7 +57,7 @@ export default async function BudgetPage() {
           <CardContent className="flex flex-col gap-2">
             {baseline ? (
               <p className="flex flex-wrap items-center gap-2">
-                Your Baseline covers {baseline.label}. <BaselineMark />
+                Your Baseline covers {baseline.year}. <BaselineMark />
                 <Link href="/finance/baseline" className="underline underline-offset-4">
                   Edit your Baseline
                 </Link>

@@ -295,6 +295,20 @@
       "when": 1794770883162,
       "tag": "0041_action_log_seq",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797595081871,
+      "tag": "0042_baseline_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797595094705,
+      "tag": "0043_baseline_drop_start_month",
+      "breakpoints": true
     }
   ]
 }

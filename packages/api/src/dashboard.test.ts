@@ -420,10 +420,14 @@ describe("/api/v1/dashboard's Net Worth month-end series", () => {
     expect(
       (
         await send(app, "PUT", "/api/v1/baseline", cookie, {
-          startMonth: "2025-01",
-          incomeCents: 0,
-          expenseCents: 0,
-          balances: [{ accountId: checking.id, amountCents: 100_000 }],
+          years: [
+            {
+              year: "2025",
+              incomeCents: 0,
+              expenseCents: 0,
+              balances: [{ accountId: checking.id, amountCents: 100_000 }],
+            },
+          ],
         })
       ).status,
     ).toBe(200);
@@ -517,11 +521,15 @@ describe("/api/v1/dashboard's Investments", () => {
     expect(
       (
         await send(app, "PUT", "/api/v1/baseline", cookie, {
-          // The IRA's balance on Dec 31 2025.
-          startMonth: "2025-01",
-          incomeCents: 0,
-          expenseCents: 0,
-          balances: [{ accountId: ira.id, amountCents: 1_000_000 }],
+          years: [
+            {
+              // The IRA's balance on Dec 31 2025.
+              year: "2025",
+              incomeCents: 0,
+              expenseCents: 0,
+              balances: [{ accountId: ira.id, amountCents: 1_000_000 }],
+            },
+          ],
         })
       ).status,
     ).toBe(200);

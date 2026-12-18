@@ -64,7 +64,7 @@ async function seedRecords(db: Database, householdId: string, remindersSetBy: st
     .returning();
   const [baseline] = await db
     .insert(schema.baseline)
-    .values({ householdId, budgetId, startMonth: "2025-01", incomeCents: 100, expenseCents: 50 })
+    .values({ householdId, budgetId, year: "2025", incomeCents: 100, expenseCents: 50 })
     .returning();
   await db.insert(schema.balanceSnapshot).values([
     { householdId, accountId: checking!.id, date: "2025-12-31", amountCents: 7, baselineId: baseline!.id, ...dated },

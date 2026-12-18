@@ -1,4 +1,4 @@
-import { ACCOUNT_TYPES, CATEGORY_TYPES } from "@adulting/shared";
+import { ACCOUNT_TYPES, BASELINE_MAX_YEARS, CATEGORY_TYPES } from "@adulting/shared";
 import { z } from "zod";
 
 // The contract for /api/v1/budget, /collections and /accounts, shared by the API and the web app.
@@ -174,12 +174,11 @@ function totalCentsSchema(required: string) {
 }
 
 /**
- * The whole Baseline, saved in one go: the month it starts (its year is the calendar year before the first
- * Budget Month, or earlier), its budget-wide income and expense totals, and each Account's Dec 31 balance.
- * An Account left out has no Baseline balance, which isn't the same as a balance of 0.
+ * One Baseline year: the year, "YYYY", its budget-wide income and expense totals, and each Account's Dec 31
+ * balance. An Account left out has no Baseline balance, which isn't the same as a balance of 0.
  */
-export const baselineInputSchema = z.strictObject({
-  startMonth: monthSchema,
+export const baselineYearSchema = z.strictObject({
+  year: z.string("Enter a year").regex(/^[0-9]{4}$/, "Enter a year, e.g. 2025"),
   incomeCents: totalCentsSchema("Enter the year's income"),
   expenseCents: totalCentsSchema("Enter the year's expenses"),
   balances: z
@@ -193,6 +192,24 @@ export const baselineInputSchema = z.strictObject({
       (balances) => new Set(balances.map((balance) => balance.accountId)).size === balances.length,
       "Enter one balance per account",
     ),
+});
+
+/** Whether `years` ("YYYY") run on from one another, each listed once, in any order. */
+function consecutive(years: readonly string[]) {
+  const sorted = years.map(Number).sort((a, b) => a - b);
+  return sorted.every((year, index) => year === sorted[0]! + index);
+}
+
+/**
+ * The Household's whole run of Baselines, saved in one go: 1 to BASELINE_MAX_YEARS consecutive years, each ending
+ * before the first Budget Month's year. A year left out is removed.
+ */
+export const baselineInputSchema = z.strictObject({
+  years: z
+    .array(baselineYearSchema)
+    .min(1, "Enter a Baseline year.")
+    .max(BASELINE_MAX_YEARS, `Enter at most ${BASELINE_MAX_YEARS} Baseline years.`)
+    .refine((years) => consecutive(years.map(({ year }) => year)), "Baseline years must be consecutive, each listed once."),
 });
 
 export type BaselineInput = z.infer<typeof baselineInputSchema>;

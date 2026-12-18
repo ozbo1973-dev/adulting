@@ -37,8 +37,6 @@ export {
   baselineBlocksMonth,
   baselineDate,
   baselineFor,
-  baselineLabel,
-  baselineYear,
   newestBaseline,
 } from "./baseline";
 export { addMonths, formatMonth, formatShortMonth, lastDayOf, monthIn, monthOf, yearLabel } from "./budget-month";
