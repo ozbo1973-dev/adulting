@@ -47,6 +47,13 @@ function saveBaseline(app: App, cookie: string, body: unknown) {
   return send(app, "PUT", "/api/v1/baseline", cookie, body);
 }
 
+/** GET /baseline, which answers 200 with the Household's run of Baseline years, oldest first. */
+async function baselineYears(app: App, cookie: string) {
+  const res = await send(app, "GET", "/api/v1/baseline", cookie);
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { years: unknown[] }).years;
+}
+
 async function snapshotsOf(app: App, cookie: string, accountId: string) {
   const res = await send(app, "GET", `/api/v1/accounts/${accountId}`, cookie);
   return ((await res.json()) as { snapshots: unknown[] }).snapshots;
@@ -81,7 +88,7 @@ describe("baseline", () => {
       ],
     };
     expect(await res.json()).toEqual(expected);
-    expect(await (await send(app, "GET", "/api/v1/baseline", cookie)).json()).toEqual(expected);
+    expect(await baselineYears(app, cookie)).toEqual([expected]);
     expect(await snapshotsOf(app, cookie, checking.id)).toEqual([
       { id: expect.any(String), accountId: checking.id, date: "2025-12-31", amountCents: 450_000, baseline: true },
     ]);
@@ -100,7 +107,7 @@ describe("baseline", () => {
 
     expect(overlapping.status).toBe(409);
     expect(await overlapping.json()).toMatchObject({ error: "baseline_overlaps_budget" });
-    expect((await send(app, "GET", "/api/v1/baseline", cookie)).status).toBe(404);
+    expect(await baselineYears(app, cookie)).toEqual([]);
     expect((await saveBaseline(app, cookie, { startMonth: "2025-01", ...totals })).status).toBe(200);
   });
 
@@ -172,7 +179,7 @@ describe("baseline", () => {
 
     expect((await send(app, "DELETE", "/api/v1/baseline", cookie)).status).toBe(204);
 
-    expect((await send(app, "GET", "/api/v1/baseline", cookie)).status).toBe(404);
+    expect(await baselineYears(app, cookie)).toEqual([]);
     expect(await snapshotsOf(app, cookie, checking.id)).toMatchObject([{ date: "2026-01-31", baseline: false }]);
     expect((await send(app, "DELETE", "/api/v1/baseline", cookie)).status).toBe(404);
   });
@@ -218,8 +225,8 @@ describe("baseline", () => {
 
     expect(results.map((res) => res.status)).toEqual([404, 400, 409]);
     expect(await results[2]!.json()).toMatchObject({ error: "baseline_date_taken" });
-    expect((await send(app, "GET", "/api/v1/baseline", avery.cookie)).status).toBe(404);
-    expect((await send(app, "GET", "/api/v1/baseline", blake.cookie)).status).toBe(404);
+    expect(await baselineYears(app, avery.cookie)).toEqual([]);
+    expect(await baselineYears(app, blake.cookie)).toEqual([]);
   });
 
   it("is deleted with its Household", async () => {

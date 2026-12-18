@@ -219,14 +219,12 @@ describe("db:seed", () => {
     const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
     const budget = (await get("/api/v1/budget")) as { collections: { accounts: { id: string; name: string }[] }[] };
     const nameOf = new Map(budget.collections.flatMap((collection) => collection.accounts).map((account) => [account.id, account.name]));
-    const baseline = (await get("/api/v1/baseline")) as {
-      year: string;
-      incomeCents: number;
-      expenseCents: number;
-      balances: { accountId: string; amountCents: number }[];
+    const { years } = (await get("/api/v1/baseline")) as {
+      years: { year: string; incomeCents: number; expenseCents: number; balances: { accountId: string; amountCents: number }[] }[];
     };
 
-    expect(baseline).toMatchObject({ year: "2025" });
+    expect(years).toMatchObject([{ year: "2025" }]);
+    const baseline = years[0]!;
     expect(baseline.incomeCents).toBeGreaterThan(0);
     expect(baseline.expenseCents).toBeGreaterThan(0);
     const balances = new Map(baseline.balances.map((balance) => [nameOf.get(balance.accountId), balance.amountCents]));

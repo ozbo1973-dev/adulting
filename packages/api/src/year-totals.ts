@@ -1,9 +1,9 @@
 import { schema, type Database } from "@adulting/database";
-import { yearTotals, type YearTotals } from "@adulting/shared";
+import { newestBaseline, yearTotals, type YearTotals } from "@adulting/shared";
 import type { YearTotalsView } from "@adulting/validation";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { withSnapshotsUpTo } from "./balance-snapshots";
-import { getBaseline } from "./baseline";
+import { getBaselineRun } from "./baseline-run";
 import { accountsWhere, type BudgetFailure } from "./budget";
 import { listBudgetMonths } from "./budget-months";
 import { listCategories } from "./categories";
@@ -13,7 +13,7 @@ import { actualsBetween } from "./transactions";
 /**
  * One calendar year of the Household's Budget summed up by `yearTotals`, over every Account, and the Transactions
  * from its first Budget Month to the end of its last, so a partial year has no figures from before it starts.
- * The Budget's first year, the one that follows the Baseline, is compared with the Baseline when there is one.
+ * The Budget's first year, the one that follows the Baseline, is compared with the newest Baseline year when there is one.
  * A year with none of their Budget Months is not found.
  */
 export async function getYearTotals(db: Database, householdId: string, { year }: YearTotalsView): Promise<YearTotals | BudgetFailure> {
@@ -34,7 +34,7 @@ export async function getYearTotals(db: Database, householdId: string, { year }:
     .where(inYear);
   const accounts = (await accountsWhere(db, householdId)).map(({ id, name, type }) => ({ id, name, type }));
   const [firstOfBudget] = await listBudgetMonths(db, householdId);
-  const baseline = firstOfBudget?.month.startsWith(`${year}-`) ? await getBaseline(db, householdId) : undefined;
+  const baseline = firstOfBudget?.month.startsWith(`${year}-`) ? newestBaseline(await getBaselineRun(db, householdId)) : undefined;
   return yearTotals({
     year,
     months,

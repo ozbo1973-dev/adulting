@@ -28,3 +28,16 @@ export function baselineDate(startMonth: string) {
 export function baselineBlocksMonth(startMonth: string, month: string) {
   return month <= `${baselineYear(startMonth)}-12`;
 }
+
+/** The most past years a Household can enter a Baseline for. */
+export const BASELINE_MAX_YEARS = 3;
+
+/** The newest Baseline in a run ordered oldest first, or undefined when there's none. */
+export function newestBaseline<T extends { startMonth: string }>(run: readonly T[]): T | undefined {
+  return run.at(-1);
+}
+
+/** The Baseline in a run for `year` ("YYYY"), or undefined when the run doesn't cover it. */
+export function baselineFor<T extends { startMonth: string }>(run: readonly T[], year: string): T | undefined {
+  return run.find((baseline) => baselineYear(baseline.startMonth) === year);
+}

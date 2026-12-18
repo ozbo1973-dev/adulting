@@ -1,4 +1,5 @@
-import { effectivePreferences, getBaseline, getBudget, listBudgetMonths } from "@adulting/api";
+import { effectivePreferences, getBaselineRun, getBudget, listBudgetMonths } from "@adulting/api";
+import { newestBaseline } from "@adulting/shared";
 import Link from "next/link";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
@@ -7,16 +8,17 @@ import { BaselineMark, BaselineNote } from "@/components/finance/baseline-mark";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
-/** Adds, edits, moves or removes the user's one Baseline. Optional: the budget works without it. */
+/** Adds, edits, moves or removes the user's Baseline: its newest year, the one before their budget. Optional: the budget works without it. */
 export default async function BaselinePage() {
   const { user, caller } = await requireSession();
   const db = getDb();
-  const [baseline, budget, months, { today }] = await Promise.all([
-    getBaseline(db, caller.householdId),
+  const [baselineRun, budget, months, { today }] = await Promise.all([
+    getBaselineRun(db, caller.householdId),
     getBudget(db, caller.householdId),
     listBudgetMonths(db, caller.householdId),
     effectivePreferences(db, user.id),
   ]);
+  const baseline = newestBaseline(baselineRun);
   // A new Baseline is offered for the year before the first Budget Month, or before this year with none yet.
   const firstYear = Number((months[0]?.month ?? today).slice(0, 4));
 

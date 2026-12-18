@@ -1,45 +1,11 @@
 import { schema, type Database } from "@adulting/database";
-import { accountKind, baselineBlocksMonth, baselineDate, baselineLabel, baselineYear } from "@adulting/shared";
+import { accountKind, baselineBlocksMonth, baselineDate, baselineFor, baselineYear } from "@adulting/shared";
 import type { BaselineInput } from "@adulting/validation";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { ONE_PER_DATE } from "./balance-snapshots";
+import { getBaselineRun, type Baseline } from "./baseline-run";
 import { accountsWhere, budgetIdFor, unlessTaken, type BudgetFailure } from "./budget";
 import { listBudgetMonths } from "./budget-months";
-
-/**
- * The Household's Baseline: the month it starts, its year and label (e.g. "2025 (Aug–Dec)"), its budget-wide
- * income and expense totals, and each Account's Dec 31 balance, in Account order. An Account with no
- * Baseline balance isn't in `balances`.
- */
-export type Baseline = {
-  startMonth: string;
-  year: string;
-  label: string;
-  incomeCents: number;
-  expenseCents: number;
-  balances: { accountId: string; amountCents: number }[];
-};
-
-const baselineColumns = {
-  id: schema.baseline.id,
-  startMonth: schema.baseline.startMonth,
-  incomeCents: schema.baseline.incomeCents,
-  expenseCents: schema.baseline.expenseCents,
-};
-
-/** The Household's Baseline, or undefined if they haven't entered one. */
-export async function getBaseline(db: Database, householdId: string): Promise<Baseline | undefined> {
-  const [row] = await db.select(baselineColumns).from(schema.baseline).where(eq(schema.baseline.householdId, householdId));
-  if (!row) return undefined;
-  const balances = await db
-    .select({ accountId: schema.balanceSnapshot.accountId, amountCents: schema.balanceSnapshot.amountCents })
-    .from(schema.balanceSnapshot)
-    .innerJoin(schema.account, eq(schema.account.id, schema.balanceSnapshot.accountId))
-    .where(eq(schema.balanceSnapshot.baselineId, row.id))
-    .orderBy(asc(schema.account.seq));
-  const { startMonth, incomeCents, expenseCents } = row;
-  return { startMonth, year: baselineYear(startMonth), label: baselineLabel(startMonth), incomeCents, expenseCents, balances };
-}
 
 /**
  * Creates or replaces the Household's one Baseline, its balances with it: an Account left out of `balances` has
@@ -74,7 +40,7 @@ export async function saveBaseline(db: Database, householdId: string, input: Bas
     }),
   );
   if (saved !== undefined) return saved;
-  return (await getBaseline(db, householdId))!;
+  return baselineFor(await getBaselineRun(db, householdId), baselineYear(input.startMonth))!;
 }
 
 /** Removes the Household's Baseline and its balances. */

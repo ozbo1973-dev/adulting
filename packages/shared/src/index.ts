@@ -32,11 +32,14 @@ export {
 export { balanceAsOf, type DatedBalance } from "./balance-as-of";
 export {
   BASELINE_LABEL,
+  BASELINE_MAX_YEARS,
   BASELINE_NOTE,
   baselineBlocksMonth,
   baselineDate,
+  baselineFor,
   baselineLabel,
   baselineYear,
+  newestBaseline,
 } from "./baseline";
 export { addMonths, formatMonth, formatShortMonth, lastDayOf, monthIn, monthOf, yearLabel } from "./budget-month";
 export { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";

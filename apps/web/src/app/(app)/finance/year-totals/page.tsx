@@ -1,5 +1,5 @@
-import { effectivePreferences, getBaseline, getYearTotals, isFailure, listBudgetMonths } from "@adulting/api";
-import { yearLabel } from "@adulting/shared";
+import { effectivePreferences, getBaselineRun, getYearTotals, isFailure, listBudgetMonths } from "@adulting/api";
+import { newestBaseline, yearLabel } from "@adulting/shared";
 import { yearTotalsViewSchema } from "@adulting/validation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,7 +20,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
   const { year } = await searchParams;
   const { today, baselinePromptDismissed } = await effectivePreferences(db, user.id);
   const months = (await listBudgetMonths(db, caller.householdId)).map(({ month }) => month);
-  const baseline = await getBaseline(db, caller.householdId);
+  const baseline = newestBaseline(await getBaselineRun(db, caller.householdId));
   // Months come oldest first, so their years do too.
   const years = [...new Set(months.map((month) => month.slice(0, 4)))].map((each): YearOption => ({
     year: each,
