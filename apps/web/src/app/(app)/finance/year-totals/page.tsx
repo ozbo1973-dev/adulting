@@ -1,5 +1,5 @@
 import { effectivePreferences, getBaselineRun, getYearTotals, isFailure, listBudgetMonths } from "@adulting/api";
-import { newestBaseline, yearLabel } from "@adulting/shared";
+import { yearLabel } from "@adulting/shared";
 import { yearTotalsViewSchema } from "@adulting/validation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +7,7 @@ import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { BaselinePrompt } from "@/components/finance/baseline-prompt";
+import { editBaselineLabel } from "@/components/finance/baseline-text";
 import { YearTotalsView, type YearOption } from "@/components/finance/year-totals-view";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -20,7 +21,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
   const { year } = await searchParams;
   const { today, baselinePromptDismissed } = await effectivePreferences(db, user.id);
   const months = (await listBudgetMonths(db, caller.householdId)).map(({ month }) => month);
-  const baseline = newestBaseline(await getBaselineRun(db, caller.householdId));
+  const baselineRun = await getBaselineRun(db, caller.householdId);
   // Months come oldest first, so their years do too.
   const years = [...new Set(months.map((month) => month.slice(0, 4)))].map((each): YearOption => ({
     year: each,
@@ -54,12 +55,12 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
         actions={
           <>
             <Link href="/finance/baseline" className="text-sm underline-offset-4 hover:underline">
-              {baseline ? "Edit your Baseline" : "Baseline"}
+              {baselineRun.length > 0 ? editBaselineLabel(baselineRun) : "Baseline"}
             </Link>
           </>
         }
       />
-      {fallback !== undefined && !baseline && !baselinePromptDismissed && <BaselinePrompt />}
+      {fallback !== undefined && baselineRun.length === 0 && !baselinePromptDismissed && <BaselinePrompt />}
       {content}
     </PageContent>
   );

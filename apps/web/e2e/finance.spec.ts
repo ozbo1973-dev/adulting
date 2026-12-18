@@ -698,21 +698,27 @@ test("shows a year's cash flow and balance movements apart, compared with the Ba
   await expect(page.getByRole("region", { name: "Add a Baseline" })).toHaveCount(0);
 });
 
-test("edits, removes and adds the Baseline, and remembers dismissing the prompt to add one", async ({ page }) => {
+test("edits, removes and adds Baseline years, and remembers dismissing the prompt to add one", async ({ page }) => {
   await page.goto("/finance/year-totals");
-  await page.getByRole("link", { name: "Edit your Baseline" }).click();
+  await page.getByRole("link", { name: "Edit your Baselines" }).click();
   await expect(page).toHaveURL(/\/finance\/baseline$/);
-  await expect(page.getByText(/Your Baseline covers \d{4}/)).toBeVisible();
-  // A Baseline is a full year: the form asks for the year, not a start month.
-  await expect(page.getByLabel("Year", { exact: true })).toHaveValue(/^\d{4}$/);
+  await expect(page.getByText(/Your Baselines cover \d{4}–\d{4}/)).toBeVisible();
+  // The seed's 3 years are a column each, oldest first: no more can be added, and an Account left out shows no balance.
+  await expect(page.getByRole("textbox", { name: /^Income for \d{4}$/ })).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /^Add \d{4}$/ })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: /^Whole Life Policy, \d{4}$/ }).last()).toHaveAttribute(
+    "placeholder",
+    "No balance",
+  );
 
-  await page.getByLabel("Income for the year").fill("123,456.78");
+  // The newest year is the one the Budget's first year is compared with.
+  await page.getByRole("textbox", { name: /^Income for \d{4}$/ }).last().fill("123,456.78");
   await saveBaseline(page);
   await openFirstYear(page);
   await expect(page.getByRole("region", { name: "Cash flow" })).toContainText("$123,456.78");
 
   await page.goto("/finance/baseline");
-  await clickUntil(page.getByRole("button", { name: "Delete" }), () =>
+  await clickUntil(page.getByRole("button", { name: "Remove all years" }), () =>
     expect(page.getByRole("link", { name: "Skip for now" })).toBeVisible({ timeout: TRY_TIMEOUT }),
   );
 
@@ -726,12 +732,25 @@ test("edits, removes and adds the Baseline, and remembers dismissing the prompt 
   await expect(page.getByRole("region", { name: "Cash flow" })).toBeVisible();
   await expect(prompt).toHaveCount(0);
 
+  // Two years, entered together: a blank balance in the newer one shows the older one's, carried forward.
   await page.getByRole("main").getByRole("link", { name: "Baseline", exact: true }).click();
-  await page.getByLabel("Income for the year").fill("90,000");
-  await page.getByLabel("Expenses for the year").fill("80,000");
-  await page.getByLabel("Wells Fargo Joint").fill("4,000");
+  const income = page.getByRole("textbox", { name: /^Income for \d{4}$/ });
+  await clickUntil(page.getByRole("button", { name: /^Add a Baseline for \d{4}$/ }), () =>
+    expect(income).toHaveCount(1, { timeout: TRY_TIMEOUT }),
+  );
+  await page.getByRole("button", { name: /^Add \d{4}$/ }).click();
+  await expect(income).toHaveCount(2);
+  const expenses = page.getByRole("textbox", { name: /^Expenses for \d{4}$/ });
+  const wellsFargo = page.getByRole("textbox", { name: /^Wells Fargo Joint, \d{4}$/ });
+  await income.first().fill("85,000");
+  await expenses.first().fill("79,000");
+  await wellsFargo.first().fill("3,500");
+  await income.last().fill("90,000");
+  await expenses.last().fill("80,000");
+  await expect(wellsFargo.last()).toHaveAttribute("placeholder", "3,500");
+  await wellsFargo.last().fill("4,000");
   await saveBaseline(page);
-  await expect(page.getByText(/Your Baseline covers \d{4}/)).toBeVisible();
+  await expect(page.getByText(/Your Baselines cover \d{4}–\d{4}/)).toBeVisible();
 });
 
 test("marks the archived category in past months, its transactions and year totals", async ({ page }) => {
