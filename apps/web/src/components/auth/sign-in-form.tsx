@@ -1,13 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Field } from "@/components/auth/form-parts";
 import { useAuthAction } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+
+/** Whether a right password still needs a TOTP code to finish signing in. */
+function needsCode(data: object) {
+  return "twoFactorRedirect" in data && Boolean(data.twoFactorRedirect);
+}
 
 export function SignInForm({
   notice,
@@ -22,24 +26,18 @@ export function SignInForm({
   /** Where signing in leads; an invite's page when they came from its link. */
   destination?: string;
 }) {
-  const router = useRouter();
   const { run, pending, error } = useAuthAction(initialError);
   /** Set once the password is right for someone with TOTP (an Administrator): a code from their app finishes signing in. */
   const [askingForCode, setAskingForCode] = useState(false);
 
-  function signedIn() {
-    router.replace(destination);
-    router.refresh();
-  }
-
   async function onCode(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get("code")).replace(/\s/g, "");
-    const verified = await run(
+    await run(
       () => authClient.twoFactor.verifyTotp({ code }),
       "That code didn't match. Try the one your app shows now.",
+      { navigateTo: () => destination },
     );
-    if (verified) signedIn();
   }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -58,13 +56,9 @@ export function SignInForm({
         status === 403
           ? "Verify your email before signing in. We've sent you a new verification link."
           : (message ?? "Couldn't sign in. Try again."),
+      { navigateTo: (data) => (needsCode(data) ? undefined : destination) },
     );
-    if (!data) return;
-    if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
-      setAskingForCode(true);
-      return;
-    }
-    signedIn();
+    if (data && needsCode(data)) setAskingForCode(true);
   }
 
   if (askingForCode) {

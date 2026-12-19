@@ -1,7 +1,6 @@
 "use client";
 
 import { PASSWORD_MIN_LENGTH, passwordSchema } from "@adulting/validation";
-import { useRouter } from "next/navigation";
 import { Field } from "@/components/auth/form-parts";
 import { useAuthAction } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
@@ -9,19 +8,17 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const router = useRouter();
   const { submit, pending, error } = useAuthAction();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const reset = await submit(
+    await submit(
       passwordSchema,
       new FormData(event.currentTarget).get("password"),
       (newPassword) => authClient.resetPassword({ newPassword, token }),
       "Couldn't reset your password. Request a new link.",
+      { navigateTo: () => "/sign-in?reset=done" },
     );
-    if (!reset) return;
-    router.replace("/sign-in?reset=done");
   }
 
   return (
