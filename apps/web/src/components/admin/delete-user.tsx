@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { ConfirmByTyping } from "@/components/admin/confirm-by-typing";
 import { Button } from "@/components/ui/button";
@@ -25,7 +24,6 @@ export function DeleteUser({
   /** For the Owner, the Household's Partners, who joined first first; undefined for a Partner. */
   partners?: Person[];
 }) {
-  const router = useRouter();
   const selectId = useId();
   const [newOwnerId, setNewOwnerId] = useState(partners?.[0]?.id);
   const soleOwner = partners?.length === 0;
@@ -50,7 +48,7 @@ export function DeleteUser({
           json: { userId: person.id, email, ...(handingOver ? { newOwnerId } : {}) },
         })
       }
-      onDone={soleOwner ? () => router.replace("/admin/users") : undefined}
+      navigateTo={() => (soleOwner ? "/admin/users" : undefined)}
     >
       <div className="flex flex-col gap-3">
         <p>
