@@ -194,25 +194,96 @@ describe("baseline", () => {
     expect((await saveYears(app, cookie, year("2024"), year("2025"))).status).toBe(200);
   });
 
-  it("keeps a Budget Month in or before its newest year from being started, until it is moved to an earlier year or removed", async () => {
-    const context = await setup();
-    const { app } = context;
-    const { cookie } = await withAccounts("Avery", "avery@example.com", context);
-    await saveYears(app, cookie, year("2024"), year("2025"));
-    const startMonth = (month: string) => send(app, "POST", "/api/v1/budget-months", cookie, { month });
+  describe("starting a Budget Month in or before a Baseline year", () => {
+    const startMonth = (app: App, cookie: string, month: string, dropBaselineYears?: string[]) =>
+      send(app, "POST", "/api/v1/budget-months", cookie, { month, dropBaselineYears });
+    const yearsLeft = async (app: App, cookie: string) =>
+      ((await baselineYears(app, cookie)) as { year: string }[]).map((each) => each.year);
 
-    const inside = await startMonth("2025-12");
-    expect(inside.status).toBe(409);
-    expect(await inside.json()).toMatchObject({ error: "month_in_baseline" });
-    expect((await startMonth("2025-01")).status).toBe(409);
-    expect((await startMonth("2026-01")).status).toBe(201);
+    async function withThreeYears() {
+      const context = await setup();
+      const { app } = context;
+      const { cookie, checking } = await withAccounts("Avery", "avery@example.com", context);
+      const balances = (amountCents: number) => [{ accountId: checking.id, amountCents }];
+      await saveYears(
+        app,
+        cookie,
+        year("2023", { balances: balances(300) }),
+        year("2024", { balances: balances(400) }),
+        year("2025", { incomeCents: 9, balances: balances(500) }),
+      );
+      return { app, cookie, checking };
+    }
 
-    await saveYears(app, cookie, year("2024"));
-    expect((await startMonth("2025-12")).status).toBe(201);
-    expect((await startMonth("2024-12")).status).toBe(409);
+    it("is refused, naming every Baseline year from the month's year on, and all of them for an older month", async () => {
+      const { app, cookie } = await withThreeYears();
 
-    await send(app, "DELETE", "/api/v1/baseline", cookie);
-    expect((await startMonth("2024-12")).status).toBe(201);
+      const inNewest = await startMonth(app, cookie, "2025-12");
+
+      expect(inNewest.status).toBe(409);
+      expect(await inNewest.json()).toEqual({
+        error: "month_drops_baseline",
+        years: ["2025"],
+        message: expect.any(String),
+      });
+      expect(await (await startMonth(app, cookie, "2024-01")).json()).toMatchObject({ years: ["2024", "2025"] });
+      expect(await (await startMonth(app, cookie, "2019-06")).json()).toMatchObject({ years: ["2023", "2024", "2025"] });
+      expect(await yearsLeft(app, cookie)).toEqual(["2023", "2024", "2025"]);
+      expect((await startMonth(app, cookie, "2026-01")).status).toBe(201);
+    });
+
+    it("removes the years once they're confirmed, keeping their Dec 31 balances as ordinary snapshots", async () => {
+      const { app, cookie, checking } = await withThreeYears();
+
+      const res = await startMonth(app, cookie, "2024-06", ["2025", "2024"]);
+
+      expect(res.status).toBe(201);
+      expect(await res.json()).toMatchObject({ month: "2024-06" });
+      expect(await yearsLeft(app, cookie)).toEqual(["2023"]);
+      const snapshots = await snapshotsOf(app, cookie, checking.id);
+      expect(snapshots).toMatchObject([
+        { date: "2025-12-31", amountCents: 500, baseline: false },
+        { date: "2024-12-31", amountCents: 400, baseline: false },
+        { date: "2023-12-31", amountCents: 300, baseline: true },
+      ]);
+      const { id } = snapshots[0] as { id: string };
+      expect((await send(app, "PATCH", `/api/v1/balance-snapshots/${id}`, cookie, { amountCents: 1 })).status).toBe(200);
+    });
+
+    it("is refused again with the current years when the confirmed ones are stale or wrong, changing nothing", async () => {
+      const { app, cookie, checking } = await withThreeYears();
+
+      for (const confirmed of [[], ["2025"], ["2023", "2024", "2025"], ["2024", "2024"], ["2023", "2025"]]) {
+        const res = await startMonth(app, cookie, "2024-06", confirmed);
+        expect(res.status).toBe(409);
+        expect(await res.json()).toMatchObject({ error: "month_drops_baseline", years: ["2024", "2025"] });
+      }
+
+      expect(await yearsLeft(app, cookie)).toEqual(["2023", "2024", "2025"]);
+      expect(await snapshotsOf(app, cookie, checking.id)).toMatchObject([{ baseline: true }, { baseline: true }, { baseline: true }]);
+      expect((await send(app, "GET", "/api/v1/budget-months/2024-06", cookie)).status).toBe(404);
+    });
+
+    it("goes ahead when the confirmed years have since been removed, as there's nothing left to confirm", async () => {
+      const { app, cookie } = await withThreeYears();
+      await send(app, "DELETE", "/api/v1/baseline", cookie);
+
+      expect((await startMonth(app, cookie, "2025-06", ["2025"])).status).toBe(201);
+    });
+
+    it("leaves another Household's Baselines alone", async () => {
+      const context = await setup();
+      const { app } = context;
+      const avery = await withAccounts("Avery", "avery@example.com", context);
+      const blake = await withAccounts("Blake", "blake@example.com", context);
+      await saveYears(app, avery.cookie, year("2025"));
+      await saveYears(app, blake.cookie, year("2025", { balances: [{ accountId: blake.checking.id, amountCents: 7 }] }));
+
+      expect((await startMonth(app, avery.cookie, "2025-06", ["2025"])).status).toBe(201);
+
+      expect(await yearsLeft(app, blake.cookie)).toEqual(["2025"]);
+      expect(await snapshotsOf(app, blake.cookie, blake.checking.id)).toMatchObject([{ baseline: true }]);
+    });
   });
 
   it("removes every year with its balances, leaving the Account's own snapshots", async () => {

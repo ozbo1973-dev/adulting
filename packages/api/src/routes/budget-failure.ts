@@ -59,10 +59,11 @@ function refusalFor(failure: BudgetFailure): Refusal {
       };
     case "baseline_balance":
       return { status: 409, message: "This is a Baseline balance. Change it with your Baseline instead." };
-    case "month_in_baseline":
+    case "month_drops_baseline":
       return {
         status: 409,
-        message: `Your Baseline covers ${failure.baselineYear}, so your budget starts after it. To add this month, first remove your Baseline or move it to an earlier year.`,
+        message: "Your budget would cover years that have a Baseline. Confirm removing those Baselines to add this month.",
+        details: { years: failure.years },
       };
     case "not_found":
     case "collection_not_found":

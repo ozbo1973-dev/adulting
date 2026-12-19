@@ -34,7 +34,7 @@ export {
   BASELINE_LABEL,
   BASELINE_MAX_YEARS,
   BASELINE_NOTE,
-  baselineBlocksMonth,
+  monthReachesBaseline,
   baselineDate,
   baselineFor,
   newestBaseline,

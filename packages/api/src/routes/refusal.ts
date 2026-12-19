@@ -2,9 +2,9 @@ import type { Context } from "hono";
 
 /**
  * How a route answers one refused change: its status, what to tell the user unless it's a 404, and any `details`
- * a client needs to show it in place, e.g. the year and Account a Baseline balance clashes on.
+ * a client needs to show it in place or confirm it, e.g. the year and Account a Baseline balance clashes on.
  */
-export type Refusal = { status: 400 | 403 | 404 | 409 | 410 | 502; message?: string; details?: Record<string, string> };
+export type Refusal = { status: 400 | 403 | 404 | 409 | 410 | 502; message?: string; details?: Record<string, string | string[]> };
 
 /**
  * The response handler for a domain's refused changes, from its wording function. A 404 carries no message, as if

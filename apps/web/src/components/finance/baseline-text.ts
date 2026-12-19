@@ -1,7 +1,7 @@
 // What the Baseline pages say about a run of Baselines, one year or several. A plain module, so server pages can
 // use it. Each run is ordered oldest first, and non-empty unless said otherwise.
 
-import { previousYear } from "@adulting/shared";
+import { formatMonth, previousYear } from "@adulting/shared";
 
 type Run = readonly { year: string }[];
 
@@ -27,6 +27,16 @@ export function removeAllConfirmation(run: Run) {
   return run.length > 1
     ? `Remove your Baselines for ${span(run)} and their Dec 31 balances?`
     : `Remove your ${span(run)} Baseline and its Dec 31 balances?`;
+}
+
+/** The question asked before starting `month` ("YYYY-MM") when that removes the Baselines for `years`, oldest first. */
+export function dropBaselinesConfirmation(month: string, years: readonly string[]) {
+  const named = years.length > 1 ? `${years.slice(0, -1).join(", ")} and ${years.at(-1)}` : `${years[0]}`;
+  const removed =
+    years.length > 1
+      ? `your ${named} Baselines will be removed. Their income and expense totals are deleted; their Dec 31 balances stay as balance snapshots.`
+      : `your ${named} Baseline will be removed. Its income and expense totals are deleted; its Dec 31 balances stay as balance snapshots.`;
+  return { title: `Start your budget in ${formatMonth(month)}?`, body: `Your budget will cover ${named}, so ${removed}` };
 }
 
 /** What Year Totals' Baseline prompt says, and its button. */

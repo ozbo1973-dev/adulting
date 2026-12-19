@@ -42,7 +42,7 @@ export type BudgetFailure =
   | { error: "baseline_overlaps_budget"; year: string }
   | { error: "baseline_date_taken"; year: string; accountId: string }
   | { error: "baseline_balance" }
-  | { error: "month_in_baseline"; baselineYear: string };
+  | { error: "month_drops_baseline"; years: string[] };
 
 // Shared with the other modules' failures; finance code imports them from here.
 export { unlessTaken } from "./failure";

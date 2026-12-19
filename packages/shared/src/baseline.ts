@@ -12,8 +12,8 @@ export function baselineDate(year: string) {
   return `${year}-12-31`;
 }
 
-/** Whether a Baseline for `year` ("YYYY") keeps a Budget Month `month` ("YYYY-MM") from existing: one in or before its year. */
-export function baselineBlocksMonth(year: string, month: string) {
+/** Whether a Budget with the month `month` ("YYYY-MM") reaches the Baseline for `year` ("YYYY"), so can't keep it: one in or before its year. */
+export function monthReachesBaseline(year: string, month: string) {
   return month <= `${year}-12`;
 }
 

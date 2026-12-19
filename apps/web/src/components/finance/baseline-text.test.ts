@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baselineCovers, baselinePrompt, editBaselineLabel, removeAllConfirmation } from "./baseline-text";
+import { baselineCovers, baselinePrompt, dropBaselinesConfirmation, editBaselineLabel, removeAllConfirmation } from "./baseline-text";
 
 const one = [{ year: "2025" }];
 const three = [{ year: "2023" }, { year: "2024" }, { year: "2025" }];
@@ -18,6 +18,24 @@ describe("Baseline copy, one year or several", () => {
   it("asks before removing every year", () => {
     expect(removeAllConfirmation(one)).toBe("Remove your 2025 Baseline and its Dec 31 balances?");
     expect(removeAllConfirmation(three)).toBe("Remove your Baselines for 2023–2025 and their Dec 31 balances?");
+  });
+});
+
+describe("the confirmation that a new Budget Month removes Baselines", () => {
+  it("names the month and the one Baseline it removes", () => {
+    expect(dropBaselinesConfirmation("2025-06", ["2025"])).toEqual({
+      title: "Start your budget in June 2025?",
+      body: "Your budget will cover 2025, so your 2025 Baseline will be removed. Its income and expense totals are deleted; its Dec 31 balances stay as balance snapshots.",
+    });
+  });
+
+  it("names every Baseline it removes", () => {
+    expect(dropBaselinesConfirmation("2024-06", ["2024", "2025"]).body).toBe(
+      "Your budget will cover 2024 and 2025, so your 2024 and 2025 Baselines will be removed. Their income and expense totals are deleted; their Dec 31 balances stay as balance snapshots.",
+    );
+    expect(dropBaselinesConfirmation("2019-06", ["2023", "2024", "2025"]).body).toContain(
+      "so your 2023, 2024 and 2025 Baselines will be removed.",
+    );
   });
 });
 

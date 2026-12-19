@@ -1,13 +1,15 @@
 import { schema, type Database } from "@adulting/database";
-import { baselineBlocksMonth, newestBaseline, type ActualLine } from "@adulting/shared";
+import type { ActualLine } from "@adulting/shared";
 import type { BudgetMonthCreate, BudgetMonthView, PlannedAmount } from "@adulting/validation";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
-import { getBaselineRun } from "./baseline-run";
+import { dropReachedBaselines } from "./baseline-run";
 import { budgetIdFor, unlessTaken, type BudgetFailure } from "./budget";
 import { isFailure } from "./failure";
 import { categoryColumns, type Category } from "./categories";
 import { householdRowsById } from "./household-rows-by-id";
+import { lockHousehold } from "./households";
 import { actualsForMonth } from "./transactions";
+import type { Writer } from "./writer";
 
 /** A Category in one Budget Month's plan, with that month's planned amount in cents. */
 export type PlannedCategory = Category & { plannedCents: number };
@@ -68,7 +70,7 @@ export async function findMonth(db: Database, householdId: string, month: string
 }
 
 /** The Household's Budget Months, oldest first. */
-export function listBudgetMonths(db: Database, householdId: string): Promise<BudgetMonthSummary[]> {
+export function listBudgetMonths(db: Writer, householdId: string): Promise<BudgetMonthSummary[]> {
   return db
     .select(monthColumns)
     .from(schema.budgetMonth)
@@ -93,21 +95,22 @@ export async function getBudgetMonth(
 
 /**
  * Starts a Budget Month as a copy of the latest one's Categories and planned amounts, leaving out archived ones.
- * The first month plans for every active Category, at zero. From then on each month's plan is its own. While the
- * Household has a Baseline, no month in or before its newest year can be started.
+ * The first month plans for every active Category, at zero. From then on each month's plan is its own.
+ * Baselines end before the Budget starts, so a month in or before a Baseline's year removes those Baselines, once
+ * `input.dropBaselineYears` confirms them (see dropReachedBaselines).
  */
 export async function createBudgetMonth(
   db: Database,
   householdId: string,
   input: BudgetMonthCreate,
 ): Promise<BudgetMonth | BudgetFailure> {
-  const baseline = newestBaseline(await getBaselineRun(db, householdId));
-  if (baseline && baselineBlocksMonth(baseline.year, input.month)) {
-    return { error: "month_in_baseline", baselineYear: baseline.year };
-  }
   const budgetId = await budgetIdFor(db, householdId);
   const created = await unlessTaken(ONE_PER_MONTH, { error: "month_taken" }, () =>
     db.transaction(async (tx) => {
+      // Held by saveBaseline too, so a Baseline saved meanwhile can't overlap the new month.
+      await lockHousehold(tx, householdId);
+      const refused = await dropReachedBaselines(tx, householdId, input.month, input.dropBaselineYears ?? []);
+      if (refused) return refused;
       const [latest] = await tx
         .select({ id: schema.budgetMonth.id })
         .from(schema.budgetMonth)

@@ -134,7 +134,17 @@ export type CategoryFilter = z.infer<typeof categoryFilterSchema>;
 /** A Budget Month is named by its calendar month, "YYYY-MM". */
 export const monthSchema = z.string("Choose a month").regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month");
 
-export const budgetMonthCreateSchema = z.strictObject({ month: monthSchema });
+/** A Baseline is named by its calendar year, "YYYY". */
+const baselineYearNameSchema = z.string("Enter a year").regex(/^[0-9]{4}$/, "Enter a year, e.g. 2025");
+
+/**
+ * The Budget Month to start. `dropBaselineYears` confirms removing the Baselines it reaches: exactly the years the
+ * 409 `month_drops_baseline` named.
+ */
+export const budgetMonthCreateSchema = z.strictObject({
+  month: monthSchema,
+  dropBaselineYears: z.array(baselineYearNameSchema).optional(),
+});
 
 export type BudgetMonthCreate = z.infer<typeof budgetMonthCreateSchema>;
 
@@ -178,7 +188,7 @@ function totalCentsSchema(required: string) {
  * balance. An Account left out has no Baseline balance, which isn't the same as a balance of 0.
  */
 export const baselineYearSchema = z.strictObject({
-  year: z.string("Enter a year").regex(/^[0-9]{4}$/, "Enter a year, e.g. 2025"),
+  year: baselineYearNameSchema,
   incomeCents: totalCentsSchema("Enter the year's income"),
   expenseCents: totalCentsSchema("Enter the year's expenses"),
   balances: z

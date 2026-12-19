@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { FormMessage } from "@/components/forms/form-message";
+import { ConfirmContent } from "@/components/forms/confirm-content";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { getApiClient } from "@/lib/api-client";
 
 /**
@@ -35,26 +35,10 @@ export function ResetTwoFactor({ administratorId, name }: { administratorId: str
           Reset 2FA
         </Button>
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-muted-foreground">
-          {name} will be signed out. At their next sign-in, with their password, they&apos;ll set up an authenticator app
-          again. Do this only once you&apos;re sure it&apos;s them asking.
-        </p>
-        {error && <FormMessage tone="error">{error}</FormMessage>}
-        <div className="flex gap-2">
-          <Button type="button" variant="destructive" disabled={pending} onClick={reset}>
-            Reset 2FA
-          </Button>
-          <DialogClose asChild>
-            <Button type="button" variant="ghost">
-              Cancel
-            </Button>
-          </DialogClose>
-        </div>
-      </DialogContent>
+      <ConfirmContent title={title} confirmLabel="Reset 2FA" error={error} pending={pending} onConfirm={reset}>
+        {name} will be signed out. At their next sign-in, with their password, they&apos;ll set up an authenticator app
+        again. Do this only once you&apos;re sure it&apos;s them asking.
+      </ConfirmContent>
     </Dialog>
   );
 }

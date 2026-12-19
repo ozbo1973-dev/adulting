@@ -1,11 +1,13 @@
 import { schema, type Database } from "@adulting/database";
-import { accountKind, baselineBlocksMonth, baselineDate } from "@adulting/shared";
+import { accountKind, baselineDate, monthReachesBaseline } from "@adulting/shared";
 import type { BaselineInput } from "@adulting/validation";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { ONE_PER_DATE } from "./balance-snapshots";
 import { getBaselineRun, type Baseline } from "./baseline-run";
 import { accountsWhere, budgetIdFor, unlessTaken, type BudgetFailure } from "./budget";
 import { listBudgetMonths } from "./budget-months";
+import { lockHousehold } from "./households";
+import type { Writer } from "./writer";
 
 type BaselineYearInput = BaselineInput["years"][number];
 
@@ -13,7 +15,7 @@ type BaselineYearInput = BaselineInput["years"][number];
  * The refusal for the first Baseline balance, oldest year first, that would close on a Dec 31 its Account already
  * has a balance of its own for, or undefined when there's none. The run's own balances don't count: they're replaced.
  */
-async function refuseTakenDate(db: Database, householdId: string, years: BaselineYearInput[]) {
+async function refuseTakenDate(db: Writer, householdId: string, years: BaselineYearInput[]) {
   const taken = await db
     .select({ accountId: schema.balanceSnapshot.accountId, date: schema.balanceSnapshot.date })
     .from(schema.balanceSnapshot)
@@ -51,15 +53,17 @@ export async function saveBaseline(db: Database, householdId: string, input: Bas
     if (!account) return { error: "account_not_found" };
     if (accountKind(account.type) === "liability" && amountCents < 0) return { error: "negative_amount_owed" };
   }
-  const [first] = await listBudgetMonths(db, householdId);
-  // Named by the oldest year the Budget reaches, the one its first month is in when the run covers it.
-  const overlapping = first && years.find(({ year }) => baselineBlocksMonth(year, first.month));
-  if (overlapping) return { error: "baseline_overlaps_budget", year: overlapping.year };
-  const taken = await refuseTakenDate(db, householdId, years);
-  if (taken) return taken;
   const budgetId = await budgetIdFor(db, householdId);
-  const raced = await unlessTaken(ONE_PER_DATE, { error: "raced" }, () =>
-    db.transaction(async (tx) => {
+  const refused = await unlessTaken(ONE_PER_DATE, { error: "raced" }, () =>
+    db.transaction(async (tx): Promise<BudgetFailure | undefined> => {
+      // Held by createBudgetMonth too, so a month started meanwhile can't reach the run.
+      await lockHousehold(tx, householdId);
+      const [first] = await listBudgetMonths(tx, householdId);
+      // Named by the oldest year the Budget reaches, the one its first month is in when the run covers it.
+      const overlapping = first && years.find(({ year }) => monthReachesBaseline(year, first.month));
+      if (overlapping) return { error: "baseline_overlaps_budget", year: overlapping.year };
+      const taken = await refuseTakenDate(tx, householdId, years);
+      if (taken) return taken;
       const existing = await tx
         .select({ id: schema.baseline.id, year: schema.baseline.year })
         .from(schema.baseline)
@@ -93,22 +97,28 @@ export async function saveBaseline(db: Database, householdId: string, input: Bas
             .values(balances.map((balance) => ({ householdId, baselineId: id, date, ...balance })));
         }
       }
+      return undefined;
     }),
   );
-  if (raced) {
+  if (refused?.error === "raced") {
     // An Account gained a balance of its own on one of the Dec 31s since the check above.
     const nowTaken = await refuseTakenDate(db, householdId, years);
     if (nowTaken) return nowTaken;
     throw new Error("A Baseline balance's date was taken, then freed, while it was saved");
   }
+  if (refused) return refused;
   return getBaselineRun(db, householdId);
 }
 
 /** Removes every one of the Household's Baselines and their balances. */
 export async function deleteBaseline(db: Database, householdId: string): Promise<{ deleted: true } | BudgetFailure> {
-  const deleted = await db
-    .delete(schema.baseline)
-    .where(eq(schema.baseline.householdId, householdId))
-    .returning({ id: schema.baseline.id });
+  const deleted = await db.transaction(async (tx) => {
+    // Held by createBudgetMonth too, which removes Baselines and changes their balances in another order.
+    await lockHousehold(tx, householdId);
+    return tx
+      .delete(schema.baseline)
+      .where(eq(schema.baseline.householdId, householdId))
+      .returning({ id: schema.baseline.id });
+  });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }
