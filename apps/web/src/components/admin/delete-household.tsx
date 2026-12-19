@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { ConfirmByTyping } from "@/components/admin/confirm-by-typing";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
@@ -10,8 +9,6 @@ import { getApiClient } from "@/lib/api-client";
  * in it, so the page is left for the Users list.
  */
 export function DeleteHousehold({ household, people }: { household: { id: string; name: string }; people: number }) {
-  const router = useRouter();
-
   return (
     <ConfirmByTyping
       title={`Delete ${household.name}`}
@@ -30,7 +27,7 @@ export function DeleteHousehold({ household, people }: { household: { id: string
           json: { name },
         })
       }
-      onDone={() => router.replace("/admin/users")}
+      navigateTo={() => "/admin/users"}
     >
       <p>
         The Household is deleted with all its records, and so {people === 1 ? "is the account of the 1 person" : `are the accounts of all ${people} people`} in
