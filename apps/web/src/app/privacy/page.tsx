@@ -49,7 +49,7 @@ export default function PrivacyPage() {
         <Section title="Your financial data">
           <p>
             Everything in your Budget is entered by you: Collections and Accounts, Budget Months and categories,
-            transactions, transfers, balance snapshots, due dates and your Baseline. Adulting never connects to your
+            transactions, transfers, balance snapshots, due dates and your Baselines. Adulting never connects to your
             bank and never asks for bank credentials or full account numbers. Your records are used only to show
             you your own budget, summaries, net worth and reminders, and are visible only to you once signed in.
           </p>

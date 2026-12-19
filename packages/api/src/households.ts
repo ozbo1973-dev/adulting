@@ -18,7 +18,10 @@ export type Caller = { userId: string; householdId: string; role: schema.Househo
  */
 export const joiningTime = () => new Date();
 
-/** Locks the Household's row in `tx`, so that who's in it and as what can't change until it commits. */
+/**
+ * Locks the Household's row in `tx`, so that who's in it and as what can't change until it commits, nor can its
+ * Baselines or which Budget Months it has started.
+ */
 export async function lockHousehold(tx: Writer, householdId: string) {
   await tx.select({ id: schema.household.id }).from(schema.household).where(eq(schema.household.id, householdId)).for("update");
 }

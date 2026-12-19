@@ -1,0 +1,5 @@
+# A Baseline per full past year
+
+A Household can have up to 3 Baselines, each its own record for one full calendar year, consecutive and ending before the first Budget Month's year. Each year is entered and compared on its own (Year Totals compares every Baseline year with the one before), so a record per year fits better than one Baseline spanning several years. Partial-year Baselines were dropped because year-over-year comparisons need like-for-like years. Starting a Budget Month in or before a Baseline year removes those Baselines after a confirmation rather than being blocked (as the MVP spec first said), and their Dec 31 balances stay as ordinary Balance Snapshots, so no balance history is lost.
+
+See [How comparisons use several Baselines](https://github.com/ozbo1973-dev/adulting/issues/258), [Keeping the run of Baselines consecutive as the Budget changes](https://github.com/ozbo1973-dev/adulting/issues/260) and [Data model, API and migration for a run of Baselines](https://github.com/ozbo1973-dev/adulting/issues/261).

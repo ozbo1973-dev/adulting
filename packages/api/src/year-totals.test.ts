@@ -167,15 +167,19 @@ describe("year totals", () => {
     });
   });
 
-  it("compares the first year with the Baseline and changes its Accounts from their Baseline balances", async () => {
+  it("compares the first year with the Baseline from the year just before it and changes its Accounts from their Baseline balances", async () => {
     const context = await setup();
     const { app } = context;
     const { cookie, checking, card, salary } = await withBudget("Avery", "avery@example.com", context, ["2026-10", "2026-12", "2027-01"]);
     await send(app, "PUT", "/api/v1/baseline", cookie, {
-      startMonth: "2024-08",
-      incomeCents: 2_000_000,
-      expenseCents: 1_700_000,
-      balances: [{ accountId: checking.id, amountCents: 300_000 }],
+      years: [
+        {
+          year: "2025",
+          incomeCents: 2_000_000,
+          expenseCents: 1_700_000,
+          balances: [{ accountId: checking.id, amountCents: 300_000 }],
+        },
+      ],
     });
     await transaction(app, cookie, checking.id, salary.id, "2026-10-15", 500_000);
     await snapshot(app, cookie, checking.id, "2026-12-31", 800_000);
@@ -190,18 +194,152 @@ describe("year totals", () => {
       label: "2026 (Oct–Dec)",
       cashFlow: { incomeCents: 500_000 },
       comparison: {
-        label: "2024 (Aug–Dec)",
+        label: "2025",
         cashFlow: { incomeCents: 2_000_000, expenseCents: 1_700_000, savingsCents: 300_000 },
       },
       balances: {
         accounts: [
-          { id: checking.id, changeCents: 500_000, sinceDate: "2024-12-31", sinceBaseline: true },
+          { id: checking.id, changeCents: 500_000, sinceDate: "2025-12-31", sinceBaseline: true },
           { id: card.id, changeCents: -30_000, sinceDate: "2026-10-01", sinceBaseline: false },
         ],
       },
     });
     // Only the first year follows the Baseline.
     expect(later.body).toMatchObject({ comparison: null });
+  });
+
+  it("compares the first year with nothing when the newest Baseline isn't the year just before, but still changes from its balances", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, checking } = await withBudget("Avery", "avery@example.com", context, ["2026-10"]);
+    await send(app, "PUT", "/api/v1/baseline", cookie, {
+      years: [{ year: "2024", incomeCents: 2_000_000, expenseCents: 1_700_000, balances: [{ accountId: checking.id, amountCents: 300_000 }] }],
+    });
+    await snapshot(app, cookie, checking.id, "2026-12-31", 800_000);
+
+    expect((await yearTotalsOf(app, cookie, "?year=2026")).body).toMatchObject({
+      comparison: null,
+      balances: { accounts: [{ id: checking.id, changeCents: 500_000, sinceDate: "2024-12-31", sinceBaseline: true }, {}] },
+    });
+  });
+
+  it("shows a Baseline year's entered cash flow and Dec 31 balances against the Baseline year before, with no Categories", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, checking, card } = await withBudget("Avery", "avery@example.com", context, ["2026-01"]);
+    await send(app, "PUT", "/api/v1/baseline", cookie, {
+      years: [
+        { year: "2023", incomeCents: 1_800_000, expenseCents: 1_600_000, balances: [{ accountId: checking.id, amountCents: 200_000 }] },
+        {
+          year: "2024",
+          incomeCents: 2_000_000,
+          expenseCents: 1_700_000,
+          balances: [
+            { accountId: checking.id, amountCents: 300_000 },
+            { accountId: card.id, amountCents: 50_000 },
+          ],
+        },
+        // Checking left out, so its 2024 balance carries forward.
+        { year: "2025", incomeCents: 2_100_000, expenseCents: 2_200_000, balances: [{ accountId: card.id, amountCents: 20_000 }] },
+      ],
+    });
+
+    const middle = await yearTotalsOf(app, cookie, "?year=2024");
+    const newest = await yearTotalsOf(app, cookie, "?year=2025");
+
+    expect(middle.status).toBe(200);
+    expect(middle.body).toEqual({
+      kind: "baseline",
+      year: "2024",
+      label: "2024",
+      cashFlow: { incomeCents: 2_000_000, expenseCents: 1_700_000, savingsCents: 300_000 },
+      comparison: { label: "2023", cashFlow: { incomeCents: 1_800_000, expenseCents: 1_600_000, savingsCents: 200_000 } },
+      balances: {
+        accounts: [
+          {
+            id: checking.id,
+            name: "Checking",
+            type: "checking",
+            balanceCents: 300_000,
+            date: "2024-12-31",
+            baseline: true,
+            changeCents: 100_000,
+            sinceDate: "2023-12-31",
+            sinceBaseline: true,
+          },
+          {
+            id: card.id,
+            name: "Card",
+            type: "credit_card",
+            balanceCents: 50_000,
+            date: "2024-12-31",
+            baseline: true,
+            changeCents: 0,
+            sinceDate: "2024-12-31",
+            sinceBaseline: true,
+          },
+        ],
+        types: [
+          { type: "checking", balanceCents: 300_000, changeCents: 100_000 },
+          { type: "credit_card", balanceCents: 50_000, changeCents: 0 },
+        ],
+        assetsCents: 300_000,
+        debtCents: 50_000,
+        netWorthCents: 250_000,
+        change: { assetsCents: 100_000, debtCents: 0, netWorthCents: 100_000 },
+      },
+    });
+    expect(newest.body).toMatchObject({
+      comparison: { label: "2024" },
+      balances: {
+        accounts: [
+          { id: checking.id, balanceCents: 300_000, date: "2024-12-31", changeCents: 0, sinceDate: "2024-12-31" },
+          { id: card.id, balanceCents: 20_000, date: "2025-12-31", changeCents: -30_000, sinceDate: "2024-12-31" },
+        ],
+      },
+    });
+  });
+
+  it("compares the oldest Baseline year with nothing, its cash flow or its balances", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, checking } = await withBudget("Avery", "avery@example.com", context, ["2026-01"]);
+    await send(app, "PUT", "/api/v1/baseline", cookie, {
+      years: [
+        { year: "2024", incomeCents: 1_800_000, expenseCents: 1_600_000, balances: [{ accountId: checking.id, amountCents: 200_000 }] },
+        { year: "2025", incomeCents: 2_000_000, expenseCents: 1_700_000, balances: [] },
+      ],
+    });
+    // A balance of its own from before the oldest Baseline isn't compared with either.
+    await snapshot(app, cookie, checking.id, "2023-06-30", 150_000);
+
+    const oldest = await yearTotalsOf(app, cookie, "?year=2024");
+
+    expect(oldest.body).toMatchObject({
+      kind: "baseline",
+      comparison: null,
+      balances: {
+        accounts: [
+          { id: checking.id, balanceCents: 200_000, changeCents: null, sinceDate: null, sinceBaseline: false },
+          { balanceCents: null, changeCents: null },
+        ],
+        types: [
+          { type: "checking", balanceCents: 200_000, changeCents: null },
+          { type: "credit_card", balanceCents: 0, changeCents: null },
+        ],
+        netWorthCents: 200_000,
+        change: null,
+      },
+    });
+  });
+
+  it("doesn't find a year that is neither a Baseline nor in the Budget", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie } = await withBudget("Avery", "avery@example.com", context, ["2026-01"]);
+    await send(app, "PUT", "/api/v1/baseline", cookie, { years: [{ year: "2024", incomeCents: 0, expenseCents: 0, balances: [] }] });
+
+    expect((await yearTotalsOf(app, cookie, "?year=2025")).status).toBe(404);
   });
 
   it("lists an archived Category, marked, only in a year it has a non-zero planned amount or Transactions", async () => {

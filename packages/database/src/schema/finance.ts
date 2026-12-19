@@ -91,9 +91,9 @@ export const account = pgTable(
 );
 
 /**
- * A Household's optional Baseline (at most one): the calendar year before its first Budget Month, from
- * `start_month` to Dec, with budget-wide income and expense totals they entered. Its Dec 31 closing balances
- * are Balance Snapshots tagged with its id.
+ * One of a Household's optional Baselines (up to 3, for consecutive years): a full calendar year before its first
+ * Budget Month, with budget-wide income and expense totals they entered. Its Dec 31 closing balances are Balance
+ * Snapshots tagged with its id.
  */
 export const baseline = pgTable(
   "baseline",
@@ -101,13 +101,12 @@ export const baseline = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     householdId: uuid("household_id")
       .notNull()
-      .unique()
       .references(() => household.id, { onDelete: "cascade" }),
     budgetId: uuid("budget_id")
       .notNull()
       .references(() => budget.id, { onDelete: "cascade" }),
-    /** "YYYY-MM": the Baseline's year, and the month it starts in. */
-    startMonth: text("start_month").notNull(),
+    /** "YYYY": the Baseline's calendar year. */
+    year: text("year").notNull(),
     incomeCents: bigint("income_cents", { mode: "number" }).notNull(),
     expenseCents: bigint("expense_cents", { mode: "number" }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -117,7 +116,9 @@ export const baseline = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    check("baseline_start_month_format", sql`${table.startMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("baseline_year_format", sql`${table.year} ~ '^[0-9]{4}$'`),
+    // One Baseline per year.
+    unique("baseline_household_id_year_unique").on(table.householdId, table.year),
     check("baseline_income_cents_not_negative", sql`${table.incomeCents} >= 0`),
     check("baseline_expense_cents_not_negative", sql`${table.expenseCents} >= 0`),
     // Target of `balance_snapshot`'s composite foreign key.

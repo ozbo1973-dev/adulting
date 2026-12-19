@@ -14,41 +14,107 @@ import { budgetMonthCreateSchema, plannedAmountSchema } from "@adulting/validati
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ConfirmContent } from "@/components/forms/confirm-content";
 import { FormMessage } from "@/components/forms/form-message";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { CategoryName } from "./archived-mark";
+import { dropBaselinesConfirmation } from "./baseline-text";
 import { categoryTypeHeadings, differenceText, differenceTone } from "./category-figures";
 import { plannedAmountFields } from "./finance-text";
 import { budgetMonthHref } from "./month-summary";
 import { useApiAction } from "@/components/forms/use-api-action";
 
-/** Starts the Budget Month `month` (a copy of the latest one), then shows it, in the Collection viewed if any. */
+/** A month to start once the user confirms it removes the Baselines for `years`. */
+type BaselineDrop = { month: string; years: string[] };
+
+/** The years a refused start would remove Baselines for, or undefined when it was refused for something else. */
+async function yearsToConfirm(res: Response) {
+  if (res.status !== 409) return undefined;
+  const body = (await res.json().catch(() => undefined)) as { error?: string; years?: string[] } | undefined;
+  return body?.error === "month_drops_baseline" ? body.years : undefined;
+}
+
+/**
+ * Starts the Budget Month `month` (a copy of the latest one), then shows it, in the Collection viewed if any. A month
+ * that removes Baselines is asked about first, in `confirmation`, which the caller renders; it asks again if the
+ * years have changed since.
+ */
 function useStartMonth(collectionId?: string) {
   const router = useRouter();
-  const action = useApiAction();
+  const { submit, error, setError, pending } = useApiAction();
+  const [drop, setDrop] = useState<BaselineDrop>();
 
-  async function start(month: unknown) {
+  async function start(month: unknown, dropBaselineYears?: string[]) {
     let started: string | undefined;
-    const saved = await action.submit(budgetMonthCreateSchema, { month }, (json) => {
+    let toConfirm: BaselineDrop | undefined;
+    const saved = await submit(budgetMonthCreateSchema, { month, dropBaselineYears }, async (json) => {
       started = json.month;
-      return getApiClient().api.v1["budget-months"].$post({ json });
+      const res = await getApiClient().api.v1["budget-months"].$post({ json });
+      const years = await yearsToConfirm(res.clone());
+      if (years) toConfirm = { month: json.month, years };
+      return res;
     });
-    if (saved && started) router.push(budgetMonthHref(started, collectionId));
+    if (toConfirm) {
+      // A question, not an error.
+      setError(undefined);
+      setDrop(toConfirm);
+    }
+    if (saved && started) {
+      setDrop(undefined);
+      router.push(budgetMonthHref(started, collectionId));
+    }
   }
 
-  return { ...action, start };
+  function cancel() {
+    setDrop(undefined);
+    setError(undefined);
+  }
+
+  const confirmation = drop && (
+    <DropBaselinesDialog
+      {...drop}
+      error={error}
+      pending={pending}
+      onConfirm={() => void start(drop.month, drop.years)}
+      onCancel={cancel}
+    />
+  );
+
+  // While it's asking, the confirmation shows the error.
+  return { start, error: drop ? undefined : error, pending, confirmation };
+}
+
+/** Asks before starting a month that removes Baselines, naming them. */
+function DropBaselinesDialog({
+  month,
+  years,
+  error,
+  pending,
+  onConfirm,
+  onCancel,
+}: BaselineDrop & { error?: string; pending: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const { title, body } = dropBaselinesConfirmation(month, years);
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !pending && onCancel()}>
+      <ConfirmContent title={title} confirmLabel="Remove and add month" error={error} pending={pending} onConfirm={onConfirm}>
+        {body}
+      </ConfirmContent>
+    </Dialog>
+  );
 }
 
 /** The form for the first Budget Month, which plans for every active Category. */
 export function StartFirstMonth({ thisMonth }: { thisMonth: string }) {
-  const { start, error, pending } = useStartMonth();
+  const { start, error, pending, confirmation } = useStartMonth();
 
   return (
     <Card>
@@ -69,6 +135,7 @@ export function StartFirstMonth({ thisMonth }: { thisMonth: string }) {
           </div>
           {error && <FormMessage tone="error">{error}</FormMessage>}
         </form>
+        {confirmation}
       </CardContent>
     </Card>
   );
@@ -192,7 +259,7 @@ export function BudgetMonthPlan({
 
 function MonthNav({ month, months, collectionId }: { month: string; months: string[]; collectionId?: string }) {
   const router = useRouter();
-  const { start, error, pending } = useStartMonth(collectionId);
+  const { start, error, pending, confirmation } = useStartMonth(collectionId);
   const index = months.indexOf(month);
   const previous = months[index - 1];
   const next = months[index + 1];
@@ -230,6 +297,7 @@ function MonthNav({ month, months, collectionId }: { month: string; months: stri
         </Button>
       </div>
       {error && <FormMessage tone="error">{error}</FormMessage>}
+      {confirmation}
     </nav>
   );
 }
