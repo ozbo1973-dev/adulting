@@ -7,14 +7,17 @@ import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { BaselinePrompt } from "@/components/finance/baseline-prompt";
-import { editBaselineLabel } from "@/components/finance/baseline-text";
+import { baselinePrompt, editBaselineLabel } from "@/components/finance/baseline-text";
 import { YearTotalsView, type YearOption } from "@/components/finance/year-totals-view";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
 type SearchParams = { [key: string]: string | string[] | undefined };
 
-/** One year's totals, `?year=` (this year without one, or the latest year with Budget Months). */
+/**
+ * One year's totals, `?year=` (this year without one, or the latest year with Budget Months). Its Baselines' years
+ * are listed before the Budget's, and can be viewed once the Budget has started.
+ */
 export default async function YearTotalsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { user, caller } = await requireSession();
   const db = getDb();
@@ -23,12 +26,19 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
   const months = (await listBudgetMonths(db, caller.householdId)).map(({ month }) => month);
   const baselineRun = await getBaselineRun(db, caller.householdId);
   // Months come oldest first, so their years do too.
-  const years = [...new Set(months.map((month) => month.slice(0, 4)))].map((each): YearOption => ({
+  const budgetYears = [...new Set(months.map((month) => month.slice(0, 4)))].map((each): YearOption => ({
     year: each,
     label: yearLabel(each, months.filter((month) => month.startsWith(`${each}-`))),
+    baseline: false,
   }));
   const thisYear = today.slice(0, 4);
-  const fallback = years.some((each) => each.year === thisYear) ? thisYear : years.at(-1)?.year;
+  const fallback = budgetYears.some((each) => each.year === thisYear) ? thisYear : budgetYears.at(-1)?.year;
+  const years = [
+    ...baselineRun.map(({ year: each }): YearOption => ({ year: each, label: `${each} (Baseline)`, baseline: true })),
+    ...budgetYears,
+  ];
+  const firstBudgetYear = budgetYears[0]?.year;
+  const prompt = firstBudgetYear !== undefined && !baselinePromptDismissed ? baselinePrompt(baselineRun, firstBudgetYear) : null;
 
   let content;
   if (fallback === undefined) {
@@ -60,7 +70,7 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
           </>
         }
       />
-      {fallback !== undefined && baselineRun.length === 0 && !baselinePromptDismissed && <BaselinePrompt />}
+      {prompt && <BaselinePrompt text={prompt} />}
       {content}
     </PageContent>
   );

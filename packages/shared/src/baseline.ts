@@ -29,3 +29,8 @@ export function newestBaseline<T extends { year: string }>(run: readonly T[]): T
 export function baselineFor<T extends { year: string }>(run: readonly T[], year: string): T | undefined {
   return run.find((baseline) => baseline.year === year);
 }
+
+/** The year before `year`, both "YYYY". */
+export function previousYear(year: string) {
+  return String(Number(year) - 1);
+}

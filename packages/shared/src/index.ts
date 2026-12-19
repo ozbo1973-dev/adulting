@@ -38,6 +38,7 @@ export {
   baselineDate,
   baselineFor,
   newestBaseline,
+  previousYear,
 } from "./baseline";
 export { addMonths, formatMonth, formatShortMonth, lastDayOf, monthIn, monthOf, yearLabel } from "./budget-month";
 export { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
@@ -134,8 +135,11 @@ export {
 export { withDefaults, type EffectivePreferences, type SavedPreferences } from "./preferences";
 export { SUPPORT_ACCESS_HOURS } from "./support-access";
 export {
+  baselineYearTotals,
   yearTotals,
   type BaselineCashFlow,
+  type BaselineYearTotals,
+  type BudgetYearTotals,
   type YearBalances,
   type YearCashFlow,
   type YearComparison,

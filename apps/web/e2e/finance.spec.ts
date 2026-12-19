@@ -22,11 +22,30 @@ test.afterEach(() => {
   expect(broken, "API requests that failed").toEqual([]);
 });
 
-/** Opens Year Totals for the Budget's first year, the one compared with the Baseline. */
+/** Saves the demo user's Baselines through the API, for a run the grid can't make (one with a gap); none deletes them. */
+async function setBaselines(page: Page, years: string[]) {
+  const headers = { origin: "http://localhost:3000" };
+  const res =
+    years.length === 0
+      ? await page.request.delete("/api/v1/baseline", { headers })
+      : await page.request.put("/api/v1/baseline", {
+          data: { years: years.map((year) => ({ year, incomeCents: 0, expenseCents: 0, balances: [] })) },
+          headers,
+        });
+  expect(res.ok()).toBe(true);
+}
+
+/** The Year selector's years, Baselines first, each a link but the one in view. */
+function yearItems(page: Page) {
+  return page.getByRole("navigation", { name: "Year" }).locator("a, [aria-current=page]");
+}
+
+/** Opens Year Totals for the Budget's first year, the one compared with the Baseline, and returns it, "YYYY". */
 async function openFirstYear(page: Page) {
   await page.goto("/finance/year-totals");
-  const first = page.getByRole("navigation", { name: "Year" }).locator("a, [aria-current=page]").first();
-  await page.goto(`/finance/year-totals?year=${(await first.textContent())!.slice(0, 4)}`);
+  const year = (await yearItems(page).filter({ hasNotText: "(Baseline)" }).first().textContent())!.slice(0, 4);
+  await page.goto(`/finance/year-totals?year=${year}`);
+  return year;
 }
 
 /** Clicks Save on the Baseline page until the save goes through: a click before hydration sends nothing. */
@@ -696,6 +715,23 @@ test("shows a year's cash flow and balance movements apart, compared with the Ba
     balances.getByRole("region", { name: "By account" }).getByRole("row").filter({ hasText: "Wells Fargo Joint" }),
   ).toContainText("Baseline (entered by you)");
   await expect(page.getByRole("region", { name: "Add a Baseline" })).toHaveCount(0);
+
+  // The seed's 3 Baseline years come first in the selector. The newest is compared with the one before, and has no Categories.
+  for (const nth of [0, 1, 2]) await expect(yearItems(page).nth(nth)).toHaveText(/^\d{4} \(Baseline\)$/);
+  await expect(yearItems(page).nth(3)).not.toContainText("Baseline");
+  await yearItems(page).nth(2).click();
+  await expect(page).toHaveURL(/\?year=\d{4}$/);
+  await expect(cashFlow).toContainText(/Income and expenses you entered for \d{4}: one total each for your whole budget\./);
+  await expect(cashFlow.getByRole("columnheader").filter({ hasText: "Baseline (entered by you)" })).toHaveCount(2);
+  await expect(cashFlow.getByRole("region", { name: "Income by category" })).toHaveCount(0);
+  await expect(balances).toContainText("Estimated net worth");
+  await expect(balances.getByRole("region", { name: "By account" }).getByRole("columnheader", { name: "Change" })).toBeVisible();
+
+  // The oldest is compared with nothing.
+  await yearItems(page).first().click();
+  await expect(page.getByText(/^\d{4} is your oldest Baseline, so there’s nothing to compare it with\.$/)).toBeVisible();
+  await expect(cashFlow.getByRole("columnheader")).toHaveCount(0);
+  await expect(balances.getByRole("region", { name: "By account" }).getByRole("columnheader", { name: "Change" })).toHaveCount(0);
 });
 
 test("edits, removes and adds Baseline years, and remembers dismissing the prompt to add one", async ({ page }) => {
@@ -714,10 +750,19 @@ test("edits, removes and adds Baseline years, and remembers dismissing the promp
   // The newest year is the one the Budget's first year is compared with.
   await page.getByRole("textbox", { name: /^Income for \d{4}$/ }).last().fill("123,456.78");
   await saveBaseline(page);
-  await openFirstYear(page);
+  const firstYear = Number(await openFirstYear(page));
   await expect(page.getByRole("region", { name: "Cash flow" })).toContainText("$123,456.78");
 
-  await page.goto("/finance/baseline");
+  // A Baseline that isn't the year just before the Budget leaves its first year with nothing to compare with.
+  const older = String(firstYear - 3);
+  await setBaselines(page, [older]);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Cash flow" })).not.toContainText("Baseline (entered by you)");
+  const gapPrompt = page.getByRole("region", { name: `Add a ${firstYear - 1} Baseline` });
+  await expect(gapPrompt).toContainText(`Your newest Baseline is ${older}, but your budget starts in ${firstYear}`);
+  await gapPrompt.getByRole("link", { name: `Add ${firstYear - 1}` }).click();
+  await expect(page).toHaveURL(/\/finance\/baseline$/);
+
   await clickUntil(page.getByRole("button", { name: "Remove all years" }), () =>
     expect(page.getByRole("link", { name: "Skip for now" })).toBeVisible({ timeout: TRY_TIMEOUT }),
   );
@@ -731,6 +776,13 @@ test("edits, removes and adds Baseline years, and remembers dismissing the promp
   await page.reload();
   await expect(page.getByRole("region", { name: "Cash flow" })).toBeVisible();
   await expect(prompt).toHaveCount(0);
+  // The one dismissal hides the prompt for a missing year too.
+  await setBaselines(page, [older]);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Cash flow" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Add a \d{4} Baseline$/ })).toHaveCount(0);
+  await setBaselines(page, []);
+  await page.reload();
 
   // Two years, entered together: a blank balance in the newer one shows the older one's, carried forward.
   await page.getByRole("main").getByRole("link", { name: "Baseline", exact: true }).click();

@@ -1,5 +1,7 @@
 // What the Baseline pages say about a run of Baselines, one year or several. A plain module, so server pages can
-// use it. Each run is non-empty and ordered oldest first.
+// use it. Each run is ordered oldest first, and non-empty unless said otherwise.
+
+import { previousYear } from "@adulting/shared";
 
 type Run = readonly { year: string }[];
 
@@ -25,4 +27,29 @@ export function removeAllConfirmation(run: Run) {
   return run.length > 1
     ? `Remove your Baselines for ${span(run)} and their Dec 31 balances?`
     : `Remove your ${span(run)} Baseline and its Dec 31 balances?`;
+}
+
+/** What Year Totals' Baseline prompt says, and its button. */
+export type BaselinePromptText = { title: string; body: string; action: string };
+
+/**
+ * Year Totals' prompt for a run of Baselines, empty or not, and the Budget's first year, "YYYY": with none, to add one; when the newest
+ * is older than the year just before the Budget, to add that year. Otherwise, however few years the run has, none.
+ */
+export function baselinePrompt(run: Run, firstBudgetYear: string): BaselinePromptText | null {
+  const newest = run.at(-1)?.year;
+  const yearBeforeBudget = previousYear(firstBudgetYear);
+  if (newest === undefined) {
+    return {
+      title: "Add a Baseline",
+      body: "A Baseline is your figures for a year before you started: each account’s balance on Dec 31, and that year’s income and expenses. Add up to 3 years. Your first year is compared with the year just before it.",
+      action: "Add a Baseline",
+    };
+  }
+  if (newest >= yearBeforeBudget) return null;
+  return {
+    title: `Add a ${yearBeforeBudget} Baseline`,
+    body: `Your newest Baseline is ${newest}, but your budget starts in ${firstBudgetYear}, so ${firstBudgetYear} has no year to compare with. Add ${yearBeforeBudget} to compare it.`,
+    action: `Add ${yearBeforeBudget}`,
+  };
 }

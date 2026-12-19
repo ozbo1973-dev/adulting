@@ -6,9 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getApiClient } from "@/lib/api-client";
 import { useApiAction } from "@/components/forms/use-api-action";
+import type { BaselinePromptText } from "./baseline-text";
 
-/** Year Totals' prompt to add a Baseline, shown until the user dismisses it; the dismissal is a preference. */
-export function BaselinePrompt() {
+/**
+ * Year Totals' prompt to add a Baseline, or the year missing before the Budget (`baselinePrompt`), shown until the user
+ * dismisses it; the one dismissal, a preference, hides either.
+ */
+export function BaselinePrompt({ text }: { text: BaselinePromptText }) {
   const { run, error, pending } = useApiAction();
 
   return (
@@ -16,18 +20,14 @@ export function BaselinePrompt() {
       <Card className="gap-2 text-sm">
         <CardHeader>
           <h2 id="baseline-prompt" className="font-semibold">
-            Add a Baseline
+            {text.title}
           </h2>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          <p>
-            A Baseline is your figures for the year before you started: each account&rsquo;s balance on Dec 31, and that
-            year&rsquo;s income and expenses. With one, your first year changes from those balances and has a year to
-            compare with.
-          </p>
+          <p>{text.body}</p>
           <div className="flex items-center gap-2">
             <Button asChild size="sm">
-              <Link href="/finance/baseline">Add a Baseline</Link>
+              <Link href="/finance/baseline">{text.action}</Link>
             </Button>
             <Button
               variant="outline"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baselineCovers, editBaselineLabel, removeAllConfirmation } from "./baseline-text";
+import { baselineCovers, baselinePrompt, editBaselineLabel, removeAllConfirmation } from "./baseline-text";
 
 const one = [{ year: "2025" }];
 const three = [{ year: "2023" }, { year: "2024" }, { year: "2025" }];
@@ -18,5 +18,28 @@ describe("Baseline copy, one year or several", () => {
   it("asks before removing every year", () => {
     expect(removeAllConfirmation(one)).toBe("Remove your 2025 Baseline and its Dec 31 balances?");
     expect(removeAllConfirmation(three)).toBe("Remove your Baselines for 2023–2025 and their Dec 31 balances?");
+  });
+});
+
+describe("Year Totals' Baseline prompt", () => {
+  it("asks for a Baseline when there's none", () => {
+    expect(baselinePrompt([], "2026")).toEqual({
+      title: "Add a Baseline",
+      body: "A Baseline is your figures for a year before you started: each account’s balance on Dec 31, and that year’s income and expenses. Add up to 3 years. Your first year is compared with the year just before it.",
+      action: "Add a Baseline",
+    });
+  });
+
+  it("asks for the year just before the Budget when the newest Baseline is older", () => {
+    expect(baselinePrompt([{ year: "2022" }, { year: "2023" }], "2026")).toEqual({
+      title: "Add a 2025 Baseline",
+      body: "Your newest Baseline is 2023, but your budget starts in 2026, so 2026 has no year to compare with. Add 2025 to compare it.",
+      action: "Add 2025",
+    });
+  });
+
+  it("asks for nothing when the newest Baseline is the year just before the Budget, however few years there are", () => {
+    expect(baselinePrompt(one, "2026")).toBeNull();
+    expect(baselinePrompt(three, "2026")).toBeNull();
   });
 });
