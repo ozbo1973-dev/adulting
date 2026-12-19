@@ -115,12 +115,16 @@ describe("a Budget Month's summary", () => {
     const { app } = context;
     const { cookie, checking, rentalChecking } = await withBudget("Avery", "avery@example.com", context);
     await send(app, "PUT", "/api/v1/baseline", cookie, {
-      startMonth: "2025-01",
-      incomeCents: 0,
-      expenseCents: 0,
-      balances: [
-        { accountId: checking.id, amountCents: 450_000 },
-        { accountId: rentalChecking.id, amountCents: 10_000 },
+      years: [
+        {
+          year: "2025",
+          incomeCents: 0,
+          expenseCents: 0,
+          balances: [
+            { accountId: checking.id, amountCents: 450_000 },
+            { accountId: rentalChecking.id, amountCents: 10_000 },
+          ],
+        },
       ],
     });
     await snapshot(app, cookie, rentalChecking.id, "2026-10-01", 50_000);

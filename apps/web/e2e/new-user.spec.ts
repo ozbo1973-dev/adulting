@@ -37,6 +37,15 @@ function denverDate(days = 0) {
   return new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Denver" });
 }
 
+/** Saves the new user's Baselines through the API, for years the grid doesn't offer: this one and later. */
+async function saveBaselines(page: Page, years: number[]) {
+  const res = await page.request.put("/api/v1/baseline", {
+    data: { years: years.map((year) => ({ year: String(year), incomeCents: 0, expenseCents: 0, balances: [] })) },
+    headers: { origin: "http://localhost:3000" },
+  });
+  expect(res.ok()).toBe(true);
+}
+
 /** Signs in on the sign-in page; a click before hydration does nothing, so it's tried until `done` passes. */
 async function signIn(page: Page, done: () => Promise<void>) {
   await page.goto("/sign-in");
@@ -127,11 +136,27 @@ test.describe("signed in", () => {
       await expect(page.getByRole("listitem").filter({ hasText: category })).toBeVisible();
     }
 
+    // The first month is in a Baseline's year, so starting it asks before removing that Baseline.
     await page.goto("/finance/budget");
-    await clickUntil(page.getByRole("button", { name: "Start month" }), () =>
-      expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d{2}$/, { timeout: TRY_TIMEOUT }),
-    );
-    const month = new URL(page.url()).pathname.split("/").at(-1)!;
+    const month = await page.getByLabel("Start your first month").inputValue();
+    const year = Number(month.slice(0, 4));
+    await saveBaselines(page, [year]);
+    const startMonth = page.getByRole("button", { name: "Start month" });
+    const confirmation = await openDialog(page, startMonth, /^Start your budget in \w+ \d{4}\?$/);
+    await expect(confirmation).toContainText(`so your ${year} Baseline will be removed.`);
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(startMonth).toBeVisible();
+
+    // Another Baseline is added while it asks, so it asks again with both.
+    await openDialog(page, startMonth, /^Start your budget in/);
+    await saveBaselines(page, [year, year + 1]);
+    const remove = confirmation.getByRole("button", { name: "Remove and add month" });
+    await remove.click();
+    await expect(confirmation).toContainText(`so your ${year} and ${year + 1} Baselines will be removed.`);
+    await remove.click();
+    await expect(page).toHaveURL(`/finance/budget/${month}`, { timeout: 20_000 });
+    await expect(confirmation).toHaveCount(0);
     const summary = page.getByRole("region", { name: "Summary" });
     await expect(summary).toContainText("There are no checking, savings or cash accounts here yet.");
 

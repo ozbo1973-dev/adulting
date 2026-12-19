@@ -211,7 +211,7 @@ describe("db:seed", () => {
     ).toBe(true);
   });
 
-  it("gives the demo user a Baseline for the year before their first Budget Month, with Dec 31 balances and totals", async () => {
+  it("gives the demo user 3 Baselines, for consecutive years ending the year before their first Budget Month", async () => {
     const { app, db } = await setup();
 
     await seed({ db, secret: testSecret, today });
@@ -219,22 +219,33 @@ describe("db:seed", () => {
     const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
     const budget = (await get("/api/v1/budget")) as { collections: { accounts: { id: string; name: string }[] }[] };
     const nameOf = new Map(budget.collections.flatMap((collection) => collection.accounts).map((account) => [account.id, account.name]));
-    const baseline = (await get("/api/v1/baseline")) as {
-      year: string;
-      incomeCents: number;
-      expenseCents: number;
-      balances: { accountId: string; amountCents: number }[];
+    const { years } = (await get("/api/v1/baseline")) as {
+      years: { year: string; incomeCents: number; expenseCents: number; balances: { accountId: string; amountCents: number }[] }[];
     };
 
-    expect(baseline).toMatchObject({ year: "2025" });
-    expect(baseline.incomeCents).toBeGreaterThan(0);
-    expect(baseline.expenseCents).toBeGreaterThan(0);
-    const balances = new Map(baseline.balances.map((balance) => [nameOf.get(balance.accountId), balance.amountCents]));
-    expect(balances.get("Wells Fargo Joint")).toBeGreaterThan(0);
-    // Opened in 2026: one Account at 0, and one with no Baseline balance.
-    expect(balances.get("Rental Checking")).toBe(0);
-    expect(balances.has("Whole Life Policy")).toBe(false);
-    expect(balances.size).toBe(nameOf.size - 1);
+    expect(years.map((baseline) => baseline.year)).toEqual(["2023", "2024", "2025"]);
+    for (const baseline of years) {
+      expect(baseline.incomeCents).toBeGreaterThan(0);
+      expect(baseline.expenseCents).toBeGreaterThan(0);
+    }
+    // Each year's cash flow differs from the last.
+    const cashFlows = years.map((baseline) => baseline.incomeCents - baseline.expenseCents);
+    expect(new Set(cashFlows).size).toBe(3);
+    const balancesOf = years.map(
+      (baseline) => new Map(baseline.balances.map((balance) => [nameOf.get(balance.accountId), balance.amountCents])),
+    );
+    // Worked back at the same monthly pace: a year's step is the same each year.
+    const joint = balancesOf.map((balances) => balances.get("Wells Fargo Joint")!);
+    expect(joint.every((amountCents) => amountCents > 0)).toBe(true);
+    expect(joint[2]! - joint[1]!).toBe(joint[1]! - joint[0]!);
+    // Its oldest snapshot, $14,820.13 on 2026-05-01, rising $312.50 a month: 4 months after the newest Dec 31.
+    expect(joint[2]).toBe(1_482_013 - 4 * 31_250);
+    expect(joint[1]! - joint[0]!).toBe(12 * 31_250);
+    // Opened in the newest Baseline year at 0, so blank before it; one Account is never in the Baseline.
+    expect(balancesOf.map((balances) => balances.get("Rental Checking"))).toEqual([undefined, undefined, 0]);
+    expect(balancesOf.some((balances) => balances.has("Whole Life Policy"))).toBe(false);
+    expect(balancesOf[2]!.size).toBe(nameOf.size - 1);
+    expect(balancesOf[0]!.size).toBe(nameOf.size - 2);
   });
 
   it("gives the demo user two active Vehicles and one archived, with Mileage Readings, one of them stale", async () => {

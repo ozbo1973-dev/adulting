@@ -1,10 +1,11 @@
-import { effectivePreferences, getBaseline, listBudgetMonths, listCategories } from "@adulting/api";
+import { effectivePreferences, getBaselineRun, listBudgetMonths, listCategories } from "@adulting/api";
 import { monthOf } from "@adulting/shared";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageContent } from "@/components/app-shell/page-content";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { BaselineMark } from "@/components/finance/baseline-mark";
+import { baselineCovers, editBaselineLabel } from "@/components/finance/baseline-text";
 import { StartFirstMonth } from "@/components/finance/budget-month-plan";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getDb } from "@/server/db";
@@ -23,7 +24,7 @@ export default async function BudgetPage() {
   if (months.length > 0) redirect(`/finance/budget/${months.includes(thisMonth) ? thisMonth : months.at(-1)}`);
   // The first month plans for every active Category.
   const categories = await listCategories(db, caller.householdId, { archived: false });
-  const baseline = await getBaseline(db, caller.householdId);
+  const baselineRun = await getBaselineRun(db, caller.householdId);
 
   return (
     <PageContent>
@@ -55,19 +56,19 @@ export default async function BudgetPage() {
             </h2>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            {baseline ? (
+            {baselineRun.length > 0 ? (
               <p className="flex flex-wrap items-center gap-2">
-                Your Baseline covers {baseline.label}. <BaselineMark />
+                {baselineCovers(baselineRun)} <BaselineMark />
                 <Link href="/finance/baseline" className="underline underline-offset-4">
-                  Edit your Baseline
+                  {editBaselineLabel(baselineRun)}
                 </Link>
               </p>
             ) : (
               <>
                 <p className="text-muted-foreground">
-                  Enter each account&rsquo;s balance on Dec 31 of the year before you start, and that year&rsquo;s income
-                  and expenses, so your first year has something to compare with. Skip it and start your first month
-                  below; you can add one later from Year totals.
+                  Enter each account&rsquo;s balance on Dec 31 and the year&rsquo;s income and expenses for the year
+                  before you start, or up to 3 years before, so your first year has something to compare with. Skip it
+                  and start your first month below; you can add them later from Year totals.
                 </p>
                 <p>
                   <Link href="/finance/baseline" className="underline underline-offset-4">
