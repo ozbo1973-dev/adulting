@@ -12,8 +12,9 @@ import { Label } from "@/components/ui/label";
 /**
  * An Administrator's act that can't be undone, in a dialog opened by `trigger`, that goes ahead only once `expected`
  * (a user's email, or a Household's name) is typed exactly. `act` gets what was typed, for the API to check again.
- * A failure stays open with the error inside; success closes it and refreshes the page, or goes where
- * `navigateTo` says (to leave a page the act removed, say), with the confirm button pending until that page renders.
+ * A failure stays open with the error inside; success closes it, then refreshes the page or goes where
+ * `navigateTo` says (to leave a page the act removed, say). Reopened before that page renders, its confirm button is
+ * still pending.
  *
  *   <ConfirmByTyping title="Make Blake the Owner" expected={blake.email} what="Blake's email" confirmLabel="Make Owner"
  *     trigger={<Button size="sm">Make Owner</Button>} act={(typed) => post({ json: { userId, email: typed } })}>
