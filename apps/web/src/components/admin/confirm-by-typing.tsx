@@ -12,8 +12,9 @@ import { Label } from "@/components/ui/label";
 /**
  * An Administrator's act that can't be undone, in a dialog opened by `trigger`, that goes ahead only once `expected`
  * (a user's email, or a Household's name) is typed exactly. `act` gets what was typed, for the API to check again.
- * A failure stays open with the error inside; success closes it and refreshes the page, then calls `onDone` (to
- * leave a page the act removed, say).
+ * A failure stays open with the error inside; success closes it, then refreshes the page or goes where
+ * `navigateTo` says (to leave a page the act removed, say). Reopened before that page renders, its confirm button is
+ * still pending.
  *
  *   <ConfirmByTyping title="Make Blake the Owner" expected={blake.email} what="Blake's email" confirmLabel="Make Owner"
  *     trigger={<Button size="sm">Make Owner</Button>} act={(typed) => post({ json: { userId, email: typed } })}>
@@ -28,7 +29,7 @@ export function ConfirmByTyping({
   confirmLabel,
   destructive = false,
   act,
-  onDone,
+  navigateTo,
   children,
 }: {
   title: string;
@@ -40,7 +41,8 @@ export function ConfirmByTyping({
   confirmLabel: string;
   destructive?: boolean;
   act: (typed: string) => Promise<Response>;
-  onDone?: () => void;
+  /** The path to go to on success, or `undefined` to stay on the page. */
+  navigateTo?: () => string | undefined;
   /** What the act does, shown above the field. */
   children: React.ReactNode;
 }) {
@@ -77,9 +79,8 @@ export function ConfirmByTyping({
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (typed.trim() !== expected) return;
-    if (!(await run(() => act(typed.trim())))) return;
+    if (!(await run(() => act(typed.trim()), { navigateTo }))) return;
     onOpenChange(false);
-    onDone?.();
   }
 
   return (

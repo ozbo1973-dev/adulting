@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
@@ -11,15 +10,14 @@ import { getApiClient } from "@/lib/api-client";
  * and a Household page; the API refuses it when their Support Access is off.
  */
 export function UseAdultingAs({ userId, name }: { userId: string; name: string }) {
-  const router = useRouter();
   const { run, error, pending } = useApiAction();
 
   async function start() {
-    const started = await run(() =>
-      getApiClient().api.v1.admin.users[":userId"]["support-access-session"].$post({ param: { userId } }),
+    await run(
+      () => getApiClient().api.v1.admin.users[":userId"]["support-access-session"].$post({ param: { userId } }),
+      // The response swapped the session cookie, so the dashboard renders as the user.
+      { navigateTo: () => "/" },
     );
-    // The response swapped the session cookie, so the dashboard renders as the user.
-    if (started) router.replace("/");
   }
 
   return (

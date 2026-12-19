@@ -48,29 +48,30 @@ async function yearsToConfirm(res: Response) {
  * years have changed since.
  */
 function useStartMonth(collectionId?: string) {
-  const router = useRouter();
   const { submit, error, setError, pending } = useApiAction();
   const [drop, setDrop] = useState<BaselineDrop>();
 
   async function start(month: unknown, dropBaselineYears?: string[]) {
     let started: string | undefined;
     let toConfirm: BaselineDrop | undefined;
-    const saved = await submit(budgetMonthCreateSchema, { month, dropBaselineYears }, async (json) => {
-      started = json.month;
-      const res = await getApiClient().api.v1["budget-months"].$post({ json });
-      const years = await yearsToConfirm(res.clone());
-      if (years) toConfirm = { month: json.month, years };
-      return res;
-    });
+    const saved = await submit(
+      budgetMonthCreateSchema,
+      { month, dropBaselineYears },
+      async (json) => {
+        started = json.month;
+        const res = await getApiClient().api.v1["budget-months"].$post({ json });
+        const years = await yearsToConfirm(res.clone());
+        if (years) toConfirm = { month: json.month, years };
+        return res;
+      },
+      { navigateTo: () => started && budgetMonthHref(started, collectionId), push: true },
+    );
     if (toConfirm) {
       // A question, not an error.
       setError(undefined);
       setDrop(toConfirm);
     }
-    if (saved && started) {
-      setDrop(undefined);
-      router.push(budgetMonthHref(started, collectionId));
-    }
+    if (saved) setDrop(undefined);
   }
 
   function cancel() {
