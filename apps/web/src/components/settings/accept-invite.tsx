@@ -1,7 +1,6 @@
 "use client";
 
 import type { JoinWarning } from "@adulting/api";
-import { useRouter } from "next/navigation";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
@@ -15,12 +14,13 @@ const warnings: Record<Exclude<JoinWarning, null>, string> = {
 
 /** Joins the Household an invite is for, after any warning about what the invitee loses. */
 export function AcceptInvite({ token, ownerName, warning }: { token: string; ownerName: string; warning: JoinWarning }) {
-  const router = useRouter();
   const { run, error, pending } = useApiAction();
 
   async function accept() {
-    const joined = await run(() => getApiClient().api.v1.household.invites.accept.$post({ json: { token, confirmed: warning !== null } }));
-    if (joined) router.replace("/");
+    await run(
+      () => getApiClient().api.v1.household.invites.accept.$post({ json: { token, confirmed: warning !== null } }),
+      { navigateTo: () => "/" },
+    );
   }
 
   return (
