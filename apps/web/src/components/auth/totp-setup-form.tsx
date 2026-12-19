@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Field } from "@/components/auth/form-parts";
@@ -24,7 +23,6 @@ const startFailedMessage = "Couldn't start setting up your authenticator app. Tr
  * so the admin area opens.
  */
 export function TotpSetupForm() {
-  const router = useRouter();
   const [totpURI, setTotpURI] = useState<string>();
   const { run, pending, error, setError } = useAuthAction();
 
@@ -47,13 +45,11 @@ export function TotpSetupForm() {
   async function onCode(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get("code")).replace(/\s/g, "");
-    const verified = await run(
+    await run(
       () => authClient.twoFactor.verifyTotp({ code }),
       "That code didn't match. Try the one your app shows now.",
+      { navigateTo: () => "/admin" },
     );
-    if (!verified) return;
-    router.replace("/admin");
-    router.refresh();
   }
 
   if (!totpURI) {
