@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { DialogClose, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ConfirmContent } from "@/components/forms/confirm-content";
+import { Dialog } from "@/components/ui/dialog";
 
 export type Confirmation = {
   /** The question, e.g. "Delete category?"; it names the dialog. */
@@ -20,7 +20,8 @@ type Asking = Confirmation & { answer: (confirmed: boolean) => void; returnFocus
 /**
  * The app's confirmation, in place of the browser's popup. `ask` opens a dialog showing the question and resolves to
  * `true` once the user confirms, or `false` on Cancel, Esc or a click outside. Render `dialog` anywhere in the caller;
- * it portals itself over the page. Focus returns to whatever had it when `ask` was called, such as the button clicked.
+ * it portals itself over the page. It shows `ConfirmContent`, so Cancel has focus on opening; focus returns to whatever
+ * had it when `ask` was called, such as the button clicked. If the caller unmounts while asking, `ask` resolves `false`.
  *
  *   const { ask, dialog } = useConfirm();
  *   async function remove() {
@@ -29,7 +30,8 @@ type Asking = Confirmation & { answer: (confirmed: boolean) => void; returnFocus
  *   }
  *   return <>{dialog}<Button onClick={() => void remove()}>Remove</Button></>;
  *
- * To confirm by typing, use `ConfirmByTyping`; for a confirmation whose refusal shows inside it, `ConfirmContent`.
+ * To confirm by typing, use `ConfirmByTyping`; for a confirmation whose refusal shows inside it, `ConfirmContent` in
+ * your own `Dialog`.
  */
 export function useConfirm() {
   const [asking, setAsking] = useState<Asking>();
@@ -55,29 +57,24 @@ export function useConfirm() {
     setOpen(false);
   }
 
+  // A caller that unmounts while asking, e.g. a row gone after a refresh, gets "no" rather than a promise left hanging.
+  useEffect(() => () => askingRef.current?.answer(false), []);
+
   const dialog = asking && (
     <Dialog open={open} onOpenChange={(next) => !next && close(false)}>
-      <DialogContent
+      <ConfirmContent
+        title={asking.title}
+        confirmLabel={asking.confirmLabel}
+        destructive={asking.destructive}
+        pending={false}
+        onConfirm={() => close(true)}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           if (asking.returnFocus instanceof HTMLElement) asking.returnFocus.focus();
         }}
       >
-        <DialogHeader>
-          <DialogTitle>{asking.title}</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm whitespace-pre-line text-muted-foreground">{asking.message}</p>
-        <div className="flex gap-2">
-          <Button type="button" variant={asking.destructive ? "destructive" : "default"} onClick={() => close(true)}>
-            {asking.confirmLabel}
-          </Button>
-          <DialogClose asChild>
-            <Button type="button" variant="ghost">
-              Cancel
-            </Button>
-          </DialogClose>
-        </div>
-      </DialogContent>
+        {asking.message}
+      </ConfirmContent>
     </Dialog>
   );
 

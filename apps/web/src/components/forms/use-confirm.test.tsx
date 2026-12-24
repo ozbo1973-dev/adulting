@@ -73,12 +73,12 @@ describe("useConfirm", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("moves focus into the dialog, and back to what had it on closing", async () => {
+  it("moves focus to Cancel, and back to what had it on closing", async () => {
     render(<Asker action={() => {}} />);
     const ask = screen.getByRole("button", { name: "Ask" });
     ask.focus();
     await click("Ask");
-    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
 
     await click("Cancel");
 
@@ -95,5 +95,31 @@ describe("useConfirm", () => {
 
     expect(action).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("answers no if the caller unmounts while asking", async () => {
+    let answer: Promise<boolean> | undefined;
+    function Caller() {
+      const { ask, dialog } = useConfirm();
+      return (
+        <>
+          {dialog}
+          <button
+            type="button"
+            onClick={() => {
+              answer = ask({ title: "Delete?", message: "Delete it?", confirmLabel: "Delete", destructive: true });
+            }}
+          >
+            Ask
+          </button>
+        </>
+      );
+    }
+    const { unmount } = render(<Caller />);
+    await click("Ask");
+
+    unmount();
+
+    await expect(answer).resolves.toBe(false);
   });
 });
