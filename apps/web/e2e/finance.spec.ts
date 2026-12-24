@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { clickUntil, openDialog, TRY_TIMEOUT } from "./retry";
+import { clickUntil, confirmDelete, confirmDialog, openDialog, TRY_TIMEOUT } from "./retry";
 
 // One flow per finance page, each sending every HTTP method the page uses through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts).
@@ -14,8 +14,6 @@ test.beforeEach(async ({ page }) => {
       broken.push(`${response.request().method()} ${pathname} → ${response.status()}`);
     }
   });
-  // Delete buttons ask first.
-  page.on("dialog", (dialog) => void dialog.accept());
 });
 
 test.afterEach(() => {
@@ -78,7 +76,7 @@ test("adds, renames and deletes a category", async ({ page }) => {
   await formWith(page, "Category name").getByRole("button", { name: "Save" }).click();
 
   const renamed = page.getByRole("listitem").filter({ hasText: "Pet supplies" });
-  await renamed.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, renamed.getByRole("button", { name: "Delete" }));
   await expect(renamed).toHaveCount(0);
 });
 
@@ -116,7 +114,7 @@ test("deletes a category only planned at $0, and offers no Delete on one with hi
 
   await page.goto("/finance/categories");
   const hobbies = page.getByRole("listitem").filter({ hasText: "Hobbies" });
-  await hobbies.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, hobbies.getByRole("button", { name: "Delete" }));
   await expect(hobbies).toHaveCount(0);
 
   // The seeded archived Category has planned amounts and Transactions, so it can only be restored.
@@ -143,10 +141,10 @@ test("adds a collection with an account, renames the account, then deletes both"
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toHaveCount(0);
   const renamed = collection.getByRole("listitem").filter({ hasText: "Ally High Yield" });
-  await renamed.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, renamed.getByRole("button", { name: "Delete" }));
   await expect(renamed).toHaveCount(0);
 
-  await collection.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, collection.getByRole("button", { name: "Delete" }));
   await expect(collection).toHaveCount(0);
 });
 
@@ -196,9 +194,9 @@ test("gives an account a Website, shown on the list and the account's page, then
   await expect(clear).toHaveCount(0);
   await expect(account.getByRole("link", { name: /Open the website/ })).toHaveCount(0);
 
-  await account.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, account.getByRole("button", { name: "Delete" }));
   await expect(account).toHaveCount(0);
-  await collection.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, collection.getByRole("button", { name: "Delete" }));
   await expect(collection).toHaveCount(0);
 });
 
@@ -238,14 +236,14 @@ test("records, edits and deletes an account's balance, each in a dialog", async 
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toHaveCount(0);
   const edited = page.getByRole("row").filter({ hasText: "$2,000.00" });
-  await edited.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, edited.getByRole("button", { name: "Delete" }));
   await expect(edited).toHaveCount(0);
 
   await page.goto("/finance/accounts");
   const account = collection.getByRole("listitem").filter({ hasText: "E2E Savings" });
-  await account.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, account.getByRole("button", { name: "Delete" }));
   await expect(account).toHaveCount(0);
-  await collection.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, collection.getByRole("button", { name: "Delete" }));
   await expect(collection).toHaveCount(0);
 });
 
@@ -274,7 +272,7 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await expect(page).toHaveURL(/q=e2e\+coffee/);
   await expect(page.getByRole("heading", { name: "1 transaction" })).toBeVisible();
 
-  await row.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
   await expect(row).toHaveCount(0);
 });
 
@@ -304,7 +302,7 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await expect(page).toHaveURL(/q=e2e\+rainy/);
   await expect(page.getByRole("heading", { name: "1 transfer" })).toBeVisible();
 
-  await row.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
   await expect(row).toHaveCount(0);
 });
 
@@ -364,7 +362,7 @@ test("adds, edits and deletes a due date, listing its next occurrences and its c
   await expect(row).toContainText("reminds 5 days before");
   await expect(row).not.toContainText("Utilities");
 
-  await row.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
   await expect(row).toHaveCount(0);
 });
 
@@ -394,7 +392,7 @@ test("marks a due date's next date paid, clearing its Due Soon, and undoes it", 
   await expect(row.getByText("Due soon", { exact: true })).toBeVisible();
   await expect(upcoming.getByText("Due soon", { exact: true })).toBeVisible();
 
-  await row.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
   await expect(row).toHaveCount(0);
 });
 
@@ -436,25 +434,16 @@ test("marks a due date paid and saves the transaction it offers, skipping it and
   await expect(transaction).toContainText("$63.40");
   await expect(transaction).toContainText("Utilities");
   // Deleting the Transaction leaves the date paid, to record again.
-  await transaction.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, transaction.getByRole("button", { name: "Delete" }));
   await expect(transaction).toHaveCount(0);
 
   await page.goto("/finance/due-dates");
   await expect(today.getByRole("button", { name: /^Record transaction for / })).toBeVisible();
-  await row.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
   await expect(row).toHaveCount(0);
 });
 
 test("asks before undoing a paid date with a transaction, deleting both, and undoes one without at once", async ({ page }) => {
-  // Answered here, to cancel one confirmation and accept the next, and to see which were asked.
-  page.removeAllListeners("dialog");
-  const asked: string[] = [];
-  let accept = false;
-  page.on("dialog", (dialog) => {
-    asked.push(dialog.message());
-    void (accept ? dialog.accept() : dialog.dismiss());
-  });
-
   await page.goto("/finance/due-dates");
   const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E water bill" });
   const form = await openAddDueDate(page);
@@ -470,13 +459,14 @@ test("asks before undoing a paid date with a transaction, deleting both, and und
   const offer = page.getByRole("dialog", { name: /^Record E2E water bill transaction for / });
   const undo = today.getByRole("button", { name: /^Undo .* paid$/ });
   const mark = today.getByRole("button", { name: /^Mark .* paid$/ });
+  const asking = page.getByRole("dialog", { name: "Undo paid?" });
 
   // Without a transaction, undoing asks nothing.
   await mark.click();
   await offer.getByRole("button", { name: "Skip" }).click();
   await undo.click();
   await expect(mark).toBeVisible();
-  expect(asked).toEqual([]);
+  await expect(asking).toHaveCount(0);
 
   await mark.click();
   await offer.getByLabel("Amount").fill("49.75");
@@ -486,21 +476,21 @@ test("asks before undoing a paid date with a transaction, deleting both, and und
 
   // Cancelling changes nothing.
   await undo.click();
-  await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toContain("This also deletes the $49.75 transaction recorded for it.");
+  await expect(asking).toContainText("This also deletes the $49.75 transaction recorded for it.");
+  await asking.getByRole("button", { name: "Cancel" }).click();
+  await expect(asking).toHaveCount(0);
   await expect(today).toContainText("Transaction recorded");
   await expect(undo).toBeVisible();
 
   // Confirming undoes the date and deletes its transaction.
-  accept = true;
-  await undo.click();
+  await confirmDialog(page, undo, "Undo paid?", "Undo paid");
   await expect(mark).toBeVisible();
   await expect(today).not.toContainText("Transaction recorded");
   await page.goto("/finance/transactions");
   await expect(page.getByRole("row").filter({ hasText: "E2E water bill" })).toHaveCount(0);
 
   await page.goto("/finance/due-dates");
-  await row.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
   await expect(row).toHaveCount(0);
 });
 
@@ -545,7 +535,7 @@ test("lists an Overdue due date first, clears it when its date is marked paid, b
   await expect(autopay).toContainText("Autopay");
   await expect(autopay.getByText("Due soon", { exact: true })).toBeVisible();
 
-  await autopay.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, autopay.getByRole("button", { name: "Delete" }));
   await expect(autopay).toHaveCount(0);
 });
 
@@ -622,9 +612,9 @@ test("summarizes a month for the whole budget or one collection, prompting for a
 
   await page.goto("/finance/accounts");
   const account = collection.getByRole("listitem").filter({ hasText: "E2E Checking" });
-  await account.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, account.getByRole("button", { name: "Delete" }));
   await expect(account).toHaveCount(0);
-  await collection.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, collection.getByRole("button", { name: "Delete" }));
   await expect(collection).toHaveCount(0);
 });
 
@@ -763,9 +753,8 @@ test("edits, removes and adds Baseline years, and remembers dismissing the promp
   await gapPrompt.getByRole("link", { name: `Add ${firstYear - 1}` }).click();
   await expect(page).toHaveURL(/\/finance\/baseline$/);
 
-  await clickUntil(page.getByRole("button", { name: "Remove all years" }), () =>
-    expect(page.getByRole("link", { name: "Skip for now" })).toBeVisible({ timeout: TRY_TIMEOUT }),
-  );
+  await confirmDialog(page, page.getByRole("button", { name: "Remove all years" }), "Remove all years?", "Remove");
+  await expect(page.getByRole("link", { name: "Skip for now" })).toBeVisible({ timeout: 20_000 });
 
   await openFirstYear(page);
   await expect(page.getByRole("region", { name: "Cash flow" })).not.toContainText("Baseline (entered by you)");
@@ -872,9 +861,8 @@ test("archives a category, leaves it out of a new month, names the later months 
   const row = (name: string) => page.getByRole("listitem").or(page.getByRole("row")).filter({ hasText: name });
 
   await page.goto("/finance/categories");
-  await clickUntil(row("Dining out").getByRole("button", { name: "Archive" }), () =>
-    expect(archivedList).toContainText("Dining out", { timeout: TRY_TIMEOUT }),
-  );
+  await confirmDialog(page, row("Dining out").getByRole("button", { name: "Archive" }), "Archive category?", "Archive");
+  await expect(archivedList).toContainText("Dining out", { timeout: 20_000 });
 
   await page.goto("/finance/budget");
   const start = page.getByRole("button", { name: /^Start / });
@@ -899,9 +887,10 @@ test("archives a category, leaves it out of a new month, names the later months 
 
   // Fuel is in the month just started, which comes after this one.
   await page.goto("/finance/categories");
-  const confirmation = page.waitForEvent("dialog").then((dialog) => dialog.message());
-  await row("Fuel").getByRole("button", { name: "Archive" }).click();
-  expect(await confirmation).toContain(`still planned in ${nextMonth}`);
+  const confirmation = await openDialog(page, row("Fuel").getByRole("button", { name: "Archive" }), "Archive category?");
+  // A paragraph of its own, below what archiving does: the rendered text keeps the line breaks.
+  expect(await confirmation.getByText(/still planned in/).innerText()).toContain(`\n\nIt's still planned in ${nextMonth}`);
+  await confirmation.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(archivedList).toContainText("Fuel");
   await archivedList.getByRole("listitem").filter({ hasText: "Fuel" }).getByRole("button", { name: "Restore" }).click();
   await expect(archivedList).not.toContainText("Fuel");

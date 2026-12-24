@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actUntil, clickUntil, openDialog, submitUntilSent, TRY_TIMEOUT } from "./retry";
+import { actUntil, clickUntil, confirmDelete, openDialog, submitUntilSent, TRY_TIMEOUT } from "./retry";
 
 // One flow per Vehicles page action, each sending every HTTP method the page uses through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts), whose seeded "Work truck" has stale mileage.
@@ -14,8 +14,6 @@ test.beforeEach(async ({ page }) => {
       broken.push(`${response.request().method()} ${pathname} → ${response.status()}`);
     }
   });
-  // Delete buttons ask first.
-  page.on("dialog", (dialog) => void dialog.accept());
 });
 
 test.afterEach(() => {
@@ -124,7 +122,7 @@ test("records, edits and deletes a mileage reading", async ({ page }) => {
   const edited = readings.getByRole("row").filter({ hasText: "12,400 mi" });
   await expect(edited).toBeVisible();
 
-  await edited.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, edited.getByRole("button", { name: "Delete" }));
   await expect(edited).toHaveCount(0);
   await expect(page.getByText("No mileage recorded for this vehicle yet.")).toBeVisible();
 });
@@ -147,12 +145,14 @@ test("updates stale mileage from the prompt", async ({ page }) => {
   await expect(page.getByText("122,900 mi").first()).toBeVisible();
 
   // Put the seeded stale mileage back, so a retried run finds the prompt again.
-  await page
-    .getByRole("table", { name: "Mileage readings" })
-    .getByRole("row")
-    .filter({ hasText: "122,900 mi" })
-    .getByRole("button", { name: "Delete" })
-    .click();
+  await confirmDelete(
+    page,
+    page
+      .getByRole("table", { name: "Mileage readings" })
+      .getByRole("row")
+      .filter({ hasText: "122,900 mi" })
+      .getByRole("button", { name: "Delete" }),
+  );
   await expect(prompt).toBeVisible();
 });
 
@@ -192,7 +192,7 @@ test("adds a maintenance item, overrides its next due date, and deletes it", asy
     "Every 12 months, on a fixed date",
   );
 
-  await oilChange.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, oilChange.getByRole("button", { name: "Delete" }));
   await expect(oilChange).toHaveCount(0);
 });
 
@@ -244,7 +244,7 @@ test("logs a service record that completes maintenance items, edits it, deletes 
   await expect(edit).toHaveCount(0);
   await expect(record).toContainText("Quick Lube");
 
-  await record.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, record.getByRole("button", { name: "Delete" }));
   await expect(page.getByText("No service records yet.")).toBeVisible();
   // Deleting the record leaves the items done; a one-time item's completion is undone on the item.
   await expect(oilChange).toContainText("Not due yet");

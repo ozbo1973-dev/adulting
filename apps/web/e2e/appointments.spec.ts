@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { clickUntil, openDialog, TRY_TIMEOUT } from "./retry";
+import { clickUntil, confirmDelete, openDialog, TRY_TIMEOUT } from "./retry";
 
 // One flow per Appointments page action, each sending every request the page makes through Next to the API.
 // Each starts signed in as the demo user (see sign-in.setup.ts), who is in Denver and has seeded Appointments.
@@ -15,8 +15,6 @@ test.beforeEach(async ({ page }) => {
       broken.push(`${response.request().method()} ${pathname} → ${response.status()}`);
     }
   });
-  // Delete buttons ask first.
-  page.on("dialog", (dialog) => void dialog.accept());
 });
 
 test.afterEach(() => {
@@ -88,7 +86,7 @@ test("adds an appointment for a maintenance item, edits it, cancels and restores
     expect(row).not.toContainText("Cancelled", { timeout: TRY_TIMEOUT }),
   );
 
-  await row.getByRole("button", { name: "Delete" }).click();
+  await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
   await expect(row).toHaveCount(0);
 });
 

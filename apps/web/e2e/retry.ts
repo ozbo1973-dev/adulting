@@ -35,6 +35,21 @@ export async function openDialog(page: Page, trigger: Locator, name: string | Re
 }
 
 /**
+ * Opens the confirmation `title` that `trigger` asks (see openDialog), confirms with `confirmLabel`, and waits for the
+ * dialog to close. Delete buttons ask "Delete?", confirmed with "Delete".
+ */
+export async function confirmDialog(page: Page, trigger: Locator, title: string | RegExp, confirmLabel: string) {
+  const dialog = await openDialog(page, trigger, title);
+  await dialog.getByRole("button", { name: confirmLabel, exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** Deletes with `button`, a Delete button, confirming in its dialog. */
+export function confirmDelete(page: Page, button: Locator) {
+  return confirmDialog(page, button, "Delete?", "Delete");
+}
+
+/**
  * Opens the confirm dialog `title` with `trigger` (see openDialog), types `expected` into its "to confirm" field, and
  * confirms with `confirmLabel`, waiting for the dialog to close.
  */

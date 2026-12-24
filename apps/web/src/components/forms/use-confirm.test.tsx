@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useConfirm } from "./use-confirm";
+
+afterEach(cleanup);
+
+/** A button that runs `action` once the user confirms, as the app's Delete buttons do. */
+function Asker({ action, message = "Delete the category \"Rent\"?" }: { action: () => void; message?: string }) {
+  const { ask, dialog } = useConfirm();
+  return (
+    <>
+      {dialog}
+      <button
+        type="button"
+        onClick={async () => {
+          if (await ask({ title: "Delete category?", message, confirmLabel: "Delete", destructive: true })) action();
+        }}
+      >
+        Ask
+      </button>
+    </>
+  );
+}
+
+async function click(name: string) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
+  });
+}
+
+describe("useConfirm", () => {
+  it("opens a dialog named by its title, showing the message", async () => {
+    render(<Asker action={() => {}} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await click("Ask");
+
+    const dialog = screen.getByRole("dialog", { name: "Delete category?" });
+    expect(dialog.textContent).toContain('Delete the category "Rent"?');
+  });
+
+  it("keeps the message's line breaks", async () => {
+    render(<Asker action={() => {}} message={"Archive it?\n\nIt's still planned in Jan 2027."} />);
+    await click("Ask");
+
+    const message = screen.getByText(/Archive it\?/);
+    expect(message.textContent).toBe("Archive it?\n\nIt's still planned in Jan 2027.");
+    expect(message.className).toContain("whitespace-pre-line");
+  });
+
+  it("does nothing on Cancel", async () => {
+    const action = vi.fn();
+    render(<Asker action={action} />);
+    await click("Ask");
+
+    await click("Cancel");
+
+    expect(action).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does nothing on Esc", async () => {
+    const action = vi.fn();
+    render(<Asker action={action} />);
+    await click("Ask");
+
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    });
+
+    expect(action).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("moves focus into the dialog, and back to what had it on closing", async () => {
+    render(<Asker action={() => {}} />);
+    const ask = screen.getByRole("button", { name: "Ask" });
+    ask.focus();
+    await click("Ask");
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+
+    await click("Cancel");
+
+    // Radix moves focus back after a tick.
+    await waitFor(() => expect(document.activeElement).toBe(ask));
+  });
+
+  it("runs the action once on confirming, and closes", async () => {
+    const action = vi.fn();
+    render(<Asker action={action} />);
+    await click("Ask");
+
+    await click("Delete");
+
+    expect(action).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

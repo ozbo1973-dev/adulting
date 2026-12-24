@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actUntil, clickUntil, TRY_TIMEOUT } from "./retry";
+import { actUntil, clickUntil, confirmDelete, TRY_TIMEOUT } from "./retry";
 
 // The dashboard's actions, each sending its request through Next to the API. Starts signed in as the demo user (see
 // sign-in.setup.ts), whom the seed gives an Overdue Water bill, a Due Soon card payment and insurance premium, a Work
@@ -8,8 +8,6 @@ import { actUntil, clickUntil, TRY_TIMEOUT } from "./retry";
 let broken: string[];
 
 test.beforeEach(async ({ page }) => {
-  // Accepts the confirmation a delete asks for.
-  page.on("dialog", (dialog) => void dialog.accept());
   // A 405 (a method Next doesn't route) or 5xx is a wiring fault, never an answer the UI expects.
   broken = [];
   page.on("response", (response) => {
@@ -224,11 +222,13 @@ test("updates stale mileage from the dashboard prompt", async ({ page }) => {
   // Put the seeded stale mileage back, for the flows after this one.
   await page.getByRole("link", { name: "Work truck" }).click();
   await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
-  await page
-    .getByRole("table", { name: "Mileage readings" })
-    .getByRole("row")
-    .filter({ hasText: "122,950 mi" })
-    .getByRole("button", { name: "Delete" })
-    .click();
+  await confirmDelete(
+    page,
+    page
+      .getByRole("table", { name: "Mileage readings" })
+      .getByRole("row")
+      .filter({ hasText: "122,950 mi" })
+      .getByRole("button", { name: "Delete" }),
+  );
   await expect(page.getByRole("region", { name: /Mileage last updated \d+ days ago/ })).toBeVisible();
 });
