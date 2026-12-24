@@ -53,6 +53,35 @@ describe("checkGitCommand", () => {
     expect(checkGitCommand(command, FEATURE_BRANCH).block).toBe(false);
   });
 
+  describe("protects develop as it does main", () => {
+    it("blocks a commit while develop is checked out", () => {
+      expect(checkGitCommand('git commit -m "x"', "develop").block).toBe(true);
+    });
+
+    it.each([
+      "git push origin develop",
+      "git push origin HEAD:develop",
+      "git push -f origin +develop",
+      "git push origin refs/heads/develop",
+      "git push origin --delete develop",
+    ])("blocks `%s` from any branch", (command) => {
+      expect(checkGitCommand(command, FEATURE_BRANCH).block).toBe(true);
+    });
+
+    it.each(BRANCH_DEPENDENT_PUSHES)("blocks `%s` while develop is checked out", (command) => {
+      expect(checkGitCommand(command, "develop").block).toBe(true);
+    });
+
+    it("allows pushing a feature branch while develop is checked out", () => {
+      expect(checkGitCommand("git push -u origin feature/60-git-guardrails", "develop").block).toBe(false);
+    });
+
+    it("names develop in the message", () => {
+      const { reason } = checkGitCommand("git push origin develop", FEATURE_BRANCH);
+      expect(reason).toContain("`develop` is protected");
+    });
+  });
+
   it("allows a commit on a feature branch", () => {
     expect(checkGitCommand('git commit -m "x"', FEATURE_BRANCH).block).toBe(false);
   });

@@ -58,6 +58,13 @@ describe("block-main-git hook", () => {
     expect(runHook(hookInput("git push origin HEAD:main", repo)).code).toBe(2);
   });
 
+  it("blocks a commit with exit 2 while develop is checked out", () => {
+    git("checkout", "-B", "develop");
+    const { code, stderr } = runHook(hookInput('git commit -m "x"', repo));
+    expect(code).toBe(2);
+    expect(stderr).toContain("`develop` is protected");
+  });
+
   it("allows a commit that `cd`s into a feature-branch worktree while main is checked out in cwd", () => {
     git("checkout", "-B", "main");
     const worktree = path.join(repo, "wt");
