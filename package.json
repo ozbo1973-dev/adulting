@@ -25,6 +25,7 @@
     "admin:reset-2fa": "pnpm --filter @adulting/api admin:reset-2fa"
   },
   "devDependencies": {
+    "@ai-hero/sandcastle": "^0.20.0",
     "@types/node": "^24.0.0",
     "eslint": "^9.39.0",
     "eslint-config-next": "16.4.6",

@@ -1,0 +1,360 @@
+name: Agent
+
+# Claude, through claude-code-action, on labels and comments:
+#
+# - `agent:implement` on an issue: implements it on `agent/<issue#>` and opens a PR against its
+#   base branch, never `main`: `spec/<parent#>` when the issue is a ticket of a `parent-spec`, else
+#   the agent base branch. The review job then runs on that PR.
+# - `agent:review` on a PR: posts a `/code-review` report on it, changing nothing.
+# - `agent:fix` on a PR: applies the PR's latest `/code-review` report and pushes the fixes.
+# - `@claude ...` in a PR comment: does what the comment asks on the PR's branch, e.g.
+#   "@claude fix Standards 1 and 3; ignore the Feature Envy note".
+# - Merging an `agent/<issue#>` PR closes the issue, which GitHub's `Closes #n` only does for PRs
+#   into the default branch.
+#
+# Only users with write access start a run: claude-code-action checks the label's or comment's
+# sender, and the comment job also checks the commenter before it installs anything. Only PRs from
+# this repository's own branches are worked on. Prompts pass issue and PR numbers, never titles or
+# bodies, which anyone can write.
+
+on:
+  issues:
+    types: [labeled]
+  pull_request:
+    types: [labeled, closed]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+env:
+  # The branch agent work starts from and opens PRs against. Set the `AGENT_BASE_BRANCH`
+  # repository variable to change it; `main` only changes when you merge this branch yourself.
+  BASE: ${{ vars.AGENT_BASE_BRANCH || 'develop' }}
+  # Postgres for `pnpm test:e2e`, from each job's `postgres` service, as in ci.yml's e2e job.
+  DATABASE_URL: postgres://adulting:adulting@localhost:5432/adulting
+  BETTER_AUTH_SECRET: ci-only-secret-that-is-32-chars-long
+  BETTER_AUTH_URL: http://localhost:3000
+
+jobs:
+  implement:
+    if: github.event_name == 'issues' && github.event.label.name == 'agent:implement'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: agent-issue-${{ github.event.issue.number }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    outputs:
+      branch: ${{ steps.branch.outputs.name }}
+      pr: ${{ steps.pr.outputs.number }}
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: adulting
+          POSTGRES_PASSWORD: adulting
+          POSTGRES_DB: adulting
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U adulting -d adulting"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      # A ticket whose parent issue is a `parent-spec` builds on that spec's integration branch,
+      # `spec/<parent#>`, created from the agent base branch on its first ticket. Any other issue
+      # builds on the agent base branch itself.
+      - name: Pick the base branch
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          parent=$(gh api "repos/$REPO/issues/$ISSUE/parent" --jq 'select(any(.labels[]; .name == "parent-spec")) | .number' 2>/dev/null || true)
+          if [ -z "$parent" ]; then
+            echo "name=$BASE" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          name="spec/$parent"
+          if ! gh api "repos/$REPO/branches/$name" --silent 2>/dev/null; then
+            sha=$(gh api "repos/$REPO/branches/$BASE" --jq .commit.sha)
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$name" -f sha="$sha" --silent
+            echo "Created $name from $BASE for spec #$parent."
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.base.outputs.name }}
+          fetch-depth: 0
+
+      - name: Start the agent branch from the base branch
+        id: branch
+        run: |
+          name="agent/$ISSUE"
+          git switch -c "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/agent-setup
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          base_branch: ${{ steps.base.outputs.name }}
+          prompt: |
+            /implement #${{ env.ISSUE }}
+
+            You are running unattended in GitHub Actions on ${{ github.repository }}; no one can answer questions.
+            - Work on the branch `${{ steps.branch.outputs.name }}`, which is already checked out and starts from `${{ steps.base.outputs.name }}`. Do not create another branch, and never commit to or push `main`.
+            - Skip the skill's code-review step: a separate job reviews the PR after you finish.
+            - Local Postgres is already running (DATABASE_URL is set), so `pnpm test:e2e` works; skip `pnpm db:up`.
+            - If the ticket is ambiguous or you are blocked, comment on issue #${{ env.ISSUE }} explaining why with `gh issue comment`, and stop without committing.
+            - When all checks pass and the work is committed: `git push -u origin ${{ steps.branch.outputs.name }}`, then `gh pr create --base ${{ steps.base.outputs.name }} --head ${{ steps.branch.outputs.name }}` with a title and a body that says `Closes #${{ env.ISSUE }}`.
+          claude_args: |
+            --model claude-opus-5-5
+            --permission-mode acceptEdits
+            --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*)"
+
+      - name: Find the PR Claude opened
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(gh pr list --head "${{ steps.branch.outputs.name }}" --base "${{ steps.base.outputs.name }}" --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            echo "::error::No PR from ${{ steps.branch.outputs.name }} to ${{ steps.base.outputs.name }}; see the issue for a comment from Claude."
+            exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # A label added with GITHUB_TOKEN starts no new workflow run, so this only shows the state;
+      # the review job below runs because it `needs` this one.
+      - name: Hand the issue over to review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue edit "$ISSUE" --remove-label agent:implement
+          gh pr edit "${{ steps.pr.outputs.number }}" --add-label agent:review
+
+  review:
+    needs: implement
+    if: >-
+      always() && (
+        (github.event_name == 'issues' && needs.implement.result == 'success') ||
+        (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
+          github.event.label.name == 'agent:review' &&
+          github.event.pull_request.head.repo.full_name == github.repository)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: agent-pr-${{ needs.implement.outputs.pr || github.event.pull_request.number }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      id-token: write
+    env:
+      PR: ${{ needs.implement.outputs.pr || github.event.pull_request.number }}
+    steps:
+      - name: Find the PR's branches
+        id: refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr view "$PR" --repo "${{ github.repository }}" --json headRefName,baseRefName \
+            --jq '"head=\(.headRefName)\nbase=\(.baseRefName)"' >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.refs.outputs.head }}
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            /code-review origin/${{ steps.refs.outputs.base }}
+
+            You are running unattended in GitHub Actions on ${{ github.repository }}, reviewing PR #${{ env.PR }}; no one can answer questions.
+            - The fixed point is `origin/${{ steps.refs.outputs.base }}`. Find the spec from the `#<n>` references in the commits and the PR (`gh pr view ${{ env.PR }}`); if there is none, skip the Spec axis.
+            - Report only: do not edit files, commit or push.
+            - Number the findings within each axis (Standards 1, 2, …; Spec 1, 2, …) so a reply can name them.
+            - Post the final report as one comment on the PR with `gh pr comment ${{ env.PR }} --body-file <file>`. Its first line must be `<!-- agent:code-review -->`, which the `agent:fix` job uses to find it.
+          claude_args: |
+            --model claude-opus-5-5
+            --permission-mode acceptEdits
+            --allowedTools "Skill,Agent,Task,Read,Write,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
+
+  fix:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'labeled' &&
+      github.event.label.name == 'agent:fix' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: agent-pr-${{ github.event.pull_request.number }}
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+      id-token: write
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: adulting
+          POSTGRES_PASSWORD: adulting
+          POSTGRES_DB: adulting
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U adulting -d adulting"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      HEAD: ${{ github.event.pull_request.head.ref }}
+    steps:
+      - name: Find the latest review report
+        id: report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.body | startswith("<!-- agent:code-review -->"))] | last | .id // empty' | tail -n 1)
+          if [ -z "$id" ]; then
+            echo "::error::PR #$PR has no /code-review report; label it agent:review first."
+            exit 1
+          fi
+          gh api "repos/${{ github.repository }}/issues/comments/$id" --jq .body > "$RUNNER_TEMP/code-review.md"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD }}
+          fetch-depth: 0
+
+      - uses: ./.github/actions/agent-setup
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are running unattended in GitHub Actions on ${{ github.repository }}, on PR #${{ env.PR }}'s branch `${{ env.HEAD }}`, which is checked out; no one can answer questions.
+
+            Apply the findings of the PR's latest code review, saved in `${{ runner.temp }}/code-review.md`.
+            - Fix every finding. A finding that is wrong, or that a documented standard in this repo overrides, you leave unfixed and explain.
+            - Follow AGENTS.md and the coding standards; use the tdd skill for behaviour changes.
+            - Then run `pnpm typecheck`, `pnpm lint` and `pnpm test`, and `pnpm test:e2e` when a page changed. Local Postgres is already running (DATABASE_URL is set); skip `pnpm db:up`. Fix any failures.
+            - Commit to `${{ env.HEAD }}` and `git push origin ${{ env.HEAD }}`. Never create another branch, and never commit to or push `main`.
+            - Finally comment on PR #${{ env.PR }} with `gh pr comment`: each finding, and whether you fixed it or why not.
+          claude_args: |
+            --model claude-opus-5-5
+            --permission-mode acceptEdits
+            --add-dir ${{ runner.temp }}
+            --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
+
+      - name: Remove the fix label
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr edit "$PR" --repo "${{ github.repository }}" --remove-label agent:fix
+
+  # `@claude ...` in a comment on a PR: claude-code-action's interactive mode, which reads the
+  # comment, works on the PR's branch and replies in a progress comment. Comments on issues, rather
+  # than PRs, are ignored: issue work starts from `agent:implement`.
+  claude:
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+        contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review_comment' &&
+        contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: agent-pr-${{ github.event.issue.number || github.event.pull_request.number }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: adulting
+          POSTGRES_PASSWORD: adulting
+          POSTGRES_DB: adulting
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U adulting -d adulting"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PR: ${{ github.event.issue.number || github.event.pull_request.number }}
+    steps:
+      # The comment event runs on the default branch, so check out the PR's own branch, and only
+      # one from this repository: a fork's code must not be installed on a runner holding secrets.
+      - name: Find the PR's branch
+        id: refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r head repo < <(gh pr view "$PR" --repo "${{ github.repository }}" \
+            --json headRefName,headRepository,headRepositoryOwner \
+            --jq '"\(.headRefName) \(.headRepositoryOwner.login)/\(.headRepository.name)"')
+          if [ "$repo" != "${{ github.repository }}" ]; then
+            echo "::error::PR #$PR comes from $repo, not this repository; @claude only works on this repository's branches."
+            exit 1
+          fi
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.refs.outputs.head }}
+          fetch-depth: 0
+
+      - uses: ./.github/actions/agent-setup
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --model claude-opus-5-5
+            --permission-mode acceptEdits
+            --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
+            --append-system-prompt "You are on PR #${{ env.PR }}'s branch ${{ steps.refs.outputs.head }}. Commit and push only to it; never create another branch, and never commit to or push main. When the PR's code-review report is mentioned, it is the latest comment in gh pr view ${{ env.PR }} --comments that starts with <!-- agent:code-review -->, with numbered Standards and Spec findings. Before you push, run pnpm typecheck, pnpm lint and pnpm test, and pnpm test:e2e when a page changed; local Postgres is already running (DATABASE_URL is set), so skip pnpm db:up."
+
+  # Closing the ticket unblocks the tickets it blocks, so they can be labelled next.
+  close-ticket:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'closed' &&
+      github.event.pull_request.merged &&
+      startsWith(github.event.pull_request.head.ref, 'agent/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Close the PR's ticket
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          issue="${HEAD#agent/}"
+          state=$(gh issue view "$issue" --repo "${{ github.repository }}" --json state --jq .state)
+          if [ "$state" = "OPEN" ]; then
+            gh issue close "$issue" --repo "${{ github.repository }}" --comment "Merged into \`$BASE_REF\` by #$PR."
+          fi
