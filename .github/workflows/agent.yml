@@ -76,8 +76,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          parent=$(gh api "repos/$REPO/issues/$ISSUE/parent" --jq 'select(any(.labels[]; .name == "parent-spec")) | .number' 2>/dev/null || true)
-          if [ -z "$parent" ]; then
+          # An issue with no parent gets a 404, whose JSON body `gh api` prints to stdout unfiltered,
+          # so only a successful call's output counts, and only if it is an issue number.
+          if ! parent=$(gh api "repos/$REPO/issues/$ISSUE/parent" --jq 'select(any(.labels[]; .name == "parent-spec")) | .number' 2>/dev/null); then
+            parent=""
+          fi
+          if ! [[ "$parent" =~ ^[0-9]+$ ]]; then
             echo "name=$BASE" >> "$GITHUB_OUTPUT"
             exit 0
           fi
