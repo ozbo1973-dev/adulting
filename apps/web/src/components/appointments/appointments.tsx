@@ -183,6 +183,7 @@ function AppointmentRow({
             </>
           )}
           <DeleteButton
+            what="appointment"
             confirmation={
               appointment.calendar
                 ? `Delete ${appointment.title}? Its event is deleted from ${appointment.calendar.owner.isCaller ? "your calendar" : `${appointment.calendar.owner.name}'s calendar`} too.`

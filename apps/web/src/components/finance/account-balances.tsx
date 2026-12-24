@@ -200,6 +200,7 @@ function SnapshotRow({
               <SnapshotFields label={label} snapshot={snapshot} />
             </FormDialog>
             <DeleteButton
+              what="balance"
               confirmation={`Delete the balance for ${formatCalendarDate(snapshot.date)}?`}
               disabled={pending}
               onConfirm={() => run(() => getApiClient().api.v1["balance-snapshots"][":id"].$delete({ param }))}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useConfirm } from "./use-confirm";
+import { ConfirmButton, useConfirm } from "./use-confirm";
 
 afterEach(cleanup);
 
@@ -73,6 +73,23 @@ describe("useConfirm", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("does nothing on a click outside", async () => {
+    const action = vi.fn();
+    render(<Asker action={action} />);
+    await click("Ask");
+
+    // Radix listens for a pointer down outside from the tick after opening, and closes on the click that follows it.
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]')!;
+    await act(async () => {
+      fireEvent.pointerDown(overlay);
+      fireEvent.click(overlay);
+    });
+
+    expect(action).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("moves focus to Cancel, and back to what had it on closing", async () => {
     render(<Asker action={() => {}} />);
     const ask = screen.getByRole("button", { name: "Ask" });
@@ -93,6 +110,28 @@ describe("useConfirm", () => {
 
     await click("Delete");
 
+    expect(action).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("ConfirmButton runs onConfirm only once the user confirms", async () => {
+    const action = vi.fn();
+    render(
+      <ConfirmButton
+        confirmation={{ title: "Archive category?", message: "Archive Rent?", confirmLabel: "Archive", destructive: false }}
+        onConfirm={action}
+      >
+        Archive it
+      </ConfirmButton>,
+    );
+
+    await click("Archive it");
+    expect(screen.getByRole("dialog", { name: "Archive category?" })).toBeTruthy();
+    await click("Cancel");
+    expect(action).not.toHaveBeenCalled();
+
+    await click("Archive it");
+    await click("Archive");
     expect(action).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
   });

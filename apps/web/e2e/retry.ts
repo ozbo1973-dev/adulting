@@ -36,7 +36,7 @@ export async function openDialog(page: Page, trigger: Locator, name: string | Re
 
 /**
  * Opens the confirmation `title` that `trigger` asks (see openDialog), confirms with `confirmLabel`, and waits for the
- * dialog to close. Delete buttons ask "Delete?", confirmed with "Delete".
+ * dialog to close. Delete buttons ask "Delete {what}?", e.g. "Delete category?", confirmed with "Delete".
  */
 export async function confirmDialog(page: Page, trigger: Locator, title: string | RegExp, confirmLabel: string) {
   const dialog = await openDialog(page, trigger, title);
@@ -44,9 +44,9 @@ export async function confirmDialog(page: Page, trigger: Locator, title: string 
   await expect(dialog).toBeHidden();
 }
 
-/** Deletes with `button`, a Delete button, confirming in its dialog. */
+/** Deletes with `button`, a Delete button, confirming in its dialog, e.g. "Delete category?". */
 export function confirmDelete(page: Page, button: Locator) {
-  return confirmDialog(page, button, "Delete?", "Delete");
+  return confirmDialog(page, button, /^Delete [a-z ]+\?$/, "Delete");
 }
 
 /**

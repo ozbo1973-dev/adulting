@@ -15,7 +15,7 @@ import { ARCHIVED_NOTE } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
-import { useConfirm } from "@/components/forms/use-confirm";
+import { ConfirmButton } from "@/components/forms/use-confirm";
 
 const placeholders: Record<CategoryType, string> = { income: "e.g. Salary", expense: "e.g. Groceries" };
 
@@ -103,18 +103,10 @@ function NewCategoryForm({ type }: { type: CategoryType }) {
 function CategoryRow({ category }: { category: ListedCategory }) {
   const { run, submit, error, pending } = useApiAction();
   const [renaming, setRenaming] = useState(false);
-  const { ask, dialog } = useConfirm();
   const param = { id: category.id };
 
   function setArchived(archived: boolean) {
     return run(() => getApiClient().api.v1.categories[":id"].$patch({ param, json: { archived } }));
-  }
-
-  async function archive() {
-    const message = archiveConfirmation(category);
-    if (await ask({ title: "Archive category?", message, confirmLabel: "Archive", destructive: false })) {
-      await setArchived(true);
-    }
   }
 
   async function onRename(event: React.FormEvent<HTMLFormElement>) {
@@ -127,7 +119,6 @@ function CategoryRow({ category }: { category: ListedCategory }) {
 
   return (
     <li className="flex flex-col gap-2 py-3">
-      {dialog}
       {renaming ? (
         <form onSubmit={onRename} className="flex gap-2">
           <Input
@@ -156,12 +147,24 @@ function CategoryRow({ category }: { category: ListedCategory }) {
                 Restore
               </Button>
             ) : (
-              <Button variant="ghost" size="sm" disabled={pending} onClick={() => void archive()}>
+              <ConfirmButton
+                variant="ghost"
+                size="sm"
+                disabled={pending}
+                confirmation={{
+                  title: "Archive category?",
+                  message: archiveConfirmation(category),
+                  confirmLabel: "Archive",
+                  destructive: false,
+                }}
+                onConfirm={() => setArchived(true)}
+              >
                 Archive
-              </Button>
+              </ConfirmButton>
             )}
             {category.deletable && (
               <DeleteButton
+                what="category"
                 confirmation={`Delete the category "${category.name}"? It has never been planned or used, so nothing else changes.`}
                 disabled={pending}
                 onConfirm={() => run(() => getApiClient().api.v1.categories[":id"].$delete({ param }))}

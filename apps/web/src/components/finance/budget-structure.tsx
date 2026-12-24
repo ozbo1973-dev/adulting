@@ -116,6 +116,7 @@ function CollectionCard({ collection, collections }: { collection: Collection; c
                   Rename
                 </Button>
                 <DeleteButton
+                  what="collection"
                   confirmation={`Delete the collection "${collection.name}"?`}
                   disabled={pending}
                   onConfirm={() => run(() => getApiClient().api.v1.collections[":id"].$delete({ param }))}
@@ -227,6 +228,7 @@ function AccountRow({ account, collections }: { account: Account; collections: C
             <AccountFields account={account} collections={collections} />
           </FormDialog>
           <DeleteButton
+            what="account"
             confirmation={`Delete the account "${account.name}" and its balance history?`}
             disabled={pending}
             onConfirm={() => run(() => getApiClient().api.v1.accounts[":id"].$delete({ param }))}

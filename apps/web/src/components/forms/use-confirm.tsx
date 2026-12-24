@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmContent } from "@/components/forms/confirm-content";
+import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 
 export type Confirmation = {
@@ -30,8 +31,8 @@ type Asking = Confirmation & { answer: (confirmed: boolean) => void; returnFocus
  *   }
  *   return <>{dialog}<Button onClick={() => void remove()}>Remove</Button></>;
  *
- * To confirm by typing, use `ConfirmByTyping`; for a confirmation whose refusal shows inside it, `ConfirmContent` in
- * your own `Dialog`.
+ * For a button that always asks, use `ConfirmButton`. To confirm by typing, use `ConfirmByTyping`; for a confirmation
+ * whose refusal shows inside it, `ConfirmContent` in your own `Dialog`.
  */
 export function useConfirm() {
   const [asking, setAsking] = useState<Asking>();
@@ -79,4 +80,41 @@ export function useConfirm() {
   );
 
   return { ask, dialog };
+}
+
+/**
+ * A button that asks `confirmation` (see `useConfirm`) when clicked, and runs `onConfirm` only once the user confirms.
+ * Its other props go to the `Button`.
+ *
+ *   <ConfirmButton
+ *     variant="ghost"
+ *     size="sm"
+ *     confirmation={{ title: "Archive category?", message, confirmLabel: "Archive", destructive: false }}
+ *     onConfirm={() => setArchived(true)}
+ *   >
+ *     Archive
+ *   </ConfirmButton>
+ *
+ * To ask from code instead, e.g. on only some paths through a handler, use `useConfirm`.
+ */
+export function ConfirmButton({
+  confirmation,
+  onConfirm,
+  ...button
+}: Omit<React.ComponentProps<typeof Button>, "onClick" | "asChild"> & {
+  confirmation: Confirmation;
+  onConfirm: () => unknown;
+}) {
+  const { ask, dialog } = useConfirm();
+
+  async function onClick() {
+    if (await ask(confirmation)) await onConfirm();
+  }
+
+  return (
+    <>
+      {dialog}
+      <Button type="button" {...button} onClick={() => void onClick()} />
+    </>
+  );
 }
