@@ -1,0 +1,15 @@
+name: Agent setup
+description: Node, pnpm, dependencies and Playwright's Chromium, so an agent can run every check ci.yml runs.
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    - run: pnpm --filter @adulting/web exec playwright install --with-deps chromium
+      shell: bash
