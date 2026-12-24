@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Claude Code PreToolUse hook for Bash: blocks agent commits and pushes to `main` (issue #60).
+// Claude Code PreToolUse hook for Bash: blocks agent commits and pushes to `main` and `develop` (issue #60).
 // Reads the hook JSON from stdin; exits 2 with a message on stderr to block, 0 to allow.
 // Node standard library only, so it runs anywhere the repo does (no jq).
 

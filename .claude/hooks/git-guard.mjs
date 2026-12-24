@@ -6,7 +6,9 @@
 // treated as lasting past the `)`. Words built at run time (`git push origin $(echo main)`)
 // aren't expanded. This is a guard against agent slips, not a sandbox.
 
-const PROTECTED = "main";
+// `develop` is where agent work lands; GitHub lets admins push to it, and so local agents, which
+// push with an admin's credentials, are held off here.
+const PROTECTED = ["main", "develop"];
 
 // git global options whose value is the next argument (`git -C <path> commit`).
 const GLOBAL_OPTIONS_WITH_VALUE = new Set([
@@ -38,7 +40,7 @@ const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
 /** @typedef {(dirs: string[]) => string | null} BranchAt The branch checked out after `cd`-ing through `dirs` from the hook's cwd, or null if none. */
 
 /**
- * Decides whether a Bash command commits or pushes to `main`.
+ * Decides whether a Bash command commits or pushes to a protected branch (`main`, `develop`).
  *
  * @param {string} command The Bash command the agent wants to run.
  * @param {string | null | BranchAt} branch The branch checked out where it will run, or a lookup by directory.
@@ -48,20 +50,24 @@ export function checkGitCommand(command, branch) {
   const branchAt = typeof branch === "function" ? branch : () => branch;
   for (const invocation of gitInvocations(command, [])) {
     const here = branchAt(invocation.dirs);
-    if (invocation.subcommand === "commit" && here === PROTECTED) {
-      return { block: true, reason: blockedMessage("commit on") };
+    if (invocation.subcommand === "commit" && here !== null && PROTECTED.includes(here)) {
+      return { block: true, reason: blockedMessage("commit on", here) };
     }
-    if (invocation.subcommand === "push" && pushTargetsMain(invocation.args, here)) {
-      return { block: true, reason: blockedMessage("push to") };
+    const pushed = invocation.subcommand === "push" ? protectedPushTarget(invocation.args, here) : null;
+    if (pushed !== null) {
+      return { block: true, reason: blockedMessage("push to", pushed) };
     }
   }
   return { block: false };
 }
 
-/** @param {"commit on" | "push to"} action */
-function blockedMessage(action) {
+/**
+ * @param {"commit on" | "push to"} action
+ * @param {string} branch The protected branch the command would change.
+ */
+function blockedMessage(action, branch) {
   return [
-    `Blocked: ${action} \`${PROTECTED}\`. \`${PROTECTED}\` is protected: agents may not commit or push to it.`,
+    `Blocked: ${action} \`${branch}\`. \`${branch}\` is protected: agents may not commit or push to it.`,
     "Create or switch to a feature branch in a separate command first:",
     "  git checkout -b feature/<issue#>-<slug>",
     "then commit or push there. The hook checks the branch before the whole command runs,",
@@ -266,31 +272,38 @@ function parseGitArgs(args) {
 /**
  * @param {string[]} args Arguments after `git push`.
  * @param {string | null} branch
+ * @returns {string | null} The protected branch the push changes, or null if none.
  */
-function pushTargetsMain(args, branch) {
+function protectedPushTarget(args, branch) {
   const positional = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    // These push every local branch, `main` included, whichever is checked out.
-    if (arg === "--all" || arg === "--branches" || arg === "--mirror") return true;
+    // These push every local branch, protected ones included, whichever is checked out.
+    if (arg === "--all" || arg === "--branches" || arg === "--mirror") return PROTECTED[0];
     if (PUSH_OPTIONS_WITH_VALUE.has(arg)) i++;
     else if (!arg.startsWith("-")) positional.push(arg);
   }
   const refspecs = positional.slice(1);
   // With no refspec, git pushes the current branch (push.default=simple).
-  if (refspecs.length === 0) return branch === PROTECTED;
-  return refspecs.some((refspec) => refspecTargetsMain(refspec, branch));
+  if (refspecs.length === 0) return branch !== null && PROTECTED.includes(branch) ? branch : null;
+  for (const refspec of refspecs) {
+    const target = protectedRefspecTarget(refspec, branch);
+    if (target !== null) return target;
+  }
+  return null;
 }
 
 /**
  * @param {string} refspec e.g. `main`, `+main`, `HEAD:main`, `feature/x:refs/heads/main`.
  * @param {string | null} branch
+ * @returns {string | null} The protected branch the refspec pushes to, or null if none.
  */
-function refspecTargetsMain(refspec, branch) {
+function protectedRefspecTarget(refspec, branch) {
   const spec = refspec.replace(/^\+/, "");
   const colon = spec.indexOf(":");
   let destination = colon === -1 ? spec : spec.slice(colon + 1);
   // `git push origin HEAD` pushes the current branch to its namesake.
   if (destination === "HEAD" || destination === "@") destination = branch ?? "";
-  return [PROTECTED, `heads/${PROTECTED}`, `refs/heads/${PROTECTED}`].includes(destination);
+  const name = destination.replace(/^(refs\/)?heads\//, "");
+  return PROTECTED.includes(name) ? name : null;
 }
