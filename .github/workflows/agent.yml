@@ -250,6 +250,9 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Agent PRs are authored by the Claude app, whose write access the action can't confirm,
+          # so by default it denies pnpm and git. This job already refuses fork PRs.
+          restrict_untrusted_prs: "false"
           prompt: |
             You are running unattended in GitHub Actions on ${{ github.repository }}, on PR #${{ env.PR }}'s branch `${{ env.HEAD }}`, which is checked out; no one can answer questions.
 
@@ -333,6 +336,9 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Agent PRs are authored by the Claude app, whose write access the action can't confirm,
+          # so by default it denies pnpm and git. Fork PRs and non-collaborators are refused above.
+          restrict_untrusted_prs: "false"
           claude_args: |
             --model claude-opus-5-5
             --permission-mode acceptEdits
