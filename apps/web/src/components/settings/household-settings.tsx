@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { Field } from "@/components/auth/form-parts";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
-import { useConfirm } from "@/components/forms/use-confirm";
+import { ConfirmButton } from "@/components/forms/use-confirm";
 import { NotDuringSupportAccess } from "@/components/settings/not-during-support-access";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
@@ -74,20 +74,20 @@ const copyExplanation = "own Household with a copy of the records as they are no
 
 function RemoveButton({ person }: { person: HouseholdPerson }) {
   const { run, error, pending } = useApiAction();
-  const { ask, dialog } = useConfirm();
-
-  async function remove() {
-    const message = `Remove ${person.name}? They'll get their ${copyExplanation}, and lose access to this one straight away.`;
-    if (!(await ask({ title: `Remove ${person.name}?`, message, confirmLabel: "Remove", destructive: true }))) return;
-    void run(() => getApiClient().api.v1.household.partners[":userId"].$delete({ param: { userId: person.userId } }));
-  }
+  const message = `Remove ${person.name}? They'll get their ${copyExplanation}, and lose access to this one straight away.`;
 
   return (
     <>
-      {dialog}
-      <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => void remove()} aria-label={`Remove ${person.name}`}>
+      <ConfirmButton
+        variant="outline"
+        size="sm"
+        disabled={pending}
+        aria-label={`Remove ${person.name}`}
+        confirmation={{ title: "Remove Partner", message, confirmLabel: "Remove", destructive: true }}
+        onConfirm={() => run(() => getApiClient().api.v1.household.partners[":userId"].$delete({ param: { userId: person.userId } }))}
+      >
         Remove
-      </Button>
+      </ConfirmButton>
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </>
   );
@@ -96,20 +96,22 @@ function RemoveButton({ person }: { person: HouseholdPerson }) {
 /** Hands the Owner role to a Partner, the Owner becoming a Partner. */
 function MakeOwnerButton({ person }: { person: HouseholdPerson }) {
   const { run, error, pending } = useApiAction();
-  const { ask, dialog } = useConfirm();
-
-  async function makeOwner() {
-    const message = `Make ${person.name} the Owner? You'll become a Partner, and lose the Owner's controls: changing the Household's settings, inviting, removing and handing over.`;
-    if (!(await ask({ title: `Make ${person.name} the Owner?`, message, confirmLabel: "Make Owner", destructive: false }))) return;
-    void run(() => getApiClient().api.v1.household.partners[":userId"]["make-owner"].$post({ param: { userId: person.userId } }));
-  }
+  const message = `Make ${person.name} the Owner? You'll become a Partner, and lose the Owner's controls: changing the Household's settings, inviting, removing and handing over.`;
 
   return (
     <>
-      {dialog}
-      <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => void makeOwner()} aria-label={`Make ${person.name} the Owner`}>
+      <ConfirmButton
+        variant="outline"
+        size="sm"
+        disabled={pending}
+        aria-label={`Make ${person.name} the Owner`}
+        confirmation={{ title: "Hand over the Household", message, confirmLabel: "Make Owner", destructive: false }}
+        onConfirm={() =>
+          run(() => getApiClient().api.v1.household.partners[":userId"]["make-owner"].$post({ param: { userId: person.userId } }))
+        }
+      >
         Make Owner
-      </Button>
+      </ConfirmButton>
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </>
   );
@@ -118,20 +120,19 @@ function MakeOwnerButton({ person }: { person: HouseholdPerson }) {
 /** Leaving, for a Partner or an Owner on their own; an Owner with Partners is told what to do first. */
 function LeaveHousehold({ blockedByPartners }: { blockedByPartners: boolean }) {
   const { run, error, pending } = useApiAction();
-  const { ask, dialog } = useConfirm();
-
-  async function leave() {
-    const message = `Leave this Household? You'll get your ${copyExplanation}, and lose access to this one straight away.`;
-    if (!(await ask({ title: "Leave this Household?", message, confirmLabel: "Leave", destructive: true }))) return;
-    void run(() => getApiClient().api.v1.household.leave.$post());
-  }
+  const message = `Leave this Household? You'll get your ${copyExplanation}, and lose access to this one straight away.`;
 
   return (
     <div className="flex flex-col gap-2">
-      {dialog}
-      <Button type="button" variant="outline" className="self-start" disabled={pending || blockedByPartners} onClick={() => void leave()}>
+      <ConfirmButton
+        variant="outline"
+        className="self-start"
+        disabled={pending || blockedByPartners}
+        confirmation={{ title: "Leave Household", message, confirmLabel: "Leave", destructive: true }}
+        onConfirm={() => run(() => getApiClient().api.v1.household.leave.$post())}
+      >
         Leave Household
-      </Button>
+      </ConfirmButton>
       {blockedByPartners && <p className="text-muted-foreground text-sm">Hand the Household over or remove your Partners before you leave.</p>}
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </div>

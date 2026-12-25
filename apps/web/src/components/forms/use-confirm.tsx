@@ -26,7 +26,7 @@ type Asking = Confirmation & { answer: (confirmed: boolean) => void; returnFocus
  *
  *   const { ask, dialog } = useConfirm();
  *   async function remove() {
- *     if (!(await ask({ title: "Remove Blake?", message, confirmLabel: "Remove", destructive: true }))) return;
+ *     if (!(await ask({ title: "Remove Partner", message, confirmLabel: "Remove", destructive: true }))) return;
  *     ...
  *   }
  *   return <>{dialog}<Button onClick={() => void remove()}>Remove</Button></>;

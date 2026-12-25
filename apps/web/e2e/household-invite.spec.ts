@@ -98,7 +98,7 @@ test("the Owner invites, resends and cancels, and the invitee signs up from the 
 
     // Leaving, after confirming, makes them the Owner of a Household holding a copy.
     await invitee.goto("/settings");
-    await confirmDialog(invitee, theirs.getByRole("button", { name: "Leave Household" }), "Leave this Household?", "Leave");
+    await confirmDialog(invitee, theirs.getByRole("button", { name: "Leave Household" }), "Leave Household", "Leave");
     await expect(theirs.getByText("Owner")).toBeVisible({ timeout: 20_000 });
     await invitee.goto("/vehicles");
     await expect(invitee.getByText("Blue Civic").first()).toBeVisible({ timeout: 20_000 });
@@ -120,7 +120,7 @@ test("the Owner removes a Partner, who keeps a copy", async ({ page, browser }) 
   try {
     await page.reload();
     await expect(household.getByText(removedEmail)).toBeVisible({ timeout: 20_000 });
-    await confirmDialog(page, household.getByRole("button", { name: "Remove Robin Invitee" }), "Remove Robin Invitee?", "Remove");
+    await confirmDialog(page, household.getByRole("button", { name: "Remove Robin Invitee" }), "Remove Partner", "Remove");
     await expect(household.getByText(removedEmail)).toHaveCount(0, { timeout: 20_000 });
 
     await invitee.goto("/settings");
@@ -142,7 +142,7 @@ test("the Owner makes a Partner the Owner, who hands it back", async ({ page, br
     const robin = household.getByRole("listitem").filter({ hasText: handedOverEmail });
     await expect(robin).toBeVisible({ timeout: 20_000 });
     const makeOwner = household.getByRole("button", { name: "Make Robin Invitee the Owner" });
-    await confirmDialog(page, makeOwner, "Make Robin Invitee the Owner?", "Make Owner");
+    await confirmDialog(page, makeOwner, "Hand over the Household", "Make Owner");
     await expect(robin.getByText("Owner", { exact: true })).toBeVisible({ timeout: 20_000 });
 
     // The demo user is now a Partner: only Leave, which they could now use, and the due-soon window read-only.
@@ -157,12 +157,12 @@ test("the Owner makes a Partner the Owner, who hands it back", async ({ page, br
     await expect(invitee.getByLabel("Invite someone by email")).toBeVisible({ timeout: 20_000 });
     await expect(invitee.getByLabel("Days before the due date")).toBeEditable();
     const handBack = theirs.getByRole("button", { name: /^Make .+ the Owner$/ });
-    await confirmDialog(invitee, handBack, /^Make .+ the Owner\?$/, "Make Owner");
+    await confirmDialog(invitee, handBack, "Hand over the Household", "Make Owner");
     await expect(theirs.getByRole("listitem").filter({ hasText: handedOverEmail }).getByText("Partner", { exact: true })).toBeVisible({ timeout: 20_000 });
 
     // Owner again, the demo user removes them, leaving the Household as it was.
     await page.reload();
-    await confirmDialog(page, household.getByRole("button", { name: "Remove Robin Invitee" }), "Remove Robin Invitee?", "Remove");
+    await confirmDialog(page, household.getByRole("button", { name: "Remove Robin Invitee" }), "Remove Partner", "Remove");
     await expect(household.getByText(handedOverEmail)).toHaveCount(0, { timeout: 20_000 });
   } finally {
     await context.close();
