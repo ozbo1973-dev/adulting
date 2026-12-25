@@ -26,7 +26,7 @@ Read at review. Each rule is a judgement call that no lint, typecheck or test ca
 
 Modules should be deep: a lot of behaviour behind a small interface. The terms used here (module, interface, seam, adapter, depth, leverage, locality) are defined in `.claude/skills/codebase-design/SKILL.md`.
 
-**The second copy goes into a module.** If the diff writes logic that already exists elsewhere, it uses that module, or makes it deeper, instead of copying it. Examples are reading a form, checking that a record is the Household's, a form's pending and error state, and the "1 thing / n things" wording. Search for the logic before writing it. If no module exists yet and the diff makes the second copy, extract one. The finance readers in `finance-text.ts` and `Field` in `components/forms/field.tsx` were both extracted this way. Before them, each form read its amounts and wired its label ids by hand, and one copy silently dropped an amount it couldn't read.
+**The second copy goes into a module.** If the diff writes logic that already exists elsewhere, it uses that module, or makes it deeper, instead of copying it. Examples are reading a form, checking that a record is the Household's, a form's pending and error state, and the "1 thing / n things" wording. Search the repo for each piece of logic the diff adds. If no module exists yet and the diff makes the second copy, extract one. The finance readers in `finance-text.ts` and `Field` in `components/forms/field.tsx` were both extracted this way. Before them, each form read its amounts and wired its label ids by hand, and one copy silently dropped an amount it couldn't read.
 
 **A new module passes the deletion test.** Imagine deleting it. If its callers would get more complex, it is earning its keep. If its callers would barely change, it is a pass-through: it only renames a call, or its interface is about as large as its body. Reject pass-throughs. A generic `deleteX(table, householdId, id)` that wraps a three-line delete is one. So is a route builder whose options repeat every line of the route it builds.
 
@@ -34,7 +34,13 @@ Modules should be deep: a lot of behaviour behind a small interface. The terms u
 
 **Tests go through the interface.** A module's tests call it the way its callers do. A test that reaches past the interface into internals, or mocks a dependency the module creates itself, means the module is the wrong shape. The fix is to change the module: accept the dependency as a parameter, or return a result instead of causing a side effect.
 
-**A seam needs two adapters.** Don't add an interface, injection point or option for variation that doesn't exist yet. With one adapter, the seam is hypothetical. A real second adapter, such as the fake Google calendar beside the real one, justifies it.
+**A seam needs two adapters.** With one adapter, the seam is hypothetical. A real second adapter, such as the fake Google calendar beside the real one, justifies it.
+
+## Comments
+
+**A comment says what the code can't.** It carries the why: a constraint, a gotcha, an order or invariant the type can't express, the reason the obvious version is wrong. When the diff adds a comment whose words could be read back off the name, signature and body beneath it, flag it for deletion; if the code is unclear without it, the fix is a better name or a simpler shape, not the comment. For example, `/** A grid column for \`year\` with nothing typed in. */` above `column(year)`, which returns blank fields, restates the code; `/** The saved run, oldest first. */` on `run: Baseline[]` earns its line, because the type can't say the order. The tooltip helper in `apps/web/e2e/app-shell.spec.ts` is the model of a long comment that earns its length: it explains the grace area that makes a plain hover fail.
+
+**A changed line's comment changes with it.** When the diff changes what code does, check the comments on and above it still describe it, and that the diff leaves no commented-out code behind.
 
 ## Pages
 
