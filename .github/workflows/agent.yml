@@ -72,10 +72,38 @@ jobs:
     env:
       ISSUE: ${{ github.event.issue.number }}
     steps:
+      # Re-adding the label to an issue that already has agent work. An open PR is kept: the run
+      # stops and points at it, since agent:fix or @claude change a PR without starting over.
+      # A leftover agent/<issue#> with no open PR (a failed run, or a closed PR) is moved to
+      # agent-old/<issue#>-<run id>, not deleted, so this run starts fresh from the base branch.
+      - name: Check for earlier agent work
+        id: prior
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          name="agent/$ISSUE"
+          pr=$(gh pr list --repo "$REPO" --head "$name" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh issue comment "$ISSUE" --repo "$REPO" --body "#$pr is already open for this issue, so I didn't start again. To change it, add \`agent:fix\` to apply its review or comment \`@claude …\` on it. To start over, close #$pr and add \`agent:implement\` again."
+            echo "::notice::#$pr is already open from $name; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if sha=$(gh api "repos/$REPO/branches/$name" --jq .commit.sha 2>/dev/null) && [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            old="agent-old/$ISSUE-$GITHUB_RUN_ID"
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$old" -f sha="$sha" --silent
+            gh api -X DELETE "repos/$REPO/git/refs/heads/$name" --silent
+            gh issue comment "$ISSUE" --repo "$REPO" --body "Starting again from scratch. The earlier attempt on \`$name\` is kept as \`$old\`."
+            echo "Moved $name ($sha) to $old."
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
       # A ticket whose parent issue is a `parent-spec` builds on that spec's integration branch,
       # `spec/<parent#>`, created from the agent base branch on its first ticket. Any other issue
       # builds on the agent base branch itself.
       - name: Pick the base branch
+        if: steps.prior.outputs.skip != 'true'
         id: base
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,11 +127,13 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
+        if: steps.prior.outputs.skip != 'true'
         with:
           ref: ${{ steps.base.outputs.name }}
           fetch-depth: 0
 
       - name: Start the agent branch from the base branch
+        if: steps.prior.outputs.skip != 'true'
         id: branch
         run: |
           name="agent/$ISSUE"
@@ -111,8 +141,10 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/agent-setup
+        if: steps.prior.outputs.skip != 'true'
 
       - uses: anthropics/claude-code-action@v1
+        if: steps.prior.outputs.skip != 'true'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           base_branch: ${{ steps.base.outputs.name }}
@@ -120,7 +152,7 @@ jobs:
             /implement #${{ env.ISSUE }}
 
             You are running unattended in GitHub Actions on ${{ github.repository }}; no one can answer questions.
-            - Work on the branch `${{ steps.branch.outputs.name }}`, which is already checked out and starts from `${{ steps.base.outputs.name }}`. Do not create another branch, and never commit to or push `main`.
+            - Work on the branch `${{ steps.branch.outputs.name }}`, which is already checked out and starts from `${{ steps.base.outputs.name }}`. Do not create another branch, never force-push, and never commit to or push `main`.
             - Skip the skill's code-review step: a separate job reviews the PR after you finish.
             - Local Postgres is already running (DATABASE_URL is set), so `pnpm test:e2e` works; skip `pnpm db:up`.
             - If the ticket is ambiguous or you are blocked, comment on issue #${{ env.ISSUE }} explaining why with `gh issue comment`, and stop without committing.
@@ -131,6 +163,7 @@ jobs:
             --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*)"
 
       - name: Find the PR Claude opened
+        if: steps.prior.outputs.skip != 'true'
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
@@ -144,18 +177,24 @@ jobs:
 
       # A label added with GITHUB_TOKEN starts no new workflow run, so this only shows the state;
       # the review job below runs because it `needs` this one.
-      - name: Hand the issue over to review
+      - name: Hand the PR over to review
+        if: steps.prior.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh issue edit "$ISSUE" --remove-label agent:implement
-          gh pr edit "${{ steps.pr.outputs.number }}" --add-label agent:review
+        run: gh pr edit "${{ steps.pr.outputs.number }}" --add-label agent:review
+
+      # Whatever happened, so adding the label again is one click and starts a new run.
+      - name: Remove the implement label
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue edit "$ISSUE" --repo "${{ github.repository }}" --remove-label agent:implement
 
   review:
     needs: implement
     if: >-
       always() && (
-        (github.event_name == 'issues' && needs.implement.result == 'success') ||
+        (github.event_name == 'issues' && needs.implement.result == 'success' && needs.implement.outputs.pr != '') ||
         (github.event_name == 'pull_request_target' && github.event.action == 'labeled' &&
           github.event.label.name == 'agent:review' &&
           github.event.pull_request.head.repo.full_name == github.repository)
