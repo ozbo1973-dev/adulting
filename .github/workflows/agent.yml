@@ -1,6 +1,7 @@
 name: Agent
 
-# Claude, through claude-code-action, on labels and comments:
+# Claude, through claude-code-action, on labels and comments. Step-by-step use, for a single issue
+# or a spec: docs/agents/agent-actions.md.
 #
 # - `agent:implement` on an issue: implements it on `agent/<issue#>` and opens a PR against its
 #   base branch, never `main`: `spec/<parent#>` when the issue is a ticket of a `parent-spec`, else

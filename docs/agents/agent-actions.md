@@ -1,0 +1,44 @@
+# Running agents with labels
+
+This guide covers the Claude agents in GitHub Actions that run when you add a label or mention `@claude`. `.github/workflows/agent.yml` defines the jobs. Agent work starts from `develop` and goes into `develop`. Only a PR from `develop` changes `main`.
+
+## One issue (no parent spec)
+
+1. **Check the issue is ready.** It needs a clear description and acceptance criteria. If it's a sub-issue of a `parent-spec`, follow the spec steps below instead.
+2. **Add `agent:implement` to the issue.** These jobs then run one after another without you:
+   - **implement:** creates `agent/<n>` from `develop` and runs `/implement`, which explores the code and builds with `tdd`. It runs the full checks, then opens a PR into `develop` with `Closes #<n>`.
+   - **review:** runs `/code-review` in a fresh session and posts a report with numbered Standards and Spec findings.
+   - **fix:** runs only if the report has findings. It applies them, using `tdd` for behaviour changes, runs the checks, pushes, and comments on each finding. It's skipped when the report counts 0 findings.
+   - At the end of every run, `agent:implement` is removed from the issue.
+
+   If the issue is unclear, or the agent gets blocked, it comments on the issue and stops without opening a PR.
+3. **Check the PR.** Read the review and the fix summary, and make sure CI (`check`, `e2e`) is green. Each job's summary page has an **agent report**: the skills, subagents and tools it used, and any tool calls that were denied.
+4. **Adjust it if you need to:**
+   - **A targeted change:** comment `@claude …` on the PR, for example `@claude revert the fix for Standards 2, it was right before`.
+   - **A fresh review of the fixed code:** remove `agent:review` from the PR and add it again. It reviews the code, then fixes anything new it finds.
+   - **Apply the latest report again:** add `agent:fix`.
+   - **By hand:** `git switch agent/<n>`, then commit and push.
+5. **Merge into `develop`.** The `close-ticket` job closes the issue.
+
+## A spec (a `parent-spec` issue with sub-issues)
+
+1. **Work out the ticket order** from the dependencies between tickets.
+2. **Add `agent:implement` to the first ticket.** On the first ticket, the job creates `spec/<parent>` from `develop`. The ticket's PR goes into `spec/<parent>`, and review and fix run on it automatically.
+3. **Check the PR and merge it into `spec/<parent>`**, as in steps 3–5 above. `close-ticket` closes the ticket.
+4. **Label the next ticket once the tickets it depends on have merged**, so it builds on their code. Tickets that don't depend on each other can be labelled at the same time.
+5. **Open a PR from `spec/<parent>` into `develop`** once every ticket has merged. To review the whole spec, add `agent:review`. It reviews the spec, then fixes what it finds.
+6. **Merge into `develop`, then close the parent spec issue by hand.**
+
+## Releasing and keeping `develop` in sync
+
+- **To release:** open a PR from `develop` into `main`, and merge it once CI is green.
+- **After a workflow change merges into `main`, sync `develop`.** The `develop` ruleset only lets the repo admin do this directly:
+  ```
+  gh api repos/ozbo1973-dev/adulting/merges -f base=develop -f head=main -f commit_message="Merge main into develop"
+  ```
+- **After `agent.yml` changes, update any open agent PR before you label it:** `gh pr update-branch <n>`. Skip it and the label's job can go green without doing anything, because a PR runs the workflow file from its merge ref, which isn't rebuilt when the base branch moves.
+
+## Adding `agent:implement` again
+
+- **The PR is still open:** nothing is redone. The issue gets a comment linking the PR. Use `@claude` or `agent:fix` instead, or close the PR to start over.
+- **The last run failed, or its PR was closed:** the old branch is kept as `agent-old/<n>-<run id>`, and the job starts fresh. Delete `agent-old/*` branches whenever you like.

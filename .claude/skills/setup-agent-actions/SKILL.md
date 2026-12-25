@@ -12,11 +12,12 @@ Sets up, on a GitHub repo, the agent workflow `ozbo1973-dev/adulting` runs:
 - merging closes the ticket
 - `main` is reached only by a PR from `develop`
 
-The **reference implementation** is three files in that repo:
+The **reference implementation** is four files in that repo:
 
-- `.github/workflows/agent.yml`; its header comment is the user guide to the labels
+- `.github/workflows/agent.yml`
 - `.github/actions/agent-setup/action.yml`
 - `.github/actions/agent-report/action.yml`
+- `docs/agents/agent-actions.md`, the user guide: running a single issue or a spec, releasing, syncing `develop`, and re-labelling
 
 Copy and adapt them; don't rewrite them from memory. In that repo, read them from disk. Elsewhere, fetch each with `gh api repos/ozbo1973-dev/adulting/contents/<path> --jq .content | base64 -d`.
 
@@ -37,7 +38,7 @@ Done when you can name each of these:
 
 ## 2. Adapt the files
 
-On a branch from `origin/main`, copy the three files and change only what the survey says differs:
+On a branch from `origin/main`, copy the four files and change only what the survey says differs:
 
 - **agent-setup:** runtime, package manager, install command, and the e2e browser install.
 - **agent.yml:**
@@ -46,11 +47,16 @@ On a branch from `origin/main`, copy the three files and change only what the su
   - `Bash(pnpm:*)` in each `--allowedTools`
   - the `owner/repo` in `uses: …/agent-report@main`
   - `--model`: the latest Opus
+  - the header comment's pointer to the user guide, if the guide's path changes
+- **The user guide:**
+  - put it in the repo's agent docs folder, or `docs/agents/` if there is none
+  - change `owner/repo` in its sync command, and its CI check names
+  - point to it from `AGENTS.md` or `CLAUDE.md`, in the same style as the file's other pointers
 - **Everything else stays as it is:** triggers, label names, `restrict_untrusted_prs`, the fork checks, the re-label check, the posted-review check, and job-level concurrency.
 
 Done when both checks pass:
 
-- each file passes `npx -y yaml@2 valid < <file>`
+- each YAML file passes `npx -y yaml@2 valid < <file>`
 - `grep -n "adulting\|pnpm\|postgres" <files>` matches only what this repo really uses
 
 If the repo has a git hook that protects `main`, extend it to protect `develop` too, as `PROTECTED` does in `.claude/hooks/git-guard.mjs`, and run its tests. If it has none, offer the `git-guardrails-claude-code` skill.
@@ -131,11 +137,4 @@ Done when all of these hold:
 
 ## 6. Hand over
 
-Tell the user:
-
-- **Label usage** is in the header comment of `agent.yml`.
-- **After a workflow PR merges into `main`, sync `develop`.** The `develop` ruleset blocks you, so they run this themselves:
-  `gh api repos/$R/merges -f base=develop -f head=main -f commit_message="Merge main into develop"`
-- **After `agent.yml` changes,** run `gh pr update-branch <n>` on any open agent PR before labelling it.
-- **To release,** open a PR from `develop` into `main`.
-- **For a spec,** label its tickets in dependency order, merging each into `spec/<parent>`, then open a PR from `spec/<parent>` into `develop` and close the spec by hand.
+Once step 5 passes, give the user the guide's steps in your reply, as written, followed by its path. The guide is where the `develop` sync command lives. The `develop` ruleset blocks you from running it, so make sure the user can see it.

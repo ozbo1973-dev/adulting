@@ -71,4 +71,4 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
 
 - **Syncing `develop` with `git push origin origin/main:develop` is rejected as non-fast-forward.**
   Cause: once agent PRs merge into `develop`, it has commits `main` doesn't.
-  Fix: merge instead, with the `gh api …/merges` command in step 6.
+  Fix: merge instead, with the `gh api …/merges` command in the user guide.

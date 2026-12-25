@@ -27,3 +27,7 @@ Adding Reminders to a record, or changing how one's are sent: see `docs/agents/r
 ### Worktrees
 
 Working in a git worktree (`.claude/worktrees/`): see `docs/agents/worktrees.md` for setup, running tests, and migrations.
+
+### Agent labels
+
+Running Claude on issues and PRs with the `agent:*` labels or `@claude` in GitHub Actions: see `docs/agents/agent-actions.md`.
