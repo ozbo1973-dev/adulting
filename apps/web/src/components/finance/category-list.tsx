@@ -15,6 +15,7 @@ import { ARCHIVED_NOTE } from "./archived-mark";
 import { categoryTypeHeadings } from "./category-figures";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
+import { ConfirmButton } from "@/components/forms/use-confirm";
 
 const placeholders: Record<CategoryType, string> = { income: "e.g. Salary", expense: "e.g. Groceries" };
 
@@ -146,19 +147,24 @@ function CategoryRow({ category }: { category: ListedCategory }) {
                 Restore
               </Button>
             ) : (
-              <Button
+              <ConfirmButton
                 variant="ghost"
                 size="sm"
                 disabled={pending}
-                onClick={() => {
-                  if (confirm(archiveConfirmation(category))) void setArchived(true);
+                confirmation={{
+                  title: "Archive category?",
+                  message: archiveConfirmation(category),
+                  confirmLabel: "Archive",
+                  destructive: false,
                 }}
+                onConfirm={() => setArchived(true)}
               >
                 Archive
-              </Button>
+              </ConfirmButton>
             )}
             {category.deletable && (
               <DeleteButton
+                what="category"
                 confirmation={`Delete the category "${category.name}"? It has never been planned or used, so nothing else changes.`}
                 disabled={pending}
                 onConfirm={() => run(() => getApiClient().api.v1.categories[":id"].$delete({ param }))}

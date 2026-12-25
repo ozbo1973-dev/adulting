@@ -337,6 +337,7 @@ function TransactionRow({
             />
           </FormDialog>
           <DeleteButton
+            what="transaction"
             confirmation={`Delete "${transaction.description}" from ${formatCalendarDate(transaction.date)}?`}
             disabled={pending}
             onConfirm={() => run(() => getApiClient().api.v1.transactions[":id"].$delete({ param }))}

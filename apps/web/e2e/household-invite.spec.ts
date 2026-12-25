@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { actUntil, TRY_TIMEOUT } from "./retry";
+import { actUntil, confirmDialog, TRY_TIMEOUT } from "./retry";
 import { inviteLink, verificationLink } from "./server";
 
 // The Owner inviting someone from Settings, then the invitee signing up from the link and joining as a Partner.
@@ -98,13 +98,8 @@ test("the Owner invites, resends and cancels, and the invitee signs up from the 
 
     // Leaving, after confirming, makes them the Owner of a Household holding a copy.
     await invitee.goto("/settings");
-    invitee.on("dialog", (dialog) => dialog.accept());
-    const leave = theirs.getByRole("button", { name: "Leave Household" });
-    await actUntil(
-      leave,
-      () => leave.click({ timeout: TRY_TIMEOUT }),
-      () => expect(theirs.getByText("Owner")).toBeVisible({ timeout: TRY_TIMEOUT }),
-    );
+    await confirmDialog(invitee, theirs.getByRole("button", { name: "Leave Household" }), "Leave Household", "Leave");
+    await expect(theirs.getByText("Owner")).toBeVisible({ timeout: 20_000 });
     await invitee.goto("/vehicles");
     await expect(invitee.getByText("Blue Civic").first()).toBeVisible({ timeout: 20_000 });
   } finally {
@@ -125,13 +120,8 @@ test("the Owner removes a Partner, who keeps a copy", async ({ page, browser }) 
   try {
     await page.reload();
     await expect(household.getByText(removedEmail)).toBeVisible({ timeout: 20_000 });
-    page.on("dialog", (dialog) => dialog.accept());
-    const remove = household.getByRole("button", { name: "Remove Robin Invitee" });
-    await actUntil(
-      remove,
-      () => remove.click({ timeout: TRY_TIMEOUT }),
-      () => expect(household.getByText(removedEmail)).toHaveCount(0, { timeout: TRY_TIMEOUT }),
-    );
+    await confirmDialog(page, household.getByRole("button", { name: "Remove Robin Invitee" }), "Remove Partner", "Remove");
+    await expect(household.getByText(removedEmail)).toHaveCount(0, { timeout: 20_000 });
 
     await invitee.goto("/settings");
     await expect(invitee.getByRole("region", { name: "Household" }).getByText("Owner")).toBeVisible({ timeout: 20_000 });
@@ -151,13 +141,9 @@ test("the Owner makes a Partner the Owner, who hands it back", async ({ page, br
     await page.reload();
     const robin = household.getByRole("listitem").filter({ hasText: handedOverEmail });
     await expect(robin).toBeVisible({ timeout: 20_000 });
-    page.on("dialog", (dialog) => dialog.accept());
     const makeOwner = household.getByRole("button", { name: "Make Robin Invitee the Owner" });
-    await actUntil(
-      makeOwner,
-      () => makeOwner.click({ timeout: TRY_TIMEOUT }),
-      () => expect(robin.getByText("Owner", { exact: true })).toBeVisible({ timeout: TRY_TIMEOUT }),
-    );
+    await confirmDialog(page, makeOwner, "Hand over the Household", "Make Owner");
+    await expect(robin.getByText("Owner", { exact: true })).toBeVisible({ timeout: 20_000 });
 
     // The demo user is now a Partner: only Leave, which they could now use, and the due-soon window read-only.
     await expect(household.getByRole("button")).toHaveCount(1);
@@ -170,22 +156,14 @@ test("the Owner makes a Partner the Owner, who hands it back", async ({ page, br
     const theirs = invitee.getByRole("region", { name: "Household" });
     await expect(invitee.getByLabel("Invite someone by email")).toBeVisible({ timeout: 20_000 });
     await expect(invitee.getByLabel("Days before the due date")).toBeEditable();
-    invitee.on("dialog", (dialog) => dialog.accept());
     const handBack = theirs.getByRole("button", { name: /^Make .+ the Owner$/ });
-    await actUntil(
-      handBack,
-      () => handBack.click({ timeout: TRY_TIMEOUT }),
-      () => expect(theirs.getByRole("listitem").filter({ hasText: handedOverEmail }).getByText("Partner", { exact: true })).toBeVisible({ timeout: TRY_TIMEOUT }),
-    );
+    await confirmDialog(invitee, handBack, "Hand over the Household", "Make Owner");
+    await expect(theirs.getByRole("listitem").filter({ hasText: handedOverEmail }).getByText("Partner", { exact: true })).toBeVisible({ timeout: 20_000 });
 
     // Owner again, the demo user removes them, leaving the Household as it was.
     await page.reload();
-    const remove = household.getByRole("button", { name: "Remove Robin Invitee" });
-    await actUntil(
-      remove,
-      () => remove.click({ timeout: TRY_TIMEOUT }),
-      () => expect(household.getByText(handedOverEmail)).toHaveCount(0, { timeout: TRY_TIMEOUT }),
-    );
+    await confirmDialog(page, household.getByRole("button", { name: "Remove Robin Invitee" }), "Remove Partner", "Remove");
+    await expect(household.getByText(handedOverEmail)).toHaveCount(0, { timeout: 20_000 });
   } finally {
     await context.close();
   }

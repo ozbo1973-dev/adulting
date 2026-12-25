@@ -35,7 +35,7 @@ export function ResetTwoFactor({ administratorId, name }: { administratorId: str
           Reset 2FA
         </Button>
       </DialogTrigger>
-      <ConfirmContent title={title} confirmLabel="Reset 2FA" error={error} pending={pending} onConfirm={reset}>
+      <ConfirmContent title={title} confirmLabel="Reset 2FA" destructive error={error} pending={pending} onConfirm={reset}>
         {name} will be signed out. At their next sign-in, with their password, they&apos;ll set up an authenticator app
         again. Do this only once you&apos;re sure it&apos;s them asking.
       </ConfirmContent>

@@ -206,6 +206,7 @@ function TransferRow({ transfer, collections, today }: Collections & { transfer:
             <TransferFields transfer={transfer} collections={collections} today={today} />
           </FormDialog>
           <DeleteButton
+            what="transfer"
             confirmation={`Delete the ${formatCents(transfer.amountCents)} transfer from ${formatCalendarDate(transfer.date)}?`}
             disabled={pending}
             onConfirm={() => run(() => getApiClient().api.v1.transfers[":id"].$delete({ param }))}

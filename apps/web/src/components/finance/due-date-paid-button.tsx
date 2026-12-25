@@ -3,6 +3,7 @@
 import { formatCalendarDate, formatCents } from "@adulting/shared";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
+import { useConfirm } from "@/components/forms/use-confirm";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
@@ -26,6 +27,7 @@ export function DueDatePaidButton({
   onChange?: (paid: boolean) => void;
 }) {
   const { run, error, pending } = useApiAction();
+  const { ask, dialog } = useConfirm();
   const when = formatCalendarDate(date);
   const param = { id: dueDateId, date };
 
@@ -33,9 +35,12 @@ export function DueDatePaidButton({
     if (
       paid &&
       linkedAmountCents !== null &&
-      !confirm(
-        `Undo ${when} paid? This also deletes the ${formatCents(linkedAmountCents)} transaction recorded for it.`,
-      )
+      !(await ask({
+        title: "Undo paid?",
+        message: `Undo ${when} paid? This also deletes the ${formatCents(linkedAmountCents)} transaction recorded for it.`,
+        confirmLabel: "Undo paid",
+        destructive: true,
+      }))
     ) {
       return;
     }
@@ -50,6 +55,7 @@ export function DueDatePaidButton({
 
   return (
     <span className="inline-flex flex-col items-end gap-1">
+      {dialog}
       <Button
         type="button"
         variant={paid ? "ghost" : "outline"}

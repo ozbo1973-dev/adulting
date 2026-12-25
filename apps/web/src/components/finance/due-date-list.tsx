@@ -236,6 +236,7 @@ function DueDateRow({
               />
             </FormDialog>
             <DeleteButton
+              what="due date"
               confirmation={`Delete ${dueDate.title}? Its reminders still to send are deleted too.`}
               disabled={pending}
               onConfirm={() => run(() => getApiClient().api.v1["due-dates"][":id"].$delete({ param }))}

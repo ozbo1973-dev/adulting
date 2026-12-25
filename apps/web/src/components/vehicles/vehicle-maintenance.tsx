@@ -129,6 +129,7 @@ function ItemRow({ item }: { item: MaintenanceItem }) {
             <ItemInputs item={item} />
           </FormDialog>
           <DeleteButton
+            what="maintenance item"
             confirmation={`Delete ${item.name}?`}
             disabled={pending}
             onConfirm={() => run(() => getApiClient().api.v1["maintenance-items"][":id"].$delete({ param }))}

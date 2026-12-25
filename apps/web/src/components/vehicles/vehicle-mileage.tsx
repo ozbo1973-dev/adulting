@@ -221,6 +221,7 @@ function ReadingRow({ reading, today }: { reading: MileageReading; today: string
             <ReadingInputs reading={reading} today={today} />
           </FormDialog>
           <DeleteButton
+            what="mileage reading"
             confirmation={`Delete the mileage reading for ${formatCalendarDate(reading.date)}?`}
             disabled={pending}
             onConfirm={() => run(() => getApiClient().api.v1["mileage-readings"][":id"].$delete({ param }))}

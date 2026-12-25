@@ -126,6 +126,7 @@ function RecordRow({ record, items, today }: { record: ServiceRecord; items: Ite
             </p>
           </FormDialog>
           <DeleteButton
+            what="service"
             confirmation={`Delete the service on ${formatCalendarDate(record.date)}? The items it completed stay as they are.`}
             disabled={pending}
             onConfirm={() => run(() => getApiClient().api.v1["service-records"][":id"].$delete({ param }))}

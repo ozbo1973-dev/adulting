@@ -6,6 +6,7 @@ import { baselineInputSchema } from "@adulting/validation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
+import { useConfirm } from "@/components/forms/use-confirm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,6 +46,7 @@ export function BaselineForm({
   const [years, setYears] = useState(() => gridYears(run));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ message: string; cell?: GridCell }>();
+  const { ask, dialog } = useConfirm();
   const older = olderYear(years, newestAllowed);
   const newer = newerYear(years, newestAllowed);
   // The label column, a column per year, and the "+ YYYY" columns shown.
@@ -89,7 +91,8 @@ export function BaselineForm({
   }
 
   async function removeAll() {
-    if (!confirm(removeAllConfirmation(run))) return;
+    const message = removeAllConfirmation(run);
+    if (!(await ask({ title: "Remove all years?", message, confirmLabel: "Remove", destructive: true }))) return;
     if (await send(() => getApiClient().api.v1.baseline.$delete())) setYears([]);
   }
 
@@ -125,6 +128,7 @@ export function BaselineForm({
 
   return (
     <Card>
+      {dialog}
       {years.length === 0 && run.length === 0 ? (
         <CardContent>
           <Button type="button" variant="outline" onClick={() => older && change(withYear(years, older))}>
