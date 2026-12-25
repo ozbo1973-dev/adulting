@@ -1,0 +1,50 @@
+name: Agent report
+description: >-
+  Lists what a claude-code-action run did, in the log and the job summary: the skills and slash
+  commands it ran, the subagents it started, how often it used each tool, and every tool call its
+  permissions denied. The action itself only logs these when show_full_output is on, which would
+  also print everything the session read.
+  The workflow uses this from `@main`, not `./`, because the jobs check out PR branches, which
+  may predate it.
+
+inputs:
+  execution-file:
+    description: claude-code-action's `execution_file` output.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        FILE: ${{ inputs.execution-file }}
+      run: |
+        if [ -z "$FILE" ] || [ ! -s "$FILE" ]; then
+          echo "Claude produced no execution log."
+          exit 0
+        fi
+        # The log is a JSON array of session messages; one message per line is read the same way.
+        messages='if type == "array" then .[] else . end'
+        tools=$(jq -c "$messages | select(.type == \"assistant\") | .message.content[]? | select(.type == \"tool_use\")" "$FILE")
+
+        commands=$(jq -r "$messages | select(.type == \"user\") | .message.content
+          | if type == \"string\" then . else (map(.text? // \"\") | join(\" \")) end
+          | scan(\"<command-name>/?([^<]+)</command-name>\")[]" "$FILE" | sort -u)
+        skills=$(jq -r 'select(.name == "Skill") | .input.skill // .input.command // (.input | tostring)' <<<"$tools")
+        agents=$(jq -r 'select(.name == "Agent" or .name == "Task") | "\(.input.subagent_type // "general-purpose"): \(.input.description // "")"' <<<"$tools")
+        counts=$(jq -r 'if .name == "Bash" then "Bash " + (.input.command | ltrimstr(" ") | split(" ")[0:2] | join(" ")) else .name end' <<<"$tools" \
+          | sort | uniq -c | sort -rn)
+        denials=$(jq -r "$messages | select(.type == \"result\") | .permission_denials[]?
+          | \"\(.tool_name): \((.tool_input.command // (.tool_input | tostring))[0:200])\"" "$FILE")
+
+        section() { printf '### %s\n\n```text\n%s\n```\n\n' "$1" "${2:-(none)}"; }
+        {
+          section "Slash commands" "$commands"
+          section "Skills (Skill tool)" "$skills"
+          section "Subagents" "$agents"
+          section "Tool use" "$counts"
+          section "Permission denials" "$denials"
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+        if [ -n "$denials" ]; then
+          echo "::warning::Claude was denied $(wc -l <<<"$denials") tool call(s); see the agent report in the job summary."
+        fi

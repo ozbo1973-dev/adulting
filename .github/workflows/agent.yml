@@ -5,8 +5,12 @@ name: Agent
 # - `agent:implement` on an issue: implements it on `agent/<issue#>` and opens a PR against its
 #   base branch, never `main`: `spec/<parent#>` when the issue is a ticket of a `parent-spec`, else
 #   the agent base branch. The review job then runs on that PR.
-# - `agent:review` on a PR: posts a `/code-review` report on it, changing nothing.
-# - `agent:fix` on a PR: applies the PR's latest `/code-review` report and pushes the fixes.
+# - `agent:review` on a PR: posts a `/code-review` report on it; when the report has findings, the
+#   fix job then applies them and pushes, each in a fresh session. Together they are /implement's
+#   code-review step, and Sandcastle's reviewer locally.
+# - `agent:fix` on a PR: applies the PR's latest `/code-review` report again and pushes the fixes.
+# - Each Claude job's summary has an agent report: the skills, subagents and tools it used, and
+#   any tool calls its permissions denied.
 # - `@claude ...` in a PR comment: does what the comment asks on the PR's branch, e.g.
 #   "@claude fix Standards 1 and 3; ignore the Feature Envy note".
 # - Merging an `agent/<issue#>` PR closes the issue, which GitHub's `Closes #n` only does for PRs
@@ -146,6 +150,7 @@ jobs:
 
       - uses: anthropics/claude-code-action@v1
         if: steps.prior.outputs.skip != 'true'
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           base_branch: ${{ steps.base.outputs.name }}
@@ -154,7 +159,7 @@ jobs:
 
             You are running unattended in GitHub Actions on ${{ github.repository }}; no one can answer questions.
             - Work on the branch `${{ steps.branch.outputs.name }}`, which is already checked out and starts from `${{ steps.base.outputs.name }}`. Do not create another branch, never force-push, and never commit to or push `main`.
-            - Skip the skill's code-review step: a separate job reviews the PR after you finish.
+            - Skip the skill's code-review step and the fixes it leads to: once the PR is open, the review job runs `/code-review` in a fresh session and the fix job applies its findings.
             - Local Postgres is already running (DATABASE_URL is set), so `pnpm test:e2e` works; skip `pnpm db:up`.
             - If the ticket is ambiguous or you are blocked, comment on issue #${{ env.ISSUE }} explaining why with `gh issue comment`, and stop without committing.
             - When all checks pass and the work is committed: `git push -u origin ${{ steps.branch.outputs.name }}`, then `gh pr create --base ${{ steps.base.outputs.name }} --head ${{ steps.branch.outputs.name }}` with a title and a body that says `Closes #${{ env.ISSUE }}`.
@@ -162,6 +167,11 @@ jobs:
             --model claude-opus-5-5
             --permission-mode acceptEdits
             --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*)"
+
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-report@main
+        if: always() && steps.prior.outputs.skip != 'true'
+        with:
+          execution-file: ${{ steps.claude.outputs.execution_file }}
 
       - name: Find the PR Claude opened
         if: steps.prior.outputs.skip != 'true'
@@ -191,6 +201,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh issue edit "$ISSUE" --repo "${{ github.repository }}" --remove-label agent:implement
 
+  # The review half of /implement, in a fresh session: /code-review posts its report, and when the
+  # report has findings the fix job below applies them, as Sandcastle's reviewer does locally.
   review:
     needs: implement
     if: >-
@@ -209,6 +221,10 @@ jobs:
       issues: read
       pull-requests: write
       id-token: write
+    outputs:
+      pr: ${{ steps.refs.outputs.pr }}
+      report: ${{ steps.posted.outputs.id }}
+      findings: ${{ steps.posted.outputs.findings }}
     env:
       PR: ${{ needs.implement.outputs.pr || github.event.pull_request.number }}
     steps:
@@ -217,6 +233,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
           gh pr view "$PR" --repo "${{ github.repository }}" --json headRefName,baseRefName \
             --jq '"head=\(.headRefName)\nbase=\(.baseRefName)"' >> "$GITHUB_OUTPUT"
 
@@ -230,6 +247,7 @@ jobs:
         run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Agent PRs are authored by the Claude app, whose write access the action can't confirm,
@@ -241,37 +259,55 @@ jobs:
 
             You are running unattended in GitHub Actions on ${{ github.repository }}, reviewing PR #${{ env.PR }}; no one can answer questions.
             - The fixed point is `origin/${{ steps.refs.outputs.base }}`. Find the spec from the `#<n>` references in the commits and the PR (`gh pr view ${{ env.PR }}`); if there is none, skip the Spec axis.
-            - Report only: do not edit files, commit or push.
+            - Report only: a separate job applies the findings, so leave the files, commits and branch as they are.
             - Number the findings within each axis (Standards 1, 2, …; Spec 1, 2, …) so a reply can name them.
-            - Post the final report as one comment on the PR with `gh pr comment ${{ env.PR }} --body-file <file>`. Its first line must be `<!-- agent:code-review -->`, which the `agent:fix` job uses to find it.
+            - Post the final report as one comment on the PR with `gh pr comment ${{ env.PR }} --body-file <file>`. Its first line must be `<!-- agent:code-review -->`, and its last line `<!-- agent:findings <n> -->`, with <n> the number of findings across both axes that you would change the code for (0 when none).
           claude_args: |
             --model claude-opus-5-5
             --permission-mode acceptEdits
             --allowedTools "Skill,Agent,Task,Read,Write,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
 
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-report@main
+        if: always()
+        with:
+          execution-file: ${{ steps.claude.outputs.execution_file }}
+
       # Claude can end "successfully" without posting; fail so a missing review shows in Actions.
       - name: Check the review was posted
+        id: posted
         env:
           GH_TOKEN: ${{ github.token }}
           SINCE: ${{ steps.start.outputs.at }}
         run: |
-          n=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
-            --jq "[.[] | select(.created_at >= \"$SINCE\" and (.body | startswith(\"<!-- agent:code-review -->\")))] | length" \
-            | awk '{s += $1} END {print s + 0}')
-          if [ "$n" -eq 0 ]; then
+          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
+            --jq "[.[] | select(.created_at >= \"$SINCE\" and (.body | startswith(\"<!-- agent:code-review -->\")))] | last | .id // empty" \
+            | grep -E '^[0-9]+$' | tail -n 1 || true)
+          if [ -z "$id" ]; then
             echo "::error::No review comment was posted on PR #$PR; see the Claude step's log."
             exit 1
           fi
+          # A report without the findings line counts as having findings, so the fix job decides.
+          findings=$(gh api "repos/${{ github.repository }}/issues/comments/$id" --jq .body \
+            | sed -nE 's/.*<!-- agent:findings ([0-9]+) -->.*/\1/p' | tail -n 1)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "findings=${findings:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "Review comment $id, findings: ${findings:-unknown}."
 
+  # Applies a review report: automatically after a review with findings, or on `agent:fix` to
+  # apply the PR's latest report again.
   fix:
+    needs: review
     if: >-
-      github.event_name == 'pull_request' && github.event.action == 'labeled' &&
-      github.event.label.name == 'agent:fix' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      always() && (
+        (needs.review.result == 'success' && needs.review.outputs.findings != '0') ||
+        (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
+          github.event.label.name == 'agent:fix' &&
+          github.event.pull_request.head.repo.full_name == github.repository)
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
-      group: agent-pr-${{ github.event.pull_request.number }}
+      group: agent-pr-${{ needs.review.outputs.pr || github.event.pull_request.number }}
     permissions:
       contents: write
       issues: read
@@ -291,16 +327,22 @@ jobs:
           --health-timeout 5s
           --health-retries 15
     env:
-      PR: ${{ github.event.pull_request.number }}
-      HEAD: ${{ github.event.pull_request.head.ref }}
+      PR: ${{ needs.review.outputs.pr || github.event.pull_request.number }}
+      REPORT: ${{ needs.review.outputs.report }}
     steps:
-      - name: Find the latest review report
-        id: report
+      - name: Find the PR's branch and review report
+        id: refs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
-            --jq '[.[] | select(.body | startswith("<!-- agent:code-review -->"))] | last | .id // empty' | tail -n 1)
+          head=$(gh pr view "$PR" --repo "${{ github.repository }}" --json headRefName --jq .headRefName)
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          id="$REPORT"
+          if [ -z "$id" ]; then
+            id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
+              --jq '[.[] | select(.body | startswith("<!-- agent:code-review -->"))] | last | .id // empty' \
+              | grep -E '^[0-9]+$' | tail -n 1 || true)
+          fi
           if [ -z "$id" ]; then
             echo "::error::PR #$PR has no /code-review report; label it agent:review first."
             exit 1
@@ -309,25 +351,26 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.HEAD }}
+          ref: ${{ steps.refs.outputs.head }}
           fetch-depth: 0
 
       - uses: ./.github/actions/agent-setup
 
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Agent PRs are authored by the Claude app, whose write access the action can't confirm,
           # so by default it denies pnpm and git. This job already refuses fork PRs.
           restrict_untrusted_prs: "false"
           prompt: |
-            You are running unattended in GitHub Actions on ${{ github.repository }}, on PR #${{ env.PR }}'s branch `${{ env.HEAD }}`, which is checked out; no one can answer questions.
+            You are running unattended in GitHub Actions on ${{ github.repository }}, on PR #${{ env.PR }}'s branch `${{ steps.refs.outputs.head }}`, which is checked out; no one can answer questions.
 
-            Apply the findings of the PR's latest code review, saved in `${{ runner.temp }}/code-review.md`.
+            This is the step of the implement skill (`.claude/skills/implement/SKILL.md`) that applies the fixes you take from `/code-review`, then runs its final checks. The review report is in `${{ runner.temp }}/code-review.md`.
             - Fix every finding. A finding that is wrong, or that a documented standard in this repo overrides, you leave unfixed and explain.
-            - Follow AGENTS.md and the coding standards; use the tdd skill for behaviour changes.
-            - Then run `pnpm typecheck`, `pnpm lint` and `pnpm test`, and `pnpm test:e2e` when a page changed. Local Postgres is already running (DATABASE_URL is set); skip `pnpm db:up`. Fix any failures.
-            - Commit to `${{ env.HEAD }}` and `git push origin ${{ env.HEAD }}`. Never create another branch, and never commit to or push `main`.
+            - For a fix that changes behaviour, call the Skill tool with "tdd": the finding is the agreed seam.
+            - Then run the implement skill's final checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm test:e2e` when a page changed. Local Postgres is already running (DATABASE_URL is set); skip `pnpm db:up`. Fix any failures.
+            - Commit to `${{ steps.refs.outputs.head }}` and `git push origin ${{ steps.refs.outputs.head }}`. Never create another branch, never force-push, and never commit to or push `main`.
             - Finally comment on PR #${{ env.PR }} with `gh pr comment`: each finding, and whether you fixed it or why not.
           claude_args: |
             --model claude-opus-5-5
@@ -335,8 +378,13 @@ jobs:
             --add-dir ${{ runner.temp }}
             --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
 
-      - name: Remove the fix label
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-report@main
         if: always()
+        with:
+          execution-file: ${{ steps.claude.outputs.execution_file }}
+
+      - name: Remove the fix label
+        if: always() && github.event.label.name == 'agent:fix'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr edit "$PR" --repo "${{ github.repository }}" --remove-label agent:fix
@@ -401,6 +449,7 @@ jobs:
       - uses: ./.github/actions/agent-setup
 
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Agent PRs are authored by the Claude app, whose write access the action can't confirm,
@@ -410,7 +459,12 @@ jobs:
             --model claude-opus-5-5
             --permission-mode acceptEdits
             --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
-            --append-system-prompt "You are on PR #${{ env.PR }}'s branch ${{ steps.refs.outputs.head }}. Commit and push only to it; never create another branch, and never commit to or push main. When the PR's code-review report is mentioned, it is the latest comment in gh pr view ${{ env.PR }} --comments that starts with <!-- agent:code-review -->, with numbered Standards and Spec findings. Before you push, run pnpm typecheck, pnpm lint and pnpm test, and pnpm test:e2e when a page changed; local Postgres is already running (DATABASE_URL is set), so skip pnpm db:up."
+            --append-system-prompt "You are on PR #${{ env.PR }}'s branch ${{ steps.refs.outputs.head }}. Commit and push only to it; never create another branch, and never commit to or push main. When the PR's code-review report is mentioned, it is the latest comment in gh pr view ${{ env.PR }} --comments that starts with <!-- agent:code-review -->, with numbered Standards and Spec findings. For a change in behaviour, call the Skill tool with tdd. Before you push, run pnpm typecheck, pnpm lint and pnpm test, and pnpm test:e2e when a page changed; local Postgres is already running (DATABASE_URL is set), so skip pnpm db:up."
+
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-report@main
+        if: always()
+        with:
+          execution-file: ${{ steps.claude.outputs.execution_file }}
 
   # Closing the ticket unblocks the tickets it blocks, so they can be labelled next.
   close-ticket:
