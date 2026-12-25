@@ -16,11 +16,16 @@ name: Agent
 # sender, and the comment job also checks the commenter before it installs anything. Only PRs from
 # this repository's own branches are worked on. Prompts pass issue and PR numbers, never titles or
 # bodies, which anyone can write.
+#
+# PR labels use pull_request_target, not pull_request, so this file always comes from `main`.
+# pull_request runs the file from the PR's merge ref, which GitHub doesn't rebuild when the base
+# moves, and claude-code-action skips itself when that copy differs from `main`'s. The jobs check
+# out the PR's head themselves, and only for this repository's branches.
 
 on:
   issues:
     types: [labeled]
-  pull_request:
+  pull_request_target:
     types: [labeled, closed]
   issue_comment:
     types: [created]
@@ -151,7 +156,7 @@ jobs:
     if: >-
       always() && (
         (github.event_name == 'issues' && needs.implement.result == 'success') ||
-        (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
+        (github.event_name == 'pull_request_target' && github.event.action == 'labeled' &&
           github.event.label.name == 'agent:review' &&
           github.event.pull_request.head.repo.full_name == github.repository)
       )
@@ -188,7 +193,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Agent PRs are authored by the Claude app, whose write access the action can't confirm,
-          # so on a pull_request event it denies commands and the review posts nothing. This job
+          # so on a PR event it denies commands and the review posts nothing. This job
           # already refuses fork PRs.
           restrict_untrusted_prs: "false"
           prompt: |
@@ -220,7 +225,7 @@ jobs:
 
   fix:
     if: >-
-      github.event_name == 'pull_request' && github.event.action == 'labeled' &&
+      github.event_name == 'pull_request_target' && github.event.action == 'labeled' &&
       github.event.label.name == 'agent:fix' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -370,7 +375,7 @@ jobs:
   # Closing the ticket unblocks the tickets it blocks, so they can be labelled next.
   close-ticket:
     if: >-
-      github.event_name == 'pull_request' && github.event.action == 'closed' &&
+      github.event_name == 'pull_request_target' && github.event.action == 'closed' &&
       github.event.pull_request.merged &&
       startsWith(github.event.pull_request.head.ref, 'agent/') &&
       github.event.pull_request.head.repo.full_name == github.repository
