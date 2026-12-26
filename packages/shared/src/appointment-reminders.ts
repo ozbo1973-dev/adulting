@@ -8,7 +8,16 @@ export const DEFAULT_APPOINTMENT_REMINDER_MINUTES: readonly number[] = [24 * 60,
 export const DEFAULT_APPOINTMENT_REMINDER_EMAILS = true;
 
 /** In minutes before an Appointment starts, longest first. */
-export const APPOINTMENT_REMINDER_CHOICES: readonly number[] = [7 * 24 * 60, 2 * 24 * 60, 24 * 60, 2 * 60, 60, 30, 15, 0];
+export const APPOINTMENT_REMINDER_CHOICES: readonly number[] = [
+  7 * 24 * 60,
+  2 * 24 * 60,
+  24 * 60,
+  2 * 60,
+  60,
+  30,
+  15,
+  0,
+];
 
 export const APPOINTMENT_REMINDER_MAX_MINUTES = 4 * 7 * 24 * 60;
 
@@ -61,5 +70,8 @@ export function appointmentReminder(
   userTimeZone: string,
 ): ReminderText {
   const when = appointmentWhen(appointment, userTimeZone);
-  return { title: appointment.title, body: appointment.location === null ? when : `${when} at ${appointment.location}` };
+  return {
+    title: appointment.title,
+    body: appointment.location === null ? when : `${when} at ${appointment.location}`,
+  };
 }

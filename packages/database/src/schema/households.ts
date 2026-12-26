@@ -48,7 +48,9 @@ export const householdMember = pgTable(
   (table) => [
     index("household_member_household_id_idx").on(table.householdId),
     // A Household has at most one Owner; creating a Household and the migration give each exactly one.
-    uniqueIndex("household_member_one_owner_idx").on(table.householdId).where(sql`${table.role} = 'owner'`),
+    uniqueIndex("household_member_one_owner_idx")
+      .on(table.householdId)
+      .where(sql`${table.role} = 'owner'`),
   ],
 );
 

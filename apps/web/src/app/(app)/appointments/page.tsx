@@ -24,15 +24,18 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
   const db = getDb();
   const { googleCalendarEnabled, outlookCalendarEnabled } = getServerEnv();
   const switches = { googleCalendarEnabled, outlookCalendarEnabled };
-  const [{ timeZone, today, appointmentReminderMinutes }, upcoming, past, vehicles, items, connections] = await Promise.all([
-    effectivePreferences(db, user.id),
-    listAppointments(db, caller, { when: "upcoming" }),
-    listAppointments(db, caller, { when: "past" }),
-    listVehicles(db, caller, { archived: false }),
-    listMaintenanceItems(db, caller, {}),
-    // Asks each provider for its connected accounts' calendars, so only while some provider's are switched on.
-    enabledCalendarProviders(switches).length > 0 ? listCalendarConnections(db, getAuth(), user.id, switches) : undefined,
-  ]);
+  const [{ timeZone, today, appointmentReminderMinutes }, upcoming, past, vehicles, items, connections] =
+    await Promise.all([
+      effectivePreferences(db, user.id),
+      listAppointments(db, caller, { when: "upcoming" }),
+      listAppointments(db, caller, { when: "past" }),
+      listVehicles(db, caller, { archived: false }),
+      listMaintenanceItems(db, caller, {}),
+      // Asks each provider for its connected accounts' calendars, so only while some provider's are switched on.
+      enabledCalendarProviders(switches).length > 0
+        ? listCalendarConnections(db, getAuth(), user.id, switches)
+        : undefined,
+    ]);
   const calendars = connections && calendarOptions(connections);
   const needsReconnect = [...upcoming, ...past].some((appointment) => appointment.calendar?.status === "reconnect");
   // Active Vehicles only: an archived one has nothing due to book.
@@ -69,9 +72,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           Upcoming
         </h2>
         {upcoming.length === 0 ? (
-          <EmptyState>
-            No upcoming appointments. Add one below.
-          </EmptyState>
+          <EmptyState>No upcoming appointments. Add one below.</EmptyState>
         ) : (
           <AppointmentList
             label="Upcoming appointments"

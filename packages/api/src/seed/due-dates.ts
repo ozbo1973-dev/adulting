@@ -29,7 +29,13 @@ export const seedDueDates: SeedPart = async ({ db, householdId, caller, today, t
   };
 
   const dueDates = [
-    { title: "Rent", date: `${thisMonth}-01`, repeat: "monthly", amountCents: 185_000, accountId: accountId("Wells Fargo Joint") },
+    {
+      title: "Rent",
+      date: `${thisMonth}-01`,
+      repeat: "monthly",
+      amountCents: 185_000,
+      accountId: accountId("Wells Fargo Joint"),
+    },
     // From 28 days ago, so it next falls due within 3 days (as months run 28 to 31 days). It reminds 4 days before, so
     // its Reminder was due a day or more ago, and the seed's sweep sends it whatever time of day the seed runs.
     {
@@ -46,7 +52,13 @@ export const seedDueDates: SeedPart = async ({ db, householdId, caller, today, t
     { title: "Property tax", date: daysBefore(today, 320), repeat: "yearly", amountCents: 412_000, reminderDays: 14 },
     { title: "Estimated tax payment", date: daysBefore(today, -60), amountCents: 120_000, reminderDays: 7 },
     // Its dates have passed, but it's paid automatically, so they aren't Overdue.
-    { title: "Streaming subscription", date: daysBefore(today, 10), repeat: "monthly", amountCents: 1_599, autopay: true },
+    {
+      title: "Streaming subscription",
+      date: daysBefore(today, 10),
+      repeat: "monthly",
+      amountCents: 1_599,
+      autopay: true,
+    },
     // Tracked from 35 days ago (below), so its date about 40 days ago isn't Overdue, but the one after it is.
     {
       title: "Water bill",

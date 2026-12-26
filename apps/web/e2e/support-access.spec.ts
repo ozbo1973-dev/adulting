@@ -35,7 +35,9 @@ test("a user switches Support Access on in Settings, and off again", async ({ br
 
     await switchOn(page);
     await page.reload();
-    await expect(section.getByText(/Support Access is on until .+\d{4}, \d{1,2}:\d{2} [AP]M/)).toBeVisible({ timeout: 20_000 });
+    await expect(section.getByText(/Support Access is on until .+\d{4}, \d{1,2}:\d{2} [AP]M/)).toBeVisible({
+      timeout: 20_000,
+    });
 
     await clickUntil(section.getByRole("button", { name: "Switch off Support Access" }), () =>
       expect(section.getByText("Support Access is off.")).toBeVisible({ timeout: TRY_TIMEOUT }),
@@ -62,7 +64,9 @@ test("an Administrator uses Adulting as a user, can't change who's in their Hous
   const { page } = await signInAsAdministrator(browser, administrator.name, administrator.email);
   try {
     await switchOn(usersPage);
-    await expect(usersPage.getByRole("region", { name: "Household" }).getByRole("button", { name: "Leave Household" })).toBeVisible();
+    await expect(
+      usersPage.getByRole("region", { name: "Household" }).getByRole("button", { name: "Leave Household" }),
+    ).toBeVisible();
 
     // Use Adulting as them, from the Users list.
     await page.goto(`/admin/users?search=${encodeURIComponent(user.email)}`);
@@ -74,27 +78,41 @@ test("an Administrator uses Adulting as a user, can't change who's in their Hous
 
     // What they can't do isn't offered: signing in, Support Access itself, and who is in the Household.
     await page.goto("/settings");
-    await expect(page.getByRole("region", { name: "Sign-in" })).toContainText("Using Support Access, you can't", { timeout: 20_000 });
+    await expect(page.getByRole("region", { name: "Sign-in" })).toContainText("Using Support Access, you can't", {
+      timeout: 20_000,
+    });
     await expect(page.getByRole("region", { name: "Support Access" })).toContainText("Using Support Access, you can't");
     await expect(page.getByRole("region", { name: "Support Access" }).getByRole("button")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Household" }).getByRole("button", { name: "Leave Household" })).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Household" }).getByRole("button", { name: "Leave Household" }),
+    ).toHaveCount(0);
     await expect(banner).toBeVisible();
 
     // End: back to the admin area as themselves.
-    await clickUntil(banner.getByRole("button", { name: "End" }), () => expect(page).toHaveURL("/admin", { timeout: TRY_TIMEOUT }));
+    await clickUntil(banner.getByRole("button", { name: "End" }), () =>
+      expect(page).toHaveURL("/admin", { timeout: TRY_TIMEOUT }),
+    );
     await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible({ timeout: 20_000 });
     await page.goto("/admin/actions");
     const log = page.getByRole("table", { name: "Action log" });
-    await expect(log.getByRole("row").filter({ hasText: "Started using Support Access" }).filter({ hasText: user.email })).toBeVisible({
+    await expect(
+      log.getByRole("row").filter({ hasText: "Started using Support Access" }).filter({ hasText: user.email }),
+    ).toBeVisible({
       timeout: 20_000,
     });
-    await expect(log.getByRole("row").filter({ hasText: "Ended using Support Access" }).filter({ hasText: user.email })).toBeVisible();
+    await expect(
+      log.getByRole("row").filter({ hasText: "Ended using Support Access" }).filter({ hasText: user.email }),
+    ).toBeVisible();
 
     // The user is told at their next page load, until they dismiss it.
     await usersPage.goto("/");
-    const used = usersPage.getByRole("status").filter({ hasText: `${administrator.name}, an Administrator, used your Support Access` });
+    const used = usersPage
+      .getByRole("status")
+      .filter({ hasText: `${administrator.name}, an Administrator, used your Support Access` });
     await expect(used).toBeVisible({ timeout: 20_000 });
-    await clickUntil(used.getByRole("button", { name: "Dismiss" }), () => expect(used).toBeHidden({ timeout: TRY_TIMEOUT }));
+    await clickUntil(used.getByRole("button", { name: "Dismiss" }), () =>
+      expect(used).toBeHidden({ timeout: TRY_TIMEOUT }),
+    );
     await usersPage.reload();
     await expect(usersPage.getByRole("heading").first()).toBeVisible({ timeout: 20_000 });
     await expect(used).toHaveCount(0);

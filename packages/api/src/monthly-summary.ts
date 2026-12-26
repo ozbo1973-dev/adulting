@@ -17,7 +17,11 @@ export async function getMonthlySummary(
   if (!(await findMonth(db, householdId, month))) return { error: "not_found" };
   const { from: first, until } = monthRange(month);
   const cash = (
-    await accountsWhere(db, householdId, collectionId === undefined ? undefined : eq(schema.account.collectionId, collectionId))
+    await accountsWhere(
+      db,
+      householdId,
+      collectionId === undefined ? undefined : eq(schema.account.collectionId, collectionId),
+    )
   ).filter((account) => isCashAccount(account.type));
   const ids = cash.map((account) => account.id);
   if (ids.length === 0) return monthlySummary({ month, accounts: [], transactions: [], transfers: [] });

@@ -112,7 +112,11 @@ describe("/api/v1/appointments", () => {
 
   it("edits an Appointment, keeping the time zone it was added in", async () => {
     const { app, cookie } = await withVehicle();
-    const dentist = await create(app, cookie, "/api/v1/appointments", { title: "Dentist", date: "2026-10-28", time: "09:30" });
+    const dentist = await create(app, cookie, "/api/v1/appointments", {
+      title: "Dentist",
+      date: "2026-10-28",
+      time: "09:30",
+    });
     // The user moves; the Appointment stays at 9:30 in Denver until it's edited...
     await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/New_York" });
 
@@ -135,28 +139,48 @@ describe("/api/v1/appointments", () => {
 
   it("cancels an Appointment, keeping it listed as cancelled, and restores it", async () => {
     const { app, cookie } = await withVehicle();
-    const dentist = await create(app, cookie, "/api/v1/appointments", { title: "Dentist", date: "2026-10-28", time: "09:30" });
+    const dentist = await create(app, cookie, "/api/v1/appointments", {
+      title: "Dentist",
+      date: "2026-10-28",
+      time: "09:30",
+    });
     const path = `/api/v1/appointments/${dentist.id}`;
 
-    expect(await (await send(app, "PATCH", path, cookie, { cancelled: true })).json()).toMatchObject({ cancelled: true });
-    expect(await get(app, cookie, "/api/v1/appointments?when=upcoming")).toMatchObject([{ id: dentist.id, cancelled: true }]);
-    expect(await (await send(app, "PATCH", path, cookie, { cancelled: false })).json()).toMatchObject({ cancelled: false });
+    expect(await (await send(app, "PATCH", path, cookie, { cancelled: true })).json()).toMatchObject({
+      cancelled: true,
+    });
+    expect(await get(app, cookie, "/api/v1/appointments?when=upcoming")).toMatchObject([
+      { id: dentist.id, cancelled: true },
+    ]);
+    expect(await (await send(app, "PATCH", path, cookie, { cancelled: false })).json()).toMatchObject({
+      cancelled: false,
+    });
   });
 
   it("marks an Appointment done, and not done again", async () => {
     const { app, cookie } = await withVehicle();
-    const dentist = await create(app, cookie, "/api/v1/appointments", { title: "Dentist", date: "2026-10-28", time: "09:30" });
+    const dentist = await create(app, cookie, "/api/v1/appointments", {
+      title: "Dentist",
+      date: "2026-10-28",
+      time: "09:30",
+    });
     const path = `/api/v1/appointments/${dentist.id}`;
 
     expect(await get(app, cookie, path)).toMatchObject({ done: false });
     expect(await (await send(app, "PATCH", path, cookie, { done: true })).json()).toMatchObject({ done: true });
-    expect(await get(app, cookie, "/api/v1/appointments?when=upcoming")).toMatchObject([{ id: dentist.id, done: true }]);
+    expect(await get(app, cookie, "/api/v1/appointments?when=upcoming")).toMatchObject([
+      { id: dentist.id, done: true },
+    ]);
     expect(await (await send(app, "PATCH", path, cookie, { done: false })).json()).toMatchObject({ done: false });
   });
 
   it("deletes an Appointment", async () => {
     const { app, cookie } = await withVehicle();
-    const dentist = await create(app, cookie, "/api/v1/appointments", { title: "Dentist", date: "2026-10-28", time: "09:30" });
+    const dentist = await create(app, cookie, "/api/v1/appointments", {
+      title: "Dentist",
+      date: "2026-10-28",
+      time: "09:30",
+    });
     const path = `/api/v1/appointments/${dentist.id}`;
 
     expect((await send(app, "DELETE", path, cookie)).status).toBe(204);
@@ -190,16 +214,20 @@ describe("/api/v1/appointments", () => {
       expect(
         await (await send(app, "PATCH", path, cookie, { vehicleId: truck.id, maintenanceItemId: null })).json(),
       ).toMatchObject({ vehicle: { id: truck.id }, maintenanceItem: null });
-      expect(
-        await (await send(app, "PATCH", path, cookie, { vehicleId: null })).json(),
-      ).toMatchObject({ vehicle: null, maintenanceItem: null });
+      expect(await (await send(app, "PATCH", path, cookie, { vehicleId: null })).json()).toMatchObject({
+        vehicle: null,
+        maintenanceItem: null,
+      });
     });
 
     it("refuses an item of another Vehicle than the one named, changing nothing", async () => {
       const { app, cookie, itemId } = await withVehicle();
       const truck = await create(app, cookie, "/api/v1/vehicles", { name: "Truck" });
       const appointment = { title: "Oil change", date: "2026-10-28", time: "09:30" };
-      const inspection = await create(app, cookie, "/api/v1/appointments", { ...appointment, maintenanceItemId: itemId });
+      const inspection = await create(app, cookie, "/api/v1/appointments", {
+        ...appointment,
+        maintenanceItemId: itemId,
+      });
 
       const created = await send(app, "POST", "/api/v1/appointments", cookie, {
         ...appointment,
@@ -257,7 +285,11 @@ describe("/api/v1/appointments", () => {
 
     it("is a one-off copy: a later edit shows in the next download only", async () => {
       const { app, cookie } = await withVehicle();
-      const dentist = await create(app, cookie, "/api/v1/appointments", { title: "Dentist", date: "2026-10-28", time: "09:30" });
+      const dentist = await create(app, cookie, "/api/v1/appointments", {
+        title: "Dentist",
+        date: "2026-10-28",
+        time: "09:30",
+      });
       const path = `/api/v1/appointments/${dentist.id}`;
       const first = await (await send(app, "GET", `${path}/ics`, cookie)).text();
 
@@ -273,7 +305,10 @@ describe("/api/v1/appointments", () => {
       [{ title: " ", date: "2026-10-28", time: "09:30" }, "Enter a title, e.g. Oil change"],
       [{ title: "Dentist", date: "2026-02-30", time: "09:30" }, "Enter the date of the appointment"],
       [{ title: "Dentist", date: "2026-10-28", time: "9:30am" }, "Enter the time of the appointment, e.g. 09:30"],
-      [{ title: "Dentist", date: "2026-10-28", time: "09:30", notes: "x".repeat(1_001) }, "Use at most 1000 characters for the notes"],
+      [
+        { title: "Dentist", date: "2026-10-28", time: "09:30", notes: "x".repeat(1_001) },
+        "Use at most 1000 characters for the notes",
+      ],
       [{ title: "Dentist", date: "2026-10-28", time: "09:30", repeat: "weekly" }, expect.any(String)],
     ])("refuses %j", async (body, message) => {
       const { app, cookie } = await withVehicle();
@@ -300,7 +335,11 @@ describe("/api/v1/appointments", () => {
 
     it("keeps each user's Appointments to themselves, as if another's didn't exist", async () => {
       const { app, signUp, cookie } = await withVehicle();
-      const dentist = await create(app, cookie, "/api/v1/appointments", { title: "Dentist", date: "2026-10-28", time: "09:30" });
+      const dentist = await create(app, cookie, "/api/v1/appointments", {
+        title: "Dentist",
+        date: "2026-10-28",
+        time: "09:30",
+      });
       const blake = await signUp("Blake", "blake@example.com");
       const path = `/api/v1/appointments/${dentist.id}`;
 

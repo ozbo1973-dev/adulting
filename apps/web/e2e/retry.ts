@@ -44,7 +44,13 @@ export function confirmDelete(page: Page, button: Locator) {
   return confirmDialog(page, button, /^Delete [a-z ]+\?$/, "Delete");
 }
 
-export async function confirmByTyping(page: Page, trigger: Locator, title: string | RegExp, expected: string, confirmLabel: string) {
+export async function confirmByTyping(
+  page: Page,
+  trigger: Locator,
+  title: string | RegExp,
+  expected: string,
+  confirmLabel: string,
+) {
   const dialog = await openDialog(page, trigger, title);
   await dialog.getByLabel(/to confirm$/).fill(expected);
   await dialog.getByRole("button", { name: confirmLabel }).click();

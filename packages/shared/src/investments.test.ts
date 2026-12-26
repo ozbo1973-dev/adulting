@@ -16,7 +16,12 @@ describe("investments", () => {
             { date: "2026-10-31", amountCents: 9_999_999 },
           ],
         },
-        { id: "401k", name: "401(k)", type: "retirement", snapshots: [{ date: "2026-06-30", amountCents: 10_000_000 }] },
+        {
+          id: "401k",
+          name: "401(k)",
+          type: "retirement",
+          snapshots: [{ date: "2026-06-30", amountCents: 10_000_000 }],
+        },
         { id: "ira", name: "IRA", type: "retirement", snapshots: [{ date: "2026-07-01", amountCents: 3_000_000 }] },
       ],
     });
@@ -26,7 +31,9 @@ describe("investments", () => {
       expect.objectContaining({
         type: "investment",
         totalCents: 2_000_000,
-        accounts: [expect.objectContaining({ id: "brokerage", name: "Brokerage", balanceCents: 2_000_000, date: "2026-09-30" })],
+        accounts: [
+          expect.objectContaining({ id: "brokerage", name: "Brokerage", balanceCents: 2_000_000, date: "2026-09-30" }),
+        ],
       }),
       expect.objectContaining({
         type: "retirement",
@@ -61,7 +68,12 @@ describe("investments", () => {
           ],
         },
         // One snapshot: nothing to change from.
-        { id: "policy", name: "Policy", type: "insurance", snapshots: [{ date: "2026-05-01", amountCents: 1_000_000 }] },
+        {
+          id: "policy",
+          name: "Policy",
+          type: "insurance",
+          snapshots: [{ date: "2026-05-01", amountCents: 1_000_000 }],
+        },
         { id: "new", name: "New", type: "investment", snapshots: [] },
       ],
     });
@@ -135,13 +147,24 @@ describe("investments", () => {
       ],
     });
 
-    expect(result.types[0]!.accounts[0]).toMatchObject({ balanceCents: 2_100_000, previousDate: "2026-03-31", changeCents: 100_000 });
+    expect(result.types[0]!.accounts[0]).toMatchObject({
+      balanceCents: 2_100_000,
+      previousDate: "2026-03-31",
+      changeCents: 100_000,
+    });
   });
 
   it("has no total change when no Account in it has an earlier snapshot", () => {
     const result = investments({
       asOf: "2026-10-18",
-      accounts: [{ id: "policy", name: "Policy", type: "insurance", snapshots: [{ date: "2026-05-01", amountCents: 1_000_000 }] }],
+      accounts: [
+        {
+          id: "policy",
+          name: "Policy",
+          type: "insurance",
+          snapshots: [{ date: "2026-05-01", amountCents: 1_000_000 }],
+        },
+      ],
     });
 
     expect(result.changeCents).toBeNull();
@@ -152,17 +175,33 @@ describe("investments", () => {
     const result = investments({
       asOf: "2026-06-30",
       accounts: [
-        { id: "ira", name: "IRA", type: "retirement", snapshots: [{ date: "2025-12-31", baseline: true, amountCents: 900_000 }] },
+        {
+          id: "ira",
+          name: "IRA",
+          type: "retirement",
+          snapshots: [{ date: "2025-12-31", baseline: true, amountCents: 900_000 }],
+        },
         {
           id: "brokerage",
           name: "Brokerage",
           type: "investment",
-          snapshots: [{ date: "2025-12-31", baseline: true, amountCents: 100_000 }, { date: "2026-06-01", amountCents: 120_000 }],
+          snapshots: [
+            { date: "2025-12-31", baseline: true, amountCents: 100_000 },
+            { date: "2026-06-01", amountCents: 120_000 },
+          ],
         },
       ],
     });
 
-    expect(result.types[1]!.accounts[0]).toMatchObject({ balanceCents: 900_000, baseline: true, previousBaseline: false });
-    expect(result.types[0]!.accounts[0]).toMatchObject({ changeCents: 20_000, baseline: false, previousBaseline: true });
+    expect(result.types[1]!.accounts[0]).toMatchObject({
+      balanceCents: 900_000,
+      baseline: true,
+      previousBaseline: false,
+    });
+    expect(result.types[0]!.accounts[0]).toMatchObject({
+      changeCents: 20_000,
+      baseline: false,
+      previousBaseline: true,
+    });
   });
 });

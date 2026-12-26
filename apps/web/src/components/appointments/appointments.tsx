@@ -108,7 +108,11 @@ function AppointmentRow({
 
   return (
     // Reminder emails link here by its id.
-    <li id={`appointment-${appointment.id}`} aria-label={appointment.title} className="flex scroll-mt-4 flex-col gap-2 p-4">
+    <li
+      id={`appointment-${appointment.id}`}
+      aria-label={appointment.title}
+      className="flex scroll-mt-4 flex-col gap-2 p-4"
+    >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -410,13 +414,7 @@ function AppointmentInputs({
 }
 
 /** At most one connected calendar per Appointment. */
-function CalendarInputs({
-  appointment,
-  calendars,
-}: {
-  appointment?: Appointment;
-  calendars: CalendarOptions;
-}) {
+function CalendarInputs({ appointment, calendars }: { appointment?: Appointment; calendars: CalendarOptions }) {
   const addToCalendarId = useId();
   const currentCalendar = appointment?.calendar ?? null;
   // Someone else's calendar: only they can move it or take it off, so saving the form leaves it alone.

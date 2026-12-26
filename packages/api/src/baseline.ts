@@ -45,7 +45,11 @@ async function refuseTakenDate(db: Writer, householdId: string, years: BaselineY
  * balances are replaced too, so an Account left out has none. The newest year must end before the first Budget
  * Month, and each balance closes on Dec 31 of its year, where the Account mustn't already have a snapshot of its own.
  */
-export async function saveBaseline(db: Database, householdId: string, input: BaselineInput): Promise<Baseline[] | BudgetFailure> {
+export async function saveBaseline(
+  db: Database,
+  householdId: string,
+  input: BaselineInput,
+): Promise<Baseline[] | BudgetFailure> {
   const years = [...input.years].sort((a, b) => a.year.localeCompare(b.year));
   const accounts = await accountsWhere(db, householdId);
   for (const { accountId, amountCents } of years.flatMap((year) => year.balances)) {

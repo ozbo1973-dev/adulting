@@ -81,7 +81,9 @@ test("shows financial highlights, Due Dates and Vehicles needing attention, upco
   // Neither Due Soon nor Overdue: Autopay keeps the subscription from being Overdue.
   await expect(dueDates.getByRole("listitem", { name: "Property tax" })).toHaveCount(0);
   await expect(dueDates.getByRole("listitem", { name: "Streaming subscription" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Due dates" }).getByRole("link", { name: "All due dates" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Due dates" }).getByRole("link", { name: "All due dates" }),
+  ).toBeVisible();
 
   const due = page.getByRole("list", { name: "Vehicles with maintenance due" });
   const truck = due.getByRole("listitem", { name: "Work truck" });

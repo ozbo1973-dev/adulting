@@ -6,7 +6,7 @@ import { ConfirmButton, useConfirm } from "./use-confirm";
 afterEach(cleanup);
 
 /** A button that runs `action` once the user confirms, as the app's Delete buttons do. */
-function Asker({ action, message = "Delete the category \"Rent\"?" }: { action: () => void; message?: string }) {
+function Asker({ action, message = 'Delete the category "Rent"?' }: { action: () => void; message?: string }) {
   const { ask, dialog } = useConfirm();
   return (
     <>
@@ -118,7 +118,12 @@ describe("useConfirm", () => {
     const action = vi.fn();
     render(
       <ConfirmButton
-        confirmation={{ title: "Archive category?", message: "Archive Rent?", confirmLabel: "Archive", destructive: false }}
+        confirmation={{
+          title: "Archive category?",
+          message: "Archive Rent?",
+          confirmLabel: "Archive",
+          destructive: false,
+        }}
         onConfirm={action}
       >
         Archive it

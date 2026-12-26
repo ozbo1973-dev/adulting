@@ -177,10 +177,7 @@ export type YearTotalsView = z.infer<typeof yearTotalsViewSchema>;
 // The contract for /api/v1/baseline.
 
 function totalCentsSchema(required: string) {
-  return z
-    .int(required)
-    .min(0, "Enter an amount of zero or more")
-    .max(BALANCE_MAX_CENTS, "Enter a smaller amount");
+  return z.int(required).min(0, "Enter an amount of zero or more").max(BALANCE_MAX_CENTS, "Enter a smaller amount");
 }
 
 /**
@@ -219,7 +216,10 @@ export const baselineInputSchema = z.strictObject({
     .array(baselineYearSchema)
     .min(1, "Enter a Baseline year.")
     .max(BASELINE_MAX_YEARS, `Enter at most ${BASELINE_MAX_YEARS} Baseline years.`)
-    .refine((years) => consecutive(years.map(({ year }) => year)), "Baseline years must be consecutive, each listed once."),
+    .refine(
+      (years) => consecutive(years.map(({ year }) => year)),
+      "Baseline years must be consecutive, each listed once.",
+    ),
 });
 
 export type BaselineInput = z.infer<typeof baselineInputSchema>;

@@ -65,7 +65,14 @@ const vehicles: SeededVehicle[] = [
         items: ["Oil change", "Tire rotation"],
       },
       // A one-off repair, completing no item.
-      { daysAgo: 64, mileage: 42_030, costCents: 41_200, shop: "Main St Auto", notes: "Replaced alternator", items: [] },
+      {
+        daysAgo: 64,
+        mileage: 42_030,
+        costCents: 41_200,
+        shop: "Main St Auto",
+        notes: "Replaced alternator",
+        items: [],
+      },
     ],
   },
   {
@@ -90,7 +97,13 @@ const vehicles: SeededVehicle[] = [
       // Fell due 10 days ago: Overdue.
       { name: "Registration renewal", repeat: "fixed_date", intervalMonths: 12, dueDaysAgo: 10 },
       // Due date set directly over the calculated one (300 days ago + 12 months), 20 days away: Due Soon.
-      { name: "Cabin air filter", repeat: "from_completion", intervalMonths: 12, lastDoneDaysAgo: 300, dueDaysAgo: -20 },
+      {
+        name: "Cabin air filter",
+        repeat: "from_completion",
+        intervalMonths: 12,
+        lastDoneDaysAgo: 300,
+        dueDaysAgo: -20,
+      },
       { name: "Tailgate latch", repeat: "one_time", dueDaysAgo: 90, lastDoneDaysAgo: 95, lastDoneMileage: 117_900 },
     ],
     records: [],

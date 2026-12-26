@@ -67,7 +67,12 @@ export const TEST_PASSWORD = "correct horse battery staple";
 async function withAuth<T>(work: (auth: Auth, db: Database) => Promise<T>) {
   const db = createDb(env("DATABASE_URL"));
   try {
-    const auth = createAuth({ db, secret: env("BETTER_AUTH_SECRET"), baseURL: "http://localhost:3000", sendEmail: async () => {} });
+    const auth = createAuth({
+      db,
+      secret: env("BETTER_AUTH_SECRET"),
+      baseURL: "http://localhost:3000",
+      sendEmail: async () => {},
+    });
     return await work(auth, db);
   } finally {
     await closeDb(db);

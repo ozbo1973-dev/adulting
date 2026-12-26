@@ -19,11 +19,16 @@ export function RemoveAdministrator({ administrator }: { administrator: { id: st
       what={`${name}'s email`}
       confirmLabel="Remove Administrator"
       destructive
-      act={(typed) => getApiClient().api.v1.admin.administrators[":administratorId"].remove.$post({ param: { administratorId }, json: { email: typed } })}
+      act={(typed) =>
+        getApiClient().api.v1.admin.administrators[":administratorId"].remove.$post({
+          param: { administratorId },
+          json: { email: typed },
+        })
+      }
     >
       <p>
-        {name} is no longer an Administrator: they&apos;re signed out at once and can no longer sign in. The Action log keeps what they
-        did. This can&apos;t be undone.
+        {name} is no longer an Administrator: they&apos;re signed out at once and can no longer sign in. The Action log
+        keeps what they did. This can&apos;t be undone.
       </p>
     </ConfirmByTyping>
   );

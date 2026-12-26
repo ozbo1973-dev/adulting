@@ -13,7 +13,8 @@ async function setup() {
     appUrl: origin,
     sendEmail: async (email, options) => {
       if (mail.failing) throw new Error("Resend is down");
-      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey)) mail.sent.push({ ...email, ...options });
+      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey))
+        mail.sent.push({ ...email, ...options });
       return "sent";
     },
   };
@@ -194,10 +195,18 @@ describe("Maintenance Item Reminders", () => {
     const cookie = await signUp("Avery", avery);
     const vehicle = await addVehicle(app, cookie);
     const item = await addItem(app, cookie, { vehicleId: vehicle.id, ...oilChange });
-    await send(app, "POST", "/api/v1/mileage-readings", cookie, { vehicleId: vehicle.id, date: "2026-10-01", mileage: 44_000 });
+    await send(app, "POST", "/api/v1/mileage-readings", cookie, {
+      vehicleId: vehicle.id,
+      date: "2026-10-01",
+      mileage: 44_000,
+    });
     expect(await sweep()).toMatchObject({ sent: 0 });
 
-    await send(app, "POST", "/api/v1/mileage-readings", cookie, { vehicleId: vehicle.id, date: "2026-10-19", mileage: 44_600 });
+    await send(app, "POST", "/api/v1/mileage-readings", cookie, {
+      vehicleId: vehicle.id,
+      date: "2026-10-19",
+      mileage: 44_600,
+    });
     expect(await sweep()).toMatchObject({ sent: 1 });
     expect(await reminders(avery)).toMatchObject([
       { title: "Oil change is due soon", body: "Blue Civic: due Dec 1, 2026 or at 45,000 mi" },
@@ -206,9 +215,16 @@ describe("Maintenance Item Reminders", () => {
     // A due mileage set below the reading makes it Overdue, but only once a new reading says so.
     await send(app, "PATCH", `/api/v1/maintenance-items/${item.id}`, cookie, { dueMileage: 44_500 });
     expect(await sweep()).toMatchObject({ sent: 0 });
-    await send(app, "POST", "/api/v1/mileage-readings", cookie, { vehicleId: vehicle.id, date: "2026-10-20", mileage: 44_650 });
+    await send(app, "POST", "/api/v1/mileage-readings", cookie, {
+      vehicleId: vehicle.id,
+      date: "2026-10-20",
+      mileage: 44_650,
+    });
     expect(await sweep()).toMatchObject({ sent: 1 });
-    expect(await reminders(avery)).toMatchObject([{ title: "Oil change is overdue" }, { title: "Oil change is due soon" }]);
+    expect(await reminders(avery)).toMatchObject([
+      { title: "Oil change is overdue" },
+      { title: "Oil change is due soon" },
+    ]);
   });
 
   it("made due by a reading are taken back when it's corrected or deleted before the next sweep", async () => {
@@ -290,7 +306,11 @@ describe("Maintenance Item Reminders", () => {
     expect(await sweep()).toMatchObject({ sent: 0 });
     const fresh = await signIn(avery);
     // Not even a reading on an archived Vehicle sends one.
-    await send(app, "POST", "/api/v1/mileage-readings", fresh, { vehicleId: vehicle.id, date: "2026-11-10", mileage: 50_000 });
+    await send(app, "POST", "/api/v1/mileage-readings", fresh, {
+      vehicleId: vehicle.id,
+      date: "2026-11-10",
+      mileage: 50_000,
+    });
     expect(await sweep()).toMatchObject({ sent: 0 });
 
     await send(app, "PATCH", `/api/v1/vehicles/${vehicle.id}`, fresh, { archived: false });

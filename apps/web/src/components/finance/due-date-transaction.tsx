@@ -29,7 +29,9 @@ export function PaidDateActions({ dueDateId, paidDate, ...offer }: PaidDateOffer
   const { date, paid, linkedTransaction } = paidDate;
   return (
     <span className="flex flex-wrap items-center justify-end gap-2">
-      {paid && linkedTransaction !== null && <span className="text-sm text-muted-foreground">Transaction recorded</span>}
+      {paid && linkedTransaction !== null && (
+        <span className="text-sm text-muted-foreground">Transaction recorded</span>
+      )}
       {/* For an offer skipped, or a date marked paid before Transactions were offered. */}
       {paid && linkedTransaction === null && (
         <Button

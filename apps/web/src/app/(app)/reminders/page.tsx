@@ -16,8 +16,8 @@ export default async function RemindersPage() {
     <PageContent>
       <PageHeader title="Reminders" />
       <p className="text-sm text-muted-foreground">
-        Reminders of your upcoming appointments, sent when you chose on each one; they can arrive up to about 15
-        minutes late. Choose your default reminders in{" "}
+        Reminders of your upcoming appointments, sent when you chose on each one; they can arrive up to about 15 minutes
+        late. Choose your default reminders in{" "}
         <Link href="/settings" className="underline underline-offset-4">
           Settings
         </Link>

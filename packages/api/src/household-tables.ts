@@ -24,7 +24,12 @@ export function householdColumnOf(table: PgTable): PgColumn | undefined {
  * has sent and their sends. Every other table with its id holds records, so a new one counts unlisted; the test
  * beside this lists them all, so that adding one is a choice.
  */
-export const NOT_RECORDS: readonly PgTable[] = [schema.householdMember, schema.householdInvite, schema.reminder, schema.reminderDelivery];
+export const NOT_RECORDS: readonly PgTable[] = [
+  schema.householdMember,
+  schema.householdInvite,
+  schema.reminder,
+  schema.reminderDelivery,
+];
 
 export const recordTables = allTables.flatMap((table) => {
   const column = householdColumnOf(table);
@@ -50,7 +55,10 @@ export const copiedTables: readonly PgTable[] = [...tablesWithHouseholdId, ...ow
 export function householdRowsOf(table: PgTable, householdId: string): SQL {
   const householdColumn = householdColumnOf(table);
   if (householdColumn) return eq(householdColumn, householdId);
-  const owner = columnPairsOf(table).find(({ column, foreign, foreignTable }) => tablesWithHouseholdId.includes(foreignTable) && foreign.name === "id" && column.notNull);
+  const owner = columnPairsOf(table).find(
+    ({ column, foreign, foreignTable }) =>
+      tablesWithHouseholdId.includes(foreignTable) && foreign.name === "id" && column.notNull,
+  );
   if (!owner) throw new Error(`${getTableConfig(table).name} isn't a table a Household's copy covers`);
   const ownerHousehold = householdColumnOf(owner.foreignTable)!;
   return inArray(owner.column, idsInHousehold(owner.foreign, ownerHousehold, householdId));

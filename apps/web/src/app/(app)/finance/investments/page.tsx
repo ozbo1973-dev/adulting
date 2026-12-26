@@ -15,9 +15,8 @@ export default async function InvestmentsPage() {
     <PageContent>
       <PageHeader title="Retirement and investments" />
       <p className="text-sm text-muted-foreground">
-        These are the balances you entered for your investment, retirement and insurance accounts, as of the dates
-        you entered them. They aren&rsquo;t live market prices, and nothing here is connected to a brokerage or
-        provider.
+        These are the balances you entered for your investment, retirement and insurance accounts, as of the dates you
+        entered them. They aren&rsquo;t live market prices, and nothing here is connected to a brokerage or provider.
       </p>
       <InvestmentsView investments={investments} />
     </PageContent>

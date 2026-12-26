@@ -30,15 +30,7 @@ function balanceLabel(account: AccountWithSnapshots) {
   return accountKind(account.type) === "liability" ? "Amount owed" : "Balance";
 }
 
-function SnapshotFields({
-  label,
-  snapshot,
-  today,
-}: {
-  label: string;
-  snapshot?: BalanceSnapshot;
-  today?: string;
-}) {
+function SnapshotFields({ label, snapshot, today }: { label: string; snapshot?: BalanceSnapshot; today?: string }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Date">

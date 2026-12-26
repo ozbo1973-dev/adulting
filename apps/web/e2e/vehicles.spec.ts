@@ -69,7 +69,9 @@ test("adds a vehicle, edits its details, archives it and unarchives it from the 
   );
 });
 
-test("adds a vehicle with exactly the ticked items from the starting list, at the intervals chosen", async ({ page }) => {
+test("adds a vehicle with exactly the ticked items from the starting list, at the intervals chosen", async ({
+  page,
+}) => {
   await page.goto("/vehicles");
   const name = "E2E Ascent";
   const form = await openAddVehicle(page);
@@ -104,14 +106,22 @@ test("records, edits and deletes a mileage reading", async ({ page }) => {
   await expect(page.getByText("No mileage yet")).toBeVisible();
 
   const readings = page.getByRole("table", { name: "Mileage readings" });
-  const form = await openDialog(page, page.getByRole("button", { name: "Record a reading" }), "Record a mileage reading");
+  const form = await openDialog(
+    page,
+    page.getByRole("button", { name: "Record a reading" }),
+    "Record a mileage reading",
+  );
   await form.getByLabel("Mileage", { exact: true }).fill("12,345");
   await form.getByRole("button", { name: "Add" }).click();
   await expect(form).toHaveCount(0);
   const row = readings.getByRole("row").filter({ hasText: "12,345 mi" });
   await expect(row).toBeVisible();
 
-  const edit = await openDialog(page, row.getByRole("button", { name: /^Edit the reading for / }), /^Edit the reading for /);
+  const edit = await openDialog(
+    page,
+    row.getByRole("button", { name: /^Edit the reading for / }),
+    /^Edit the reading for /,
+  );
   await expect(edit.getByLabel("Mileage", { exact: true })).toHaveValue("12345");
   await edit.getByLabel("Mileage", { exact: true }).fill("12,400");
   await edit.getByRole("button", { name: "Save" }).click();
@@ -193,7 +203,9 @@ test("adds a maintenance item, overrides its next due date, and deletes it", asy
   await expect(oilChange).toHaveCount(0);
 });
 
-test("logs a service record that completes maintenance items, edits it, deletes it and undoes a completion", async ({ page }) => {
+test("logs a service record that completes maintenance items, edits it, deletes it and undoes a completion", async ({
+  page,
+}) => {
   await addVehicle(page, "E2E Crosstrek");
   const oilChange = page.getByRole("listitem", { name: "Oil change" });
   let itemForm = await openAddItem(page);
@@ -249,7 +261,9 @@ test("logs a service record that completes maintenance items, edits it, deletes 
   await expect(recall).toContainText("Not due yet");
 });
 
-test("schedules a maintenance item, marks the appointment done and logs the prefilled service record", async ({ page }) => {
+test("schedules a maintenance item, marks the appointment done and logs the prefilled service record", async ({
+  page,
+}) => {
   await addVehicle(page, "E2E Forester");
   const oilChange = page.getByRole("listitem", { name: "Oil change" });
   const itemForm = await openAddItem(page);
@@ -270,7 +284,11 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   );
   // Closing it unsaved, here by Esc, drops the draft from the URL, so Add then opens blank.
   const scheduled = page.url();
-  await actUntil(form, () => page.keyboard.press("Escape"), () => expect(form).toHaveCount(0, { timeout: TRY_TIMEOUT }));
+  await actUntil(
+    form,
+    () => page.keyboard.press("Escape"),
+    () => expect(form).toHaveCount(0, { timeout: TRY_TIMEOUT }),
+  );
   await expect(page).not.toHaveURL(/schedule=/);
   await openDialog(page, page.getByRole("button", { name: "Add appointment", exact: true }), "Add an appointment");
   await expect(form.getByLabel("Title", { exact: true })).toHaveValue("");
@@ -295,7 +313,9 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
 
   // Marking it done asks to log a Service Record; dismissing it logs nothing.
   const prompt = row.getByRole("group", { name: "Log a service record?" });
-  await clickUntil(row.getByRole("button", { name: "Mark done" }), () => expect(prompt).toBeVisible({ timeout: TRY_TIMEOUT }));
+  await clickUntil(row.getByRole("button", { name: "Mark done" }), () =>
+    expect(prompt).toBeVisible({ timeout: TRY_TIMEOUT }),
+  );
   await expect(row).toContainText("Done");
   await prompt.getByRole("button", { name: "Not now" }).click();
   await expect(prompt).toHaveCount(0);
@@ -304,7 +324,9 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
   await clickUntil(row.getByRole("button", { name: "Mark not done" }), () =>
     expect(row.getByRole("button", { name: "Mark done" })).toBeVisible({ timeout: TRY_TIMEOUT }),
   );
-  await clickUntil(row.getByRole("button", { name: "Mark done" }), () => expect(prompt).toBeVisible({ timeout: TRY_TIMEOUT }));
+  await clickUntil(row.getByRole("button", { name: "Mark done" }), () =>
+    expect(prompt).toBeVisible({ timeout: TRY_TIMEOUT }),
+  );
 
   await prompt.getByRole("link", { name: "Log service record" }).click();
   // The link opens the Add dialog already filled in from the Appointment. The modal hides the page behind it, so
@@ -322,7 +344,11 @@ test("schedules a maintenance item, marks the appointment done and logs the pref
     () => expect(recordForm).toHaveCount(0, { timeout: TRY_TIMEOUT }),
   );
   await expect(page).not.toHaveURL(/fromAppointment=/);
-  await openDialog(page, page.getByRole("button", { name: "Log a service record", exact: true }), "Log a service record");
+  await openDialog(
+    page,
+    page.getByRole("button", { name: "Log a service record", exact: true }),
+    "Log a service record",
+  );
   await expect(recordForm.getByLabel("Shop (optional)", { exact: true })).toHaveValue("");
   await expect(recordForm.getByLabel("Oil change", { exact: true })).not.toBeChecked();
   await recordForm.getByRole("button", { name: "Cancel", exact: true }).click();

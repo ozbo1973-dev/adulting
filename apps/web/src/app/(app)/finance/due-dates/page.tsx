@@ -32,9 +32,9 @@ export default async function DueDatesPage() {
       <PageHeader title="Due dates" />
       <p className="text-sm text-muted-foreground">
         Add bills, tax payments and other dates to be reminded of. Each time one falls due you get one reminder, in the
-        app and by email, the days you choose before it. Mark a date paid once you&apos;ve paid it: you&apos;re then offered
-        its transaction, filled in from the due date, to check and save or skip. A due date never records a transaction
-        itself, even with Autopay.
+        app and by email, the days you choose before it. Mark a date paid once you&apos;ve paid it: you&apos;re then
+        offered its transaction, filled in from the due date, to check and save or skip. A due date never records a
+        transaction itself, even with Autopay.
       </p>
       <Card>
         <CardHeader>

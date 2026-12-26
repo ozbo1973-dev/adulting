@@ -15,7 +15,11 @@ export type CalendarAccess = {
   /** Whether the Connected Account was connected for calendars: granted calendar access beyond what sign-in gives. */
   connected(stored: string | null): boolean;
   /** The calendars the Connected Account owns, the default first; null when the provider won't answer for it. */
-  ownedCalendars(auth: Auth, userId: string, account: { id: string; email: string | null }): Promise<OwnedCalendar[] | null>;
+  ownedCalendars(
+    auth: Auth,
+    userId: string,
+    account: { id: string; email: string | null },
+  ): Promise<OwnedCalendar[] | null>;
 };
 
 /** Owned calendars in the order they're offered: the default first, then by name; the id settles ties. */

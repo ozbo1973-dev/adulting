@@ -42,14 +42,20 @@ test("an Administrator lists users, searches them, and opens a Household from th
 
     await page.getByLabel("Search by name or email").fill(`nobody-${stamp}`);
     await page.getByRole("button", { name: "Search" }).click();
-    await expect(page.getByText(`No user's name or email contains “nobody-${stamp}”.`)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(`No user's name or email contains “nobody-${stamp}”.`)).toBeVisible({
+      timeout: 20_000,
+    });
 
     await page.getByRole("link", { name: "Everyone" }).click();
     await expect(users.getByRole("row").filter({ hasText: "demo@adulting.local" })).toBeVisible({ timeout: 20_000 });
 
     await page.getByLabel("Search by name or email").fill(owner.email);
     await page.getByRole("button", { name: "Search" }).click();
-    await users.getByRole("row").filter({ hasText: owner.email }).getByRole("link", { name: `${owner.name}'s Household` }).click();
+    await users
+      .getByRole("row")
+      .filter({ hasText: owner.email })
+      .getByRole("link", { name: `${owner.name}'s Household` })
+      .click();
     await expect(page.getByRole("heading", { name: `${owner.name}'s Household` })).toBeVisible({ timeout: 20_000 });
   } finally {
     await page.context().close();

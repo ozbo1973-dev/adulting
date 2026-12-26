@@ -56,7 +56,11 @@ describe("investments", () => {
   it("is every Investment, Retirement and Insurance Account's latest balance and change, by type", async () => {
     const context = await setup();
     const { app } = context;
-    const { cookie, checking, brokerage, retirement, policy } = await withAccounts("Avery", "avery@example.com", context);
+    const { cookie, checking, brokerage, retirement, policy } = await withAccounts(
+      "Avery",
+      "avery@example.com",
+      context,
+    );
     // Not in view: a cash Account.
     await snapshot(app, cookie, checking.id, "2026-10-01", 120_000);
     await snapshot(app, cookie, brokerage.id, "2026-06-30", 2_000_000);

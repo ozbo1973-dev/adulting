@@ -26,8 +26,14 @@ export const serviceRecordCreateSchema = z.strictObject({
     .max(COST_MAX_CENTS, "Enter a smaller cost")
     .nullable()
     .optional(),
-  shop: detailSchema(SERVICE_RECORD_SHOP_MAX_LENGTH, `Use at most ${SERVICE_RECORD_SHOP_MAX_LENGTH} characters for the shop`),
-  notes: detailSchema(SERVICE_RECORD_NOTES_MAX_LENGTH, `Use at most ${SERVICE_RECORD_NOTES_MAX_LENGTH} characters for the notes`),
+  shop: detailSchema(
+    SERVICE_RECORD_SHOP_MAX_LENGTH,
+    `Use at most ${SERVICE_RECORD_SHOP_MAX_LENGTH} characters for the shop`,
+  ),
+  notes: detailSchema(
+    SERVICE_RECORD_NOTES_MAX_LENGTH,
+    `Use at most ${SERVICE_RECORD_NOTES_MAX_LENGTH} characters for the notes`,
+  ),
   /** The Vehicle's Maintenance Items this record completes; none for a one-off repair. */
   maintenanceItemIds: z
     .array(z.uuid("Choose maintenance items of this vehicle"))

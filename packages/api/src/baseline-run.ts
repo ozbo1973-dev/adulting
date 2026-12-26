@@ -60,7 +60,12 @@ export async function getBaselineRun(db: Database, householdId: string): Promise
  * snapshots. Only when `confirmed` lists exactly those years, in any order; otherwise nothing changes and the answer
  * is the refusal naming them. With none to remove there's nothing to confirm, whatever `confirmed` says.
  */
-export async function dropReachedBaselines(tx: Writer, householdId: string, month: string, confirmed: readonly string[]) {
+export async function dropReachedBaselines(
+  tx: Writer,
+  householdId: string,
+  month: string,
+  confirmed: readonly string[],
+) {
   const run = await tx
     .select({ id: schema.baseline.id, year: schema.baseline.year })
     .from(schema.baseline)
@@ -72,7 +77,10 @@ export async function dropReachedBaselines(tx: Writer, householdId: string, mont
   if (years.join() !== [...confirmed].sort().join()) return { error: "month_drops_baseline", years } as const;
   const ids = reached.map(({ id }) => id);
   // Unlinked first: deleting a Baseline deletes the snapshots still linked to it.
-  await tx.update(schema.balanceSnapshot).set({ baselineId: null }).where(inArray(schema.balanceSnapshot.baselineId, ids));
+  await tx
+    .update(schema.balanceSnapshot)
+    .set({ baselineId: null })
+    .where(inArray(schema.balanceSnapshot.baselineId, ids));
   await tx.delete(schema.baseline).where(inArray(schema.baseline.id, ids));
   return undefined;
 }

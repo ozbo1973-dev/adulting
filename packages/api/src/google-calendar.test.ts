@@ -15,7 +15,10 @@ afterEach(() => {
 
 async function setup({ googleCalendarEnabled = true } = {}) {
   const { app, db, auth, outbox } = await testApp({
-    auth: { socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } }, googleCalendarEnabled },
+    auth: {
+      socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } },
+      googleCalendarEnabled,
+    },
     app: { isGoogleCalendarEnabled: () => googleCalendarEnabled },
   });
   return { app, db, auth, outbox, google: fakeGoogle() };
@@ -24,7 +27,11 @@ async function setup({ googleCalendarEnabled = true } = {}) {
 type App = Awaited<ReturnType<typeof setup>>["app"];
 
 async function signInWithGoogle(app: App) {
-  const start = await post(app, "/api/auth/sign-in/social", { provider: "google", callbackURL: "/", errorCallbackURL: "/sign-in" });
+  const start = await post(app, "/api/auth/sign-in/social", {
+    provider: "google",
+    callbackURL: "/",
+    errorCallbackURL: "/sign-in",
+  });
   const { url } = (await start.json()) as { url: string };
   const state = new URL(url).searchParams.get("state");
   const callback = await app.request(`/api/auth/callback/google?code=fake-code&state=${state}`, {
@@ -88,7 +95,12 @@ describe("Google Calendar switched off", () => {
     const { app, outbox } = await setup({ googleCalendarEnabled: false });
     const session = await signUpWithPassword(app, outbox);
 
-    const res = await post(app, "/api/auth/link-social", { provider: "google", callbackURL: "/settings" }, { cookie: session });
+    const res = await post(
+      app,
+      "/api/auth/link-social",
+      { provider: "google", callbackURL: "/settings" },
+      { cookie: session },
+    );
 
     expect(res.status).toBe(200);
   });
@@ -182,7 +194,12 @@ describe("connecting Google Calendar", () => {
     const session = await signUpWithPassword(app, outbox);
     google.willGrant(GOOGLE_CALENDAR_SCOPES);
     await connectCalendar(app, session);
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isGoogleCalendarEnabled: () => false });
+    const switchedOff = createApp({
+      getDb: () => db,
+      getAuth: () => auth,
+      getAppMailer: unsentAppMail,
+      isGoogleCalendarEnabled: () => false,
+    });
 
     expect(await connectedAccounts(switchedOff, session)).toMatchObject({
       connectedAccounts: [{ provider: "google", uses: ["sign-in"] }],
@@ -231,7 +248,10 @@ describe("owned calendars", () => {
     const { accounts } = await calendarConnections(app, session);
 
     const notOwned = await setDefault(app, session, { accountId: accounts[0]!.accountId, calendarId: shared.id });
-    const otherAccount = await setDefault(app, session, { accountId: "someone-elses-account", calendarId: personal.id });
+    const otherAccount = await setDefault(app, session, {
+      accountId: "someone-elses-account",
+      calendarId: personal.id,
+    });
 
     expect(notOwned.status).toBe(400);
     expect(await notOwned.json()).toEqual({

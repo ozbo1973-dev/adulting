@@ -21,8 +21,8 @@ export function AddAdministrator() {
       }}
     >
       <p className="text-sm text-muted-foreground">
-        Their email can&apos;t be any user&apos;s. They&apos;ll get an email to choose a password, and set up an authenticator app
-        when they first sign in.
+        Their email can&apos;t be any user&apos;s. They&apos;ll get an email to choose a password, and set up an
+        authenticator app when they first sign in.
       </p>
       <Field label="Name">
         <Input name="name" required maxLength={NAME_MAX_LENGTH} autoComplete="off" />

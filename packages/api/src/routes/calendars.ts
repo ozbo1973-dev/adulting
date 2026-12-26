@@ -1,7 +1,12 @@
 import { defaultCalendarSchema } from "@adulting/validation";
 import { Hono } from "hono";
 import type { AppDeps } from "../app";
-import { calendarSwitchesOf, enabledCalendarProviders, listCalendarConnections, setDefaultCalendar } from "../calendar-connections";
+import {
+  calendarSwitchesOf,
+  enabledCalendarProviders,
+  listCalendarConnections,
+  setDefaultCalendar,
+} from "../calendar-connections";
 import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 
@@ -13,7 +18,8 @@ export function calendarsRoutes(deps: AppDeps) {
   const { getDb, getAuth } = deps;
   return new Hono<SessionEnv>()
     .use(async (c, next) => {
-      if (enabledCalendarProviders(calendarSwitchesOf(deps)).length === 0) return c.json({ error: "not_found" } as const, 404);
+      if (enabledCalendarProviders(calendarSwitchesOf(deps)).length === 0)
+        return c.json({ error: "not_found" } as const, 404);
       await next();
     })
     .get("/", async (c) => {

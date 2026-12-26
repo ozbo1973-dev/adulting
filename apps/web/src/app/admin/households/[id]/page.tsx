@@ -28,7 +28,10 @@ export default async function AdminHouseholdPage({ params }: PageProps<"/admin/h
       <Link href="/admin/users" className="text-sm underline-offset-4 hover:underline">
         ← Users
       </Link>
-      <PageHeader title={household.name} description="Its people and their roles." actions={<DeleteHousehold household={household} people={household.people.length} />}
+      <PageHeader
+        title={household.name}
+        description="Its people and their roles."
+        actions={<DeleteHousehold household={household} people={household.people.length} />}
       />
       <Table aria-label="People">
         <TableHeader>
@@ -51,8 +54,14 @@ export default async function AdminHouseholdPage({ params }: PageProps<"/admin/h
               <TableCell>{dateFormat.format(person.joinedAt)}</TableCell>
               <TableCell className="text-right">
                 <div className="flex justify-end gap-2">
-                  {person.role === "partner" && <MakeOwner householdId={household.id} partner={person} ownerName={household.ownerName} />}
-                  <DeleteUser householdId={household.id} person={person} partners={person.role === "owner" ? partnersByJoining : undefined} />
+                  {person.role === "partner" && (
+                    <MakeOwner householdId={household.id} partner={person} ownerName={household.ownerName} />
+                  )}
+                  <DeleteUser
+                    householdId={household.id}
+                    person={person}
+                    partners={person.role === "owner" ? partnersByJoining : undefined}
+                  />
                 </div>
               </TableCell>
             </TableRow>

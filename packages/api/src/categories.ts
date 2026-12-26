@@ -27,7 +27,11 @@ function ownCategory(householdId: string, id: string) {
 }
 
 /** The current month is the one in the caller's time zone. */
-async function plannedLaterFor(db: Database, { userId, householdId }: Caller, categoryIds: string[]): Promise<Map<string, string[]>> {
+async function plannedLaterFor(
+  db: Database,
+  { userId, householdId }: Caller,
+  categoryIds: string[],
+): Promise<Map<string, string[]>> {
   const later = new Map<string, string[]>();
   if (categoryIds.length === 0) return later;
   const { timeZone } = await effectivePreferences(db, userId);
@@ -67,9 +71,17 @@ async function listed(db: Database, caller: Caller, categories: Category[]): Pro
 }
 
 /** Oldest first; `archived` keeps only the archived (true) or active (false) ones. */
-export function listCategories(db: Database, householdId: string, { archived }: Partial<CategoryFilter> = {}): Promise<Category[]> {
+export function listCategories(
+  db: Database,
+  householdId: string,
+  { archived }: Partial<CategoryFilter> = {},
+): Promise<Category[]> {
   const where =
-    archived === undefined ? undefined : archived ? isNotNull(schema.category.archivedAt) : isNull(schema.category.archivedAt);
+    archived === undefined
+      ? undefined
+      : archived
+        ? isNotNull(schema.category.archivedAt)
+        : isNull(schema.category.archivedAt);
   return categoriesWhere(db, householdId, where);
 }
 
@@ -107,8 +119,13 @@ export async function updateCategory(
   // Archiving an archived Category keeps when it was first archived.
   const archivedAt = archived === undefined ? undefined : archived ? (current.archivedAt ?? new Date()) : null;
   const changes = { ...details, ...(archivedAt === undefined ? {} : { archivedAt }) };
-  if (Object.keys(changes).length > 0) await db.update(schema.category).set(changes).where(ownCategory(caller.householdId, id));
-  const [category] = await listed(db, caller, await categoriesWhere(db, caller.householdId, eq(schema.category.id, id)));
+  if (Object.keys(changes).length > 0)
+    await db.update(schema.category).set(changes).where(ownCategory(caller.householdId, id));
+  const [category] = await listed(
+    db,
+    caller,
+    await categoriesWhere(db, caller.householdId, eq(schema.category.id, id)),
+  );
   return category ?? { error: "not_found" };
 }
 
@@ -150,9 +167,16 @@ async function usesOf(db: Database, householdId: string, categoryIds: string[]):
  * Only a never-used Category can be deleted: no Transactions and no non-zero planned amount in any Budget Month. Its $0
  * plan lines go with it. One with history is archived instead (ADR 0004).
  */
-export async function deleteCategory(db: Database, householdId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
+export async function deleteCategory(
+  db: Database,
+  householdId: string,
+  id: string,
+): Promise<{ deleted: true } | BudgetFailure> {
   const use = (await usesOf(db, householdId, [id])).get(id);
   if (use) return { error: "category_in_use", ...use };
-  const deleted = await db.delete(schema.category).where(ownCategory(householdId, id)).returning({ id: schema.category.id });
+  const deleted = await db
+    .delete(schema.category)
+    .where(ownCategory(householdId, id))
+    .returning({ id: schema.category.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }

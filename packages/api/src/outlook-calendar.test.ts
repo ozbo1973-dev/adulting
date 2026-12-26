@@ -13,7 +13,10 @@ afterEach(() => {
 
 async function setup({ outlookCalendarEnabled = true } = {}) {
   const { app, db, auth, outbox } = await testApp({
-    auth: { socialProviders: { microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" } }, outlookCalendarEnabled },
+    auth: {
+      socialProviders: { microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" } },
+      outlookCalendarEnabled,
+    },
     app: { isOutlookCalendarEnabled: () => outlookCalendarEnabled },
   });
   return { app, db, auth, outbox, microsoft: fakeMicrosoft() };
@@ -52,7 +55,12 @@ function setDefault(app: App, session: string, body: unknown) {
 const avery = { name: "Avery", address: "avery@outlook.com" };
 const calendar = { id: "AAMkADcal1/Q=", name: "Calendar", isDefaultCalendar: true, canEdit: true, owner: avery };
 const family = { id: "AAMkADcal2+x=", name: "Family", canEdit: true, owner: avery };
-const shared = { id: "AAMkADcal3", name: "Sam's calendar", canEdit: true, owner: { name: "Sam", address: "sam@outlook.com" } };
+const shared = {
+  id: "AAMkADcal3",
+  name: "Sam's calendar",
+  canEdit: true,
+  owner: { name: "Sam", address: "sam@outlook.com" },
+};
 const birthdays = { id: "AAMkADcal4", name: "Birthdays", canEdit: false, owner: avery };
 
 describe("Outlook calendar switched off", () => {
@@ -78,7 +86,12 @@ describe("Outlook calendar switched off", () => {
     const { app, outbox } = await setup({ outlookCalendarEnabled: false });
     const session = await signUpWithPassword(app, outbox);
 
-    const res = await post(app, "/api/auth/link-social", { provider: "microsoft", callbackURL: "/settings" }, { cookie: session });
+    const res = await post(
+      app,
+      "/api/auth/link-social",
+      { provider: "microsoft", callbackURL: "/settings" },
+      { cookie: session },
+    );
 
     expect(res.status).toBe(200);
   });
@@ -115,7 +128,9 @@ describe("connecting an Outlook calendar", () => {
     await connectOutlook(app, session);
 
     const { connectedAccounts: accounts } = await connectedAccounts(app, session);
-    expect(accounts).toMatchObject([{ provider: "microsoft", email: "avery@outlook.com", uses: ["sign-in", "calendar"] }]);
+    expect(accounts).toMatchObject([
+      { provider: "microsoft", email: "avery@outlook.com", uses: ["sign-in", "calendar"] },
+    ]);
     expect((await calendarConnections(app, session)).accounts).toMatchObject([
       { provider: "microsoft", email: "avery@outlook.com", missingScopes: [], calendars: [{ id: calendar.id }] },
     ]);
@@ -125,7 +140,12 @@ describe("connecting an Outlook calendar", () => {
     const { app, outbox } = await setup();
     const session = await signUpWithPassword(app, outbox);
     // Microsoft grants offline access at every sign-in; it's calendar access that marks a calendar connection.
-    const start = await post(app, "/api/auth/link-social", { provider: "microsoft", callbackURL: "/settings" }, { cookie: session });
+    const start = await post(
+      app,
+      "/api/auth/link-social",
+      { provider: "microsoft", callbackURL: "/settings" },
+      { cookie: session },
+    );
     const state = new URL(((await start.json()) as { url: string }).url).searchParams.get("state");
     await app.request(`/api/auth/callback/microsoft?code=fake-code&state=${state}`, {
       headers: { cookie: `${session}; ${cookiesFrom(start)}` },
@@ -141,7 +161,12 @@ describe("connecting an Outlook calendar", () => {
     microsoft.willGrant(OUTLOOK_CALENDAR_SCOPES);
     await connectOutlook(app, session);
 
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isOutlookCalendarEnabled: () => false });
+    const switchedOff = createApp({
+      getDb: () => db,
+      getAuth: () => auth,
+      getAppMailer: unsentAppMail,
+      isOutlookCalendarEnabled: () => false,
+    });
 
     expect((await connectedAccounts(switchedOff, session)).connectedAccounts).toMatchObject([{ uses: ["sign-in"] }]);
   });
@@ -154,7 +179,9 @@ describe("connecting an Outlook calendar", () => {
 
     const callback = await connectOutlook(app, session);
 
-    expect(new URL(callback.headers.get("location")!, origin).searchParams.get("error")).toBe("work_school_microsoft_account");
+    expect(new URL(callback.headers.get("location")!, origin).searchParams.get("error")).toBe(
+      "work_school_microsoft_account",
+    );
     expect((await connectedAccounts(app, session)).connectedAccounts).toEqual([]);
   });
 });

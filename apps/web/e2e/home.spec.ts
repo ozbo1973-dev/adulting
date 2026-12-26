@@ -46,7 +46,8 @@ test("the privacy policy covers financial data, calendar access and email", asyn
 
 // The auth layout's "Adulting" heading is the way back to the homepage. Keep this list in step with src/app/(auth)/.
 const authPages = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
-const homeLink = (page: Page) => page.getByRole("heading", { name: "Adulting" }).getByRole("link", { name: "Adulting" });
+const homeLink = (page: Page) =>
+  page.getByRole("heading", { name: "Adulting" }).getByRole("link", { name: "Adulting" });
 
 test("the Adulting heading on every auth page links back to the homepage", async ({ page }) => {
   for (const path of authPages) {
@@ -78,5 +79,7 @@ test("the public pages have no app sidebar", async ({ page }) => {
 
 test("sign in and sign up link to the privacy policy", async ({ page }) => {
   await page.goto("/sign-up");
-  await expect(page.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/privacy", { timeout: 20_000 });
+  await expect(page.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/privacy", {
+    timeout: 20_000,
+  });
 });

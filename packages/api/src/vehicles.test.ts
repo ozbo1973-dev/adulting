@@ -137,9 +137,23 @@ describe("/api/v1/vehicles", () => {
     expect(res.status).toBe(201);
     const { id } = (await res.json()) as Created;
     const items = (await get(app, cookie, `/api/v1/maintenance-items?vehicleId=${id}`)) as Record<string, unknown>[];
-    expect(items.map(({ name, repeat, intervalMonths, intervalMiles, dueDate }) => ({ name, repeat, intervalMonths, intervalMiles, dueDate }))).toEqual([
+    expect(
+      items.map(({ name, repeat, intervalMonths, intervalMiles, dueDate }) => ({
+        name,
+        repeat,
+        intervalMonths,
+        intervalMiles,
+        dueDate,
+      })),
+    ).toEqual([
       { name: "Oil change", repeat: "from_completion", intervalMonths: 4, intervalMiles: 3_000, dueDate: null },
-      { name: "Registration renewal", repeat: "fixed_date", intervalMonths: 12, intervalMiles: null, dueDate: "2027-03-31" },
+      {
+        name: "Registration renewal",
+        repeat: "fixed_date",
+        intervalMonths: 12,
+        intervalMiles: null,
+        dueDate: "2027-03-31",
+      },
     ]);
   });
 
@@ -180,7 +194,10 @@ describe("archiving a Vehicle", () => {
 
     await send(app, "PATCH", `/api/v1/vehicles/${truck.id}`, cookie, { archived: false });
 
-    expect(await get(app, cookie, "/api/v1/vehicles")).toMatchObject([{ id: civic.id }, { id: truck.id, archived: false }]);
+    expect(await get(app, cookie, "/api/v1/vehicles")).toMatchObject([
+      { id: civic.id },
+      { id: truck.id, archived: false },
+    ]);
     expect(await get(app, cookie, "/api/v1/vehicles?archived=true")).toEqual([]);
   });
 });

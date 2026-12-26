@@ -1,4 +1,11 @@
-import { getBudget, getBudgetMonth, getMonthlySummary, isFailure, listBudgetMonths, listCategories } from "@adulting/api";
+import {
+  getBudget,
+  getBudgetMonth,
+  getMonthlySummary,
+  isFailure,
+  listBudgetMonths,
+  listCategories,
+} from "@adulting/api";
 import { formatMonth } from "@adulting/shared";
 import { budgetMonthViewSchema, monthSchema } from "@adulting/validation";
 import { notFound } from "next/navigation";
@@ -27,7 +34,8 @@ export default async function BudgetMonthPage({
   const db = getDb();
   const budget = await getBudget(db, caller.householdId);
   const { collectionId } = view.data;
-  if (collectionId !== undefined && !budget.collections.some((collection) => collection.id === collectionId)) notFound();
+  if (collectionId !== undefined && !budget.collections.some((collection) => collection.id === collectionId))
+    notFound();
   const budgetMonth = await getBudgetMonth(db, caller.householdId, month.data, view.data);
   if (!budgetMonth) notFound();
   const summary = await getMonthlySummary(db, caller.householdId, month.data, view.data);
@@ -42,7 +50,11 @@ export default async function BudgetMonthPage({
         This month&rsquo;s plan is its own: changing it leaves every other month as it is. Viewing one collection
         narrows the summary and actual amounts to its accounts; planned amounts are for the whole budget.
       </p>
-      <CollectionPicker href={`/finance/budget/${budgetMonth.month}`} collectionId={collectionId} collections={budget.collections} />
+      <CollectionPicker
+        href={`/finance/budget/${budgetMonth.month}`}
+        collectionId={collectionId}
+        collections={budget.collections}
+      />
       <MonthSummary month={budgetMonth.month} summary={summary} />
       <BudgetMonthPlan budgetMonth={budgetMonth} months={months} categories={categories} collectionId={collectionId} />
     </PageContent>

@@ -61,7 +61,9 @@ describe("adding an Administrator", () => {
 
   it("is refused for a user's email, in any case, and for an Administrator's", async () => {
     const t = await testApp();
-    await t.auth.api.signUpEmail({ body: { name: "Avery", email: "avery@example.com", password: "correct horse battery" } });
+    await t.auth.api.signUpEmail({
+      body: { name: "Avery", email: "avery@example.com", password: "correct horse battery" },
+    });
     const ada = await signInAsAdministrator(t);
     const sent = t.outbox.length;
 

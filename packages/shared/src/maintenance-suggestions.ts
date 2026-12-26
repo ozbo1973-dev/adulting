@@ -26,9 +26,27 @@ export type MaintenanceSuggestion =
 export const SUGGESTED_MAINTENANCE_ITEMS: readonly MaintenanceSuggestion[] = [
   { name: "Oil change", repeat: "from_completion", intervalMonths: 6, intervalMiles: 5_000, tickedByDefault: false },
   { name: "Tire rotation", repeat: "from_completion", intervalMonths: 6, intervalMiles: 7_500, tickedByDefault: false },
-  { name: "Engine air filter", repeat: "from_completion", intervalMonths: 12, intervalMiles: 15_000, tickedByDefault: false },
-  { name: "Cabin air filter", repeat: "from_completion", intervalMonths: 12, intervalMiles: 15_000, tickedByDefault: false },
-  { name: "Brake inspection", repeat: "from_completion", intervalMonths: 12, intervalMiles: 12_000, tickedByDefault: false },
+  {
+    name: "Engine air filter",
+    repeat: "from_completion",
+    intervalMonths: 12,
+    intervalMiles: 15_000,
+    tickedByDefault: false,
+  },
+  {
+    name: "Cabin air filter",
+    repeat: "from_completion",
+    intervalMonths: 12,
+    intervalMiles: 15_000,
+    tickedByDefault: false,
+  },
+  {
+    name: "Brake inspection",
+    repeat: "from_completion",
+    intervalMonths: 12,
+    intervalMiles: 12_000,
+    tickedByDefault: false,
+  },
   {
     name: "Registration renewal",
     repeat: "fixed_date",

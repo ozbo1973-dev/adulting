@@ -71,7 +71,11 @@ export function listServiceRecords(
   { householdId }: Caller,
   { vehicleId }: ServiceRecordFilter,
 ): Promise<ServiceRecord[]> {
-  return recordsWhere(db, householdId, vehicleId === undefined ? undefined : eq(schema.serviceRecord.vehicleId, vehicleId));
+  return recordsWhere(
+    db,
+    householdId,
+    vehicleId === undefined ? undefined : eq(schema.serviceRecord.vehicleId, vehicleId),
+  );
 }
 
 async function findRecord(db: Database, householdId: string, id: string) {
@@ -177,7 +181,8 @@ export async function updateServiceRecord(
   const done = { date: changes.date ?? current.date, mileage: changes.mileage ?? current.mileage };
 
   await db.transaction(async (tx) => {
-    if (Object.keys(changes).length > 0) await tx.update(schema.serviceRecord).set(changes).where(ownRecord(householdId, id));
+    if (Object.keys(changes).length > 0)
+      await tx.update(schema.serviceRecord).set(changes).where(ownRecord(householdId, id));
     if (maintenanceItemIds !== undefined) {
       await tx
         .delete(schema.serviceRecordItem)

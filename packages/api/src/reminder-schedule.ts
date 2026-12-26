@@ -118,7 +118,9 @@ export async function scheduleSends<R extends { id: string; createdAt: Date }>(
   const now = new Date();
 
   const sends = recipients.flatMap((person) => {
-    const sent = new Set(existing.flatMap((row) => (row.sentAt !== null && row.userId === person.userId ? [row.deliveryKey] : [])));
+    const sent = new Set(
+      existing.flatMap((row) => (row.sentAt !== null && row.userId === person.userId ? [row.deliveryKey] : [])),
+    );
     const passedOver = plan.passesOverDueBeforeJoining ? dueBeforeTheyJoined(person, existing) : new Set<string>();
     return plan.records.flatMap((record) =>
       plan

@@ -101,11 +101,21 @@ export function ConfirmByTyping({
                 {copies > 0 && <span key={copies}>Copied</span>}
               </span>
             </div>
-            <Input id={fieldId} value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" spellCheck={false} />
+            <Input
+              id={fieldId}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+            />
           </div>
           {error && <FormMessage tone="error">{error}</FormMessage>}
           <div className="flex gap-2">
-            <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={pending || typed.trim() !== expected}>
+            <Button
+              type="submit"
+              variant={destructive ? "destructive" : "default"}
+              disabled={pending || typed.trim() !== expected}
+            >
               {confirmLabel}
             </Button>
             <DialogClose asChild>

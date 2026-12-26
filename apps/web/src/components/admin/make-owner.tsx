@@ -26,12 +26,16 @@ export function MakeOwner({
       what={`${partner.name}'s email`}
       confirmLabel="Make Owner"
       act={(email) =>
-        getApiClient().api.v1.admin.households[":id"]["make-owner"].$post({ param: { id: householdId }, json: { userId: partner.id, email } })
+        getApiClient().api.v1.admin.households[":id"]["make-owner"].$post({
+          param: { id: householdId },
+          json: { userId: partner.id, email },
+        })
       }
     >
       <p>
-        {partner.name} becomes the Household&apos;s Owner{ownerName ? `, and ${ownerName} stays in it as a Partner` : ""}. Its records,
-        invites and Reminders are unchanged. They&apos;ll both be emailed. Nobody is asked first.
+        {partner.name} becomes the Household&apos;s Owner
+        {ownerName ? `, and ${ownerName} stays in it as a Partner` : ""}. Its records, invites and Reminders are
+        unchanged. They&apos;ll both be emailed. Nobody is asked first.
       </p>
     </ConfirmByTyping>
   );

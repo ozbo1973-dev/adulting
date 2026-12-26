@@ -59,11 +59,31 @@ function snapshot(app: App, cookie: string, accountId: string, date: string, amo
   return send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents });
 }
 
-function transaction(app: App, cookie: string, accountId: string, categoryId: string, date: string, amountCents: number) {
-  return send(app, "POST", "/api/v1/transactions", cookie, { accountId, categoryId, date, amountCents, description: "Entry" });
+function transaction(
+  app: App,
+  cookie: string,
+  accountId: string,
+  categoryId: string,
+  date: string,
+  amountCents: number,
+) {
+  return send(app, "POST", "/api/v1/transactions", cookie, {
+    accountId,
+    categoryId,
+    date,
+    amountCents,
+    description: "Entry",
+  });
 }
 
-function transfer(app: App, cookie: string, fromAccountId: string, toAccountId: string, date: string, amountCents: number) {
+function transfer(
+  app: App,
+  cookie: string,
+  fromAccountId: string,
+  toAccountId: string,
+  date: string,
+  amountCents: number,
+) {
   return send(app, "POST", "/api/v1/transfers", cookie, { fromAccountId, toAccountId, date, amountCents });
 }
 
@@ -199,7 +219,10 @@ describe("a Budget Month's summary", () => {
 
     const { body } = await summaryOf(app, cookie, "2026-10");
 
-    expect(body).toMatchObject({ startingCents: 125_000, accounts: [{ id: checking.id, startingCents: 125_000 }, {}, {}] });
+    expect(body).toMatchObject({
+      startingCents: 125_000,
+      accounts: [{ id: checking.id, startingCents: 125_000 }, {}, {}],
+    });
   });
 
   it("has no starting balance until a cash Account has a snapshot", async () => {

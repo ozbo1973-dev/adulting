@@ -103,7 +103,9 @@ describe("an Administrator using Support Access", () => {
     expect(ended.status).toBe(200);
     expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(401);
     const administrator = cookiesFrom(ended);
-    expect(await (await t.request("GET", "/api/v1/admin", administrator)).json()).toMatchObject({ email: "ada@adulting.example" });
+    expect(await (await t.request("GET", "/api/v1/admin", administrator)).json()).toMatchObject({
+      email: "ada@adulting.example",
+    });
   });
 
   it("has no End for a user's own session", async () => {
@@ -152,12 +154,14 @@ describe("an Administrator using Support Access", () => {
     );
 
     expect((await t.request("GET", "/api/v1/me", again)).status).toBe(401);
-    expect(actions.map(({ administratorEmail, action, subject }) => ({ administratorEmail, action, subject }))).toEqual([
-      { administratorEmail: "ada@adulting.example", action: "ended_support_access", subject: "avery@example.com" },
-      { administratorEmail: "ada@adulting.example", action: "started_support_access", subject: "avery@example.com" },
-      { administratorEmail: "ada@adulting.example", action: "ended_support_access", subject: "avery@example.com" },
-      { administratorEmail: "ada@adulting.example", action: "started_support_access", subject: "avery@example.com" },
-    ]);
+    expect(actions.map(({ administratorEmail, action, subject }) => ({ administratorEmail, action, subject }))).toEqual(
+      [
+        { administratorEmail: "ada@adulting.example", action: "ended_support_access", subject: "avery@example.com" },
+        { administratorEmail: "ada@adulting.example", action: "started_support_access", subject: "avery@example.com" },
+        { administratorEmail: "ada@adulting.example", action: "ended_support_access", subject: "avery@example.com" },
+        { administratorEmail: "ada@adulting.example", action: "started_support_access", subject: "avery@example.com" },
+      ],
+    );
   });
 
   it("stays ended once the user's Support Access has expired, even if they switch it on again", async () => {
@@ -242,7 +246,9 @@ describe("an Administrator using Support Access", () => {
     expect(back.status).toBe(302);
     expect(back.headers.get("location")).toBe("/admin");
     const administrator = mergeCookies(viewing, cookiesFrom(back));
-    expect(await (await t.request("GET", "/api/v1/admin", administrator)).json()).toMatchObject({ email: "ada@adulting.example" });
+    expect(await (await t.request("GET", "/api/v1/admin", administrator)).json()).toMatchObject({
+      email: "ada@adulting.example",
+    });
   });
 
   it("sends someone without a waiting Administrator session to sign in", async () => {
@@ -272,7 +278,9 @@ const RETURN_PATH = "/api/auth/support-access/return";
 
 /** `jar` with the cookies `set` sets replacing those of the same name. */
 function mergeCookies(jar: string, set: string) {
-  const cookies = new Map([...jar.split("; "), ...set.split("; ")].filter(Boolean).map((pair) => [pair.split("=")[0], pair] as const));
+  const cookies = new Map(
+    [...jar.split("; "), ...set.split("; ")].filter(Boolean).map((pair) => [pair.split("=")[0], pair] as const),
+  );
   return [...cookies.values()].join("; ");
 }
 

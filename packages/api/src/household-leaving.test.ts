@@ -54,7 +54,10 @@ async function seedRecords(db: Database, householdId: string, remindersSetBy: st
     .where(eq(schema.household.id, householdId));
   const [budget] = await db.insert(schema.budget).values({ householdId }).returning();
   const budgetId = budget!.id;
-  const [collection] = await db.insert(schema.collection).values({ householdId, budgetId, name: "Everyday", ...dated }).returning();
+  const [collection] = await db
+    .insert(schema.collection)
+    .values({ householdId, budgetId, name: "Everyday", ...dated })
+    .returning();
   const [checking, card] = await db
     .insert(schema.account)
     .values([
@@ -95,20 +98,41 @@ async function seedRecords(db: Database, householdId: string, remindersSetBy: st
       ...dated,
     })
     .returning();
+  await db.insert(schema.transfer).values({
+    householdId,
+    fromAccountId: checking!.id,
+    toAccountId: card!.id,
+    date: "2026-08-11",
+    amountCents: 300,
+    description: "Move",
+    ...dated,
+  });
+  const [vehicle] = await db
+    .insert(schema.vehicle)
+    .values({ householdId, name: "Truck", ...dated })
+    .returning();
   await db
-    .insert(schema.transfer)
-    .values({ householdId, fromAccountId: checking!.id, toAccountId: card!.id, date: "2026-08-11", amountCents: 300, description: "Move", ...dated });
-  const [vehicle] = await db.insert(schema.vehicle).values({ householdId, name: "Truck", ...dated }).returning();
-  await db.insert(schema.mileageReading).values({ householdId, vehicleId: vehicle!.id, date: "2026-08-03", mileage: 1000, ...dated });
+    .insert(schema.mileageReading)
+    .values({ householdId, vehicleId: vehicle!.id, date: "2026-08-03", mileage: 1000, ...dated });
   const [item] = await db
     .insert(schema.maintenanceItem)
-    .values({ householdId, vehicleId: vehicle!.id, name: "Oil", repeat: "from_completion", intervalMonths: 6, lastDoneDate: "2026-08-04", ...dated })
+    .values({
+      householdId,
+      vehicleId: vehicle!.id,
+      name: "Oil",
+      repeat: "from_completion",
+      intervalMonths: 6,
+      lastDoneDate: "2026-08-04",
+      ...dated,
+    })
     .returning();
   const [record] = await db
     .insert(schema.serviceRecord)
     .values({ householdId, vehicleId: vehicle!.id, date: "2026-08-04", mileage: 1100, shop: "Jiffy", ...dated })
     .returning();
-  await db.insert(schema.serviceRecordItem).values({ householdId, serviceRecordId: record!.id, maintenanceItemId: item!.id });
+  await db
+    .insert(schema.serviceRecordItem)
+    .values({ householdId, serviceRecordId: record!.id, maintenanceItemId: item!.id });
   const [appointment] = await db
     .insert(schema.appointment)
     .values({
@@ -141,7 +165,9 @@ async function seedRecords(db: Database, householdId: string, remindersSetBy: st
       ...dated,
     })
     .returning();
-  await db.insert(schema.dueDatePaidDate).values({ dueDateId: rent!.id, date: "2026-08-10", transactionId: payment!.id, createdAt: CREATED });
+  await db
+    .insert(schema.dueDatePaidDate)
+    .values({ dueDateId: rent!.id, date: "2026-08-10", transactionId: payment!.id, createdAt: CREATED });
   return { appointment: appointment!, vehicle: vehicle!, rent: rent! };
 }
 
@@ -149,7 +175,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A row with what differs by design taken out: its ids and references, and its creation number. */
 function contentOf(row: Record<string, unknown>) {
-  return Object.fromEntries(Object.entries(row).filter(([key, value]) => key !== "seq" && !(typeof value === "string" && UUID.test(value))));
+  return Object.fromEntries(
+    Object.entries(row).filter(([key, value]) => key !== "seq" && !(typeof value === "string" && UUID.test(value))),
+  );
 }
 const sortedContents = (rows: Record<string, unknown>[]) => rows.map((row) => JSON.stringify(contentOf(row))).sort();
 
@@ -170,7 +198,9 @@ async function afterBlakeLeaves(remindersSetBy: (ids: { avery: string; blake: st
 describe("a Partner leaving", () => {
   it("gives them a new Household as its Owner, with a copy of the records, and no way to read the old one", async () => {
     const { request, get, avery, blake } = await withPartner();
-    const vehicle = (await (await request("POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json()) as { id: string };
+    const vehicle = (await (await request("POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json()) as {
+      id: string;
+    };
 
     const res = await request("POST", "/api/v1/household/leave", blake.cookie);
 
@@ -228,9 +258,14 @@ describe("the copy", () => {
       .innerJoin(schema.dueDate, eq(schema.dueDate.id, schema.dueDatePaidDate.dueDateId))
       .innerJoin(schema.transaction, eq(schema.transaction.id, schema.dueDatePaidDate.transactionId))
       .where(eq(schema.dueDate.householdId, newHouseholdId));
-    expect(copies).toEqual([{ date: "2026-08-10", description: "Card payment", transactionHousehold: newHouseholdId, createdAt: CREATED }]);
+    expect(copies).toEqual([
+      { date: "2026-08-10", description: "Card payment", transactionHousehold: newHouseholdId, createdAt: CREATED },
+    ]);
 
-    const originals = await db.select().from(schema.dueDatePaidDate).where(eq(schema.dueDatePaidDate.dueDateId, seeded.rent.id));
+    const originals = await db
+      .select()
+      .from(schema.dueDatePaidDate)
+      .where(eq(schema.dueDatePaidDate.dueDateId, seeded.rent.id));
     expect(originals).toHaveLength(1);
   });
 
@@ -267,7 +302,8 @@ describe("the copy", () => {
 
     expect((await request("POST", "/api/v1/household/leave", blake.cookie)).status).toBe(200);
 
-    const names = async (cookie: string) => (await get<{ name: string }[]>("/api/v1/vehicles", cookie)).map(({ name }) => name);
+    const names = async (cookie: string) =>
+      (await get<{ name: string }[]>("/api/v1/vehicles", cookie)).map(({ name }) => name);
     expect(await names(blake.cookie)).toEqual(await names(avery.cookie));
   });
 
@@ -296,8 +332,12 @@ describe("the copy", () => {
 
   it("leaves out past Reminders, pending invites and the other people", async () => {
     const { db, request, get, avery, blake, oldHouseholdId } = await withPartner();
-    expect((await request("POST", "/api/v1/household/invites", avery.cookie, { email: "carol@example.com" })).status).toBe(201);
-    await db.insert(schema.reminder).values({ userId: blake.id, householdId: oldHouseholdId, deliveryKey: "past", title: "Past", body: "..." });
+    expect(
+      (await request("POST", "/api/v1/household/invites", avery.cookie, { email: "carol@example.com" })).status,
+    ).toBe(201);
+    await db
+      .insert(schema.reminder)
+      .values({ userId: blake.id, householdId: oldHouseholdId, deliveryKey: "past", title: "Past", body: "..." });
 
     expect((await request("POST", "/api/v1/household/leave", blake.cookie)).status).toBe(200);
 
@@ -313,12 +353,19 @@ describe("the copy", () => {
     const { db, request, get, avery, blake, oldHouseholdId, newHouseholdId } = await afterBlakeLeaves();
     const [original] = await rowsOf(db, schema.vehicle, oldHouseholdId);
     const [copy] = await rowsOf(db, schema.vehicle, newHouseholdId);
-    const name = async (cookie: string, id: unknown) => (await get<{ name: string }>(`/api/v1/vehicles/${id as string}`, cookie)).name;
+    const name = async (cookie: string, id: unknown) =>
+      (await get<{ name: string }>(`/api/v1/vehicles/${id as string}`, cookie)).name;
 
-    expect((await request("PATCH", `/api/v1/vehicles/${original!.id as string}`, avery.cookie, { name: "Renamed by Avery" })).status).toBe(200);
+    expect(
+      (await request("PATCH", `/api/v1/vehicles/${original!.id as string}`, avery.cookie, { name: "Renamed by Avery" }))
+        .status,
+    ).toBe(200);
     expect(await name(blake.cookie, copy!.id)).toBe("Truck");
 
-    expect((await request("PATCH", `/api/v1/vehicles/${copy!.id as string}`, blake.cookie, { name: "Renamed by Blake" })).status).toBe(200);
+    expect(
+      (await request("PATCH", `/api/v1/vehicles/${copy!.id as string}`, blake.cookie, { name: "Renamed by Blake" }))
+        .status,
+    ).toBe(200);
     expect(await name(avery.cookie, original!.id)).toBe("Renamed by Avery");
   });
 });
@@ -327,11 +374,13 @@ describe("Due status and Reminders of the copy", () => {
   it("has nothing Due Soon or Overdue that the original doesn't", async () => {
     const { db, get, avery, blake, newHouseholdId } = await afterBlakeLeaves();
     const dueDates = async (cookie: string) =>
-      (await get<{ title: string; status: unknown; overdueDates: string[] }[]>("/api/v1/due-dates", cookie)).map(({ title, status, overdueDates }) => ({
-        title,
-        status,
-        overdueDates,
-      }));
+      (await get<{ title: string; status: unknown; overdueDates: string[] }[]>("/api/v1/due-dates", cookie)).map(
+        ({ title, status, overdueDates }) => ({
+          title,
+          status,
+          overdueDates,
+        }),
+      );
 
     const original = await dueDates(avery.cookie);
     expect(original[0]!.overdueDates).toEqual(["2026-09-10", "2026-10-10"]);
@@ -380,11 +429,20 @@ describe("Calendar Events", () => {
     const { db, avery, blake, oldHouseholdId } = context;
     const seeded = await seedRecords(db, oldHouseholdId, null);
     const account = async (id: string, userId: string) => {
-      await db.insert(schema.authAccount).values({ id, accountId: id, providerId: "google", userId, updatedAt: new Date() });
+      await db
+        .insert(schema.authAccount)
+        .values({ id, accountId: id, providerId: "google", userId, updatedAt: new Date() });
     };
     await account("blake-google", blake.id);
     await account("avery-google", avery.id);
-    const row = { appointmentId: seeded.appointment.id, calendarId: "primary", idempotencyKey: "key", wanted: true, op: "upsert", state: "done" } as const;
+    const row = {
+      appointmentId: seeded.appointment.id,
+      calendarId: "primary",
+      idempotencyKey: "key",
+      wanted: true,
+      op: "upsert",
+      state: "done",
+    } as const;
     await db.insert(schema.calendarEvent).values([
       { ...row, userId: blake.id, accountId: "blake-google", providerEventId: "blake-event" },
       { ...row, userId: avery.id, accountId: "avery-google", providerEventId: "avery-event" },
@@ -400,9 +458,20 @@ describe("Calendar Events", () => {
     const newHouseholdId = (await householdOf(db, blake.id))!.id;
     const [copy] = await rowsOf(db, schema.appointment, newHouseholdId);
     const [blakes] = await db.select().from(schema.calendarEvent).where(eq(schema.calendarEvent.userId, blake.id));
-    expect(blakes).toMatchObject({ appointmentId: copy!.id, providerEventId: "blake-event", op: "upsert", state: "done", wanted: true });
+    expect(blakes).toMatchObject({
+      appointmentId: copy!.id,
+      providerEventId: "blake-event",
+      op: "upsert",
+      state: "done",
+      wanted: true,
+    });
     const [averys] = await db.select().from(schema.calendarEvent).where(eq(schema.calendarEvent.userId, avery.id));
-    expect(averys).toMatchObject({ appointmentId: seeded.appointment.id, providerEventId: "avery-event", state: "done", wanted: true });
+    expect(averys).toMatchObject({
+      appointmentId: seeded.appointment.id,
+      providerEventId: "avery-event",
+      state: "done",
+      wanted: true,
+    });
 
     const seenByBlake = await get<{ calendar: unknown }>(`/api/v1/appointments/${copy!.id as string}`, blake.cookie);
     expect(seenByBlake.calendar).toMatchObject({ status: "added", owner: { isCaller: true } });
@@ -413,7 +482,11 @@ describe("Calendar Events", () => {
     expect((await request("POST", "/api/v1/household/leave", blake.cookie)).status).toBe(200);
     const newHouseholdId = (await householdOf(db, blake.id))!.id;
     const deleteEvent = vi.fn<CalendarProvider["deleteEvent"]>(async () => "done");
-    const provider: CalendarProvider = { canWrite: () => true, upsertEvent: async () => ({ outcome: "failed" }), deleteEvent };
+    const provider: CalendarProvider = {
+      canWrite: () => true,
+      upsertEvent: async () => ({ outcome: "failed" }),
+      deleteEvent,
+    };
 
     await syncCalendarEvents(db, { google: provider }, newHouseholdId, null, null);
     await syncCalendarEvents(db, { google: provider }, oldHouseholdId, null, null);
@@ -429,9 +502,13 @@ describe("Calendar Events", () => {
   it("shows the old Appointment as not on a calendar once the leaver's was the only one", async () => {
     const { db, request, get, avery, blake, oldHouseholdId } = await withPartner();
     const seeded = await seedRecords(db, oldHouseholdId, null);
-    await db
-      .insert(schema.authAccount)
-      .values({ id: "blake-google", accountId: "blake-google", providerId: "google", userId: blake.id, updatedAt: new Date() });
+    await db.insert(schema.authAccount).values({
+      id: "blake-google",
+      accountId: "blake-google",
+      providerId: "google",
+      userId: blake.id,
+      updatedAt: new Date(),
+    });
     await db.insert(schema.calendarEvent).values({
       appointmentId: seeded.appointment.id,
       calendarId: "primary",
@@ -459,7 +536,10 @@ describe("removing a Partner", () => {
     const res = await request("DELETE", `/api/v1/household/partners/${blake.id}`, avery.cookie);
 
     expect(res.status).toBe(204);
-    expect(await get("/api/v1/household", blake.cookie)).toMatchObject({ role: "owner", members: [{ email: blake.email }] });
+    expect(await get("/api/v1/household", blake.cookie)).toMatchObject({
+      role: "owner",
+      members: [{ email: blake.email }],
+    });
     expect((await householdOf(db, blake.id))!.id).not.toBe(oldHouseholdId);
     expect(await get<unknown[]>("/api/v1/vehicles", blake.cookie)).toHaveLength(1);
     expect(outbox).toHaveLength(1);
@@ -508,18 +588,26 @@ describe("leaving", () => {
     const res = await request("POST", "/api/v1/household/leave", avery.cookie);
 
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: "has_partners", message: expect.stringContaining("Hand it over or remove them") });
+    expect(await res.json()).toMatchObject({
+      error: "has_partners",
+      message: expect.stringContaining("Hand it over or remove them"),
+    });
     expect(await householdOf(db, avery.id)).toMatchObject({ id: oldHouseholdId, role: "owner" });
   });
 
   it("lets an Owner with no Partners leave, cancelling the old Household's invites", async () => {
     const { db, request, avery } = await setup();
     const { id: oldHouseholdId } = (await householdOf(db, avery.id))!;
-    expect((await request("POST", "/api/v1/household/invites", avery.cookie, { email: "carol@example.com" })).status).toBe(201);
+    expect(
+      (await request("POST", "/api/v1/household/invites", avery.cookie, { email: "carol@example.com" })).status,
+    ).toBe(201);
 
     expect((await request("POST", "/api/v1/household/leave", avery.cookie)).status).toBe(200);
 
-    const [invite] = await db.select().from(schema.householdInvite).where(eq(schema.householdInvite.householdId, oldHouseholdId));
+    const [invite] = await db
+      .select()
+      .from(schema.householdInvite)
+      .where(eq(schema.householdInvite.householdId, oldHouseholdId));
     expect(invite!.cancelledAt).not.toBeNull();
     expect((await householdOf(db, avery.id))!.id).not.toBe(oldHouseholdId);
   });
@@ -527,8 +615,12 @@ describe("leaving", () => {
   it("changes nothing if copying fails partway", async () => {
     const { db, request, get, blake, oldHouseholdId } = await withPartner();
     await seedRecords(db, oldHouseholdId, null);
-    await db.execute(sql`create function fail_copy() returns trigger language plpgsql as $$ begin raise exception 'copy failed'; end $$`);
-    await db.execute(sql`create trigger fail_copy before insert on service_record_item for each row execute function fail_copy()`);
+    await db.execute(
+      sql`create function fail_copy() returns trigger language plpgsql as $$ begin raise exception 'copy failed'; end $$`,
+    );
+    await db.execute(
+      sql`create trigger fail_copy before insert on service_record_item for each row execute function fail_copy()`,
+    );
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const households = async () => (await db.select({ id: schema.household.id }).from(schema.household)).length;
     const before = await households();

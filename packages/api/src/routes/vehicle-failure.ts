@@ -5,7 +5,10 @@ import { refuseWith, type Refusal } from "./refusal";
 function refusalFor(failure: VehicleFailure): Refusal {
   switch (failure.error) {
     case "reading_date_taken":
-      return { status: 409, message: "This vehicle already has a mileage reading for that date. Edit that one instead." };
+      return {
+        status: 409,
+        message: "This vehicle already has a mileage reading for that date. Edit that one instead.",
+      };
     case "reading_in_future":
       return { status: 400, message: "Enter a date no later than today." };
     case "service_in_future":

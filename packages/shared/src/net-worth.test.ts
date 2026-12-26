@@ -7,9 +7,19 @@ describe("net worth", () => {
       asOf: "2026-10-31",
       since: "2026-09-30",
       accounts: [
-        { id: "checking", name: "Checking", type: "checking", snapshots: [{ date: "2026-10-01", amountCents: 100_000 }] },
+        {
+          id: "checking",
+          name: "Checking",
+          type: "checking",
+          snapshots: [{ date: "2026-10-01", amountCents: 100_000 }],
+        },
         { id: "home", name: "Home", type: "property", snapshots: [{ date: "2026-10-01", amountCents: 40_000_000 }] },
-        { id: "mortgage", name: "Mortgage", type: "mortgage", snapshots: [{ date: "2026-10-01", amountCents: 30_000_000 }] },
+        {
+          id: "mortgage",
+          name: "Mortgage",
+          type: "mortgage",
+          snapshots: [{ date: "2026-10-01", amountCents: 30_000_000 }],
+        },
       ],
     });
 
@@ -17,7 +27,13 @@ describe("net worth", () => {
     expect(result.debtCents).toBe(30_000_000);
     expect(result.netWorthCents).toBe(10_100_000);
     expect(result.accounts).toEqual([
-      expect.objectContaining({ id: "checking", name: "Checking", type: "checking", balanceCents: 100_000, date: "2026-10-01" }),
+      expect.objectContaining({
+        id: "checking",
+        name: "Checking",
+        type: "checking",
+        balanceCents: 100_000,
+        date: "2026-10-01",
+      }),
       expect.objectContaining({ id: "home", balanceCents: 40_000_000 }),
       expect.objectContaining({ id: "mortgage", balanceCents: 30_000_000 }),
     ]);
@@ -101,7 +117,12 @@ describe("net worth", () => {
     });
 
     expect(result.accounts).toEqual([
-      expect.objectContaining({ id: "brokerage", balanceCents: 1_050_000, changeCents: 50_000, sinceDate: "2026-10-10" }),
+      expect.objectContaining({
+        id: "brokerage",
+        balanceCents: 1_050_000,
+        changeCents: 50_000,
+        sinceDate: "2026-10-10",
+      }),
       expect.objectContaining({ id: "loan", balanceCents: 800_000, changeCents: 0, sinceDate: "2026-10-12" }),
     ]);
     expect(result.change).toEqual({ assetsCents: 50_000, debtCents: 0, netWorthCents: 50_000 });
@@ -112,7 +133,12 @@ describe("net worth", () => {
       asOf: "2026-10-31",
       since: "2026-09-30",
       accounts: [
-        { id: "checking", name: "Checking", type: "checking", snapshots: [{ date: "2026-10-01", amountCents: 100_000 }] },
+        {
+          id: "checking",
+          name: "Checking",
+          type: "checking",
+          snapshots: [{ date: "2026-10-01", amountCents: 100_000 }],
+        },
         { id: "card", name: "Card", type: "credit_card", snapshots: [{ date: "2026-11-02", amountCents: 50_000 }] },
       ],
     });

@@ -92,11 +92,13 @@ export function createApp(deps: AppDeps) {
     .route("/appointments", appointmentsRoutes(deps))
     .route("/reminders", remindersRoutes(deps));
 
-  return new Hono()
-    // Ahead of everything, Better Auth's endpoints included: what an Administrator using Support Access can't do.
-    .use("/api/*", refuseDuringSupportAccess(deps.getAuth))
-    .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))
-    .route("/api/v1", v1);
+  return (
+    new Hono()
+      // Ahead of everything, Better Auth's endpoints included: what an Administrator using Support Access can't do.
+      .use("/api/*", refuseDuringSupportAccess(deps.getAuth))
+      .on(["GET", "POST"], "/api/auth/*", (c) => deps.getAuth().handler(c.req.raw))
+      .route("/api/v1", v1)
+  );
 }
 
 export type AppType = ReturnType<typeof createApp>;

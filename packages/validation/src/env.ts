@@ -46,7 +46,10 @@ const emailFromWithKey: [
 export const sweepEnvSchema = databaseEnvSchema
   .extend({
     ...emailEnv,
-    BETTER_AUTH_URL: z.preprocess((value) => (value === "" ? undefined : value), httpUrl.default("http://localhost:3000")),
+    BETTER_AUTH_URL: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      httpUrl.default("http://localhost:3000"),
+    ),
   })
   .refine(...emailFromWithKey);
 
@@ -61,9 +64,13 @@ export const serverEnvSchema = databaseEnvSchema
     MICROSOFT_CLIENT_ID: optional(z.string()),
     MICROSOFT_CLIENT_SECRET: optional(z.string()),
     // Google Calendar connections, off until Google's sensitive-scope verification passes; needs the Google client.
-    GOOGLE_CALENDAR_ENABLED: optional(z.enum(["true", "false"], { error: "GOOGLE_CALENDAR_ENABLED must be true or false" })),
+    GOOGLE_CALENDAR_ENABLED: optional(
+      z.enum(["true", "false"], { error: "GOOGLE_CALENDAR_ENABLED must be true or false" }),
+    ),
     // Outlook calendar connections, off until they work end to end against the Entra app; needs the Microsoft client.
-    OUTLOOK_CALENDAR_ENABLED: optional(z.enum(["true", "false"], { error: "OUTLOOK_CALENDAR_ENABLED must be true or false" })),
+    OUTLOOK_CALENDAR_ENABLED: optional(
+      z.enum(["true", "false"], { error: "OUTLOOK_CALENDAR_ENABLED must be true or false" }),
+    ),
     // Upstash QStash's signing keys, which the reminder sweep's requests are checked against.
     QSTASH_CURRENT_SIGNING_KEY: optional(z.string()),
     QSTASH_NEXT_SIGNING_KEY: optional(z.string()),

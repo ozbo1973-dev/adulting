@@ -46,38 +46,45 @@ const failureResponse = refuseWith(refusalFor);
 
 /** Another Household's Due Dates answer 404, as if they didn't exist. */
 export function dueDatesRoutes({ getDb }: AppDeps) {
-  return new Hono<SessionEnv>()
-    .get("/", async (c) => {
-      return c.json(await listDueDates(getDb(), c.get("caller")), 200);
-    })
-    .get("/upcoming", async (c) => {
-      return c.json(await listUpcomingDueDates(getDb(), c.get("caller")), 200);
-    })
-    .post("/", jsonBody(dueDateCreateSchema), async (c) => {
-      const result = await createDueDate(getDb(), c.get("caller"), c.req.valid("json"));
-      if (isFailure(result)) return failureResponse(c, result);
-      return c.json(result, 201);
-    })
-    .patch("/:id", idParam(), jsonBody(dueDateUpdateSchema), async (c) => {
-      const result = await updateDueDate(getDb(), c.get("caller"), c.req.valid("param").id, c.req.valid("json"));
-      if (isFailure(result)) return failureResponse(c, result);
-      return c.json(result, 200);
-    })
-    .delete("/:id", idParam(), async (c) => {
-      const result = await deleteDueDate(getDb(), c.get("caller"), c.req.valid("param").id);
-      if (isFailure(result)) return failureResponse(c, result);
-      return c.body(null, 204);
-    })
-    // Marking a date paid again changes nothing.
-    .put("/:id/paid/:date", ...setPaidHandlers(getDb, true))
-    .delete("/:id/paid/:date", ...setPaidHandlers(getDb, false))
-    .post("/:id/paid/:date/transaction", routeParams(paidDateParamSchema), jsonBody(transactionCreateSchema), async (c) => {
-      const { id, date } = c.req.valid("param");
-      const result = await recordPaidDateTransaction(getDb(), c.get("caller"), id, date, c.req.valid("json"));
-      if (!isFailure(result)) return c.json(result, 201);
-      if (result.error === "transaction_refused") return transactionFailureResponse(c, result.failure);
-      return failureResponse(c, result);
-    });
+  return (
+    new Hono<SessionEnv>()
+      .get("/", async (c) => {
+        return c.json(await listDueDates(getDb(), c.get("caller")), 200);
+      })
+      .get("/upcoming", async (c) => {
+        return c.json(await listUpcomingDueDates(getDb(), c.get("caller")), 200);
+      })
+      .post("/", jsonBody(dueDateCreateSchema), async (c) => {
+        const result = await createDueDate(getDb(), c.get("caller"), c.req.valid("json"));
+        if (isFailure(result)) return failureResponse(c, result);
+        return c.json(result, 201);
+      })
+      .patch("/:id", idParam(), jsonBody(dueDateUpdateSchema), async (c) => {
+        const result = await updateDueDate(getDb(), c.get("caller"), c.req.valid("param").id, c.req.valid("json"));
+        if (isFailure(result)) return failureResponse(c, result);
+        return c.json(result, 200);
+      })
+      .delete("/:id", idParam(), async (c) => {
+        const result = await deleteDueDate(getDb(), c.get("caller"), c.req.valid("param").id);
+        if (isFailure(result)) return failureResponse(c, result);
+        return c.body(null, 204);
+      })
+      // Marking a date paid again changes nothing.
+      .put("/:id/paid/:date", ...setPaidHandlers(getDb, true))
+      .delete("/:id/paid/:date", ...setPaidHandlers(getDb, false))
+      .post(
+        "/:id/paid/:date/transaction",
+        routeParams(paidDateParamSchema),
+        jsonBody(transactionCreateSchema),
+        async (c) => {
+          const { id, date } = c.req.valid("param");
+          const result = await recordPaidDateTransaction(getDb(), c.get("caller"), id, date, c.req.valid("json"));
+          if (!isFailure(result)) return c.json(result, 201);
+          if (result.error === "transaction_refused") return transactionFailureResponse(c, result.failure);
+          return failureResponse(c, result);
+        },
+      )
+  );
 }
 
 function setPaidHandlers(getDb: AppDeps["getDb"], paid: boolean) {

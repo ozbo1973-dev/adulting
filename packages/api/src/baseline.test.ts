@@ -101,7 +101,9 @@ describe("baseline", () => {
     expect(await snapshotsOf(app, cookie, checking.id)).toEqual([
       { id: expect.any(String), accountId: checking.id, date: "2025-12-31", amountCents: 450_000, baseline: true },
     ]);
-    expect(await snapshotsOf(app, cookie, brokerage.id)).toMatchObject([{ date: "2025-12-31", amountCents: 0, baseline: true }]);
+    expect(await snapshotsOf(app, cookie, brokerage.id)).toMatchObject([
+      { date: "2025-12-31", amountCents: 0, baseline: true },
+    ]);
     expect(await snapshotsOf(app, cookie, card.id)).toEqual([]);
   });
 
@@ -225,7 +227,9 @@ describe("baseline", () => {
         message: expect.any(String),
       });
       expect(await (await startMonth(app, cookie, "2024-01")).json()).toMatchObject({ years: ["2024", "2025"] });
-      expect(await (await startMonth(app, cookie, "2019-06")).json()).toMatchObject({ years: ["2023", "2024", "2025"] });
+      expect(await (await startMonth(app, cookie, "2019-06")).json()).toMatchObject({
+        years: ["2023", "2024", "2025"],
+      });
       expect(await yearsLeft(app, cookie)).toEqual(["2023", "2024", "2025"]);
       expect((await startMonth(app, cookie, "2026-01")).status).toBe(201);
     });
@@ -245,7 +249,9 @@ describe("baseline", () => {
         { date: "2023-12-31", amountCents: 300, baseline: true },
       ]);
       const { id } = snapshots[0] as { id: string };
-      expect((await send(app, "PATCH", `/api/v1/balance-snapshots/${id}`, cookie, { amountCents: 1 })).status).toBe(200);
+      expect((await send(app, "PATCH", `/api/v1/balance-snapshots/${id}`, cookie, { amountCents: 1 })).status).toBe(
+        200,
+      );
     });
 
     it("is refused again with the current years when the confirmed ones are stale or wrong, changing nothing", async () => {
@@ -258,7 +264,11 @@ describe("baseline", () => {
       }
 
       expect(await yearsLeft(app, cookie)).toEqual(["2023", "2024", "2025"]);
-      expect(await snapshotsOf(app, cookie, checking.id)).toMatchObject([{ baseline: true }, { baseline: true }, { baseline: true }]);
+      expect(await snapshotsOf(app, cookie, checking.id)).toMatchObject([
+        { baseline: true },
+        { baseline: true },
+        { baseline: true },
+      ]);
       expect((await send(app, "GET", "/api/v1/budget-months/2024-06", cookie)).status).toBe(404);
     });
 
@@ -275,7 +285,11 @@ describe("baseline", () => {
       const avery = await withAccounts("Avery", "avery@example.com", context);
       const blake = await withAccounts("Blake", "blake@example.com", context);
       await saveYears(app, avery.cookie, year("2025"));
-      await saveYears(app, blake.cookie, year("2025", { balances: [{ accountId: blake.checking.id, amountCents: 7 }] }));
+      await saveYears(
+        app,
+        blake.cookie,
+        year("2025", { balances: [{ accountId: blake.checking.id, amountCents: 7 }] }),
+      );
 
       expect((await startMonth(app, avery.cookie, "2025-06", ["2025"])).status).toBe(201);
 
@@ -288,7 +302,11 @@ describe("baseline", () => {
     const context = await setup();
     const { app } = context;
     const { cookie, checking } = await withAccounts("Avery", "avery@example.com", context);
-    await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId: checking.id, date: "2026-01-31", amountCents: 1 });
+    await send(app, "POST", "/api/v1/balance-snapshots", cookie, {
+      accountId: checking.id,
+      date: "2026-01-31",
+      amountCents: 1,
+    });
     await saveYears(
       app,
       cookie,
@@ -349,7 +367,13 @@ describe("baseline", () => {
     expect(await baselineYears(app, blake.cookie)).toEqual([]);
     // Its 2025 balance is free.
     expect(
-      (await saveYears(app, avery.cookie, year("2025", { balances: [{ accountId: avery.checking.id, amountCents: 1 }] }))).status,
+      (
+        await saveYears(
+          app,
+          avery.cookie,
+          year("2025", { balances: [{ accountId: avery.checking.id, amountCents: 1 }] }),
+        )
+      ).status,
     ).toBe(200);
   });
 

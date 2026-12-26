@@ -2,15 +2,15 @@
 
 A finance view (Net worth, Investments, Monthly Summary, Year Totals) runs through every package. Copy Net worth: read its files below, in this order, rather than surveying the other views.
 
-| Layer | Net worth's file | Wire it up in |
-| --- | --- | --- |
-| Calculation, pure | `packages/shared/src/net-worth.ts` (+ `.test.ts`) | `packages/shared/src/index.ts` |
-| Query contract | `netWorthViewSchema` in `packages/validation/src/finance.ts` | `packages/validation/src/index.ts` |
-| Loader | `packages/api/src/net-worth.ts` (+ `.test.ts`, through the Hono app) | `packages/api/src/index.ts` |
-| Route | `packages/api/src/routes/net-worth.ts` | `.route(...)` in `packages/api/src/app.ts` |
-| Page, server | `apps/web/src/app/(app)/finance/net-worth/page.tsx` | an item in `financeNav`, `apps/web/src/components/app-shell/nav.ts` |
-| View, server | `apps/web/src/components/finance/net-worth-view.tsx` | |
-| Flow | a `test(...)` in `apps/web/e2e/finance.spec.ts` | |
+| Layer             | Net worth's file                                                     | Wire it up in                                                       |
+| ----------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Calculation, pure | `packages/shared/src/net-worth.ts` (+ `.test.ts`)                    | `packages/shared/src/index.ts`                                      |
+| Query contract    | `netWorthViewSchema` in `packages/validation/src/finance.ts`         | `packages/validation/src/index.ts`                                  |
+| Loader            | `packages/api/src/net-worth.ts` (+ `.test.ts`, through the Hono app) | `packages/api/src/index.ts`                                         |
+| Route             | `packages/api/src/routes/net-worth.ts`                               | `.route(...)` in `packages/api/src/app.ts`                          |
+| Page, server      | `apps/web/src/app/(app)/finance/net-worth/page.tsx`                  | an item in `financeNav`, `apps/web/src/components/app-shell/nav.ts` |
+| View, server      | `apps/web/src/components/finance/net-worth-view.tsx`                 |                                                                     |
+| Flow              | a `test(...)` in `apps/web/e2e/finance.spec.ts`                      |                                                                     |
 
 The page calls the loader directly (`getNetWorth(getDb(), household.id, view)`); only client components go through `getApiClient()`.
 

@@ -16,9 +16,18 @@ const styleWithFieldMessage =
   "dateStyle/timeStyle can't be combined with single fields (e.g. timeZoneName): Intl throws. Spell out the fields, or use formatInstantIn from @adulting/shared.";
 const dateFormatOptions = `ObjectExpression:has(> Property[key.name=/^(dateStyle|timeStyle)$/]):has(> Property[key.name=/^(${dateField})$/])`;
 const intlRules = [
-  { selector: `NewExpression[callee.object.name="Intl"][callee.property.name="DateTimeFormat"] > ${dateFormatOptions}`, message: styleWithFieldMessage },
-  { selector: `CallExpression[callee.object.name="Intl"][callee.property.name="DateTimeFormat"] > ${dateFormatOptions}`, message: styleWithFieldMessage },
-  { selector: `CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/] > ${dateFormatOptions}`, message: styleWithFieldMessage },
+  {
+    selector: `NewExpression[callee.object.name="Intl"][callee.property.name="DateTimeFormat"] > ${dateFormatOptions}`,
+    message: styleWithFieldMessage,
+  },
+  {
+    selector: `CallExpression[callee.object.name="Intl"][callee.property.name="DateTimeFormat"] > ${dateFormatOptions}`,
+    message: styleWithFieldMessage,
+  },
+  {
+    selector: `CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/] > ${dateFormatOptions}`,
+    message: styleWithFieldMessage,
+  },
 ];
 
 export default defineConfig([
@@ -39,7 +48,10 @@ export default defineConfig([
     files: ["apps/web/src/**/*.{ts,tsx}"],
     rules: {
       // The browser's popup looks out of place beside the app's own dialogs.
-      "no-restricted-globals": ["error", { name: "confirm", message: "Use useConfirm (components/forms/use-confirm.tsx)." }],
+      "no-restricted-globals": [
+        "error",
+        { name: "confirm", message: "Use useConfirm (components/forms/use-confirm.tsx)." },
+      ],
       "no-restricted-properties": [
         "error",
         { object: "window", property: "confirm", message: "Use useConfirm (components/forms/use-confirm.tsx)." },
@@ -63,13 +75,15 @@ export default defineConfig([
       "no-restricted-syntax": [
         "error",
         {
-          selector: 'CallExpression[callee.property.name="orderBy"] > *.arguments MemberExpression[property.name="createdAt"]',
+          selector:
+            'CallExpression[callee.property.name="orderBy"] > *.arguments MemberExpression[property.name="createdAt"]',
           message: "Order by `seq` (creation order); created_at can tie.",
         },
         {
           // GLOSSARY.md: the person is an Administrator, never an Admin. "admin area" is the place, so `adminArea…` is fine.
           selector: String.raw`Identifier[name=/^admin(?!Area)[A-Z_]|Admin(?!Area)(?=[A-Z_]|$)/]`,
-          message: "GLOSSARY.md avoids \"Admin\": name the person Administrator (e.g. administratorId), or the place adminArea.",
+          message:
+            'GLOSSARY.md avoids "Admin": name the person Administrator (e.g. administratorId), or the place adminArea.',
         },
         ...intlRules,
       ],
@@ -80,7 +94,11 @@ export default defineConfig([
     rules: {
       "no-restricted-syntax": [
         "error",
-        { selector: "Program", message: "GLOSSARY.md avoids \"Admin\": name the file administrator-* (the person) or household-administration-style (the work)." },
+        {
+          selector: "Program",
+          message:
+            'GLOSSARY.md avoids "Admin": name the file administrator-* (the person) or household-administration-style (the work).',
+        },
       ],
     },
   },

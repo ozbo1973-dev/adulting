@@ -29,7 +29,8 @@ export type InviteFailure =
   | { error: "administrator_email" }
   | { error: "email_failed" };
 
-export const isPending = () => and(isNull(invite.acceptedAt), isNull(invite.cancelledAt), gt(invite.expiresAt, new Date()));
+export const isPending = () =>
+  and(isNull(invite.acceptedAt), isNull(invite.cancelledAt), gt(invite.expiresAt, new Date()));
 
 function newToken() {
   const token = newInviteToken();
@@ -40,7 +41,12 @@ function newToken() {
 export async function getHouseholdDetails(db: Database, { householdId, role }: Caller): Promise<HouseholdDetails> {
   const [members, invites] = await Promise.all([
     db
-      .select({ userId: schema.householdMember.userId, name: schema.user.name, email: schema.user.email, role: schema.householdMember.role })
+      .select({
+        userId: schema.householdMember.userId,
+        name: schema.user.name,
+        email: schema.user.email,
+        role: schema.householdMember.role,
+      })
       .from(schema.householdMember)
       .innerJoin(schema.user, eq(schema.user.id, schema.householdMember.userId))
       .where(eq(schema.householdMember.householdId, householdId))
@@ -64,7 +70,12 @@ async function isInHousehold(db: Writer, householdId: string, email: string) {
   return row !== undefined;
 }
 
-async function sendInvite(mail: AppMailer, to: string, inviterName: string, token: string): Promise<{ error: "email_failed" } | undefined> {
+async function sendInvite(
+  mail: AppMailer,
+  to: string,
+  inviterName: string,
+  token: string,
+): Promise<{ error: "email_failed" } | undefined> {
   const link = `${mail.appUrl}/invite/${token}`;
   const text = `${inviterName} invited you to share their Household on Adulting.\n\nAccept by opening this link within 7 days:\n\n${link}\n\nIf you weren't expecting this, ignore this email.`;
   try {
@@ -115,7 +126,12 @@ export async function inviteToHousehold(
 }
 
 /** The old link stops working. */
-export async function resendInvite(db: Database, caller: Caller, id: string, mail: AppMailer): Promise<PendingInvite | InviteFailure> {
+export async function resendInvite(
+  db: Database,
+  caller: Caller,
+  id: string,
+  mail: AppMailer,
+): Promise<PendingInvite | InviteFailure> {
   const { token, tokenHash, expiresAt } = newToken();
   const result = await db.transaction(async (tx): Promise<PendingInvite | InviteFailure> => {
     if (!(await lockAsOwner(tx, caller))) return { error: "owner_only" };
@@ -130,7 +146,11 @@ export async function resendInvite(db: Database, caller: Caller, id: string, mai
   return (await sendInvite(mail, result.email, caller.name, token)) ?? result;
 }
 
-export async function cancelInvite(db: Database, caller: Caller, id: string): Promise<{ cancelled: true } | InviteFailure> {
+export async function cancelInvite(
+  db: Database,
+  caller: Caller,
+  id: string,
+): Promise<{ cancelled: true } | InviteFailure> {
   return db.transaction(async (tx): Promise<{ cancelled: true } | InviteFailure> => {
     if (!(await lockAsOwner(tx, caller))) return { error: "owner_only" };
     const rows = await tx
@@ -175,7 +195,11 @@ const warnedOfTables = recordTables.filter(({ table }) => table !== schema.budge
 
 async function hasRecords(db: Writer, householdId: string) {
   for (const { table, column } of warnedOfTables) {
-    const [row] = await db.select({ found: sql`1` }).from(table).where(eq(column, householdId)).limit(1);
+    const [row] = await db
+      .select({ found: sql`1` })
+      .from(table)
+      .where(eq(column, householdId))
+      .limit(1);
     if (row) return true;
   }
   return false;
@@ -199,7 +223,10 @@ async function assess(
 }
 
 export async function describeInvite(db: Database, token: string, invitee: Invitee | undefined): Promise<InviteView> {
-  const [row] = await db.select().from(invite).where(eq(invite.tokenHash, hashOfInviteToken(token)));
+  const [row] = await db
+    .select()
+    .from(invite)
+    .where(eq(invite.tokenHash, hashOfInviteToken(token)));
   if (!row || !isUsable(row)) return { status: "unusable" };
   const [owner] = await db
     .select({ name: schema.user.name })

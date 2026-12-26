@@ -18,7 +18,8 @@ async function setup() {
       mail.attempts += 1;
       if (mail.failing) throw new Error("Resend is down");
       if (mail.printing) return "printed";
-      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey)) mail.sent.push({ ...email, ...options });
+      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey))
+        mail.sent.push({ ...email, ...options });
       return "sent";
     },
   };
@@ -219,7 +220,9 @@ describe("Appointment Reminders", () => {
     for (const reminderMinutes of [[-5], [1.5], [40_321], [120, 120]]) {
       const res = await send(app, "POST", "/api/v1/appointments", cookie, { ...dentist, reminderMinutes });
       expect(res.status).toBe(400);
-      const prefs = await send(app, "PATCH", "/api/v1/preferences", cookie, { appointmentReminderMinutes: reminderMinutes });
+      const prefs = await send(app, "PATCH", "/api/v1/preferences", cookie, {
+        appointmentReminderMinutes: reminderMinutes,
+      });
       expect(prefs.status).toBe(400);
     }
   });
@@ -304,7 +307,9 @@ describe("Reminder emails", () => {
         to: "avery@example.com",
         subject: "Reminder: Dentist cleaning",
         text: expect.stringContaining("Thu, Oct 22, 2026, 9:30 AM at Elm Street Dental"),
-        idempotencyKey: expect.stringMatching(new RegExp(`^reminder-email/[^/]+/appointment:${id}:${Date.parse("2026-10-22T15:30:00Z")}:1440$`)),
+        idempotencyKey: expect.stringMatching(
+          new RegExp(`^reminder-email/[^/]+/appointment:${id}:${Date.parse("2026-10-22T15:30:00Z")}:1440$`),
+        ),
       },
     ]);
     expect(mail.sent[0]!.text).toContain(`${origin}/appointments#appointment-${id}`);

@@ -66,7 +66,17 @@ export function investments({ asOf, accounts }: { asOf: string; accounts: readon
   const lines = accounts.map(({ id, name, type, snapshots }): InvestmentLine => {
     const latest = balanceAsOf(snapshots, asOf);
     if (!latest) {
-      return { id, name, type, balanceCents: null, date: null, baseline: false, previousDate: null, previousBaseline: false, changeCents: null };
+      return {
+        id,
+        name,
+        type,
+        balanceCents: null,
+        date: null,
+        baseline: false,
+        previousDate: null,
+        previousBaseline: false,
+        changeCents: null,
+      };
     }
     // One balance per Account per date, so the latest snapshot dated before it is the one before.
     const previous = balanceAsOf(

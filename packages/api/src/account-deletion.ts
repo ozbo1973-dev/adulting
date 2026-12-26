@@ -2,7 +2,13 @@ import { schema, type Database } from "@adulting/database";
 import type { AdministratorDeleteHousehold, AdministratorDeleteUser } from "@adulting/validation";
 import { eq } from "drizzle-orm";
 import { recordAction, type ActingAdministrator } from "./action-log";
-import { handOwnershipTo, householdName, peopleOf, sendMadeOwnerEmails, type ManagedPerson } from "./household-administration";
+import {
+  handOwnershipTo,
+  householdName,
+  peopleOf,
+  sendMadeOwnerEmails,
+  type ManagedPerson,
+} from "./household-administration";
 import { sendNotices, type AppMailer } from "./email";
 import { lockHousehold } from "./households";
 import type { Writer } from "./writer";
@@ -45,7 +51,8 @@ ${householdDeleted ? "Your Household and all its records were deleted with it." 
   await sendNotices(mail, emails, "about a deleted account");
 }
 
-export type DeleteUserFailure = { error: "not_found" } | { error: "email_mismatch" } | { error: "new_owner_not_a_partner" };
+export type DeleteUserFailure =
+  { error: "not_found" } | { error: "email_mismatch" } | { error: "new_owner_not_a_partner" };
 
 type UserDeletion = { account: DeletedAccount; newOwner?: { name: string; email: string } };
 
@@ -109,7 +116,11 @@ export async function deleteHousehold(
 ): Promise<{ deleted: true } | DeleteHouseholdFailure> {
   const result = await db.transaction(async (tx): Promise<DeletedAccount[] | DeleteHouseholdFailure> => {
     const { household } = schema;
-    const [found] = await tx.select({ id: household.id }).from(household).where(eq(household.id, householdId)).for("update");
+    const [found] = await tx
+      .select({ id: household.id })
+      .from(household)
+      .where(eq(household.id, householdId))
+      .for("update");
     if (!found) return { error: "not_found" };
     // Read before the delete, which takes their memberships with it.
     const people = await peopleOf(tx, householdId);

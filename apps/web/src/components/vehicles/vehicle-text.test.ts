@@ -11,7 +11,13 @@ import {
 const suggestions: MaintenanceSuggestion[] = [
   { name: "Oil change", repeat: "from_completion", intervalMonths: 6, intervalMiles: 5_000, tickedByDefault: false },
   { name: "Tire rotation", repeat: "from_completion", intervalMonths: 6, intervalMiles: 7_500, tickedByDefault: false },
-  { name: "Registration renewal", repeat: "fixed_date", intervalMonths: 12, dueDateLabel: "Expires", tickedByDefault: true },
+  {
+    name: "Registration renewal",
+    repeat: "fixed_date",
+    intervalMonths: 12,
+    dueDateLabel: "Expires",
+    tickedByDefault: true,
+  },
 ];
 
 /** The add-Vehicle form's suggested list as submitted: `fields` maps each suggestion's index to what it holds. */
@@ -55,7 +61,16 @@ describe("startingItems", () => {
 });
 
 describe("vehicleCreateNamingItems", () => {
-  const vehicle = { name: "Blue Civic", year: null, make: "", model: "", vin: "", licensePlate: "", purchaseDate: null, purchasePriceCents: null };
+  const vehicle = {
+    name: "Blue Civic",
+    year: null,
+    make: "",
+    model: "",
+    vin: "",
+    licensePlate: "",
+    purchaseDate: null,
+    purchasePriceCents: null,
+  };
 
   it("names the starting item a problem is with", () => {
     const parsed = vehicleCreateNamingItems.safeParse({
@@ -64,7 +79,9 @@ describe("vehicleCreateNamingItems", () => {
     });
 
     expect(parsed.success).toBe(false);
-    expect(!parsed.success && parsed.error.issues[0]?.message).toBe("Registration renewal: Enter the date it next falls due");
+    expect(!parsed.success && parsed.error.issues[0]?.message).toBe(
+      "Registration renewal: Enter the date it next falls due",
+    );
   });
 
   it("leaves a problem with the Vehicle itself as it is", () => {

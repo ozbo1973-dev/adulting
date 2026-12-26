@@ -81,7 +81,9 @@ function RemoveButton({ person }: { person: HouseholdPerson }) {
         disabled={pending}
         aria-label={`Remove ${person.name}`}
         confirmation={{ title: "Remove Partner", message, confirmLabel: "Remove", destructive: true }}
-        onConfirm={() => run(() => getApiClient().api.v1.household.partners[":userId"].$delete({ param: { userId: person.userId } }))}
+        onConfirm={() =>
+          run(() => getApiClient().api.v1.household.partners[":userId"].$delete({ param: { userId: person.userId } }))
+        }
       >
         Remove
       </ConfirmButton>
@@ -103,7 +105,11 @@ function MakeOwnerButton({ person }: { person: HouseholdPerson }) {
         aria-label={`Make ${person.name} the Owner`}
         confirmation={{ title: "Hand over the Household", message, confirmLabel: "Make Owner", destructive: false }}
         onConfirm={() =>
-          run(() => getApiClient().api.v1.household.partners[":userId"]["make-owner"].$post({ param: { userId: person.userId } }))
+          run(() =>
+            getApiClient().api.v1.household.partners[":userId"]["make-owner"].$post({
+              param: { userId: person.userId },
+            }),
+          )
         }
       >
         Make Owner
@@ -128,15 +134,29 @@ function LeaveHousehold({ blockedByPartners }: { blockedByPartners: boolean }) {
       >
         Leave Household
       </ConfirmButton>
-      {blockedByPartners && <p className="text-muted-foreground text-sm">Hand the Household over or remove your Partners before you leave.</p>}
+      {blockedByPartners && (
+        <p className="text-muted-foreground text-sm">
+          Hand the Household over or remove your Partners before you leave.
+        </p>
+      )}
       {error && <FormMessage tone="error">{error}</FormMessage>}
     </div>
   );
 }
 
-function InviteRow({ invite, timeZone, canManage }: { invite: PendingInvite; timeZone: string | null; canManage: boolean }) {
+function InviteRow({
+  invite,
+  timeZone,
+  canManage,
+}: {
+  invite: PendingInvite;
+  timeZone: string | null;
+  canManage: boolean;
+}) {
   const { run, error, pending, saved } = useApiAction();
-  const expires = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: timeZone ?? "UTC" }).format(new Date(invite.expiresAt));
+  const expires = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: timeZone ?? "UTC" }).format(
+    new Date(invite.expiresAt),
+  );
   const param = { id: invite.id };
   const invites = () => getApiClient().api.v1.household.invites[":id"];
 
@@ -184,7 +204,9 @@ function InviteForm() {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = { email: new FormData(event.currentTarget).get("email") };
-    const sent = await submit(householdInviteCreateSchema, input, (json) => getApiClient().api.v1.household.invites.$post({ json }));
+    const sent = await submit(householdInviteCreateSchema, input, (json) =>
+      getApiClient().api.v1.household.invites.$post({ json }),
+    );
     if (sent) formRef.current?.reset();
   }
 

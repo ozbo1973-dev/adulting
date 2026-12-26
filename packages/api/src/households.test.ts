@@ -58,7 +58,12 @@ describe("a Household", () => {
     const { auth, db, signUp } = await setup();
     const avery = await signUp("Avery", "avery@example.com");
     const route = new Hono<SessionEnv>()
-      .use(requireSession(() => auth, () => db))
+      .use(
+        requireSession(
+          () => auth,
+          () => db,
+        ),
+      )
       .get("/", (c) => c.json(c.get("caller")));
 
     const res = await route.request("/", { headers: { cookie: avery.cookie } });
@@ -72,12 +77,22 @@ describe("a Household", () => {
     const avery = await signUp("Avery", "avery@example.com");
     await db.delete(schema.householdMember).where(eq(schema.householdMember.userId, avery.id));
     const route = new Hono<SessionEnv>()
-      .use(requireSession(() => auth, () => db))
+      .use(
+        requireSession(
+          () => auth,
+          () => db,
+        ),
+      )
       .get("/", (c) => c.json(c.get("caller")));
 
     const res = await route.request("/", { headers: { cookie: avery.cookie } });
 
-    expect(await res.json()).toEqual({ userId: avery.id, householdId: expect.any(String), role: "owner", name: "Avery" });
+    expect(await res.json()).toEqual({
+      userId: avery.id,
+      householdId: expect.any(String),
+      role: "owner",
+      name: "Avery",
+    });
   });
 
   it("isn't left behind when the seed resets the demo user", async () => {
@@ -139,7 +154,13 @@ describe("a Household's Vehicles and Appointments", () => {
     vi.useRealTimers();
   });
 
-  function send(app: Awaited<ReturnType<typeof setup>>["app"], method: string, path: string, cookie: string, body?: unknown) {
+  function send(
+    app: Awaited<ReturnType<typeof setup>>["app"],
+    method: string,
+    path: string,
+    cookie: string,
+    body?: unknown,
+  ) {
     return app.request(path, {
       method,
       headers: { "content-type": "application/json", origin, cookie },
@@ -149,9 +170,15 @@ describe("a Household's Vehicles and Appointments", () => {
 
   it("are seen and changed by everyone in the Household", async () => {
     const { app, avery, blake } = await sharedHousehold();
-    const vehicle = (await (await send(app, "POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json()) as { id: string };
+    const vehicle = (await (await send(app, "POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json()) as {
+      id: string;
+    };
     const item = (await (
-      await send(app, "POST", "/api/v1/maintenance-items", blake.cookie, { vehicleId: vehicle.id, name: "Oil change", intervalMonths: 6 })
+      await send(app, "POST", "/api/v1/maintenance-items", blake.cookie, {
+        vehicleId: vehicle.id,
+        name: "Oil change",
+        intervalMonths: 6,
+      })
     ).json()) as { id: string };
     const appointment = (await (
       await send(app, "POST", "/api/v1/appointments", avery.cookie, {
@@ -167,7 +194,9 @@ describe("a Household's Vehicles and Appointments", () => {
     expect(await seen.json()).toMatchObject({ vehicle: { id: vehicle.id }, maintenanceItem: { id: item.id } });
     const renamed = await send(app, "PATCH", `/api/v1/vehicles/${vehicle.id}`, blake.cookie, { name: "Blue Civic" });
     expect(renamed.status).toBe(200);
-    expect(await (await send(app, "GET", `/api/v1/vehicles/${vehicle.id}`, avery.cookie)).json()).toMatchObject({ name: "Blue Civic" });
+    expect(await (await send(app, "GET", `/api/v1/vehicles/${vehicle.id}`, avery.cookie)).json()).toMatchObject({
+      name: "Blue Civic",
+    });
   });
 
   it("send their Reminders by the Household's due-soon window, as the Owner changes it", async () => {
@@ -179,10 +208,15 @@ describe("a Household's Vehicles and Appointments", () => {
     async function remindersSweptAt(instant: string) {
       vi.setSystemTime(new Date(instant));
       await sweepReminders(db, mailer);
-      const signedIn = await post(app, "/api/auth/sign-in/email", { email: "avery@example.com", password: "correct horse battery" });
+      const signedIn = await post(app, "/api/auth/sign-in/email", {
+        email: "avery@example.com",
+        password: "correct horse battery",
+      });
       return (await send(app, "GET", "/api/v1/reminders", cookiesFrom(signedIn))).json();
     }
-    const vehicle = (await (await send(app, "POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json()) as { id: string };
+    const vehicle = (await (await send(app, "POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json()) as {
+      id: string;
+    };
     await send(app, "POST", "/api/v1/maintenance-items", avery.cookie, {
       vehicleId: vehicle.id,
       name: "Registration renewal",

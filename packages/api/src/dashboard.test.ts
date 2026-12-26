@@ -102,7 +102,9 @@ describe("/api/v1/dashboard", () => {
     });
 
     const salary = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Salary", type: "income" }));
-    const groceries = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Groceries", type: "expense" }));
+    const groceries = await created(
+      send(app, "POST", "/api/v1/categories", cookie, { name: "Groceries", type: "expense" }),
+    );
     await send(app, "POST", "/api/v1/budget-months", cookie, { month: "2026-10" });
     const transaction = (categoryId: string, amountCents: number) =>
       send(app, "POST", "/api/v1/transactions", cookie, {
@@ -197,7 +199,13 @@ describe("/api/v1/dashboard", () => {
     for (const { id } of [water, phone]) {
       await db.update(schema.dueDate).set({ trackedSince: "2026-08-01" }).where(eq(schema.dueDate.id, id));
     }
-    const card = await dueDate({ title: "Card payment", date: "2026-10-22", repeat: "monthly", amountCents: 64_250, autopay: true });
+    const card = await dueDate({
+      title: "Card payment",
+      date: "2026-10-22",
+      repeat: "monthly",
+      amountCents: 64_250,
+      autopay: true,
+    });
     const insurance = await dueDate({ title: "Insurance", date: "2026-10-21" });
     await dueDate({ title: "Property tax", date: "2026-12-01", amountCents: 412_000 });
     const paid = await dueDate({ title: "Paid early", date: "2026-10-21" });
@@ -208,10 +216,42 @@ describe("/api/v1/dashboard", () => {
       hasDueDates: true,
       due: [
         // Aug 5 and Oct 5 unpaid, Sep 5 marked paid.
-        { id: water.id, title: "Water bill", amountCents: 6_800, autopay: false, status: "overdue", date: "2026-08-05", moreDates: 1 },
-        { id: phone.id, title: "Phone", amountCents: null, autopay: false, status: "overdue", date: "2026-10-01", moreDates: 0 },
-        { id: insurance.id, title: "Insurance", amountCents: null, autopay: false, status: "due_soon", date: "2026-10-21", moreDates: 0 },
-        { id: card.id, title: "Card payment", amountCents: 64_250, autopay: true, status: "due_soon", date: "2026-10-22", moreDates: 0 },
+        {
+          id: water.id,
+          title: "Water bill",
+          amountCents: 6_800,
+          autopay: false,
+          status: "overdue",
+          date: "2026-08-05",
+          moreDates: 1,
+        },
+        {
+          id: phone.id,
+          title: "Phone",
+          amountCents: null,
+          autopay: false,
+          status: "overdue",
+          date: "2026-10-01",
+          moreDates: 0,
+        },
+        {
+          id: insurance.id,
+          title: "Insurance",
+          amountCents: null,
+          autopay: false,
+          status: "due_soon",
+          date: "2026-10-21",
+          moreDates: 0,
+        },
+        {
+          id: card.id,
+          title: "Card payment",
+          amountCents: 64_250,
+          autopay: true,
+          status: "due_soon",
+          date: "2026-10-22",
+          moreDates: 0,
+        },
       ],
     });
   });
@@ -330,13 +370,7 @@ describe("/api/v1/dashboard", () => {
 
     const { appointments } = (await dashboardOf(app, cookie)).body;
 
-    expect(appointments.map((each) => each.title)).toEqual([
-      "Oil change",
-      "Physical",
-      "Tutor",
-      "Plumber",
-      "Vet",
-    ]);
+    expect(appointments.map((each) => each.title)).toEqual(["Oil change", "Physical", "Tutor", "Plumber", "Vet"]);
     expect(appointments[0]).toMatchObject({ date: "2026-10-22", time: "09:00", cancelled: false, done: false });
   });
 
@@ -356,7 +390,10 @@ describe("/api/v1/dashboard", () => {
     }
     vi.setSystemTime(new Date("2026-10-21T02:00:00Z"));
     expect(await sweepReminders(db, printingMailer)).toMatchObject({ sent: 7 });
-    const inbox = (await (await send(app, "GET", "/api/v1/reminders", cookie)).json()) as { id: string; title: string }[];
+    const inbox = (await (await send(app, "GET", "/api/v1/reminders", cookie)).json()) as {
+      id: string;
+      title: string;
+    }[];
     const read = inbox.find((reminder) => reminder.title === "Call 19")!;
     await send(app, "PATCH", `/api/v1/reminders/${read.id}`, cookie, { read: true });
 
@@ -375,7 +412,9 @@ describe("/api/v1/dashboard", () => {
     const { app, signUp } = await setup();
     const avery = await signUp("Avery", "avery@example.com");
     const personal = await created(send(app, "POST", "/api/v1/collections", avery, { name: "Personal" }));
-    await created(send(app, "POST", "/api/v1/accounts", avery, { name: "Checking", type: "checking", collectionId: personal.id }));
+    await created(
+      send(app, "POST", "/api/v1/accounts", avery, { name: "Checking", type: "checking", collectionId: personal.id }),
+    );
     await created(send(app, "POST", "/api/v1/vehicles", avery, { name: "Blue Civic" }));
     await created(send(app, "POST", "/api/v1/due-dates", avery, { title: "Insurance", date: "2026-10-21" }));
     const blake = await signUp("Blake", "blake@example.com");
@@ -408,7 +447,9 @@ describe("/api/v1/dashboard's Net Worth month-end series", () => {
     const card = await account("Card", "credit_card", joint.id);
     const brokerage = await account("Brokerage", "investment", joint.id);
     async function snapshot(accountId: string, date: string, amountCents: number) {
-      expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status).toBe(201);
+      expect(
+        (await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status,
+      ).toBe(201);
     }
     return { app, db, cookie, checking, card, brokerage, snapshot };
   }
@@ -507,7 +548,9 @@ describe("/api/v1/dashboard's Investments", () => {
     const ira = await account("IRA", "retirement", personal.id);
     const policy = await account("Life policy", "insurance", joint.id);
     async function snapshot(accountId: string, date: string, amountCents: number) {
-      expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status).toBe(201);
+      expect(
+        (await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status,
+      ).toBe(201);
     }
 
     // Accounts of every type in view, but no balances yet.
@@ -565,7 +608,9 @@ describe("/api/v1/dashboard's Investments month-end series", () => {
     const ira = await account("IRA", "retirement", personal.id);
     const policy = await account("Life policy", "insurance", joint.id);
     async function snapshot(accountId: string, date: string, amountCents: number) {
-      expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status).toBe(201);
+      expect(
+        (await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId, date, amountCents })).status,
+      ).toBe(201);
     }
 
     // A checking balance isn't an investment: still no series.
@@ -600,6 +645,8 @@ describe("/api/v1/dashboard's Investments month-end series", () => {
     const body = { accountId: ira.id, date: "2026-10-01", amountCents: 10_000 };
     expect((await send(app, "POST", "/api/v1/balance-snapshots", cookie, body)).status).toBe(201);
 
-    expect((await dashboardOf(app, cookie)).body.finance.investmentsSeries).toEqual([{ month: "2026-10", cents: 10_000 }]);
+    expect((await dashboardOf(app, cookie)).body.finance.investmentsSeries).toEqual([
+      { month: "2026-10", cents: 10_000 },
+    ]);
   });
 });

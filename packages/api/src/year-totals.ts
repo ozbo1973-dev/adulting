@@ -17,14 +17,22 @@ import { actualsBetween } from "./transactions";
  * A Baseline's year is its entered figures and Dec 31 balances, compared with the Baseline year before it (`baselineYearTotals`).
  * A year that is neither is not found.
  */
-export async function getYearTotals(db: Database, householdId: string, { year }: YearTotalsView): Promise<YearTotals | BudgetFailure> {
+export async function getYearTotals(
+  db: Database,
+  householdId: string,
+  { year }: YearTotalsView,
+): Promise<YearTotals | BudgetFailure> {
   const inYear = and(
     eq(schema.budgetMonth.householdId, householdId),
     gte(schema.budgetMonth.month, `${year}-01`),
     lte(schema.budgetMonth.month, `${year}-12`),
   );
   const months = (
-    await db.select({ month: schema.budgetMonth.month }).from(schema.budgetMonth).where(inYear).orderBy(asc(schema.budgetMonth.month))
+    await db
+      .select({ month: schema.budgetMonth.month })
+      .from(schema.budgetMonth)
+      .where(inYear)
+      .orderBy(asc(schema.budgetMonth.month))
   ).map(({ month }) => month);
   const accounts = (await accountsWhere(db, householdId)).map(({ id, name, type }) => ({ id, name, type }));
   const run = await getBaselineRun(db, householdId);
@@ -40,7 +48,10 @@ export async function getYearTotals(db: Database, householdId: string, { year }:
     });
   }
   const plans = await db
-    .select({ categoryId: schema.budgetMonthCategory.categoryId, plannedCents: schema.budgetMonthCategory.plannedCents })
+    .select({
+      categoryId: schema.budgetMonthCategory.categoryId,
+      plannedCents: schema.budgetMonthCategory.plannedCents,
+    })
     .from(schema.budgetMonthCategory)
     .innerJoin(schema.budgetMonth, eq(schema.budgetMonth.id, schema.budgetMonthCategory.budgetMonthId))
     .where(inYear);

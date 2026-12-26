@@ -1,5 +1,11 @@
 import type { Appointment, MaintenanceItem, Vehicle } from "@adulting/api";
-import { counted, formatCalendarDate, formatMileage, type MaintenanceRepeat, type MaintenanceSuggestion } from "@adulting/shared";
+import {
+  counted,
+  formatCalendarDate,
+  formatMileage,
+  type MaintenanceRepeat,
+  type MaintenanceSuggestion,
+} from "@adulting/shared";
 import { vehicleCreateSchema, type StartingItem } from "@adulting/validation";
 import { formFields } from "@/lib/form-fields";
 

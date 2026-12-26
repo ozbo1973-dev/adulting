@@ -34,7 +34,9 @@ export async function setUpTotp(t: T, cookie: string, password = testAdministrat
   const enabled = await t.request("POST", "/api/auth/two-factor/enable", cookie, { password });
   const { totpURI } = (await enabled.json()) as { totpURI: string };
   const secret = secretIn(totpURI);
-  const verified = await t.request("POST", "/api/auth/two-factor/verify-totp", cookie, { code: await totpCode(t, secret) });
+  const verified = await t.request("POST", "/api/auth/two-factor/verify-totp", cookie, {
+    code: await totpCode(t, secret),
+  });
   return { status: verified.status, secret, cookie: cookiesFrom(verified) };
 }
 

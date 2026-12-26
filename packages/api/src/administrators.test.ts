@@ -105,9 +105,15 @@ describe("an Administrator's email", () => {
     const t = await testApp();
     await createAdministrator(t.auth, administrator);
 
-    await post(t.app, "/api/auth/sign-up/email", { name: "Mallory", email: "ADA@adulting.example", password: "correct horse battery" });
+    await post(t.app, "/api/auth/sign-up/email", {
+      name: "Mallory",
+      email: "ADA@adulting.example",
+      password: "correct horse battery",
+    });
 
-    expect(await t.db.select({ email: schema.user.email }).from(schema.user)).toEqual([{ email: "ada@adulting.example" }]);
+    expect(await t.db.select({ email: schema.user.email }).from(schema.user)).toEqual([
+      { email: "ada@adulting.example" },
+    ]);
     expect(await t.db.select().from(schema.household)).toEqual([]);
     expect(t.outbox).toEqual([]);
     expect((await signInWith(t, "correct horse battery")).status).toBe(401);
@@ -123,7 +129,10 @@ describe("an Administrator's email", () => {
     const res = await t.request("POST", "/api/v1/household/invites", owner.cookie, { email: "Ada@Adulting.example" });
 
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "administrator_email", message: "That email belongs to an Administrator of Adulting, so it can't be invited." });
+    expect(await res.json()).toEqual({
+      error: "administrator_email",
+      message: "That email belongs to an Administrator of Adulting, so it can't be invited.",
+    });
     expect(await t.db.select().from(schema.householdInvite)).toEqual([]);
     expect(t.outbox.length).toBe(sentBefore);
   });

@@ -12,7 +12,10 @@ import {
 
 describe("a Calendar Event's text", () => {
   const onCalendar = { accountId: "a1", calendarId: "c1", status: "reconnect" as const };
-  const options = { options: [{ value: calendarValue({ accountId: "a1", calendarId: "c1" }), label: "Work" }], defaultValue: "" };
+  const options = {
+    options: [{ value: calendarValue({ accountId: "a1", calendarId: "c1" }), label: "Work" }],
+    defaultValue: "",
+  };
 
   it("names the viewer's own calendar and tells them to reconnect it", () => {
     const own = { ...onCalendar, owner: { name: "Avery", isCaller: true } };
@@ -25,7 +28,9 @@ describe("a Calendar Event's text", () => {
     const others = { ...onCalendar, owner: { name: "Avery", isCaller: false } };
 
     expect(calendarLabel(options, others)).toBe("Avery's calendar");
-    expect(reconnectMessage(others, "Avery's calendar")).toBe("Avery needs to reconnect their calendar's account to update it.");
+    expect(reconnectMessage(others, "Avery's calendar")).toBe(
+      "Avery needs to reconnect their calendar's account to update it.",
+    );
   });
 });
 
@@ -47,7 +52,12 @@ describe("the For choice", () => {
 
 describe("scheduledAppointment", () => {
   const today = "2026-10-20";
-  const oilChange = { id: "item-1", vehicleId: "civic", name: "Oil change", nextDue: { date: "2026-12-01", mileage: null, overridden: false } };
+  const oilChange = {
+    id: "item-1",
+    vehicleId: "civic",
+    name: "Oil change",
+    nextDue: { date: "2026-12-01", mileage: null, overridden: false },
+  };
 
   it("is for the Maintenance Item and its Vehicle, titled for it, on the day it's next due", () => {
     expect(scheduledAppointment(oilChange, today)).toEqual({
@@ -58,10 +68,12 @@ describe("scheduledAppointment", () => {
   });
 
   it("is today when the item is overdue or has no due date", () => {
-    expect(scheduledAppointment({ ...oilChange, nextDue: { date: "2026-09-01", mileage: null, overridden: false } }, today))
-      .toMatchObject({ date: today });
-    expect(scheduledAppointment({ ...oilChange, nextDue: { date: null, mileage: 46_200, overridden: false } }, today))
-      .toMatchObject({ date: today });
+    expect(
+      scheduledAppointment({ ...oilChange, nextDue: { date: "2026-09-01", mileage: null, overridden: false } }, today),
+    ).toMatchObject({ date: today });
+    expect(
+      scheduledAppointment({ ...oilChange, nextDue: { date: null, mileage: 46_200, overridden: false } }, today),
+    ).toMatchObject({ date: today });
     expect(scheduledAppointment({ ...oilChange, nextDue: null }, today)).toMatchObject({ date: today });
   });
 });
@@ -69,24 +81,45 @@ describe("scheduledAppointment", () => {
 describe("the calendar choice", () => {
   const personal = { id: "avery@gmail.com", name: "Avery", primary: true };
   const work = { id: "work@group.calendar.google.com", name: "Work", primary: false };
-  const avery = { accountId: "account-1", provider: "google" as const, email: "avery@gmail.com", missingScopes: [], calendars: [personal, work] };
+  const avery = {
+    accountId: "account-1",
+    provider: "google" as const,
+    email: "avery@gmail.com",
+    missingScopes: [],
+    calendars: [personal, work],
+  };
 
   it("names a calendar on an account, and back, whatever its id holds", () => {
-    const choice = { accountId: "account-1", calendarId: "odd\"id,with:colons" };
+    const choice = { accountId: "account-1", calendarId: 'odd"id,with:colons' };
 
     expect(calendarFromValue(calendarValue(choice))).toEqual(choice);
   });
 
   it("offers each calendar Google listed, starting on the default one", () => {
-    const options = calendarOptions({ accounts: [avery], defaultCalendar: { accountId: "account-1", calendarId: work.id } });
+    const options = calendarOptions({
+      accounts: [avery],
+      defaultCalendar: { accountId: "account-1", calendarId: work.id },
+    });
 
     expect(options.options.map(({ label }) => label)).toEqual(["Avery", "Work"]);
     expect(calendarFromValue(options.defaultValue)).toEqual({ accountId: "account-1", calendarId: work.id });
   });
 
   it("starts on the first calendar with no default, and names the account when there are several", () => {
-    const other = { accountId: "account-2", provider: "google" as const, email: "sam@gmail.com", missingScopes: [], calendars: [work] };
-    const unreachable = { accountId: "account-3", provider: "google" as const, email: "lee@gmail.com", missingScopes: [], calendars: null };
+    const other = {
+      accountId: "account-2",
+      provider: "google" as const,
+      email: "sam@gmail.com",
+      missingScopes: [],
+      calendars: [work],
+    };
+    const unreachable = {
+      accountId: "account-3",
+      provider: "google" as const,
+      email: "lee@gmail.com",
+      missingScopes: [],
+      calendars: null,
+    };
 
     const options = calendarOptions({ accounts: [avery, other, unreachable], defaultCalendar: null });
 
@@ -100,9 +133,18 @@ describe("the calendar choice", () => {
 
   it("offers Google and Outlook calendars side by side, naming an account without an email by its provider", () => {
     const outlook = { id: "AAMkADcal1/Q=", name: "Calendar", primary: true };
-    const microsoft = { accountId: "account-2", provider: "microsoft" as const, email: null, missingScopes: [], calendars: [outlook] };
+    const microsoft = {
+      accountId: "account-2",
+      provider: "microsoft" as const,
+      email: null,
+      missingScopes: [],
+      calendars: [outlook],
+    };
 
-    const options = calendarOptions({ accounts: [avery, microsoft], defaultCalendar: { accountId: "account-2", calendarId: outlook.id } });
+    const options = calendarOptions({
+      accounts: [avery, microsoft],
+      defaultCalendar: { accountId: "account-2", calendarId: outlook.id },
+    });
 
     expect(options.options.map(({ label }) => label)).toEqual([
       "Avery (avery@gmail.com)",

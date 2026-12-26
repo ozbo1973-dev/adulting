@@ -23,7 +23,10 @@ export type ManagedHousehold = {
 /** Our own query, not the `admin` plugin's (ADR 0007). */
 export async function getManagedHousehold(db: Database, householdId: string): Promise<ManagedHousehold | undefined> {
   if (!isId(householdId)) return undefined;
-  const [found] = await db.select({ id: schema.household.id }).from(schema.household).where(eq(schema.household.id, householdId));
+  const [found] = await db
+    .select({ id: schema.household.id })
+    .from(schema.household)
+    .where(eq(schema.household.id, householdId));
   if (!found) return undefined;
   const people = await peopleOf(db, householdId);
   const ownerName = people.find((person) => person.role === "owner")?.name ?? null;
@@ -42,7 +45,9 @@ export async function peopleOf(db: Writer, householdId: string): Promise<Managed
       name: user.name,
       email: user.email,
       role: householdMember.role,
-      joinedAt: sql<Date>`coalesce(${householdMember.joinedAt}, ${household.createdAt})`.mapWith(householdMember.joinedAt),
+      joinedAt: sql<Date>`coalesce(${householdMember.joinedAt}, ${household.createdAt})`.mapWith(
+        householdMember.joinedAt,
+      ),
     })
     .from(householdMember)
     .innerJoin(user, eq(user.id, householdMember.userId))
@@ -90,7 +95,8 @@ export async function handOwnershipTo(tx: Writer, people: ManagedPerson[], userI
   const { householdMember } = schema;
   const previous = people.find((person) => person.role === "owner");
   // In this order, as the Household may have only one Owner at any moment (`household_member_one_owner_idx`).
-  if (previous) await tx.update(householdMember).set({ role: "partner" }).where(eq(householdMember.userId, previous.id));
+  if (previous)
+    await tx.update(householdMember).set({ role: "partner" }).where(eq(householdMember.userId, previous.id));
   await tx.update(householdMember).set({ role: "owner" }).where(eq(householdMember.userId, userId));
   return previous;
 }

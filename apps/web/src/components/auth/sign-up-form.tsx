@@ -70,7 +70,10 @@ export function SignUpForm({
       </Button>
       <p className="text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href={destination === "/" ? "/sign-in" : `/sign-in?next=${encodeURIComponent(destination)}`} className="text-foreground underline-offset-4 hover:underline">
+        <Link
+          href={destination === "/" ? "/sign-in" : `/sign-in?next=${encodeURIComponent(destination)}`}
+          className="text-foreground underline-offset-4 hover:underline"
+        >
           Sign in
         </Link>
       </p>

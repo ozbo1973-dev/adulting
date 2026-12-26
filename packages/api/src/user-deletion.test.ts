@@ -75,7 +75,9 @@ describe("Delete user", () => {
     const { db, request, deleteUser, peopleOf, erin, erinsHousehold, averysHousehold, avery } = await people();
     const civic = { name: "Civic", maintenanceItems: [{ name: "Oil change", intervalMonths: 6 }] };
     expect((await request("POST", "/api/v1/vehicles", erin.cookie, civic)).status).toBe(201);
-    expect((await request("POST", "/api/v1/household/invites", erin.cookie, { email: "dana@example.com" })).status).toBe(201);
+    expect(
+      (await request("POST", "/api/v1/household/invites", erin.cookie, { email: "dana@example.com" })).status,
+    ).toBe(201);
     expect((await request("POST", "/api/v1/vehicles", avery.cookie, { name: "Golf" })).status).toBe(201);
     const rowsOf = async (householdId: string) => {
       let rows = 0;
@@ -116,7 +118,9 @@ describe("Delete user", () => {
     const { request, get, deleteUser, laterPartner, ada, avery, blake, averysHousehold } = await people();
     await laterPartner("Aaron", "aaron@example.com");
     const madeOwner = { userId: blake.id, email: blake.email };
-    expect((await request("POST", `/api/v1/admin/households/${averysHousehold}/make-owner`, ada.cookie, madeOwner)).status).toBe(204);
+    expect(
+      (await request("POST", `/api/v1/admin/households/${averysHousehold}/make-owner`, ada.cookie, madeOwner)).status,
+    ).toBe(204);
 
     expect((await deleteUser(averysHousehold, blake.id, blake.email)).status).toBe(204);
 
@@ -140,7 +144,10 @@ describe("Delete user", () => {
     for (const newOwnerId of [erin.id, avery.id, ada.id, "nobody"]) {
       const res = await deleteUser(averysHousehold, avery.id, avery.email, ada.cookie, newOwnerId);
       expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: "new_owner_not_a_partner", message: expect.stringMatching(/Partner/) });
+      expect(await res.json()).toMatchObject({
+        error: "new_owner_not_a_partner",
+        message: expect.stringMatching(/Partner/),
+      });
     }
 
     expect(await peopleOf(averysHousehold)).toEqual([avery.email, blake.email]);
@@ -223,7 +230,9 @@ describe("Delete user", () => {
 
     const res = await request("GET", "/api/v1/admin/actions", ada.cookie);
     const { actions } = (await res.json()) as { actions: LoggedAction[] };
-    expect(actions).toEqual([expect.objectContaining({ administratorEmail: ada.email, action: "deleted_user", subject: blake.email })]);
+    expect(actions).toEqual([
+      expect.objectContaining({ administratorEmail: ada.email, action: "deleted_user", subject: blake.email }),
+    ]);
   });
 
   it("records an Owner's delete in the Action log with who became Owner", async () => {

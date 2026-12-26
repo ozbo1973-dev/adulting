@@ -54,12 +54,18 @@ describe("serverEnvSchema", () => {
 
   describe("the reminder sweep's QStash signing keys", () => {
     it("are unset until both are given, so the sweep can't be triggered", () => {
-      expect(serverEnvSchema.parse({ ...valid, QSTASH_CURRENT_SIGNING_KEY: "", QSTASH_NEXT_SIGNING_KEY: "" }).qstashSigningKeys)
-        .toBeUndefined();
+      expect(
+        serverEnvSchema.parse({ ...valid, QSTASH_CURRENT_SIGNING_KEY: "", QSTASH_NEXT_SIGNING_KEY: "" })
+          .qstashSigningKeys,
+      ).toBeUndefined();
     });
 
     it("are both keys once both are set", () => {
-      const env = serverEnvSchema.parse({ ...valid, QSTASH_CURRENT_SIGNING_KEY: "sig_current", QSTASH_NEXT_SIGNING_KEY: "sig_next" });
+      const env = serverEnvSchema.parse({
+        ...valid,
+        QSTASH_CURRENT_SIGNING_KEY: "sig_current",
+        QSTASH_NEXT_SIGNING_KEY: "sig_next",
+      });
 
       expect(env.qstashSigningKeys).toEqual({ currentSigningKey: "sig_current", nextSigningKey: "sig_next" });
     });
@@ -100,8 +106,12 @@ describe("serverEnvSchema", () => {
 
     it("is off unless switched on", () => {
       expect(serverEnvSchema.parse({ ...valid, ...google }).googleCalendarEnabled).toBe(false);
-      expect(serverEnvSchema.parse({ ...valid, ...google, GOOGLE_CALENDAR_ENABLED: "" }).googleCalendarEnabled).toBe(false);
-      expect(serverEnvSchema.parse({ ...valid, ...google, GOOGLE_CALENDAR_ENABLED: "false" }).googleCalendarEnabled).toBe(false);
+      expect(serverEnvSchema.parse({ ...valid, ...google, GOOGLE_CALENDAR_ENABLED: "" }).googleCalendarEnabled).toBe(
+        false,
+      );
+      expect(
+        serverEnvSchema.parse({ ...valid, ...google, GOOGLE_CALENDAR_ENABLED: "false" }).googleCalendarEnabled,
+      ).toBe(false);
     });
 
     it("is on when switched on with Google's OAuth client set", () => {
@@ -124,10 +134,12 @@ describe("serverEnvSchema", () => {
 
     it("is off unless switched on", () => {
       expect(serverEnvSchema.parse({ ...valid, ...microsoft }).outlookCalendarEnabled).toBe(false);
-      expect(serverEnvSchema.parse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "" }).outlookCalendarEnabled).toBe(false);
-      expect(serverEnvSchema.parse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "false" }).outlookCalendarEnabled).toBe(
-        false,
-      );
+      expect(
+        serverEnvSchema.parse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "" }).outlookCalendarEnabled,
+      ).toBe(false);
+      expect(
+        serverEnvSchema.parse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "false" }).outlookCalendarEnabled,
+      ).toBe(false);
     });
 
     it("is on when switched on with Microsoft's OAuth client set, independently of Google Calendar", () => {
@@ -142,7 +154,9 @@ describe("serverEnvSchema", () => {
     });
 
     it("rejects a value other than true or false", () => {
-      expect(serverEnvSchema.safeParse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "yes" }).success).toBe(false);
+      expect(serverEnvSchema.safeParse({ ...valid, ...microsoft, OUTLOOK_CALENDAR_ENABLED: "yes" }).success).toBe(
+        false,
+      );
     });
   });
 
@@ -197,12 +211,14 @@ describe("sweepEnvSchema", () => {
     expect(sweepEnvSchema.parse({ DATABASE_URL: valid.DATABASE_URL, BETTER_AUTH_URL: "" }).BETTER_AUTH_URL).toBe(
       "http://localhost:3000",
     );
-    expect(sweepEnvSchema.parse({ DATABASE_URL: valid.DATABASE_URL, BETTER_AUTH_URL: "https://a.example" }).BETTER_AUTH_URL).toBe(
-      "https://a.example",
-    );
+    expect(
+      sweepEnvSchema.parse({ DATABASE_URL: valid.DATABASE_URL, BETTER_AUTH_URL: "https://a.example" }).BETTER_AUTH_URL,
+    ).toBe("https://a.example");
   });
 
   it("requires EMAIL_FROM once RESEND_API_KEY is set", () => {
-    expect(sweepEnvSchema.safeParse({ DATABASE_URL: valid.DATABASE_URL, RESEND_API_KEY: "re_123" }).success).toBe(false);
+    expect(sweepEnvSchema.safeParse({ DATABASE_URL: valid.DATABASE_URL, RESEND_API_KEY: "re_123" }).success).toBe(
+      false,
+    );
   });
 });

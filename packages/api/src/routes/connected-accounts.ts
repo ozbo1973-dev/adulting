@@ -8,7 +8,12 @@ import type { SessionEnv } from "../middleware/require-session";
 export function connectedAccountsRoutes(deps: AppDeps) {
   const { getDb, getAuth } = deps;
   return new Hono<SessionEnv>().get("/", async (c) => {
-    const methods = await listSignInMethods(getDb(), getAuth().options.secret, c.get("user").id, calendarSwitchesOf(deps));
+    const methods = await listSignInMethods(
+      getDb(),
+      getAuth().options.secret,
+      c.get("user").id,
+      calendarSwitchesOf(deps),
+    );
     return c.json(methods, 200);
   });
 }

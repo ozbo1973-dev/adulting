@@ -62,7 +62,12 @@ function NewCollectionForm() {
         <form onSubmit={onSubmit} className="flex flex-col gap-2">
           <Label htmlFor="new-collection">New collection</Label>
           <div className="flex gap-2">
-            <Input id="new-collection" name="name" placeholder="e.g. Rental property" maxLength={FINANCE_NAME_MAX_LENGTH} />
+            <Input
+              id="new-collection"
+              name="name"
+              placeholder="e.g. Rental property"
+              maxLength={FINANCE_NAME_MAX_LENGTH}
+            />
             <Button type="submit" disabled={pending}>
               Add collection
             </Button>
