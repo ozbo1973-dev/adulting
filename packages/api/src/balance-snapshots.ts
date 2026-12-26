@@ -12,7 +12,7 @@ import { isId } from "./id-param";
  */
 export type BalanceSnapshot = { id: string; accountId: string; date: string; amountCents: number; baseline: boolean };
 
-/** An Account with its Balance Snapshots, newest first. */
+/** `snapshots` come newest first. */
 export type AccountWithSnapshots = Account & { snapshots: BalanceSnapshot[] };
 
 const snapshotColumns = {
@@ -23,7 +23,7 @@ const snapshotColumns = {
   baseline: sql<boolean>`${schema.balanceSnapshot.baselineId} is not null`.mapWith(Boolean),
 };
 
-/** `accounts`, each with its Balance Snapshots dated on or before `date`, in any order. */
+/** Each Account's snapshots come in any order. */
 export async function withSnapshotsUpTo<A extends { id: string }>(db: Database, accounts: readonly A[], date: string) {
   const ids = accounts.map((account) => account.id);
   const snapshots =
@@ -43,7 +43,7 @@ function ownSnapshot(householdId: string, id: string) {
   return and(eq(schema.balanceSnapshot.id, id), eq(schema.balanceSnapshot.householdId, householdId));
 }
 
-/** Why a snapshot can't go on `account`, if it can't: a liability's balance is a positive amount owed. */
+/** A liability's balance is a positive amount owed. */
 function amountRefused(account: Account, amountCents: number): BudgetFailure | undefined {
   if (accountKind(account.type) === "liability" && amountCents < 0) return { error: "negative_amount_owed" };
   return undefined;
@@ -52,12 +52,10 @@ function amountRefused(account: Account, amountCents: number): BudgetFailure | u
 /** The unique key that keeps an Account to one snapshot per date. */
 export const ONE_PER_DATE = "balance_snapshot_account_id_date_unique";
 
-/** Runs a write that may hit ONE_PER_DATE, which reports as `snapshot_date_taken`. */
 function onePerDate<T>(write: () => Promise<T>): Promise<T | BudgetFailure> {
   return unlessTaken(ONE_PER_DATE, { error: "snapshot_date_taken" }, write);
 }
 
-/** One of the Household's Accounts with its Balance Snapshots, or undefined if they have no such Account. */
 export async function getAccount(db: Database, householdId: string, id: string): Promise<AccountWithSnapshots | undefined> {
   if (!isId(id)) return undefined;
   const [account] = await accountsWhere(db, householdId, eq(schema.account.id, id));
@@ -70,7 +68,7 @@ export async function getAccount(db: Database, householdId: string, id: string):
   return { ...account, snapshots };
 }
 
-/** Records a balance for one of the Household's Accounts; an Account has at most one per date. */
+/** An Account has at most one balance per date. */
 export async function createBalanceSnapshot(
   db: Database,
   householdId: string,
@@ -91,7 +89,7 @@ export async function createBalanceSnapshot(
   });
 }
 
-/** Saves the changes in `update` to one of the Household's snapshots; a new `accountId` moves it to that Account. */
+/** A new `accountId` moves the snapshot to that Account. */
 export async function updateBalanceSnapshot(
   db: Database,
   householdId: string,

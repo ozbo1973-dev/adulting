@@ -47,17 +47,15 @@ function saveBaseline(app: App, cookie: string, body: unknown) {
   return send(app, "PUT", "/api/v1/baseline", cookie, body);
 }
 
-/** One Baseline year with no totals or balances unless given. */
 function year(value: string, figures: { incomeCents?: number; expenseCents?: number; balances?: unknown[] } = {}) {
   return { year: value, incomeCents: 0, expenseCents: 0, balances: [], ...figures };
 }
 
-/** PUT /baseline with a run of `years`. */
 function saveYears(app: App, cookie: string, ...years: unknown[]) {
   return saveBaseline(app, cookie, { years });
 }
 
-/** GET /baseline, which answers 200 with the Household's run of Baseline years, oldest first. */
+/** The run comes oldest first. */
 async function baselineYears(app: App, cookie: string) {
   const res = await send(app, "GET", "/api/v1/baseline", cookie);
   expect(res.status).toBe(200);

@@ -9,7 +9,7 @@ import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse } from "./budget-failure";
 
-/** The Household's Accounts; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Accounts answer 404, as if they didn't exist. */
 export function accountsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/:id", idParam(), async (c) => {

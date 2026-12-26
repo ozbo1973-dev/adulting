@@ -8,7 +8,7 @@ import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse } from "./budget-failure";
 
-/** The Household's Balance Snapshots; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Balance Snapshots answer 404, as if they didn't exist. */
 export function balanceSnapshotsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .post("/", jsonBody(balanceSnapshotCreateSchema), async (c) => {

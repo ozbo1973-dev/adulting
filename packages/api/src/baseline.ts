@@ -110,7 +110,6 @@ export async function saveBaseline(db: Database, householdId: string, input: Bas
   return getBaselineRun(db, householdId);
 }
 
-/** Removes every one of the Household's Baselines and their balances. */
 export async function deleteBaseline(db: Database, householdId: string): Promise<{ deleted: true } | BudgetFailure> {
   const deleted = await db.transaction(async (tx) => {
     // Held by createBudgetMonth too, which removes Baselines and changes their balances in another order.

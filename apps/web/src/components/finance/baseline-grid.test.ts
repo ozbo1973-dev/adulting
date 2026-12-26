@@ -13,7 +13,6 @@ import {
   type GridYear,
 } from "./baseline-grid";
 
-/** A grid column for `year` with nothing typed in. */
 function column(year: string, balances: Record<string, string> = {}): GridYear {
   return { year, income: "", expenses: "", balances };
 }

@@ -26,11 +26,7 @@ import {
 } from "./baseline-grid";
 import { removeAllConfirmation } from "./baseline-text";
 
-/**
- * The Baseline run as a grid: Income, Expenses, then each Account's Dec 31 balance down the side, and a column per
- * year, oldest on the left. Years are added and the oldest removed here; nothing changes until Save Baseline saves
- * the whole run.
- */
+/** Years are added and the oldest removed here; nothing changes until Save Baseline saves the whole run. */
 export function BaselineForm({
   run,
   accounts,
@@ -52,7 +48,7 @@ export function BaselineForm({
   // The label column, a column per year, and the "+ YYYY" columns shown.
   const columns = 1 + years.length + (older ? 1 : 0) + (newer ? 1 : 0);
 
-  /** Changes the run as typed, clearing the last refusal: it was about what was there before. */
+  /** Clears the last refusal: it was about what was there before. */
   function change(next: GridYear[]) {
     setYears(next);
     setError(undefined);
@@ -62,7 +58,6 @@ export function BaselineForm({
     change(years.map((column) => (column.year === year ? edit(column) : column)));
   }
 
-  /** Sends `call`, refreshing the page when it succeeds and showing what was refused when it doesn't. */
   async function send(call: () => Promise<Response>) {
     setPending(true);
     setError(undefined);
