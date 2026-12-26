@@ -37,7 +37,6 @@ async function people() {
   const deleteHousehold = (householdId: string, name: string, cookie = ada.cookie) =>
     t.request("POST", `/api/v1/admin/households/${householdId}/delete`, cookie, { name });
 
-  /** How many rows of records, and everything else that's the Household's, it has. */
   const rowsOf = async (householdId: string) => {
     let rows = 0;
     for (const table of [...copiedTables, ...NOT_RECORDS]) {

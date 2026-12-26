@@ -4,7 +4,7 @@ import { calendarSwitchesOf } from "../calendar-connections";
 import { listSignInMethods } from "../connected-accounts";
 import type { SessionEnv } from "../middleware/require-session";
 
-/** Lists sign-in methods; linking and unlinking go through Better Auth (`/api/auth/link-social`, `/unlink-account`). */
+/** Linking and unlinking go through Better Auth (`/api/auth/link-social`, `/unlink-account`). */
 export function connectedAccountsRoutes(deps: AppDeps) {
   const { getDb, getAuth } = deps;
   return new Hono<SessionEnv>().get("/", async (c) => {

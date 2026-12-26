@@ -130,7 +130,6 @@ async function seedRecords(client: PGlite, userId: string, suffix: string) {
   return { vehicle, item, record, appointment };
 }
 
-/** A database with `users` in their Households, just before Vehicles and Appointments moved to the Household. */
 async function databaseBeforeVehiclesMoved(...users: string[]) {
   const client = new PGlite();
   onTestFinished(() => client.close());
@@ -177,7 +176,6 @@ describe("moving Vehicles and Appointments to the Household", () => {
       ).toBe(1);
     }
     expect(householdOf("avery")).not.toBe(householdOf("blake"));
-    // Nothing was lost.
     for (const table of ["vehicle", "mileage_reading", "maintenance_item", "service_record", "service_record_item", "appointment", "calendar_event"]) {
       expect((await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)).rows[0]!.n).toBe(2);
     }
@@ -283,7 +281,6 @@ async function seedFinance(client: PGlite, userId: string): Promise<SeededFinanc
   };
 }
 
-/** The ids of the Household's records in `table`, sorted. */
 async function householdIds(client: PGlite, table: string, householdId: string) {
   const res = await client.query<{ id: string }>(`SELECT id FROM "${table}" WHERE household_id = $1`, [householdId]);
   return res.rows.map((row) => row.id).sort();
@@ -294,7 +291,6 @@ async function householdOfUser(client: PGlite, userId: string) {
   return res.rows[0]!.id;
 }
 
-/** A database with two users and their finance records, just before the Budget moved to the Household. */
 async function databaseBeforeBudgetMoved() {
   const client = new PGlite();
   onTestFinished(() => client.close());
@@ -492,7 +488,6 @@ describe("the Baseline years migration", () => {
     onTestFinished(() => client.close());
     const db = drizzle(client);
     await migrate(db, { migrationsFolder: await migrationsUpTo("0041_action_log_seq") });
-    /** A Household with a Budget, a checking Account and a Baseline starting `startMonth`, with a Dec 31 balance. */
     async function householdWithBaseline(startMonth: string) {
       const household = (await client.query<{ id: string }>(`INSERT INTO household DEFAULT VALUES RETURNING id`)).rows[0]!.id;
       const budget = (await client.query<{ id: string }>(`INSERT INTO budget (household_id) VALUES ($1) RETURNING id`, [household]))

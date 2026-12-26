@@ -65,7 +65,6 @@ async function setup() {
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
 
-/** Runs the redirect dance: start sign-in, then come back to the callback as the provider would. */
 async function signInWith(app: App, provider: Provider) {
   const start = await post(app, "/api/auth/sign-in/social", { provider, callbackURL: "/", errorCallbackURL: "/sign-in" });
   const { url } = (await start.json()) as { url: string };
@@ -246,7 +245,6 @@ describe("OAuth tokens", () => {
   });
 });
 
-/** Connects another provider from settings while signed in. */
 async function linkWith(app: App, provider: Provider, session: string) {
   const start = await post(
     app,

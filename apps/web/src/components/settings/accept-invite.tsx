@@ -12,7 +12,6 @@ const warnings: Record<Exclude<JoinWarning, null>, string> = {
   leave_household: "Joining means leaving the Household you're in now. You won't keep a copy of its records.",
 };
 
-/** Joins the Household an invite is for, after any warning about what the invitee loses. */
 export function AcceptInvite({ token, ownerName, warning }: { token: string; ownerName: string; warning: JoinWarning }) {
   const { run, error, pending } = useApiAction();
 

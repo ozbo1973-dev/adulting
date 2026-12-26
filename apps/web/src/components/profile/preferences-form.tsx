@@ -24,8 +24,8 @@ import { formFields } from "@/lib/form-fields";
 import { browserTimeZone } from "@/lib/time-zone";
 
 /**
- * Every preference in one form, saved together. A new preference adds its field below and its key to
- * the form data read in `onSubmit`; the contract (`preferencesUpdateSchema`) validates them all.
+ * A new preference adds its field below and its key to the form data read in `onSubmit`; the contract
+ * (`preferencesUpdateSchema`) validates them all.
  */
 export function PreferencesForm({
   preferences,
@@ -154,7 +154,6 @@ function TimeZoneField({ value }: { value: string | null }) {
   );
 }
 
-/** The due-soon window, showing the default until the user sets their own. */
 function DueSoonFields({ days, miles, readOnly }: { days: number | null; miles: number | null; readOnly: boolean }) {
   return (
     <fieldset className="flex flex-col gap-2">

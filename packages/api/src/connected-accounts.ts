@@ -25,8 +25,8 @@ export type SignInMethods = {
 };
 
 /**
- * A user's ways of signing in: their password, if any, and their Connected Accounts. An account granted every
- * calendar scope is labelled for calendars too, while its provider's calendars are switched on.
+ * An account granted every calendar scope is labelled for calendars too, while its provider's calendars are
+ * switched on.
  */
 export async function listSignInMethods(
   db: Database,
