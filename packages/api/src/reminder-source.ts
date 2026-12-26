@@ -17,7 +17,7 @@ export type RemindedRecord = {
 export type ReminderSource = {
   /** The `reminder_delivery` column naming its record; a delivery has exactly one set. */
   column: "appointmentId" | "maintenanceItemId" | "dueDateId";
-  /** A record deleted since is left out. */
+  /** A record deleted since its send was claimed is left out. */
   load: (db: Writer, ids: string[]) => Promise<Map<string, RemindedRecord>>;
   /** What its emails call it, in how to turn them off, e.g. "Appointment". */
   kind: string;

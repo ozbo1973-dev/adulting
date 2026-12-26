@@ -316,7 +316,7 @@ async function toReminders(db: Database, userId: string, rows: ReminderRow[]): P
   });
 }
 
-/** Only from the Household they're in now: leaving a Household leaves its Reminders behind. */
+/** Only from the Household the user is in now: leaving a Household leaves its Reminders behind. */
 function mine(userId: string) {
   return and(
     eq(schema.reminder.userId, userId),

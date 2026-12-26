@@ -292,10 +292,10 @@ describe("Due Date Reminders", () => {
   });
 });
 
-/** A water bill due once, on 2026-10-25: its Reminder goes on 10-22, its Overdue Reminder on 10-26 at 14:00 UTC. */
+/** A water Due Date due once, on 2026-10-25: its Reminder goes on 10-22, its Overdue Reminder on 10-26 at 14:00 UTC. */
 const water = { title: "Water", date: "2026-10-25", amountCents: 6_400 };
 
-/** Sorted, as those sent in one sweep can come in either order. */
+/** Sorted, as Reminders sent in one sweep can come in either order. */
 function titles(reminders: unknown) {
   return (reminders as { title: string }[]).map((reminder) => reminder.title).sort();
 }
