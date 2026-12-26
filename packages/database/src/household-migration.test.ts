@@ -130,7 +130,6 @@ async function seedRecords(client: PGlite, userId: string, suffix: string) {
   return { vehicle, item, record, appointment };
 }
 
-/** A database with `users` in their Households, just before Vehicles and Appointments moved to the Household. */
 async function databaseBeforeVehiclesMoved(...users: string[]) {
   const client = new PGlite();
   onTestFinished(() => client.close());

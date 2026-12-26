@@ -16,7 +16,7 @@ function setupKeyIn(totpURI: string) {
 
 const startFailedMessage = "Couldn't start setting up your authenticator app. Try again.";
 
-/** Confirming signs them in afresh, with TOTP on, so the admin area opens. */
+/** Confirming signs the Administrator in afresh, with TOTP on, so the admin area opens. */
 export function TotpSetupForm() {
   const [totpURI, setTotpURI] = useState<string>();
   const { run, pending, error, setError } = useAuthAction();

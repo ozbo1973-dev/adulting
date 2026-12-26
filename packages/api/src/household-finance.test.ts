@@ -8,7 +8,7 @@ import { origin, testApp } from "./test-helpers";
 async function setup() {
   const { app, db, signUp, signIn, request } = await testApp();
 
-  /** As joining will (#133). */
+  /** Puts the Partner straight in, as joining does (#133). */
   async function joinHousehold(partnerId: string, ownerId: string) {
     const household = (await householdOf(db, ownerId))!;
     await db

@@ -37,8 +37,9 @@ const timeZoneSchema = z.string().transform((value, ctx) => {
 
 /**
  * Each preference and the values it takes. A new preference is a new key here, a new column on
- * `user_preferences`, and a new key on `EffectivePreferences` with its default in `withDefaults`
- * (@adulting/shared); the `satisfies` below fails to compile until the two lists match.
+ * `user_preferences` (or `household`, for a Household setting), and a new key on
+ * `EffectivePreferences` with its default in `withDefaults` (@adulting/shared); the `satisfies`
+ * below fails to compile until the two lists match.
  */
 const preferenceSchemas = {
   timeZone: timeZoneSchema,

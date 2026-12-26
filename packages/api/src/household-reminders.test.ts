@@ -51,7 +51,7 @@ async function setup() {
     return row!.id;
   }
 
-  /** As joining will (#133). */
+  /** Puts the Partner straight in, as joining does (#133). */
   async function joinHousehold(partnerEmail: string, ownerEmail: string) {
     const household = (await householdOf(db, await userIdOf(ownerEmail)))!;
     const joinedAt = new Date();

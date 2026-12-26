@@ -128,7 +128,7 @@ function isTheirEventOf({ userId, householdId }: Membership) {
 /** Where a move takes someone: into another Household as a Partner, or into a copy of their own as its Owner. */
 export type MoveTo = { join: string } | "own copy";
 
-/** `from` is locked and checked by the caller. Answers the Household they're now in. */
+/** `from` is locked and checked by the caller. Answers the Household `userId` is now in. */
 export async function moveMember(tx: Writer, userId: string, from: CallersHousehold, to: MoveTo): Promise<string> {
   const leaving = { userId, householdId: from.id };
   await withdrawRemindersOf(tx, leaving);
