@@ -1,25 +1,24 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { actUntil, clickUntil, openDialog, TRY_TIMEOUT } from "./retry";
 
-// The shell every signed-in page renders in: the sidebar's navigation, its drawer on mobile, and the two content
-// widths. Starts signed in as the demo user (see sign-in.setup.ts), whom the seed gives an unread Reminder and a Work truck.
+// Starts signed in as the demo user (see sign-in.setup.ts), whom the seed gives an unread Reminder and a Work truck.
 
 // Each flow visits many pages, which `pnpm dev` compiles on their first visit.
 test.slow();
 
 const sidebarNav = (page: Page) => page.getByRole("navigation", { name: "Main" });
-/** The Finance section's page links in order, Setup's included while they show, in `sidebar`: the nav or the drawer. */
+/** In order, Setup's pages included while they show. `sidebar` is the nav or the drawer. */
 const financeLinks = (sidebar: Locator) => sidebar.getByRole("list", { name: "Finance" }).getByRole("link");
 const setupButton = (page: Page) => sidebarNav(page).getByRole("button", { name: "Setup", exact: true });
 
 const everydayPages = ["Budget", "Transactions", "Transfers", "Net Worth", "Investments", "Year Totals"];
 const setupPages = ["Accounts", "Categories", "Due Dates", "Baseline"];
-/** All ten Finance pages in the sidebar's order, as they show with Setup open or in icon mode. */
+/** In the sidebar's order, as they show with Setup open or in icon mode. */
 const financePages = [...everydayPages, ...setupPages];
 
 /**
- * Clicks Setup until it's open, or closed when `open` is false: a click before hydration does nothing, so it's tried
- * again. Once it's in the state asked for it isn't clicked again.
+ * A click before hydration does nothing, so it's tried again. Once Setup is in the state asked for it isn't clicked
+ * again.
  */
 function toggleSetup(page: Page, open: boolean) {
   const setup = setupButton(page);
@@ -46,7 +45,7 @@ async function expectTooltipOnHover(page: Page, trigger: Locator, text: string) 
   }).toPass();
 }
 
-/** The page header's width: the content column it spans. */
+/** The page header spans the content column. */
 async function contentWidth(page: Page) {
   const box = await page.getByRole("main").locator("header").first().boundingBox();
   if (!box) throw new Error("The page header isn't on the page");
@@ -76,7 +75,6 @@ test("moves between areas with the sidebar, marking the current page, detail pag
   await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(nav.getByRole("link", { name: "Vehicles" })).toHaveAttribute("aria-current", "page");
 
-  // Keyboard: a nav link takes focus and Enter follows it.
   await nav.getByRole("link", { name: "Settings" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible({ timeout: 20_000 });
@@ -93,7 +91,6 @@ test("groups the set-once Finance pages under Setup, which opens and closes by h
   const nav = sidebarNav(page);
   await expect(nav).toBeVisible({ timeout: 20_000 });
 
-  // Setup starts closed: only the everyday pages show.
   await expect(financeLinks(nav)).toHaveText(everydayPages);
   const setup = setupButton(page);
   await expect(setup).toHaveAttribute("aria-expanded", "false");
@@ -111,7 +108,6 @@ test("groups the set-once Finance pages under Setup, which opens and closes by h
   await page.keyboard.press("Tab");
   await expect(nav.getByRole("link", { name: "Vehicles" })).toBeFocused();
 
-  // Enter and Space both toggle it.
   await page.keyboard.press("Shift+Tab");
   await expect(setup).toBeFocused();
   await page.keyboard.press("Enter");
@@ -123,7 +119,6 @@ test("groups the set-once Finance pages under Setup, which opens and closes by h
   await page.keyboard.press("Space");
   await expect(setup).toHaveAttribute("aria-expanded", "true");
 
-  // A Setup page is marked current inside Setup; Setup itself isn't a page.
   await nav.getByRole("link", { name: "Categories" }).click();
   await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(setup).toHaveAttribute("aria-expanded", "true");
@@ -132,7 +127,6 @@ test("groups the set-once Finance pages under Setup, which opens and closes by h
 });
 
 test("opens Setup by itself on its pages, detail pages included, and leaves it as it is elsewhere", async ({ page }) => {
-  // Landing on a Setup page: Setup is open and the page is current.
   await page.goto("/finance/categories");
   const nav = sidebarNav(page);
   await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
@@ -140,7 +134,6 @@ test("opens Setup by itself on its pages, detail pages included, and leaves it a
   await expect(setup).toHaveAttribute("aria-expanded", "true");
   await expect(nav.getByRole("link", { name: "Categories" })).toHaveAttribute("aria-current", "page");
 
-  // Leaving Setup for Budget leaves it open.
   await nav.getByRole("link", { name: "Budget", exact: true }).click();
   await expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d{2}$/, { timeout: 20_000 });
   await expect(setup).toHaveAttribute("aria-expanded", "true");
@@ -161,7 +154,6 @@ test("opens Setup by itself on its pages, detail pages included, and leaves it a
   await expect(page).toHaveURL(/\/finance\/transactions$/, { timeout: 20_000 });
   await expect(setup).toHaveAttribute("aria-expanded", "false");
 
-  // Into Setup again it opens; closed there and on to one Account's detail page, it opens again and Accounts is current.
   await page.goto("/finance/accounts");
   await expect(setup).toHaveAttribute("aria-expanded", "true", { timeout: 20_000 });
   await toggleSetup(page, false);
@@ -177,7 +169,6 @@ test("opens Setup by itself on its pages, detail pages included, and leaves it a
 });
 
 test("marks Setup active only while it's closed over the current page, and never as the current page", async ({ page }) => {
-  // On a Setup page with Setup open, only the page's sub-item is marked.
   await page.goto("/finance/categories");
   const nav = sidebarNav(page);
   await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
@@ -188,12 +179,10 @@ test("marks Setup active only while it's closed over the current page, and never
   await expect(categories).toHaveAttribute("aria-current", "page");
   await expect(setup).toHaveAttribute("data-active", "false");
 
-  // Closed by hand, Setup takes the active style in the page's place, but it isn't a page.
   await toggleSetup(page, false);
   await expect(setup).toHaveAttribute("data-active", "true");
   await expect(setup).not.toHaveAttribute("aria-current");
 
-  // Outside Setup it's never active, closed or open.
   await nav.getByRole("link", { name: "Transactions" }).click();
   await expect(page).toHaveURL(/\/finance\/transactions$/, { timeout: 20_000 });
   await expect(setup).toHaveAttribute("aria-expanded", "false");
@@ -220,7 +209,6 @@ test("shows all ten Finance pages as icons with tooltips, and no Setup, once the
   await expect(financeLinks(nav)).toHaveText(financePages);
   for (const name of financePages) await expect(nav.getByRole("link", { name })).toBeVisible();
 
-  // Every icon has a tooltip, Setup's pages included.
   for (const name of financePages) await expectTooltipOnHover(page, nav.getByRole("link", { name }), name);
 });
 

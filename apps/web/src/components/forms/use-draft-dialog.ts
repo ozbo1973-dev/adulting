@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 /**
- * Open state for an Add `FormDialog` that a link can open filled in from a draft in the URL. With a `draft` it
- * starts open; any close, a save's, Esc's, an outside click's or Cancel's, replaces the URL with `path` to drop the
- * draft, so the next Add opens blank. Pass the result as the dialog's `open` and `onOpenChange`.
+ * For an Add `FormDialog` that a link can open filled in from a draft in the URL; pass the result as the dialog's
+ * `open` and `onOpenChange`. Any close, a save's included, replaces the URL with `path` to drop the draft, so the
+ * next Add opens blank.
  */
 export function useDraftDialog(draft: unknown, path: string) {
   const router = useRouter();

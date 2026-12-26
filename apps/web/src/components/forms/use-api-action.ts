@@ -15,9 +15,8 @@ export type Contract<T> = {
 };
 
 /**
- * Runs one API call at a time and turns a failed response into a message to show. On success the page
- * is refreshed, so the server-rendered page shows the change, and `saved` is set until the next call. A success that
- * leads to another page is given as `navigateTo`, not navigated to by the caller, so the form stays pending until then.
+ * On success the page is refreshed, so the server-rendered page shows the change. A success that leads to another
+ * page is given as `navigateTo`, not navigated to by the caller, so the form stays pending until then.
  */
 export function useApiAction() {
   const router = useRouter();
@@ -25,10 +24,7 @@ export function useApiAction() {
   const { run: runPending, pending } = usePendingNavigation();
   const [saved, setSaved] = useState(false);
 
-  /**
-   * Runs `call`, then goes where `navigateTo` says if it succeeded. Resolves to whether it did, without waiting for the
-   * navigation. For deletes and toggles; forms use `submit`.
-   */
+  /** Resolves without waiting for the navigation. For deletes and toggles; forms use `submit`. */
   async function run(call: () => Promise<Response>, navigation?: Navigation<void>) {
     setError(undefined);
     setSaved(false);
@@ -46,10 +42,6 @@ export function useApiAction() {
     return true;
   }
 
-  /**
-   * Checks a form's `input` against its contract, showing the first problem if it fails; otherwise sends what
-   * the contract made of it with `call`, as `run` does. Resolves to whether it was saved.
-   */
   async function submit<T>(
     contract: Contract<T>,
     input: unknown,

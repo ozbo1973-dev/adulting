@@ -1,6 +1,3 @@
-/**
- * A signed-in page's header: its title as the page's h1, an optional line beneath it, and optional page actions.
- */
 export function PageHeader({
   title,
   description,
