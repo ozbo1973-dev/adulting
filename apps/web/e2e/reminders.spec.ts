@@ -21,7 +21,7 @@ test.afterEach(() => {
   expect(broken, "API requests that failed").toEqual([]);
 });
 
-/** Opens the Reminders page; `pnpm dev` compiles it on its first visit, which can outlast the default wait. */
+/** `pnpm dev` compiles the page on its first visit, which can outlast the default wait. */
 async function openReminders(page: Page) {
   await page.goto("/reminders");
   await expect(page.getByRole("heading", { name: "Reminders", level: 1 })).toBeVisible({ timeout: 20_000 });

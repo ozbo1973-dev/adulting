@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { maintenanceReminder, maintenanceReminderSends, type RemindedMaintenanceItem } from "./maintenance-reminders";
 
-/** A registration renewal falling due on 2026-12-01. */
 const registration: RemindedMaintenanceItem = {
   id: "5b0c6a3e-8f7e-4c1a-9a51-0d6c1f2e3a4b",
   repeat: "fixed_date",

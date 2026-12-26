@@ -1,5 +1,3 @@
-// When a Maintenance Item's Reminders are sent, and what they say.
-
 import { instantIn } from "./appointment-ics";
 import type { ReminderSend, ReminderText } from "./appointment-reminders";
 import { addDays, formatCalendarDate } from "./calendar-date";
@@ -9,7 +7,6 @@ import { formatMileage } from "./mileage";
 /** When date-based Reminders are sent until the user chooses their own: 08:00 in their time zone. */
 export const DEFAULT_REMINDER_SEND_TIME = "08:00";
 
-/** Whether Maintenance Item Reminders are emailed until the user chooses: they are. */
 export const DEFAULT_MAINTENANCE_REMINDER_EMAILS = true;
 
 /** The two Reminders an item sends for each due point: on becoming Due Soon, and on becoming Overdue. */
@@ -17,10 +14,8 @@ const MAINTENANCE_REMINDER_KINDS = ["due_soon", "overdue"] as const;
 
 export type MaintenanceReminderKind = (typeof MAINTENANCE_REMINDER_KINDS)[number];
 
-/** What a Maintenance Item's Reminders are worked out from. */
 export type RemindedMaintenanceItem = MaintenanceSchedule & { id: string };
 
-/** One intended send of a Maintenance Item's Reminder. */
 export type MaintenanceReminderSend = ReminderSend & { kind: MaintenanceReminderKind };
 
 /**
@@ -31,7 +26,6 @@ export function maintenanceReminderCycle(id: string, next: NextDue) {
   return `maintenance:${id}:${next.date ?? "-"}:${next.mileage ?? "-"}:`;
 }
 
-/** Which of an item's Reminders a delivery key names, or undefined for a key that isn't a Maintenance Item's. */
 export function maintenanceReminderKind(deliveryKey: string): MaintenanceReminderKind | undefined {
   if (!deliveryKey.startsWith("maintenance:")) return undefined;
   return MAINTENANCE_REMINDER_KINDS.find((kind) => deliveryKey.endsWith(`:${kind}`));

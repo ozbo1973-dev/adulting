@@ -6,7 +6,7 @@ import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { listReminders, markAllRemindersRead, unreadReminderCount, updateReminder } from "../reminders";
 
-/** The signed-in user's Reminders inbox; another user's Reminders answer 404, as if they didn't exist. */
+/** Another user's Reminders answer 404, as if they didn't exist. */
 export function remindersRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {
