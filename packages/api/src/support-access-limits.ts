@@ -2,10 +2,8 @@ import { createMiddleware } from "hono/factory";
 import type { Auth } from "./auth";
 
 /**
- * What an Administrator using Support Access can't do as the user: change how they sign in (password, email,
- * Connected Accounts, 2FA) or who is in their Household (leaving, joining another, removing Partners, handing over
- * Ownership), nor the Support Access itself, nor dismiss the banner telling the user it was used. Each is a request, by method and path, to our API or to Better Auth's.
- * Ending the session (`/api/v1/support-access-session`) isn't one of them.
+ * Changing how the user signs in or who is in their Household, the Support Access itself, and dismissing the banner
+ * telling the user it was used. Ending the session (`/api/v1/support-access-session`) isn't one of them.
  */
 const REFUSED: { method: string; path: RegExp }[] = [
   // Our routes.
@@ -25,15 +23,14 @@ const REFUSED: { method: string; path: RegExp }[] = [
   { method: "POST", path: /^\/api\/auth\/two-factor\/.+$/ },
 ];
 
-/** Whether a request is one of the acts refused during a Support Access session. */
 export function isRefusedDuringSupportAccess(method: string, path: string) {
   const normalized = path.replace(/\/+$/, "").toLowerCase();
   return REFUSED.some((act) => act.method === method.toUpperCase() && act.path.test(normalized));
 }
 
 /**
- * The one place those acts are refused, ahead of both the API and Better Auth's handler: a Support Access session
- * (the admin plugin's impersonation session) gets a 403. The session is only looked up for a refused act's request.
+ * The one place those acts are refused, ahead of both the API and Better Auth's handler. A Support Access session is
+ * the admin plugin's impersonation session.
  */
 export function refuseDuringSupportAccess(getAuth: () => Auth) {
   return createMiddleware(async (c, next) => {

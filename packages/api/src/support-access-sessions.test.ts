@@ -12,12 +12,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Starts a Support Access session as `userId`, as the admin area's "Use Adulting as them" does. */
 function startViewing(t: TestApp, administratorCookie: string, userId: string) {
   return t.request("POST", `/api/v1/admin/users/${userId}/support-access-session`, administratorCookie, {});
 }
 
-/** `cookie` without Better Auth's "don't remember me" cookie, as a browser that dropped it sends. */
+/** As a browser that dropped Better Auth's "don't remember me" cookie sends it. */
 function withoutDontRememberCookie(cookie: string) {
   return cookie
     .split("; ")
@@ -25,7 +24,6 @@ function withoutDontRememberCookie(cookie: string) {
     .join("; ");
 }
 
-/** A user who has switched their Support Access on, and an Administrator viewing Adulting as them. */
 async function viewingAsAvery(t: TestApp) {
   const avery = await t.signUp("Avery", "avery@example.com");
   await t.request("POST", "/api/v1/support-access", avery.cookie, {});
@@ -278,7 +276,7 @@ function mergeCookies(jar: string, set: string) {
   return [...cookies.values()].join("; ");
 }
 
-/** The Action log's kinds, newest first. */
+/** Newest first. */
 async function actionsIn(t: TestApp, administratorCookie: string) {
   const { actions } = await t.get<{ actions: { action: string }[] }>("/api/v1/admin/actions", administratorCookie);
   return actions.map(({ action }) => action);

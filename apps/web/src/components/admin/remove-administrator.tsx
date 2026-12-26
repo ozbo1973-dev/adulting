@@ -4,7 +4,7 @@ import { ConfirmByTyping } from "@/components/admin/confirm-by-typing";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
-/** Removes an Administrator from the Administrators page, confirmed by typing their email. The API refuses to remove the last one. */
+/** The API refuses to remove the last one. */
 export function RemoveAdministrator({ administrator }: { administrator: { id: string; name: string; email: string } }) {
   const { id: administratorId, name, email } = administrator;
   return (

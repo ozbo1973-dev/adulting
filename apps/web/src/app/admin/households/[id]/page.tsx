@@ -14,7 +14,6 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZ
 
 const ROLE_NAMES = { owner: "Owner", partner: "Partner" } as const;
 
-/** One Household's people and their roles, with what an Administrator can do to them. Reached from the Users list. */
 export default async function AdminHouseholdPage({ params }: PageProps<"/admin/households/[id]">) {
   await requireAdministrator();
   const household = await getManagedHousehold(getDb(), (await params).id);

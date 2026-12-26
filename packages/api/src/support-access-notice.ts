@@ -7,28 +7,22 @@ import type { SupportAccessSession } from "./support-access-sessions";
 import type { Writer } from "./writer";
 
 /*
- * Telling a user their Support Access was used: when an Administrator starts a Support Access session, the user gets
- * an email and, on their next page load, a banner they can dismiss. Neither is a Reminder.
+ * When an Administrator starts a Support Access session, the user gets an email and, on their next page load, a banner
+ * they can dismiss. Neither is a Reminder.
  */
 
-/** The user whose Support Access was used, the Administrator who used it (by name), and when they started. */
+/** `at` is when the Administrator started the session. */
 export type SupportAccessUse = { user: { id: string; email: string }; administratorName: string; at: Date };
 
-/**
- * What the banner says: who used the user's Support Access, and when they started, `at`, which dismissing it names.
- * `when` is that time as the email gave it, in the user's time zone.
- */
+/** Dismissing the banner names `at`. `when` is `at` as the email gave it, in the user's time zone. */
 export type SupportAccessNotice = { administratorName: string; at: Date; when: string };
 
-/** Keeps the banner for `use`, replacing any earlier one. Pass the transaction the session's start is recorded in. */
+/** Pass the transaction the session's start is recorded in. */
 export async function noteSupportAccessUsed(db: Writer, { user, administratorName, at }: SupportAccessUse) {
   await db.update(schema.user).set({ supportAccessUsedAt: at, supportAccessUsedBy: administratorName }).where(eq(schema.user.id, user.id));
 }
 
-/**
- * The banner the signed-in user is shown, or null if there's none to show. It isn't shown in a Support Access session:
- * it's for the user, not the Administrator using Adulting as them.
- */
+/** Not shown in a Support Access session: it's for the user, not the Administrator using Adulting as them. */
 export async function supportAccessNoticeFor(db: Database, { user, session }: SupportAccessSession): Promise<SupportAccessNotice | null> {
   if (session.impersonatedBy) return null;
   const [row] = await db
@@ -40,10 +34,7 @@ export async function supportAccessNoticeFor(db: Database, { user, session }: Su
   return { administratorName: row.administratorName, at: row.at, when: formatInstantIn(row.at, timeZone) };
 }
 
-/**
- * Dismisses the user's banner, the one shown for the session started `at`. A later session's banner, started since it
- * was shown, isn't dismissed with it.
- */
+/** A later session's banner, started since the one for `at` was shown, isn't dismissed with it. */
 export async function dismissSupportAccessNotice(db: Database, userId: string, at: Date) {
   await db
     .update(schema.user)
@@ -51,7 +42,7 @@ export async function dismissSupportAccessNotice(db: Database, userId: string, a
     .where(and(eq(schema.user.id, userId), eq(schema.user.supportAccessUsedAt, at)));
 }
 
-/** Emails the user that their Support Access was used. A failure is logged: the session has started either way. */
+/** A failure is logged: the session has started either way. */
 export async function sendSupportAccessUsedEmail(db: Database, mail: AppMailer, { user, administratorName, at }: SupportAccessUse) {
   const { timeZone } = await getPreferences(db, user.id);
   const email = {

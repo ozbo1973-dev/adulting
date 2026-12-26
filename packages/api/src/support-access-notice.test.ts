@@ -8,12 +8,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Starts a Support Access session as `userId`, as the admin area's "Use Adulting as them" does. */
 function startViewing(t: TestApp, administratorCookie: string, userId: string) {
   return t.request("POST", `/api/v1/admin/users/${userId}/support-access-session`, administratorCookie, {});
 }
 
-/** Avery, with Support Access on and a time zone, and Ada the Administrator, signed in. */
 async function averyAndAda(t: TestApp) {
   const avery = await t.signUp("Avery", "avery@example.com");
   await t.request("PATCH", "/api/v1/preferences", avery.cookie, { timeZone: "America/New_York" });

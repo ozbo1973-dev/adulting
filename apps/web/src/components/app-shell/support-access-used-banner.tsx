@@ -5,10 +5,7 @@ import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
-/**
- * Tells the user an Administrator started using Adulting as them with their Support Access, until they dismiss it.
- * Not a Reminder. `at` is when the session started, which dismissing names, so a later session's banner stays.
- */
+/** Not a Reminder. `at` is when the session started, which dismissing names, so a later session's banner stays. */
 export function SupportAccessUsedBanner({ administratorName, at, when }: { administratorName: string; at: string; when: string }) {
   const { run, pending } = useApiAction();
 

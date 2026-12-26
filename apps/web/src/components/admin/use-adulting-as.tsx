@@ -5,10 +5,7 @@ import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
-/**
- * Starts a Support Access session as a user whose Support Access is on, then opens their dashboard. For the Users list
- * and a Household page; the API refuses it when their Support Access is off.
- */
+/** The API refuses it when the user's Support Access is off. */
 export function UseAdultingAs({ userId, name }: { userId: string; name: string }) {
   const { run, error, pending } = useApiAction();
 

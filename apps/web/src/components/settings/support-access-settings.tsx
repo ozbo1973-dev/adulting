@@ -6,10 +6,7 @@ import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
-/**
- * Settings' Support Access section: the user's switch for letting an Administrator use Adulting as them, for
- * `SUPPORT_ACCESS_HOURS` or until they switch it off. `endsAt` is null while it's off; it's shown in `timeZone`, or UTC.
- */
+/** A null `timeZone` shows `endsAt` in UTC. */
 export function SupportAccessSettings({ endsAt, timeZone }: { endsAt: Date | null; timeZone: string | null }) {
   const { run, error, pending } = useApiAction();
   const supportAccess = () => getApiClient().api.v1["support-access"];

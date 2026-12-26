@@ -4,10 +4,6 @@ import { ConfirmByTyping } from "@/components/admin/confirm-by-typing";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
-/**
- * Delete Household, on the Household page, confirmed by typing its name. It goes with every record in it and everyone
- * in it, so the page is left for the Users list.
- */
 export function DeleteHousehold({ household, people }: { household: { id: string; name: string }; people: number }) {
   return (
     <ConfirmByTyping
