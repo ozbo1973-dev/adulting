@@ -14,7 +14,6 @@ export function getAppMailer(): AppMailer {
   return { sendEmail: emailSender(), appUrl: getServerEnv().BETTER_AUTH_URL };
 }
 
-/** What the reminder sweep emails Reminders with, linking back to the app at BETTER_AUTH_URL. */
 export function getReminderMailer(): ReminderMailer {
   const env = getServerEnv();
   return createReminderMailer({ resendApiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM ?? "", appUrl: env.BETTER_AUTH_URL });

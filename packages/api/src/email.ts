@@ -7,7 +7,6 @@ export type SendEmailOptions = { idempotencyKey?: string };
 
 export type SendEmail = (email: Email, options?: SendEmailOptions) => Promise<void>;
 
-/** What emailing people about the app takes: the sender, and the app's origin for links into it. */
 export type AppMailer = { sendEmail: SendEmail; appUrl: string };
 
 /**
@@ -24,7 +23,7 @@ export async function sendNotices(mail: AppMailer, emails: Email[], about: strin
   }
 }
 
-/** Sends through Resend when an API key is set; otherwise logs the email so local links can be followed. */
+/** Without an API key it logs each email instead, so local links can be followed. */
 export function createEmailSender({ resendApiKey, from }: { resendApiKey?: string; from: string }): SendEmail {
   if (!resendApiKey) {
     return async (email) => {

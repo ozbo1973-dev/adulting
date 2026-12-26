@@ -3,7 +3,6 @@ import { Hono } from "hono";
 import type { AppDeps } from "../app";
 import { sweepReminders } from "../reminders";
 
-/** The keys QStash signs its requests with: the current one, and the next one it rotates to. */
 export type QStashSigningKeys = { currentSigningKey: string; nextSigningKey: string };
 
 /**

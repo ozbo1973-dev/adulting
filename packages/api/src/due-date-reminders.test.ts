@@ -70,7 +70,6 @@ afterEach(() => {
 
 const avery = "avery@example.com";
 
-/** Rent on the 1st of each month, from 2026-11-01. */
 const rent = { title: "Rent", date: "2026-11-01", repeat: "monthly", amountCents: 185_000 };
 
 /** Rent on Autopay, which sends Reminders before and on each date, none Overdue (see "Autopay Reminders"). */
@@ -296,7 +295,7 @@ describe("Due Date Reminders", () => {
 /** A water bill due once, on 2026-10-25: its Reminder goes on 10-22, its Overdue Reminder on 10-26 at 14:00 UTC. */
 const water = { title: "Water", date: "2026-10-25", amountCents: 6_400 };
 
-/** The titles of some Reminders, in alphabetical order (those sent in one sweep can come in either order). */
+/** Sorted, as those sent in one sweep can come in either order. */
 function titles(reminders: unknown) {
   return (reminders as { title: string }[]).map((reminder) => reminder.title).sort();
 }
@@ -437,7 +436,6 @@ describe("Overdue Reminders", () => {
   });
 });
 
-/** The title and body of each of some Reminders, as one line each. */
 function lines(reminders: unknown) {
   return (reminders as { title: string; body: string }[]).map((reminder) => `${reminder.title}: ${reminder.body}`);
 }

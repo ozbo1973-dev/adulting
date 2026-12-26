@@ -11,7 +11,6 @@ import { recipientKey } from "./reminder-schedule";
 import type { RemindedRecord, ReminderDueStatus, ReminderPreferences, ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
-/** A Reminder sent to the user in the app. */
 export type Reminder = {
   id: string;
   title: string;
@@ -28,10 +27,8 @@ export type Reminder = {
 
 const delivery = schema.reminderDelivery;
 
-/** Where a delivery's email is; see `reminderEmailStatus`. */
 type ReminderEmailStatus = NonNullable<(typeof delivery.$inferSelect)["emailStatus"]>;
 
-/** Every Reminder Source the sweep sends for. */
 const REMINDER_SOURCES: ReminderSource[] = [appointmentReminderSource, maintenanceReminderSource, dueDateReminderSource];
 
 /**
@@ -52,13 +49,9 @@ const sourceColumns = Object.fromEntries(REMINDER_SOURCES.map((source) => [sourc
 
 type SourcedSend = Record<ReminderSource["column"], string | null>;
 
-/** A send's Reminder Source and the record it's about. */
 type Reminded = { source: ReminderSource; record: RemindedRecord };
 
-/**
- * Loads the records of `sends` from each Reminder Source, and returns how to find a send's: its source and record, or
- * undefined once the record's been deleted.
- */
+/** The finder it returns gives undefined once a send's record has been deleted. */
 async function loadReminded(db: Writer, sends: SourcedSend[]): Promise<(send: SourcedSend) => Reminded | undefined> {
   const loaded = await Promise.all(
     REMINDER_SOURCES.map(async (source) => {
@@ -77,7 +70,6 @@ async function loadReminded(db: Writer, sends: SourcedSend[]): Promise<(send: So
   };
 }
 
-/** How many sends one sweep claims at a time. */
 const SWEEP_BATCH = 100;
 
 /**
@@ -99,8 +91,8 @@ export async function sweepReminders(db: Database, mailer: ReminderMailer): Prom
 }
 
 /**
- * Claims up to a batch of the sends due at `now` and creates their Reminders, but not for a send its record no
- * longer calls for: one changed after the send was claimed, before the change could drop it.
+ * Creates no Reminder for a send its record no longer calls for: one changed after the send was claimed, before the
+ * change could drop it.
  */
 async function sendBatch(tx: Writer, now: Date) {
   const due = tx
@@ -141,7 +133,6 @@ async function sendBatch(tx: Writer, now: Date) {
     if (ids.length > 0) await source.afterSent(tx, ids);
   }
   if (reminders.length === 0) return { claimed: claimed.length, sent: 0 };
-  // A Reminder already created for a delivery is left as it is.
   const created = await tx
     .insert(schema.reminder)
     .values(reminders)
@@ -177,7 +168,6 @@ async function membersOf(tx: Writer, sends: { userId: string; householdId: strin
   return (send: { userId: string; householdId: string }) => memberships.has(`${send.userId}/${send.householdId}`);
 }
 
-/** How many emails one sweep looks up at a time. */
 const EMAIL_BATCH = 100;
 
 /**
@@ -210,7 +200,6 @@ async function emailReminders(db: Database, mailer: ReminderMailer, now: Date) {
   }
 }
 
-/** Up to a batch of the deliveries whose email is pending, after `after` in (send_at, id) order, with what they say. */
 function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undefined) {
   return (
     db
@@ -295,10 +284,7 @@ type ReminderRow = {
 
 const noDueStatus: ReminderDueStatus = () => null;
 
-/**
- * The user's Reminders matching `where`, the latest sent first, each with the record it's about (none when its
- * record, and so its delivery, has been deleted).
- */
+/** The latest sent first; a row names no record once its record, and so its delivery, has been deleted. */
 function reminderRows(db: Database, userId: string, where?: SQL, limit?: number): Promise<ReminderRow[]> {
   const query = db
     .select({ ...reminderColumns, ...sourceColumns })
@@ -309,7 +295,6 @@ function reminderRows(db: Database, userId: string, where?: SQL, limit?: number)
   return limit === undefined ? query : query.limit(limit);
 }
 
-/** The Reminders of `rows`, each with whether its record is Due Soon or Overdue now (see `ReminderSource`). */
 async function toReminders(db: Database, userId: string, rows: ReminderRow[]): Promise<Reminder[]> {
   const statuses = await Promise.all(
     REMINDER_SOURCES.map(async (source) => {
@@ -331,7 +316,7 @@ async function toReminders(db: Database, userId: string, rows: ReminderRow[]): P
   });
 }
 
-/** The user's own Reminders from the Household they're in now: leaving a Household leaves its Reminders behind. */
+/** Only from the Household they're in now: leaving a Household leaves its Reminders behind. */
 function mine(userId: string) {
   return and(
     eq(schema.reminder.userId, userId),
@@ -353,7 +338,6 @@ export async function listUnreadReminders(db: Database, userId: string, limit: n
   return toReminders(db, userId, await reminderRows(db, userId, isNull(schema.reminder.readAt), limit));
 }
 
-/** How many of the user's Reminders they haven't read. */
 export async function unreadReminderCount(db: Database, userId: string): Promise<number> {
   const [row] = await db
     .select({ count: count() })
@@ -362,7 +346,6 @@ export async function unreadReminderCount(db: Database, userId: string): Promise
   return row?.count ?? 0;
 }
 
-/** Marks one of the user's Reminders read or unread, or undefined if they have no such Reminder. */
 export async function updateReminder(
   db: Database,
   userId: string,
@@ -379,7 +362,6 @@ export async function updateReminder(
   return reminder;
 }
 
-/** Marks every one of the user's unread Reminders read. */
 export async function markAllRemindersRead(db: Database, userId: string) {
   await db
     .update(schema.reminder)

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 /** When a Reminder was sent, e.g. "Oct 21, 9:40 AM", in the user's time zone so the server and browser agree. */
 const sentFormat: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
 
-/** The user's Reminders, the latest first, each marked read or unread in place; `timeZone` is the user's. */
+/** `reminders` come the latest first. */
 export function ReminderInbox({ reminders, timeZone }: { reminders: Reminder[]; timeZone: string }) {
   const { run, error, pending } = useApiAction();
   const unread = reminders.filter((reminder) => !reminder.read).length;
@@ -46,7 +46,6 @@ export function ReminderInbox({ reminders, timeZone }: { reminders: Reminder[]; 
   );
 }
 
-/** The latest of the user's unread Reminders, as the dashboard shows them, each marked read in place. */
 export function UnreadReminders({ reminders, timeZone }: { reminders: Reminder[]; timeZone: string }) {
   const format = new Intl.DateTimeFormat("en-US", { ...sentFormat, timeZone });
 

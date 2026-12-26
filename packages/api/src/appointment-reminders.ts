@@ -10,7 +10,6 @@ import { reminderRecipients, scheduleSends, type ReminderRecipient } from "./rem
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
-/** Each person's lead times for an Appointment: its own for whoever set them, their own preference for everyone else. */
 function leadTimes(
   appointment: { reminderMinutes: number[]; remindersSetBy: string | null },
   recipient: ReminderRecipient,
@@ -56,7 +55,6 @@ export async function scheduleAppointmentReminders(db: Writer, householdId: stri
   });
 }
 
-/** The Appointments with these ids, with what their Reminders need. */
 function remindedAppointments(db: Writer, ids: string[]) {
   return db
     .select({
@@ -96,7 +94,6 @@ function appointmentReminderText(
   return appointmentReminder({ ...appointment, time: appointment.time.slice(0, 5) }, recipient.preferences.timeZone);
 }
 
-/** Appointments, as a Reminder Source. */
 export const appointmentReminderSource: ReminderSource = {
   column: "appointmentId",
   kind: "Appointment",
