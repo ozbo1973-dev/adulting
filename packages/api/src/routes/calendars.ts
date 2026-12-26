@@ -6,9 +6,8 @@ import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 
 /**
- * The signed-in user's calendar connections, on the providers switched on, and default calendar. Connecting goes
- * through Better Auth (`/api/auth/link-social` with a provider's calendar scopes). While every provider's calendars
- * are switched off these answer 404, as if they didn't exist.
+ * Connecting goes through Better Auth (`/api/auth/link-social` with a provider's calendar scopes). While every
+ * provider's calendars are switched off these answer 404, as if they didn't exist.
  */
 export function calendarsRoutes(deps: AppDeps) {
   const { getDb, getAuth } = deps;

@@ -11,7 +11,7 @@ export const APPOINTMENT_LOCATION_MAX_LENGTH = 200;
 
 export const APPOINTMENT_NOTES_MAX_LENGTH = 1_000;
 
-/** An Appointment's own fields. Its date and time are on the wall clock in the user's time zone. */
+/** The date and time are on the wall clock in the user's time zone. */
 const appointmentFieldSchemas = {
   title: z
     .string("Enter a title, e.g. Oil change")
@@ -38,10 +38,7 @@ export const appointmentCreateSchema = z.strictObject(appointmentFieldSchemas);
 
 export type AppointmentCreate = z.infer<typeof appointmentCreateSchema>;
 
-/**
- * A partial update: only the fields sent change, and null clears a detail or link. `cancelled` cancels the
- * Appointment or restores it; `done` marks it done, having attended it, or not.
- */
+/** Null clears a detail or link. */
 export const appointmentUpdateSchema = z
   .strictObject({
     ...appointmentFieldSchemas,

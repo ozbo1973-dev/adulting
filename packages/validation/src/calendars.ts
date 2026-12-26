@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // The contract for /api/v1/calendars, shared by the API and the web app.
 
-/** The providers a calendar can be connected on, by Better Auth provider id. */
+/** Better Auth provider ids. */
 export type CalendarProviderId = "google" | "microsoft";
 
 /** What "Connect Google Calendar" asks Google for, on top of sign-in's: list calendars, and write events to owned ones. */
@@ -17,7 +17,6 @@ export const GOOGLE_CALENDAR_SCOPES = [
  */
 export const OUTLOOK_CALENDAR_SCOPES = ["Calendars.ReadWrite", "offline_access"] as const;
 
-/** Each provider's calendar scopes, as "Connect calendar" asks for them. */
 export const CALENDAR_SCOPES = {
   google: GOOGLE_CALENDAR_SCOPES,
   microsoft: OUTLOOK_CALENDAR_SCOPES,
@@ -33,7 +32,6 @@ export const calendarChoiceSchema = z.strictObject({
 
 export type CalendarChoice = z.infer<typeof calendarChoiceSchema>;
 
-/** The calendar new Appointments go to. */
 export const defaultCalendarSchema = calendarChoiceSchema;
 
 export type DefaultCalendar = CalendarChoice;

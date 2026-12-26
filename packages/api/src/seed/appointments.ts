@@ -32,10 +32,7 @@ const appointments: SeededAppointment[] = [
   { title: "Eye exam", daysAgo: 2, time: "16:00", location: "Clear View Optometry", reminderMinutes: [120] },
 ];
 
-/**
- * The demo user's Appointments, in their Denver time zone: an upcoming oil change for the Civic's Maintenance
- * Item, one for no Vehicle, a cancelled one and two past ones, each with one Reminder (see seedReminders).
- */
+/** In the demo user's Denver time zone, each with one Reminder (see seedReminders). */
 export const seedAppointments: SeedPart = async ({ db, caller, today }) => {
   const vehicles = await listVehicles(db, caller, { archived: false });
   const items = await listMaintenanceItems(db, caller, {});
