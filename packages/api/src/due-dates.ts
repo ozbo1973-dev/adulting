@@ -26,16 +26,14 @@ import type { Caller } from "./households";
 import { isId } from "./id-param";
 import { createTransaction, deleteTransaction, type Transaction } from "./transactions";
 
-/** An Account a Due Date is for, by name. */
 type NamedAccount = { id: string; name: string };
 
-/** The expense Category a Due Date is for, by name, and whether it's since been archived (it stays set if so). */
+/** An archived Category stays set. */
 type DueDateCategory = { id: string; name: string; archived: boolean };
 
 /**
- * A finance date the user is reminded of, e.g. a bill or a tax payment: first on `date` ("YYYY-MM-DD"), and again
- * each month or year when it `repeat`s. Marking one of its dates paid offers a Transaction (each date's `prefill`),
- * linked to that date once the user saves it; it never records one itself.
+ * A finance date the user is reminded of, e.g. a bill or a tax payment; `date` is its first, "YYYY-MM-DD". Marking one
+ * of its dates paid offers a Transaction (each date's `prefill`); it never records one itself.
  */
 export type DueDate = {
   id: string;
@@ -46,20 +44,20 @@ export type DueDate = {
   amountCents: number | null;
   account: NamedAccount | null;
   category: DueDateCategory | null;
-  /** How many days before each occurrence its Reminder is sent. */
+  /** Days before each occurrence its Reminder is sent. */
   reminderDays: number;
-  /** Whether it's paid automatically, so it's never Overdue. */
+  /** Paid automatically, so it's never Overdue. */
   autopay: boolean;
-  /** Its next occurrence, today or later in the user's time zone; null once it has none still to come. */
+  /** Today or later, in the user's time zone. */
   nextDate: string | null;
   /**
-   * Its Overdue dates today, earliest first: those passed without being marked paid since it was created or Autopay
-   * was last turned off. None with Autopay.
+   * Earliest first: those passed without being marked paid since it was created or Autopay was last turned off. None
+   * with Autopay.
    */
   overdueDates: string[];
   /**
-   * Its Due status today, in the user's time zone: Overdue while it has `overdueDates`; otherwise by its next date not
-   * marked paid (`nextDate`, unless that's paid), Due Soon within `reminderDays` of it; null when neither.
+   * In the user's time zone: Overdue while it has `overdueDates`; otherwise by its next date not marked paid
+   * (`nextDate`, unless that's paid).
    */
   status: DueSoonOrOverdue | null;
   /**
@@ -69,10 +67,6 @@ export type DueDate = {
   dates: DueDateOnDate[];
 };
 
-/**
- * One date of a Due Date: whether the user marked it paid, its own Due status today, the Transaction recorded for it if
- * one was, and the Transaction it offers to record.
- */
 export type DueDateOnDate = {
   date: string;
   paid: boolean;
@@ -82,11 +76,9 @@ export type DueDateOnDate = {
    * is recorded for it, and once that's deleted.
    */
   linkedTransaction: LinkedTransaction | null;
-  /** The Transaction offered for this date, prefilled from the Due Date (see `dueDateTransactionPrefill`). */
   prefill: TransactionPrefill;
 };
 
-/** One occurrence of a Due Date still to come, with what its Due Date is for: its amount, Account and Category. */
 export type UpcomingDueDate = {
   dueDateId: string;
   title: string;
@@ -95,10 +87,7 @@ export type UpcomingDueDate = {
   category: DueDateCategory | null;
 } & DueDateOnDate;
 
-/**
- * Why a change to a Due Date didn't happen. Another Household's Due Dates, Accounts and Categories are "not found"; an
- * income Category, or an archived one newly set, is refused.
- */
+/** Another Household's Due Dates, Accounts and Categories are "not found". */
 export type DueDateFailure =
   | { error: "not_found" }
   | { error: "account_not_found" }
@@ -109,7 +98,7 @@ export type DueDateFailure =
   | { error: "not_paid" }
   | { error: "transaction_recorded" };
 
-/** How far ahead the upcoming occurrences run, in days from today. */
+/** In days from today. */
 export const UPCOMING_DUE_DATE_DAYS = 60;
 
 const dueDateColumns = {
@@ -133,10 +122,7 @@ function ownDueDate(householdId: string, id: string) {
   return and(eq(schema.dueDate.id, id), eq(schema.dueDate.householdId, householdId));
 }
 
-/**
- * The user's Due Dates matching `where`, in creation order, with their Accounts (and their types), Categories, the
- * dates marked paid and the Transactions linked to those.
- */
+/** In creation order. */
 async function dueDatesWhere(db: Database, householdId: string, where?: SQL) {
   const rows = await db
     .select(dueDateColumns)
@@ -159,18 +145,12 @@ async function dueDatesWhere(db: Database, householdId: string, where?: SQL) {
   return withLinkedTransactions(db, await withPaidDates(db, dueDates));
 }
 
-/** A Due Date as loaded, before it's given on a day. */
 type LoadedDueDate = Awaited<ReturnType<typeof dueDatesWhere>>[number];
 
-/** A loaded Due Date's Account as the API names it, without its type. */
 function namedAccount({ account }: LoadedDueDate): NamedAccount | null {
   return account && { id: account.id, name: account.name };
 }
 
-/**
- * One date of `dueDate` on `today`: whether it's marked paid, its own Due status, its linked Transaction and the
- * Transaction it offers.
- */
 function onDate(dueDate: LoadedDueDate, date: string, today: string): DueDateOnDate {
   return {
     date,
@@ -181,10 +161,7 @@ function onDate(dueDate: LoadedDueDate, date: string, today: string): DueDateOnD
   };
 }
 
-/**
- * A Due Date as the API gives it on `today`: with its next date, its Overdue dates, its Due status and the dates shown
- * to mark paid. What it's tracked from and its paid dates stay inside.
- */
+/** What it's tracked from and its paid dates stay inside. */
 function dueDateAsOf(dueDate: LoadedDueDate, today: string): DueDate {
   const { id, title, date, repeat, amountCents, category, reminderDays, autopay } = dueDate;
   return {
@@ -220,14 +197,12 @@ export async function listDueDates(db: Database, caller: Caller): Promise<DueDat
   });
 }
 
-/** One of the user's Due Dates, or undefined if they have no such Due Date. */
 async function getDueDate(db: Database, caller: Caller, id: string): Promise<DueDate | undefined> {
   if (!isId(id)) return undefined;
   const [dueDate] = await dueDatesWhere(db, caller.householdId, eq(schema.dueDate.id, id));
   return dueDate && dueDateAsOf(dueDate, (await effectivePreferences(db, caller.userId)).today);
 }
 
-/** Each occurrence of the user's Due Dates from today to `UPCOMING_DUE_DATE_DAYS` ahead, soonest first. */
 export async function listUpcomingDueDates(db: Database, caller: Caller): Promise<UpcomingDueDate[]> {
   const { today } = await effectivePreferences(db, caller.userId);
   const until = addDays(today, UPCOMING_DUE_DATE_DAYS);
@@ -245,10 +220,7 @@ export async function listUpcomingDueDates(db: Database, caller: Caller): Promis
   return occurrences.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/**
- * Why `categoryId`, if given, can't be set on one of the user's Due Dates: it must be one of their expense Categories,
- * and an active one unless it's the Due Date's `currentCategoryId` already, which an archived one keeps.
- */
+/** An archived Category is refused unless it's the Due Date's `currentCategoryId` already, which it keeps. */
 async function categoryRefusal(
   db: Database,
   householdId: string,
@@ -268,10 +240,6 @@ async function categoryRefusal(
   return undefined;
 }
 
-/**
- * Adds a Due Date for the user and schedules its Reminders: 3 days before each occurrence unless `input` says
- * otherwise.
- */
 export async function createDueDate(
   db: Database,
   caller: Caller,
@@ -293,10 +261,7 @@ export async function createDueDate(
   return (await getDueDate(db, caller, id))!;
 }
 
-/**
- * Saves the changes in `update` to one of the user's Due Dates, and schedules its Reminders again for what it is now.
- * Turning Autopay off tracks its dates from today, so only those from today on can be Overdue.
- */
+/** Turning Autopay off tracks its dates from today, so only those from today on can be Overdue. */
 export async function updateDueDate(
   db: Database,
   caller: Caller,
@@ -323,19 +288,16 @@ export async function updateDueDate(
   return (await getDueDate(db, caller, id)) ?? { error: "not_found" };
 }
 
-/** Deletes one of the user's Due Dates, and with it the Reminders it has yet to send. */
+/** The Reminders it has yet to send go with it. */
 export async function deleteDueDate(db: Database, caller: Caller, id: string): Promise<{ deleted: true } | DueDateFailure> {
   const deleted = await db.delete(schema.dueDate).where(ownDueDate(caller.householdId, id)).returning({ id: schema.dueDate.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }
 
 /**
- * Marks one date of one of the user's Due Dates paid, or with `paid` false undoes that: today's, a future one or a
- * past one, as long as the Due Date falls on it. Marking it records no Transaction: the date then offers one (its
- * `prefill`), which `recordPaidDateTransaction` records once the user saves it. Undoing it deletes the Transaction
- * recorded for it, if one was, together with the mark (`transactionDeleted` says whether one was, so the Budget can be
- * shown again). Its schedule stays; its Overdue Reminders are scheduled again, so a date marked paid isn't sent one and
- * one undone is.
+ * Marking a date records no Transaction: the date then offers one (its `prefill`), which `recordPaidDateTransaction`
+ * records once the user saves it. `transactionDeleted` says whether undoing deleted one, so the Budget can be shown
+ * again. Its Overdue Reminders are scheduled again, so a date marked paid isn't sent one and one undone is.
  */
 export async function setDueDatePaid(
   db: Database,
@@ -371,14 +333,9 @@ export async function setDueDatePaid(
   return updated ? { ...updated, transactionDeleted } : { error: "not_found" };
 }
 
-/** Why a paid date's Transaction wasn't recorded: something about the date, or the Transaction's own `failure`. */
 export type PaidDateTransactionFailure = DueDateFailure | { error: "transaction_refused"; failure: BudgetFailure };
 
-/**
- * Records `input` as the Transaction for one date of one of the user's Due Dates, linked to that date: the one it
- * offered, as the user saved it. A date not marked paid (or that the Due Date no longer falls on), or one with a
- * Transaction already, is refused; otherwise it's checked like any Transaction.
- */
+/** `input` is the Transaction the date offered, as the user saved it, and is checked like any Transaction. */
 export async function recordPaidDateTransaction(
   db: Database,
   caller: Caller,

@@ -20,10 +20,6 @@ import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse as transactionFailureResponse } from "./budget-failure";
 import { refuseWith, type Refusal } from "./refusal";
 
-/**
- * How each failure of a change to a Due Date is answered: a missing one, or another Household's Account or Category, is not
- * found.
- */
 function refusalFor(failure: DueDateFailure): Refusal {
   switch (failure.error) {
     case "not_found":
@@ -43,13 +39,12 @@ function refusalFor(failure: DueDateFailure): Refusal {
   }
 }
 
-/** One date of a Due Date: a date that isn't one names nothing. */
+/** A date that isn't one names nothing. */
 const paidDateParamSchema = z.object({ id: z.uuid(), date: z.iso.date() });
 
-/** The response for a change to a Due Date that didn't happen. */
 const failureResponse = refuseWith(refusalFor);
 
-/** The Household's Due Dates; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Due Dates answer 404, as if they didn't exist. */
 export function dueDatesRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {
@@ -73,11 +68,9 @@ export function dueDatesRoutes({ getDb }: AppDeps) {
       if (isFailure(result)) return failureResponse(c, result);
       return c.body(null, 204);
     })
-    // Marks one of its dates paid; marking it again changes nothing.
+    // Marking a date paid again changes nothing.
     .put("/:id/paid/:date", ...setPaidHandlers(getDb, true))
-    // Undoes marking one of its dates paid.
     .delete("/:id/paid/:date", ...setPaidHandlers(getDb, false))
-    // Records the Transaction a paid date offered, linked to that date.
     .post("/:id/paid/:date/transaction", routeParams(paidDateParamSchema), jsonBody(transactionCreateSchema), async (c) => {
       const { id, date } = c.req.valid("param");
       const result = await recordPaidDateTransaction(getDb(), c.get("caller"), id, date, c.req.valid("json"));
@@ -87,7 +80,6 @@ export function dueDatesRoutes({ getDb }: AppDeps) {
     });
 }
 
-/** The handlers that mark one date of a Due Date paid, or with `paid` false undo that. */
 function setPaidHandlers(getDb: AppDeps["getDb"], paid: boolean) {
   return createFactory<SessionEnv>().createHandlers(routeParams(paidDateParamSchema), async (c) => {
     const { id, date } = c.req.valid("param");

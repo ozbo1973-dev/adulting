@@ -5,7 +5,6 @@ const checkingId = "00000000-0000-4000-8000-000000000001";
 const cardId = "00000000-0000-4000-8000-000000000002";
 const housingId = "00000000-0000-4000-8000-000000000003";
 
-/** A Due Date without Autopay, for $1,850.00 from checking under Housing. */
 const rent: DueDatePrefillSource = {
   title: "Rent",
   amountCents: 185000,
