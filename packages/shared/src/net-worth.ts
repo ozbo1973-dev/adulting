@@ -30,6 +30,7 @@ export type NetWorthLine = {
 export type NetWorthChange = { assetsCents: number; debtCents: number; netWorthCents: number };
 
 export type NetWorth = {
+  /** Cash and other assets: every Account that isn't a liability. */
   assetsCents: number;
   /** Liabilities, as amounts owed. */
   debtCents: number;

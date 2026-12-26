@@ -125,11 +125,13 @@ export function yearTotals({
   accounts,
   baseline,
 }: {
+  /** "YYYY". */
   year: string;
   /** The year's Budget Months, "YYYY-MM", in any order. */
   months: readonly string[];
   /** Every Category in the Budget, archived or not, in the order they are listed. */
   categories: readonly { id: string; name: string; type: CategoryType; archived: boolean }[];
+  /** Each planned amount in each of the year's Budget Months. */
   plans: readonly { categoryId: string; plannedCents: number }[];
   /** What each Category's Transactions dated in the months the year's Budget Months cover add up to. */
   actuals: readonly ActualLine[];

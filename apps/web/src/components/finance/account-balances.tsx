@@ -30,7 +30,6 @@ function balanceLabel(account: AccountWithSnapshots) {
   return accountKind(account.type) === "liability" ? "Amount owed" : "Balance";
 }
 
-/** Empty but for today's date for a new snapshot. */
 function SnapshotFields({
   label,
   snapshot,
