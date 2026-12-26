@@ -26,8 +26,9 @@ export function DeleteHousehold({ household, people }: { household: { id: string
       navigateTo={() => "/admin/users"}
     >
       <p>
-        The Household is deleted with all its records, and so {people === 1 ? "is the account of the 1 person" : `are the accounts of all ${people} people`} in
-        it. They&apos;ll be emailed. This can&apos;t be undone.
+        The Household is deleted with all its records, and so{" "}
+        {people === 1 ? "is the account of the 1 person" : `are the accounts of all ${people} people`} in it.
+        They&apos;ll be emailed. This can&apos;t be undone.
       </p>
     </ConfirmByTyping>
   );

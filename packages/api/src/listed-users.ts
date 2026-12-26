@@ -26,7 +26,11 @@ export type ListedUser = {
  * Every user by name, or those whose name or email contains `search` in any case. Our own query, not the `admin`
  * plugin's (ADR 0007).
  */
-export async function listUsers(db: Database, { search }: UserListFilter = {}, now = new Date()): Promise<ListedUser[]> {
+export async function listUsers(
+  db: Database,
+  { search }: UserListFilter = {},
+  now = new Date(),
+): Promise<ListedUser[]> {
   const { user, householdMember } = schema;
   const owner = alias(householdMember, "owner_member");
   const ownerUser = alias(user, "owner_user");

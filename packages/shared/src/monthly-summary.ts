@@ -96,18 +96,26 @@ export function monthlySummary({
   const startingCents = known.length === 0 ? null : sum(known.map((account) => account.startingCents));
   // Each Account ends where its own money went, so Transfers between two of them cancel out.
   const endingCents =
-    known.length === 0 ? null : sum(known.map((account) => account.startingCents + balanceChange(account.id, first, next)));
+    known.length === 0
+      ? null
+      : sum(known.map((account) => account.startingCents + balanceChange(account.id, first, next)));
 
   const inView = new Set(accounts.map((account) => account.id));
   const inMonth = dated(first, next);
-  const monthTransactions = transactions.filter((transaction) => inMonth(transaction) && inView.has(transaction.accountId));
+  const monthTransactions = transactions.filter(
+    (transaction) => inMonth(transaction) && inView.has(transaction.accountId),
+  );
   const incomeCents = total(monthTransactions.filter((transaction) => transaction.type === "income"));
   const expenseCents = total(monthTransactions.filter((transaction) => transaction.type === "expense"));
   const savingsCents = incomeCents - expenseCents;
 
   const monthTransfers = transfers.filter(inMonth);
-  const transfersInCents = total(monthTransfers.filter((t) => inView.has(t.toAccountId) && !inView.has(t.fromAccountId)));
-  const transfersOutCents = total(monthTransfers.filter((t) => inView.has(t.fromAccountId) && !inView.has(t.toAccountId)));
+  const transfersInCents = total(
+    monthTransfers.filter((t) => inView.has(t.toAccountId) && !inView.has(t.fromAccountId)),
+  );
+  const transfersOutCents = total(
+    monthTransfers.filter((t) => inView.has(t.fromAccountId) && !inView.has(t.toAccountId)),
+  );
   const netTransfersCents = transfersInCents - transfersOutCents;
 
   return {

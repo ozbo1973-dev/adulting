@@ -95,33 +95,31 @@ async function seedRecords(client: PGlite, userId: string, suffix: string) {
   const record = `00000000-0000-4000-8000-0000000002${suffix}`;
   const appointment = `00000000-0000-4000-8000-0000000003${suffix}`;
   await client.query(`INSERT INTO vehicle (id, user_id, name) VALUES ($1, $2, $2 || ' car')`, [vehicle, userId]);
-  await client.query(`INSERT INTO mileage_reading (user_id, vehicle_id, date, mileage) VALUES ($1, $2, '2026-01-01', 1000)`, [
-    userId,
-    vehicle,
-  ]);
+  await client.query(
+    `INSERT INTO mileage_reading (user_id, vehicle_id, date, mileage) VALUES ($1, $2, '2026-01-01', 1000)`,
+    [userId, vehicle],
+  );
   await client.query(
     `INSERT INTO maintenance_item (id, user_id, vehicle_id, name, repeat, due_date) VALUES ($1, $2, $3, 'Oil', 'one_time', '2026-02-01')`,
     [item, userId, vehicle],
   );
-  await client.query(`INSERT INTO service_record (id, user_id, vehicle_id, date, mileage) VALUES ($1, $2, $3, '2026-01-02', 1100)`, [
-    record,
-    userId,
-    vehicle,
-  ]);
-  await client.query(`INSERT INTO service_record_item (user_id, service_record_id, maintenance_item_id) VALUES ($1, $2, $3)`, [
-    userId,
-    record,
-    item,
-  ]);
+  await client.query(
+    `INSERT INTO service_record (id, user_id, vehicle_id, date, mileage) VALUES ($1, $2, $3, '2026-01-02', 1100)`,
+    [record, userId, vehicle],
+  );
+  await client.query(
+    `INSERT INTO service_record_item (user_id, service_record_id, maintenance_item_id) VALUES ($1, $2, $3)`,
+    [userId, record, item],
+  );
   await client.query(
     `INSERT INTO appointment (id, user_id, title, date, time, time_zone, starts_at, vehicle_id, maintenance_item_id, reminder_minutes)
      VALUES ($1, $2, 'Service', '2026-03-01', '09:00', 'UTC', '2026-03-01T09:00:00Z', $3, $4, '{60}')`,
     [appointment, userId, vehicle, item],
   );
-  await client.query(`INSERT INTO auth_account (id, account_id, provider_id, user_id, updated_at) VALUES ($1, $1, 'google', $2, now())`, [
-    `account-${userId}`,
-    userId,
-  ]);
+  await client.query(
+    `INSERT INTO auth_account (id, account_id, provider_id, user_id, updated_at) VALUES ($1, $1, 'google', $2, now())`,
+    [`account-${userId}`, userId],
+  );
   await client.query(
     `INSERT INTO calendar_event (user_id, appointment_id, account_id, calendar_id, idempotency_key, wanted, op, state)
      VALUES ($1, $2, $3, 'primary', $4, true, 'upsert', 'done')`,
@@ -148,7 +146,9 @@ describe("moving Vehicles and Appointments to the Household", () => {
 
     await migrate(db, { migrationsFolder });
 
-    const households = await client.query<{ user_id: string; household_id: string }>(`SELECT user_id, household_id FROM household_member`);
+    const households = await client.query<{ user_id: string; household_id: string }>(
+      `SELECT user_id, household_id FROM household_member`,
+    );
     const householdOf = (userId: string) => households.rows.find((row) => row.user_id === userId)!.household_id;
     for (const [userId, ids] of [
       ["avery", averys],
@@ -157,10 +157,24 @@ describe("moving Vehicles and Appointments to the Household", () => {
       const household = householdOf(userId);
       const inHousehold = `household_id = '${household}'`;
       const scalar = async (query: string) => (await client.query<{ n: number }>(query)).rows[0]!.n;
-      expect(await scalar(`SELECT count(*)::int AS n FROM vehicle WHERE ${inHousehold} AND id = '${ids.vehicle}'`)).toBe(1);
-      expect(await scalar(`SELECT count(*)::int AS n FROM mileage_reading WHERE ${inHousehold} AND vehicle_id = '${ids.vehicle}'`)).toBe(1);
-      expect(await scalar(`SELECT count(*)::int AS n FROM maintenance_item WHERE ${inHousehold} AND id = '${ids.item}' AND vehicle_id = '${ids.vehicle}'`)).toBe(1);
-      expect(await scalar(`SELECT count(*)::int AS n FROM service_record WHERE ${inHousehold} AND id = '${ids.record}' AND vehicle_id = '${ids.vehicle}'`)).toBe(1);
+      expect(
+        await scalar(`SELECT count(*)::int AS n FROM vehicle WHERE ${inHousehold} AND id = '${ids.vehicle}'`),
+      ).toBe(1);
+      expect(
+        await scalar(
+          `SELECT count(*)::int AS n FROM mileage_reading WHERE ${inHousehold} AND vehicle_id = '${ids.vehicle}'`,
+        ),
+      ).toBe(1);
+      expect(
+        await scalar(
+          `SELECT count(*)::int AS n FROM maintenance_item WHERE ${inHousehold} AND id = '${ids.item}' AND vehicle_id = '${ids.vehicle}'`,
+        ),
+      ).toBe(1);
+      expect(
+        await scalar(
+          `SELECT count(*)::int AS n FROM service_record WHERE ${inHousehold} AND id = '${ids.record}' AND vehicle_id = '${ids.vehicle}'`,
+        ),
+      ).toBe(1);
       expect(
         await scalar(
           `SELECT count(*)::int AS n FROM service_record_item WHERE ${inHousehold} AND service_record_id = '${ids.record}' AND maintenance_item_id = '${ids.item}'`,
@@ -172,11 +186,21 @@ describe("moving Vehicles and Appointments to the Household", () => {
         ),
       ).toBe(1);
       expect(
-        await scalar(`SELECT count(*)::int AS n FROM calendar_event WHERE user_id = '${userId}' AND appointment_id = '${ids.appointment}'`),
+        await scalar(
+          `SELECT count(*)::int AS n FROM calendar_event WHERE user_id = '${userId}' AND appointment_id = '${ids.appointment}'`,
+        ),
       ).toBe(1);
     }
     expect(householdOf("avery")).not.toBe(householdOf("blake"));
-    for (const table of ["vehicle", "mileage_reading", "maintenance_item", "service_record", "service_record_item", "appointment", "calendar_event"]) {
+    for (const table of [
+      "vehicle",
+      "mileage_reading",
+      "maintenance_item",
+      "service_record",
+      "service_record_item",
+      "appointment",
+      "calendar_event",
+    ]) {
       expect((await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)).rows[0]!.n).toBe(2);
     }
   });
@@ -231,7 +255,12 @@ async function seedFinance(client: PGlite, userId: string): Promise<SeededFinanc
   const collection = await insert("collection", { budget_id: budget, name: "Personal" });
   const cash = await insert("account", { collection_id: collection, name: "Checking", type: "checking" });
   const card = await insert("account", { collection_id: collection, name: "Card", type: "credit_card" });
-  const baseline = await insert("baseline", { budget_id: budget, start_month: "2024-01", income_cents: 100, expense_cents: 50 });
+  const baseline = await insert("baseline", {
+    budget_id: budget,
+    start_month: "2024-01",
+    income_cents: 100,
+    expense_cents: 50,
+  });
   const snapshot = await insert("balance_snapshot", { account_id: cash, date: "2025-01-01", amount_cents: 5000 });
   const baselineSnapshot = await insert("balance_snapshot", {
     account_id: card,
@@ -254,7 +283,12 @@ async function seedFinance(client: PGlite, userId: string): Promise<SeededFinanc
     amount_cents: 300,
     description: "Card payment",
   });
-  const transfer = await insert("transfer", { from_account_id: cash, to_account_id: card, date: "2025-01-06", amount_cents: 40 });
+  const transfer = await insert("transfer", {
+    from_account_id: cash,
+    to_account_id: card,
+    date: "2025-01-06",
+    amount_cents: 40,
+  });
   const dueDate = await insert("due_date", {
     title: "Card",
     date: "2025-02-01",
@@ -263,10 +297,10 @@ async function seedFinance(client: PGlite, userId: string): Promise<SeededFinanc
     reminder_days: 3,
     tracked_since: "2025-01-01",
   });
-  await client.query(`INSERT INTO due_date_paid_date (due_date_id, date, transaction_id) VALUES ($1, '2025-02-01', $2)`, [
-    dueDate,
-    transaction,
-  ]);
+  await client.query(
+    `INSERT INTO due_date_paid_date (due_date_id, date, transaction_id) VALUES ($1, '2025-02-01', $2)`,
+    [dueDate, transaction],
+  );
   return {
     budget: [budget],
     collection: [collection],
@@ -287,7 +321,9 @@ async function householdIds(client: PGlite, table: string, householdId: string) 
 }
 
 async function householdOfUser(client: PGlite, userId: string) {
-  const res = await client.query<{ id: string }>(`SELECT household_id AS id FROM household_member WHERE user_id = $1`, [userId]);
+  const res = await client.query<{ id: string }>(`SELECT household_id AS id FROM household_member WHERE user_id = $1`, [
+    userId,
+  ]);
   return res.rows[0]!.id;
 }
 
@@ -396,7 +432,9 @@ describe("the Reminders-per-person migration", () => {
     await seedUser(client, "avery");
     const household = "11111111-1111-4111-8111-111111111111";
     await client.query(`INSERT INTO household (id) VALUES ($1)`, [household]);
-    await client.query(`INSERT INTO household_member (user_id, household_id, role) VALUES ('avery', $1, 'owner')`, [household]);
+    await client.query(`INSERT INTO household_member (user_id, household_id, role) VALUES ('avery', $1, 'owner')`, [
+      household,
+    ]);
     const inserted = await client.query<{ id: string }>(
       `INSERT INTO appointment (household_id, title, date, time, time_zone, starts_at, reminder_minutes)
        VALUES ($1, 'Dentist', '2026-10-22', '09:30', 'America/Denver', now(), '{120}') RETURNING id`,
@@ -407,15 +445,21 @@ describe("the Reminders-per-person migration", () => {
       `INSERT INTO reminder_delivery (user_id, delivery_key, appointment_id, send_at) VALUES ('avery', 'appointment:k', $1, now())`,
       [appointment],
     );
-    await client.query(`INSERT INTO reminder (user_id, delivery_key, title, body) VALUES ('avery', 'appointment:k', 'Dentist', 'Soon')`);
+    await client.query(
+      `INSERT INTO reminder (user_id, delivery_key, title, body) VALUES ('avery', 'appointment:k', 'Dentist', 'Soon')`,
+    );
 
     await migrate(db, { migrationsFolder });
 
     const householdsOf = async (table: string) =>
-      (await client.query<{ household_id: string }>(`SELECT household_id FROM ${table}`)).rows.map((row) => row.household_id);
+      (await client.query<{ household_id: string }>(`SELECT household_id FROM ${table}`)).rows.map(
+        (row) => row.household_id,
+      );
     expect(await householdsOf("reminder_delivery")).toEqual([household]);
     expect(await householdsOf("reminder")).toEqual([household]);
-    expect((await client.query(`SELECT reminders_set_by AS "setBy" FROM appointment`)).rows).toEqual([{ setBy: "avery" }]);
+    expect((await client.query(`SELECT reminders_set_by AS "setBy" FROM appointment`)).rows).toEqual([
+      { setBy: "avery" },
+    ]);
 
     // The same send can now go to a second person.
     await seedUser(client, "blake");
@@ -489,9 +533,11 @@ describe("the Baseline years migration", () => {
     const db = drizzle(client);
     await migrate(db, { migrationsFolder: await migrationsUpTo("0041_action_log_seq") });
     async function householdWithBaseline(startMonth: string) {
-      const household = (await client.query<{ id: string }>(`INSERT INTO household DEFAULT VALUES RETURNING id`)).rows[0]!.id;
-      const budget = (await client.query<{ id: string }>(`INSERT INTO budget (household_id) VALUES ($1) RETURNING id`, [household]))
+      const household = (await client.query<{ id: string }>(`INSERT INTO household DEFAULT VALUES RETURNING id`))
         .rows[0]!.id;
+      const budget = (
+        await client.query<{ id: string }>(`INSERT INTO budget (household_id) VALUES ($1) RETURNING id`, [household])
+      ).rows[0]!.id;
       const collection = (
         await client.query<{ id: string }>(
           `INSERT INTO collection (household_id, budget_id, name) VALUES ($1, $2, 'Personal') RETURNING id`,
@@ -519,27 +565,33 @@ describe("the Baseline years migration", () => {
     const partial = await householdWithBaseline("2024-08");
     // A gap before the Budget: its first month is years after the Baseline.
     const gap = await householdWithBaseline("2022-01");
-    await client.query(`INSERT INTO budget_month (household_id, budget_id, month) VALUES ($1, $2, '2025-01')`, [gap.household, gap.budget]);
+    await client.query(`INSERT INTO budget_month (household_id, budget_id, month) VALUES ($1, $2, '2025-01')`, [
+      gap.household,
+      gap.budget,
+    ]);
 
     await migrate(db, { migrationsFolder });
 
-    const baselines = await client.query(`SELECT id, household_id, year, income_cents, expense_cents FROM baseline ORDER BY year`);
+    const baselines = await client.query(
+      `SELECT id, household_id, year, income_cents, expense_cents FROM baseline ORDER BY year`,
+    );
     expect(baselines.rows).toEqual([
       { id: gap.baseline, household_id: gap.household, year: "2022", income_cents: 100, expense_cents: 50 },
       { id: partial.baseline, household_id: partial.household, year: "2024", income_cents: 100, expense_cents: 50 },
     ]);
-    const snapshots = await client.query(`SELECT baseline_id, date::text AS date, amount_cents FROM balance_snapshot ORDER BY date`);
+    const snapshots = await client.query(
+      `SELECT baseline_id, date::text AS date, amount_cents FROM balance_snapshot ORDER BY date`,
+    );
     expect(snapshots.rows).toEqual([
       { baseline_id: gap.baseline, date: "2022-12-31", amount_cents: 4500 },
       { baseline_id: partial.baseline, date: "2024-12-31", amount_cents: 4500 },
     ]);
 
     const another = (year: string) =>
-      client.query(`INSERT INTO baseline (household_id, budget_id, year, income_cents, expense_cents) VALUES ($1, $2, $3, 0, 0)`, [
-        partial.household,
-        partial.budget,
-        year,
-      ]);
+      client.query(
+        `INSERT INTO baseline (household_id, budget_id, year, income_cents, expense_cents) VALUES ($1, $2, $3, 0, 0)`,
+        [partial.household, partial.budget, year],
+      );
     await expect(another("2023")).resolves.toBeDefined();
     await expect(another("2024")).rejects.toThrow(/baseline_household_id_year_unique/);
     await expect(another("2024-01")).rejects.toThrow(/baseline_year_format/);

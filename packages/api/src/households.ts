@@ -18,7 +18,11 @@ export const joiningTime = () => new Date();
  * Baselines or which Budget Months it has started.
  */
 export async function lockHousehold(tx: Writer, householdId: string) {
-  await tx.select({ id: schema.household.id }).from(schema.household).where(eq(schema.household.id, householdId)).for("update");
+  await tx
+    .select({ id: schema.household.id })
+    .from(schema.household)
+    .where(eq(schema.household.id, householdId))
+    .for("update");
 }
 
 export async function callerFor(db: Writer, user: { id: string; name: string }): Promise<Caller> {
@@ -36,7 +40,11 @@ export async function lockAsOwner(tx: Writer, caller: Caller): Promise<boolean> 
 /** Why an Owner's act on one of their Partners was refused: they're no longer the Owner, or that's no Partner of theirs. */
 export type PartnerActFailure = { error: "owner_only" } | { error: "not_found" };
 
-export async function lockForOwnerAndPartner(tx: Writer, owner: Caller, partnerId: string): Promise<CallersHousehold | PartnerActFailure> {
+export async function lockForOwnerAndPartner(
+  tx: Writer,
+  owner: Caller,
+  partnerId: string,
+): Promise<CallersHousehold | PartnerActFailure> {
   if (!(await lockAsOwner(tx, owner))) return { error: "owner_only" };
   const partner = await householdOf(tx, partnerId);
   if (partner?.id !== owner.householdId || partner.role !== "partner") return { error: "not_found" };
@@ -51,7 +59,10 @@ export async function lockForPartner(tx: Writer, householdId: string, partnerId:
 }
 
 export async function peopleIn(db: Writer, householdId: string) {
-  const [row] = await db.select({ people: count() }).from(schema.householdMember).where(eq(schema.householdMember.householdId, householdId));
+  const [row] = await db
+    .select({ people: count() })
+    .from(schema.householdMember)
+    .where(eq(schema.householdMember.householdId, householdId));
   return row!.people;
 }
 

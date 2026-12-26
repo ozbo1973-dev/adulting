@@ -63,7 +63,9 @@ describe("the admin Household page", () => {
   it("is a 404 for a Household that doesn't exist", async () => {
     const { request, ada } = await household();
 
-    expect((await request("GET", "/api/v1/admin/households/00000000-0000-4000-8000-000000000000", ada.cookie)).status).toBe(404);
+    expect(
+      (await request("GET", "/api/v1/admin/households/00000000-0000-4000-8000-000000000000", ada.cookie)).status,
+    ).toBe(404);
     expect((await request("GET", "/api/v1/admin/households/nothing", ada.cookie)).status).toBe(404);
   });
 
@@ -103,14 +105,18 @@ describe("Make Owner", () => {
 
   it("is a 404 for anyone not a Partner of the Household", async () => {
     const { auth, request, ada, makeOwner, rolesOf, avery } = await household();
-    const { user: erin } = await auth.api.signUpEmail({ body: { name: "Erin", email: "erin@example.com", password: "correct horse battery" } });
+    const { user: erin } = await auth.api.signUpEmail({
+      body: { name: "Erin", email: "erin@example.com", password: "correct horse battery" },
+    });
     const before = await rolesOf();
 
     expect((await makeOwner(avery.id, avery.email)).status).toBe(404);
     expect((await makeOwner(erin.id, erin.email)).status).toBe(404);
     expect((await makeOwner("nobody", "nobody@example.com")).status).toBe(404);
     const elsewhere = { userId: erin.id, email: erin.email };
-    expect((await request("POST", "/api/v1/admin/households/nothing/make-owner", ada.cookie, elsewhere)).status).toBe(404);
+    expect((await request("POST", "/api/v1/admin/households/nothing/make-owner", ada.cookie, elsewhere)).status).toBe(
+      404,
+    );
 
     expect(await rolesOf()).toEqual(before);
   });
@@ -154,12 +160,16 @@ describe("Make Owner", () => {
 
     const res = await request("GET", "/api/v1/admin/actions", ada.cookie);
     const { actions } = (await res.json()) as { actions: LoggedAction[] };
-    expect(actions).toEqual([expect.objectContaining({ administratorEmail: ada.email, action: "made_owner", subject: blake.email })]);
+    expect(actions).toEqual([
+      expect.objectContaining({ administratorEmail: ada.email, action: "made_owner", subject: blake.email }),
+    ]);
   });
 
   it("leaves pending invites valid", async () => {
     const { request, makeOwner, avery, blake } = await household();
-    expect((await request("POST", "/api/v1/household/invites", avery.cookie, { email: "dana@example.com" })).status).toBe(201);
+    expect(
+      (await request("POST", "/api/v1/household/invites", avery.cookie, { email: "dana@example.com" })).status,
+    ).toBe(201);
 
     expect((await makeOwner(blake.id, blake.email)).status).toBe(204);
 
@@ -182,7 +192,10 @@ describe("Make Owner", () => {
   it("leaves exactly one Owner when the Owner hands over at the same time", async () => {
     const { request, makeOwner, rolesOf, avery, blake, carol } = await household();
 
-    await Promise.all([makeOwner(blake.id, blake.email), request("POST", `/api/v1/household/partners/${carol.id}/make-owner`, avery.cookie)]);
+    await Promise.all([
+      makeOwner(blake.id, blake.email),
+      request("POST", `/api/v1/household/partners/${carol.id}/make-owner`, avery.cookie),
+    ]);
 
     const roles = Object.values(await rolesOf());
     expect(roles.filter((role) => role === "owner")).toHaveLength(1);

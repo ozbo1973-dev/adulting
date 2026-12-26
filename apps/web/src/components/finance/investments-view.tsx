@@ -93,7 +93,12 @@ export function InvestmentsView({ investments }: { investments: Investments }) {
           <CardContent className="flex flex-col gap-2">
             <dl className="flex flex-col divide-y text-sm">
               {investments.types.map((each) => (
-                <Total key={each.type} label={accountTypeLabel(each.type)} cents={each.totalCents} changeCents={each.changeCents} />
+                <Total
+                  key={each.type}
+                  label={accountTypeLabel(each.type)}
+                  cents={each.totalCents}
+                  changeCents={each.changeCents}
+                />
               ))}
               <Total label="Total" cents={investments.totalCents} changeCents={investments.changeCents} />
             </dl>

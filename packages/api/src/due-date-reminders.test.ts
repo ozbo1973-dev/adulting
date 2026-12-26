@@ -124,7 +124,10 @@ describe("Due Date Reminders", () => {
     // The next is a day before, at the new days.
     at("2026-11-30T15:05:00Z");
     expect(await sweep()).toMatchObject({ sent: 1 });
-    expect(await reminders(avery)).toMatchObject([{ body: "Due Dec 1, 2026 · $1,900.00" }, { body: "Due Nov 1, 2026 · $1,850.00" }]);
+    expect(await reminders(avery)).toMatchObject([
+      { body: "Due Dec 1, 2026 · $1,900.00" },
+      { body: "Due Nov 1, 2026 · $1,850.00" },
+    ]);
   });
 
   it("show the status of the date they're about: Due Soon, then Overdue once it passes unpaid, and none once paid", async () => {

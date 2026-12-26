@@ -3,13 +3,23 @@ import { and, eq } from "drizzle-orm";
 import { sendNotices, type AppMailer } from "./email";
 import { isPending } from "./household-invites";
 import { moveMember } from "./household-move";
-import { householdOf, lockForOwnerAndPartner, lockHousehold, peopleIn, type Caller, type PartnerActFailure } from "./households";
+import {
+  householdOf,
+  lockForOwnerAndPartner,
+  lockHousehold,
+  peopleIn,
+  type Caller,
+  type PartnerActFailure,
+} from "./households";
 
 const invite = schema.householdInvite;
 
 export type LeaveFailure = { error: "not_found" } | { error: "has_partners" };
 
-export async function leaveHousehold(db: Database, { userId, householdId: id }: Caller): Promise<{ left: true; householdId: string } | LeaveFailure> {
+export async function leaveHousehold(
+  db: Database,
+  { userId, householdId: id }: Caller,
+): Promise<{ left: true; householdId: string } | LeaveFailure> {
   return db.transaction(async (tx) => {
     await lockHousehold(tx, id);
     const current = await householdOf(tx, userId);
@@ -32,7 +42,11 @@ export type RemoveFailure = PartnerActFailure;
 async function sendRemovedEmail(mail: AppMailer, email: string, ownerName: string) {
   const text = `${ownerName} removed you from their Household on Adulting.\n\nYou now have your own Household, with a copy of the records as they stood when you were removed. Sign in to carry on:\n\n${mail.appUrl}\n`;
   // They're removed either way; the next time they sign in, their own Household is what they see.
-  await sendNotices(mail, [{ to: email, subject: `${ownerName} removed you from their Adulting Household`, text }], "a removed Partner");
+  await sendNotices(
+    mail,
+    [{ to: email, subject: `${ownerName} removed you from their Adulting Household`, text }],
+    "a removed Partner",
+  );
 }
 
 export async function removePartner(

@@ -3,7 +3,14 @@ import { and, asc, eq, getTableColumns, inArray, sql, type SQL } from "drizzle-o
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { randomUUID } from "node:crypto";
 import { HOUSEHOLD_SETTINGS } from "./household-settings";
-import { columnPairsOf, copiedTables, foreignKeysOf, householdColumnOf, householdRowsOf, idsInHousehold } from "./household-tables";
+import {
+  columnPairsOf,
+  copiedTables,
+  foreignKeysOf,
+  householdColumnOf,
+  householdRowsOf,
+  idsInHousehold,
+} from "./household-tables";
 import { joiningTime, type CallersHousehold } from "./households";
 import { scheduleHouseholdReminders } from "./reminders";
 import type { Writer } from "./writer";
@@ -30,15 +37,20 @@ type CopyStep = {
 };
 
 // By name, as a foreign key's columns aren't the same objects as the table's.
-const keyOf = (table: PgTable, column: PgColumn) => Object.entries(getTableColumns(table)).find(([, each]) => each.name === column.name)![0];
+const keyOf = (table: PgTable, column: PgColumn) =>
+  Object.entries(getTableColumns(table)).find(([, each]) => each.name === column.name)![0];
 
 function stepFor(table: PgTable): CopyStep {
   const references = foreignKeysOf(table);
   const householdColumn = householdColumnOf(table);
   const columns = getTableColumns(table);
   const pairs = columnPairsOf(table);
-  const referenceKeys = pairs.filter(({ foreign, foreignTable }) => copiedTables.includes(foreignTable) && foreign.name === "id").map(({ column }) => keyOf(table, column));
-  const personKeys = pairs.filter(({ foreignTable }) => foreignTable === schema.user).map(({ column }) => keyOf(table, column));
+  const referenceKeys = pairs
+    .filter(({ foreign, foreignTable }) => copiedTables.includes(foreignTable) && foreign.name === "id")
+    .map(({ column }) => keyOf(table, column));
+  const personKeys = pairs
+    .filter(({ foreignTable }) => foreignTable === schema.user)
+    .map(({ column }) => keyOf(table, column));
 
   return {
     table,
@@ -47,9 +59,15 @@ function stepFor(table: PgTable): CopyStep {
     householdKey: householdColumn ? keyOf(table, householdColumn) : undefined,
     referenceKeys: [...new Set(referenceKeys)],
     personKeys,
-    dependsOn: [...new Set(references.map(({ foreignTable }) => foreignTable))].filter((foreign) => foreign !== table && copiedTables.includes(foreign)),
+    dependsOn: [...new Set(references.map(({ foreignTable }) => foreignTable))].filter(
+      (foreign) => foreign !== table && copiedTables.includes(foreign),
+    ),
     seq: columns.seq as PgColumn | undefined,
-    generatedKeys: new Set(Object.entries(columns).filter(([, column]) => column.generatedIdentity !== undefined).map(([key]) => key)),
+    generatedKeys: new Set(
+      Object.entries(columns)
+        .filter(([, column]) => column.generatedIdentity !== undefined)
+        .map(([key]) => key),
+    ),
   };
 }
 
@@ -58,7 +76,9 @@ function inDependencyOrder(steps: CopyStep[]): CopyStep[] {
   const ordered: CopyStep[] = [];
   const remaining = [...steps];
   while (remaining.length > 0) {
-    const next = remaining.findIndex(({ dependsOn }) => dependsOn.every((table) => ordered.some((step) => step.table === table)));
+    const next = remaining.findIndex(({ dependsOn }) =>
+      dependsOn.every((table) => ordered.some((step) => step.table === table)),
+    );
     if (next === -1) throw new Error("Household copy: the tables of records reference each other in a cycle");
     ordered.push(...remaining.splice(next, 1));
   }
@@ -115,14 +135,19 @@ async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
 type Membership = { userId: string; householdId: string };
 
 async function withdrawRemindersOf(tx: Writer, { userId, householdId }: Membership) {
-  await tx.delete(schema.reminder).where(and(eq(schema.reminder.userId, userId), eq(schema.reminder.householdId, householdId)));
+  await tx
+    .delete(schema.reminder)
+    .where(and(eq(schema.reminder.userId, userId), eq(schema.reminder.householdId, householdId)));
   await tx
     .delete(schema.reminderDelivery)
     .where(and(eq(schema.reminderDelivery.userId, userId), eq(schema.reminderDelivery.householdId, householdId)));
 }
 
 function isTheirEventOf({ userId, householdId }: Membership) {
-  return and(eq(event.userId, userId), inArray(event.appointmentId, idsInHousehold(schema.appointment.id, schema.appointment.householdId, householdId)))!;
+  return and(
+    eq(event.userId, userId),
+    inArray(event.appointmentId, idsInHousehold(schema.appointment.id, schema.appointment.householdId, householdId)),
+  )!;
 }
 
 /** Where a move takes someone: into another Household as a Partner, or into a copy of their own as its Owner. */
@@ -143,9 +168,15 @@ export async function moveMember(tx: Writer, userId: string, from: CallersHouseh
     // They join the copy as it's made, so get none of what was due before; that was theirs in the original.
     joinedAt = copy.copiedAt;
     // Each row stays, so nothing is deleted from their calendar.
-    const theirEvents = await tx.select({ id: event.id, appointmentId: event.appointmentId }).from(event).where(isTheirEventOf(leaving));
+    const theirEvents = await tx
+      .select({ id: event.id, appointmentId: event.appointmentId })
+      .from(event)
+      .where(isTheirEventOf(leaving));
     for (const { id, appointmentId } of theirEvents) {
-      await tx.update(event).set({ appointmentId: copy.copies.get(appointmentId)! }).where(eq(event.id, id));
+      await tx
+        .update(event)
+        .set({ appointmentId: copy.copies.get(appointmentId)! })
+        .where(eq(event.id, id));
     }
   } else {
     householdId = to.join;
@@ -169,7 +200,8 @@ export async function moveMember(tx: Writer, userId: string, from: CallersHouseh
   // An Owner joining elsewhere was its only person, as the caller checked, so their Household goes with its records:
   // only once they're out of it, as deleting it takes its people's memberships. A sole Owner leaving for their own copy
   // keeps the original, empty, on purpose: when Households are deleted is for the Administrator's work (ADR 0007).
-  if (role === "partner" && from.role === "owner") await tx.delete(schema.household).where(eq(schema.household.id, from.id));
+  if (role === "partner" && from.role === "owner")
+    await tx.delete(schema.household).where(eq(schema.household.id, from.id));
 
   // The sends due only from now on, for the person arriving. Withdrawing theirs took care of the Household left.
   await scheduleHouseholdReminders(tx, householdId);

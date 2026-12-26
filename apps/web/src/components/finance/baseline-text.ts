@@ -33,7 +33,10 @@ export function dropBaselinesConfirmation(month: string, years: readonly string[
     years.length > 1
       ? `your ${named} Baselines will be removed. Their income and expense totals are deleted; their Dec 31 balances stay as balance snapshots.`
       : `your ${named} Baseline will be removed. Its income and expense totals are deleted; its Dec 31 balances stay as balance snapshots.`;
-  return { title: `Start your budget in ${formatMonth(month)}?`, body: `Your budget will cover ${named}, so ${removed}` };
+  return {
+    title: `Start your budget in ${formatMonth(month)}?`,
+    body: `Your budget will cover ${named}, so ${removed}`,
+  };
 }
 
 export type BaselinePromptText = { title: string; body: string; action: string };

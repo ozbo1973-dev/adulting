@@ -57,7 +57,10 @@ export function listTransfers(db: Database, householdId: string, filter: Transfe
           ? undefined
           : or(eq(schema.transfer.fromAccountId, accountId), eq(schema.transfer.toAccountId, accountId)),
         collectionAccounts &&
-          or(inArray(schema.transfer.fromAccountId, collectionAccounts), inArray(schema.transfer.toAccountId, collectionAccounts)),
+          or(
+            inArray(schema.transfer.fromAccountId, collectionAccounts),
+            inArray(schema.transfer.toAccountId, collectionAccounts),
+          ),
         q ? ilike(schema.transfer.description, containing(q)) : undefined,
       ),
     )
@@ -90,7 +93,11 @@ async function refusal(
   return undefined;
 }
 
-export async function createTransfer(db: Database, householdId: string, input: TransferCreate): Promise<Transfer | BudgetFailure> {
+export async function createTransfer(
+  db: Database,
+  householdId: string,
+  input: TransferCreate,
+): Promise<Transfer | BudgetFailure> {
   const refused = await refusal(db, householdId, input);
   if (refused) return refused;
   const [row] = await db
@@ -112,11 +119,22 @@ export async function updateTransfer(
   if (Object.keys(update).length === 0) return current;
   const refused = await refusal(db, householdId, { ...current, ...update });
   if (refused) return refused;
-  const [row] = await db.update(schema.transfer).set(update).where(ownTransfer(householdId, id)).returning(transferColumns);
+  const [row] = await db
+    .update(schema.transfer)
+    .set(update)
+    .where(ownTransfer(householdId, id))
+    .returning(transferColumns);
   return row ?? { error: "not_found" };
 }
 
-export async function deleteTransfer(db: Database, householdId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
-  const deleted = await db.delete(schema.transfer).where(ownTransfer(householdId, id)).returning({ id: schema.transfer.id });
+export async function deleteTransfer(
+  db: Database,
+  householdId: string,
+  id: string,
+): Promise<{ deleted: true } | BudgetFailure> {
+  const deleted = await db
+    .delete(schema.transfer)
+    .where(ownTransfer(householdId, id))
+    .returning({ id: schema.transfer.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }

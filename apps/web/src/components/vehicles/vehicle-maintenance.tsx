@@ -21,12 +21,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { DueStatusBadge } from "@/components/due-status/due-status-badge";
-import {
-  maintenanceItemFields,
-  nextDueDescription,
-  repeatLabels,
-  scheduleDescription,
-} from "./vehicle-text";
+import { maintenanceItemFields, nextDueDescription, repeatLabels, scheduleDescription } from "./vehicle-text";
 
 export function VehicleMaintenance({ vehicleId, items }: { vehicleId: string; items: MaintenanceItem[] }) {
   return (
@@ -40,9 +35,7 @@ export function VehicleMaintenance({ vehicleId, items }: { vehicleId: string; it
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {items.length === 0 ? (
-          <EmptyState>
-            Nothing to keep up with yet. Add an item below.
-          </EmptyState>
+          <EmptyState>Nothing to keep up with yet. Add an item below.</EmptyState>
         ) : (
           <ul aria-label="Maintenance items" className="flex flex-col divide-y">
             {items.map((item) => (

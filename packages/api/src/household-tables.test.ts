@@ -31,7 +31,9 @@ const NOT = ["household_member", "household_invite", "reminder", "reminder_deliv
 
 describe("the tables with a Household's id", () => {
   it("are each classified as records or not", () => {
-    const withHouseholdId = allTables.filter((table) => getTableConfig(table).columns.some(({ name }) => name === "household_id")).map(nameOf);
+    const withHouseholdId = allTables
+      .filter((table) => getTableConfig(table).columns.some(({ name }) => name === "household_id"))
+      .map(nameOf);
 
     expect(withHouseholdId.sort()).toEqual([...RECORDS, ...NOT].sort());
     expect(NOT_RECORDS.map(nameOf).sort()).toEqual(NOT);

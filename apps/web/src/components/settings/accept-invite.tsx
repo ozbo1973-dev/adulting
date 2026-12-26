@@ -12,7 +12,15 @@ const warnings: Record<Exclude<JoinWarning, null>, string> = {
   leave_household: "Joining means leaving the Household you're in now. You won't keep a copy of its records.",
 };
 
-export function AcceptInvite({ token, ownerName, warning }: { token: string; ownerName: string; warning: JoinWarning }) {
+export function AcceptInvite({
+  token,
+  ownerName,
+  warning,
+}: {
+  token: string;
+  ownerName: string;
+  warning: JoinWarning;
+}) {
   const { run, error, pending } = useApiAction();
 
   async function accept() {

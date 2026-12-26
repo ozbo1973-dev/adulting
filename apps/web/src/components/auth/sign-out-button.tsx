@@ -16,7 +16,11 @@ export function SignOutButton() {
   }
 
   return (
-    <Button variant="outline" onClick={signOut} className="group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:p-0">
+    <Button
+      variant="outline"
+      onClick={signOut}
+      className="group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:p-0"
+    >
       <LogOut aria-hidden="true" />
       <span className="group-data-[collapsible=icon]:sr-only">Sign out</span>
     </Button>

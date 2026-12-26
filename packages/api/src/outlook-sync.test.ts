@@ -17,7 +17,10 @@ afterEach(() => {
 /** A user in Denver with their Outlook calendar connected, owning `calendar` and `family`. */
 async function connected() {
   const { app, db, auth, signUp } = await testApp({
-    auth: { socialProviders: { microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" } }, outlookCalendarEnabled: true },
+    auth: {
+      socialProviders: { microsoft: { clientId: "microsoft-client", clientSecret: "microsoft-secret" } },
+      outlookCalendarEnabled: true,
+    },
     app: { isOutlookCalendarEnabled: () => true },
   });
   const microsoft = fakeMicrosoft();
@@ -43,7 +46,13 @@ function send(app: App, method: string, path: string, cookie: string, body?: unk
   });
 }
 
-const oilChange = { title: "Oil change", date: "2026-10-28", time: "09:30", location: "Main St Auto", notes: "Bring the coupon" };
+const oilChange = {
+  title: "Oil change",
+  date: "2026-10-28",
+  time: "09:30",
+  location: "Main St Auto",
+  notes: "Bring the coupon",
+};
 
 async function addAppointment(app: App, cookie: string, body: Record<string, unknown>) {
   const res = await send(app, "POST", "/api/v1/appointments", cookie, body);
@@ -67,9 +76,17 @@ describe("adding an Appointment to an Outlook calendar", () => {
   it("creates an event on the chosen calendar, on the wall clock of its time zone, with a transactionId", async () => {
     const { app, microsoft, cookie, accountId } = await connected();
 
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
 
-    expect(appointment.calendar).toEqual({ accountId, calendarId: family.id, status: "added", owner: { name: "Avery", isCaller: true } });
+    expect(appointment.calendar).toEqual({
+      accountId,
+      calendarId: family.id,
+      status: "added",
+      owner: { name: "Avery", isCaller: true },
+    });
     expect(microsoft.events()).toEqual([
       expect.objectContaining({
         calendarId: family.id,
@@ -88,30 +105,47 @@ describe("adding an Appointment to an Outlook calendar", () => {
 describe("keeping the Outlook event in step with its Appointment", () => {
   it("updates the same event, by Graph's id, when the Appointment is edited", async () => {
     const { app, microsoft, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
 
     const edited = await patch(app, cookie, appointment.id, { title: "Tyre rotation", time: "11:00" });
 
     expect(edited.calendar).toMatchObject({ status: "added" });
     expect(microsoft.events()).toEqual([
-      expect.objectContaining({ subject: "Tyre rotation", start: { dateTime: "2026-10-28T11:00:00", timeZone: "America/Denver" } }),
+      expect.objectContaining({
+        subject: "Tyre rotation",
+        start: { dateTime: "2026-10-28T11:00:00", timeZone: "America/Denver" },
+      }),
     ]);
     expect(methods(microsoft.eventRequests)).toEqual(["POST", "PATCH"]);
   });
 
   it("moves the event to another calendar, deleting it from the first", async () => {
     const { app, microsoft, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
 
     const moved = await patch(app, cookie, appointment.id, { calendar: { accountId, calendarId: calendar.id } });
 
-    expect(moved.calendar).toEqual({ accountId, calendarId: calendar.id, status: "added", owner: { name: "Avery", isCaller: true } });
+    expect(moved.calendar).toEqual({
+      accountId,
+      calendarId: calendar.id,
+      status: "added",
+      owner: { name: "Avery", isCaller: true },
+    });
     expect(microsoft.events()).toMatchObject([{ calendarId: calendar.id, subject: "Oil change" }]);
   });
 
   it("adds the event again when it was deleted in Outlook", async () => {
     const { app, microsoft, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
     microsoft.deleteInOutlook(microsoft.events()[0]!.id);
 
     const edited = await patch(app, cookie, appointment.id, { title: "Tyre rotation" });
@@ -124,21 +158,37 @@ describe("keeping the Outlook event in step with its Appointment", () => {
 describe("cancelling and deleting on Outlook", () => {
   it("deletes the event when the Appointment is cancelled, and adds it back when it's restored", async () => {
     const { app, microsoft, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
 
     const cancelled = await patch(app, cookie, appointment.id, { cancelled: true });
     const cancelledEvents = microsoft.events();
     const restored = await patch(app, cookie, appointment.id, { cancelled: false });
 
-    expect(cancelled.calendar).toEqual({ accountId, calendarId: family.id, status: "removed", owner: { name: "Avery", isCaller: true } });
+    expect(cancelled.calendar).toEqual({
+      accountId,
+      calendarId: family.id,
+      status: "removed",
+      owner: { name: "Avery", isCaller: true },
+    });
     expect(cancelledEvents).toEqual([]);
-    expect(restored.calendar).toEqual({ accountId, calendarId: family.id, status: "added", owner: { name: "Avery", isCaller: true } });
+    expect(restored.calendar).toEqual({
+      accountId,
+      calendarId: family.id,
+      status: "added",
+      owner: { name: "Avery", isCaller: true },
+    });
     expect(microsoft.events()).toMatchObject([{ subject: "Oil change" }]);
   });
 
   it("deletes the event when the Appointment is deleted", async () => {
     const { app, microsoft, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
 
     const res = await send(app, "DELETE", `/api/v1/appointments/${appointment.id}`, cookie);
 
@@ -151,7 +201,10 @@ describe("Outlook retries", () => {
   it("shows a write Microsoft failed as failed, and retries it", async () => {
     const { app, microsoft, cookie, accountId } = await connected();
     microsoft.failNextEventRequests(503);
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
 
     const retried = await retry(app, cookie, appointment.id);
 
@@ -163,7 +216,10 @@ describe("Outlook retries", () => {
   it("gets back the event a lost answer added, by its transactionId, rather than adding a second", async () => {
     const { app, microsoft, cookie, accountId } = await connected();
     microsoft.failNextEventRequests("lost");
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
 
     const retried = await retry(app, cookie, appointment.id);
     const edited = await patch(app, cookie, appointment.id, { title: "Tyre rotation" });
@@ -179,7 +235,10 @@ describe("Outlook retries", () => {
 describe("a revoked Outlook connection", () => {
   it("asks to reconnect when Microsoft refuses the tokens, then catches the event up on retry", async () => {
     const { app, microsoft, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
     microsoft.revoke();
 
     const edited = await patch(app, cookie, appointment.id, { title: "Tyre rotation" });
@@ -197,7 +256,10 @@ describe("a revoked Outlook connection", () => {
     await connectOutlook(app, cookie);
     microsoft.revoke();
 
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
 
     expect(appointment.calendar).toMatchObject({ status: "reconnect" });
     expect(microsoft.eventRequests).toEqual([]);
@@ -207,9 +269,17 @@ describe("a revoked Outlook connection", () => {
 describe("Outlook calendars switched off", () => {
   it("refuses an Outlook calendar, and offers no retry", async () => {
     const { db, auth, cookie, accountId } = await connected();
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isOutlookCalendarEnabled: () => false });
+    const switchedOff = createApp({
+      getDb: () => db,
+      getAuth: () => auth,
+      getAppMailer: unsentAppMail,
+      isOutlookCalendarEnabled: () => false,
+    });
 
-    const res = await send(switchedOff, "POST", "/api/v1/appointments", cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const res = await send(switchedOff, "POST", "/api/v1/appointments", cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
     const appointment = await addAppointment(switchedOff, cookie, { ...oilChange, calendar: null });
     const retryRes = await send(switchedOff, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie);
 
@@ -219,9 +289,17 @@ describe("Outlook calendars switched off", () => {
 
   it("refuses an Outlook calendar while only Google Calendar is switched on", async () => {
     const { db, auth, cookie, accountId } = await connected();
-    const googleOnly = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isGoogleCalendarEnabled: () => true });
+    const googleOnly = createApp({
+      getDb: () => db,
+      getAuth: () => auth,
+      getAppMailer: unsentAppMail,
+      isGoogleCalendarEnabled: () => true,
+    });
 
-    const res = await send(googleOnly, "POST", "/api/v1/appointments", cookie, { ...oilChange, calendar: { accountId, calendarId: family.id } });
+    const res = await send(googleOnly, "POST", "/api/v1/appointments", cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: family.id },
+    });
 
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: "calendar_not_found" });

@@ -64,7 +64,10 @@ export function nextDue(schedule: MaintenanceSchedule): NextDue | undefined {
  * moved on for that day) or a whole interval or more before the date it falls due (the completion that set that
  * date, or an earlier one).
  */
-export function completeMaintenance(schedule: MaintenanceSchedule, done: DatedMileage): Partial<MaintenanceSchedule> | undefined {
+export function completeMaintenance(
+  schedule: MaintenanceSchedule,
+  done: DatedMileage,
+): Partial<MaintenanceSchedule> | undefined {
   const { repeat, intervalMonths, lastDoneDate, dueDate } = schedule;
   // ISO calendar dates sort as strings.
   if (lastDoneDate !== null && done.date < lastDoneDate) return undefined;

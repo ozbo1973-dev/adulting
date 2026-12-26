@@ -34,10 +34,12 @@ export function Homepage() {
         </div>
       </header>
       <section className="flex flex-col gap-4">
-        <p className="text-3xl font-semibold tracking-tight">Stay organized across the important parts of adult life.</p>
+        <p className="text-3xl font-semibold tracking-tight">
+          Stay organized across the important parts of adult life.
+        </p>
         <p className="text-muted-foreground">
-          Adulting keeps your budget, your vehicles and your appointments in one place, and reminds you before
-          anything is due. You enter your own records; nothing is pulled from your bank.
+          Adulting keeps your budget, your vehicles and your appointments in one place, and reminds you before anything
+          is due. You enter your own records; nothing is pulled from your bank.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button asChild>

@@ -69,9 +69,13 @@ function dueDateReminderText(dueDate: DueDateForReminders, deliveryKey: string):
   }
   if (dueDateOccurrences(dueDate, occurrence, occurrence).length === 0) return undefined;
   if (kind === "autopay") {
-    return dueDate.autopay && !isDueDatePaid(dueDate, occurrence) ? dueDateAutopayReminder(dueDate, occurrence) : undefined;
+    return dueDate.autopay && !isDueDatePaid(dueDate, occurrence)
+      ? dueDateAutopayReminder(dueDate, occurrence)
+      : undefined;
   }
-  return sendsOnlyOnTheDay(dueDate) || isDueDatePaid(dueDate, occurrence) ? undefined : dueDateReminder(dueDate, occurrence);
+  return sendsOnlyOnTheDay(dueDate) || isDueDatePaid(dueDate, occurrence)
+    ? undefined
+    : dueDateReminder(dueDate, occurrence);
 }
 
 /**
@@ -103,14 +107,19 @@ export const dueDateReminderSource: ReminderSource = {
   dueStatuses: async (db, userId, ids) => {
     const household = await householdOf(db, userId);
     if (!household) return () => null;
-    const dueDates = await remindedDueDates(db, and(eq(schema.dueDate.householdId, household.id), inArray(schema.dueDate.id, ids)));
+    const dueDates = await remindedDueDates(
+      db,
+      and(eq(schema.dueDate.householdId, household.id), inArray(schema.dueDate.id, ids)),
+    );
     if (dueDates.length === 0) return () => null;
     const { today } = await effectivePreferences(db, userId);
     const byId = new Map(dueDates.map((dueDate) => [dueDate.id, dueDate]));
     return (id, deliveryKey) => {
       const dueDate = byId.get(id);
       const key = dueDateReminderKey(deliveryKey);
-      return dueDate === undefined || key === undefined ? null : dueDateOccurrenceStatus(dueDate, key.occurrence, today);
+      return dueDate === undefined || key === undefined
+        ? null
+        : dueDateOccurrenceStatus(dueDate, key.occurrence, today);
     };
   },
 };
@@ -125,7 +134,11 @@ export const dueDateReminderSource: ReminderSource = {
  * the next sweep catches it up; one it still makes moves to its new time. Deleting a Due Date deletes its sends with
  * it.
  */
-export async function scheduleDueDateReminders(db: Writer, householdId: string, which: { dueDateIds: string[] } | "all") {
+export async function scheduleDueDateReminders(
+  db: Writer,
+  householdId: string,
+  which: { dueDateIds: string[] } | "all",
+) {
   const dueDates = await remindedDueDates(
     db,
     and(

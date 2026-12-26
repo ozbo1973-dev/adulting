@@ -9,7 +9,10 @@ async function setup() {
   async function householdWithCollection(name: string) {
     const [household] = await db.insert(schema.household).values({}).returning();
     const [budget] = await db.insert(schema.budget).values({ householdId: household!.id }).returning();
-    const [collection] = await db.insert(schema.collection).values({ householdId: household!.id, budgetId: budget!.id, name }).returning();
+    const [collection] = await db
+      .insert(schema.collection)
+      .values({ householdId: household!.id, budgetId: budget!.id, name })
+      .returning();
     return { householdId: household!.id, budgetId: budget!.id, collectionId: collection!.id };
   }
   return { db, ours: await householdWithCollection("Home"), theirs: await householdWithCollection("Away") };
@@ -19,7 +22,10 @@ describe("householdRowsById", () => {
   it("has no entry for another Household's row", async () => {
     const { db, ours, theirs } = await setup();
 
-    const rows = await householdRowsById(db, ours.householdId, schema.collection, [ours.collectionId, theirs.collectionId]);
+    const rows = await householdRowsById(db, ours.householdId, schema.collection, [
+      ours.collectionId,
+      theirs.collectionId,
+    ]);
 
     expect([...rows.entries()]).toEqual([[ours.collectionId, { id: ours.collectionId }]]);
   });
@@ -27,7 +33,9 @@ describe("householdRowsById", () => {
   it("has no entry for an id that doesn't exist", async () => {
     const { db, ours } = await setup();
 
-    const rows = await householdRowsById(db, ours.householdId, schema.collection, ["00000000-0000-4000-8000-000000000000"]);
+    const rows = await householdRowsById(db, ours.householdId, schema.collection, [
+      "00000000-0000-4000-8000-000000000000",
+    ]);
 
     expect(rows.size).toBe(0);
   });
@@ -35,7 +43,12 @@ describe("householdRowsById", () => {
   it("skips null and undefined ids, and gives a repeated id one entry", async () => {
     const { db, ours } = await setup();
 
-    const rows = await householdRowsById(db, ours.householdId, schema.collection, [null, ours.collectionId, undefined, ours.collectionId]);
+    const rows = await householdRowsById(db, ours.householdId, schema.collection, [
+      null,
+      ours.collectionId,
+      undefined,
+      ours.collectionId,
+    ]);
 
     expect([...rows.keys()]).toEqual([ours.collectionId]);
   });
@@ -67,7 +80,9 @@ describe("householdRowsById", () => {
   it("works inside a transaction", async () => {
     const { db, ours, theirs } = await setup();
 
-    const rows = await db.transaction((tx) => householdRowsById(tx, ours.householdId, schema.collection, [ours.collectionId, theirs.collectionId]));
+    const rows = await db.transaction((tx) =>
+      householdRowsById(tx, ours.householdId, schema.collection, [ours.collectionId, theirs.collectionId]),
+    );
 
     expect([...rows.keys()]).toEqual([ours.collectionId]);
   });

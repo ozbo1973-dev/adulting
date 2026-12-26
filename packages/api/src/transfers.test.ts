@@ -123,7 +123,12 @@ describe("recording a Transfer", () => {
 
     const responses = await Promise.all(
       [card, brokerage].map((account) =>
-        transfer(app, cookie, { date: "2026-10-02", amountCents: 50_000, fromAccountId: account.id, toAccountId: checking.id }),
+        transfer(app, cookie, {
+          date: "2026-10-02",
+          amountCents: 50_000,
+          fromAccountId: account.id,
+          toAccountId: checking.id,
+        }),
       ),
     );
 
@@ -191,7 +196,10 @@ describe("changing a Transfer", () => {
   it("edits only the fields sent, and keeps it from a cash Account to another Account", async () => {
     const { app, cookie, id, checking, savings, card, brokerage } = await withTransfer();
 
-    const edited = await send(app, "PATCH", `/api/v1/transfers/${id}`, cookie, { amountCents: 60_000, toAccountId: brokerage.id });
+    const edited = await send(app, "PATCH", `/api/v1/transfers/${id}`, cookie, {
+      amountCents: 60_000,
+      toAccountId: brokerage.id,
+    });
     const fromCard = await send(app, "PATCH", `/api/v1/transfers/${id}`, cookie, { fromAccountId: card.id });
     const toItself = await send(app, "PATCH", `/api/v1/transfers/${id}`, cookie, { toAccountId: checking.id });
     const swapped = await send(app, "PATCH", `/api/v1/transfers/${id}`, cookie, {
@@ -212,7 +220,11 @@ describe("changing a Transfer", () => {
     expect(fromCard.status).toBe(400);
     expect(toItself.status).toBe(400);
     expect(swapped.status).toBe(200);
-    expect(await swapped.json()).toMatchObject({ fromAccountId: savings.id, toAccountId: checking.id, description: "" });
+    expect(await swapped.json()).toMatchObject({
+      fromAccountId: savings.id,
+      toAccountId: checking.id,
+      description: "",
+    });
   });
 
   it("deletes it", async () => {
@@ -378,7 +390,12 @@ describe("another user's Transfers", () => {
 
   it("can't use another user's Accounts at either end", async () => {
     const { app, avery, blake, averys } = await averyAndBlake();
-    const mine = { date: "2026-10-02", amountCents: 100, fromAccountId: blake.checking.id, toAccountId: blake.savings.id };
+    const mine = {
+      date: "2026-10-02",
+      amountCents: 100,
+      fromAccountId: blake.checking.id,
+      toAccountId: blake.savings.id,
+    };
 
     const responses = [
       await transfer(app, blake.cookie, { ...mine, fromAccountId: avery.checking.id }),

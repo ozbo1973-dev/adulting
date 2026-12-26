@@ -49,7 +49,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         </CardContent>
       </Card>
       {users.length === 0 ? (
-        <EmptyState>{searched ? `No user's name or email contains “${searched}”.` : "Nobody has signed up yet."}</EmptyState>
+        <EmptyState>
+          {searched ? `No user's name or email contains “${searched}”.` : "Nobody has signed up yet."}
+        </EmptyState>
       ) : (
         <Table aria-label="Users">
           <TableHeader>
@@ -94,7 +96,9 @@ function UserRow({ user }: { user: ListedUser }) {
       <TableCell>{user.role ? ROLE_NAMES[user.role] : "—"}</TableCell>
       <TableCell>{dateFormat.format(user.joinedAt)}</TableCell>
       <TableCell>{user.lastSignedInAt ? dateTimeFormat.format(user.lastSignedInAt) : "Never"}</TableCell>
-      <TableCell>{user.supportAccessEndsAt ? `On until ${dateTimeFormat.format(user.supportAccessEndsAt)}` : "Off"}</TableCell>
+      <TableCell>
+        {user.supportAccessEndsAt ? `On until ${dateTimeFormat.format(user.supportAccessEndsAt)}` : "Off"}
+      </TableCell>
       <TableCell>{user.supportAccessEndsAt && <UseAdultingAs userId={user.id} name={user.name} />}</TableCell>
     </TableRow>
   );

@@ -37,7 +37,10 @@ export default async function BaselinePage() {
           </p>
         ) : (
           <p>
-            <Link href={months.length > 0 ? "/finance/year-totals" : "/finance/budget"} className="underline underline-offset-4">
+            <Link
+              href={months.length > 0 ? "/finance/year-totals" : "/finance/budget"}
+              className="underline underline-offset-4"
+            >
               Skip for now
             </Link>
           </p>

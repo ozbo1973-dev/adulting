@@ -111,17 +111,33 @@ async function appointmentsWhere(
     .orderBy(...order)
     .$dynamic();
   const rows = await (limit === undefined ? query : query.limit(limit));
-  return rows.map(({ time, startsAt, cancelledAt, doneAt, vehicleId, vehicleName, maintenanceItemId, maintenanceItemName, calendar, calendarOwnerName, ...row }) => ({
-    ...row,
-    time: toMinute(time),
-    startsAt: startsAt.toISOString(),
-    cancelled: cancelledAt !== null,
-    done: doneAt !== null,
-    vehicle: vehicleId === null || vehicleName === null ? null : { id: vehicleId, name: vehicleName },
-    maintenanceItem:
-      maintenanceItemId === null || maintenanceItemName === null ? null : { id: maintenanceItemId, name: maintenanceItemName },
-    calendar: appointmentCalendar(calendar, calendarOwnerName, userId),
-  }));
+  return rows.map(
+    ({
+      time,
+      startsAt,
+      cancelledAt,
+      doneAt,
+      vehicleId,
+      vehicleName,
+      maintenanceItemId,
+      maintenanceItemName,
+      calendar,
+      calendarOwnerName,
+      ...row
+    }) => ({
+      ...row,
+      time: toMinute(time),
+      startsAt: startsAt.toISOString(),
+      cancelled: cancelledAt !== null,
+      done: doneAt !== null,
+      vehicle: vehicleId === null || vehicleName === null ? null : { id: vehicleId, name: vehicleName },
+      maintenanceItem:
+        maintenanceItemId === null || maintenanceItemName === null
+          ? null
+          : { id: maintenanceItemId, name: maintenanceItemName },
+      calendar: appointmentCalendar(calendar, calendarOwnerName, userId),
+    }),
+  );
 }
 
 /** The Household's Appointments: upcoming ones (yet to start) soonest first, past ones latest first; all, earliest first. */
@@ -204,7 +220,8 @@ async function checkedCalendar(
   calendar: CalendarChoice | null | undefined,
 ): Promise<AppointmentFailure | undefined> {
   if (!calendar) return undefined;
-  if (!providers || !(await isConnectedCalendar(db, providers, userId, calendar))) return { error: "calendar_not_found" };
+  if (!providers || !(await isConnectedCalendar(db, providers, userId, calendar)))
+    return { error: "calendar_not_found" };
   return undefined;
 }
 
@@ -233,7 +250,8 @@ function eventBodyOf(appointment: Appointment): CalendarEventBody {
   const start = new Date(appointment.startsAt);
   return {
     summary: appointment.title,
-    description: appointmentEventDescription({ linkedTo: appointmentLinkLabel(appointment), notes: appointment.notes }) || null,
+    description:
+      appointmentEventDescription({ linkedTo: appointmentLinkLabel(appointment), notes: appointment.notes }) || null,
     location: appointment.location,
     start,
     end: appointmentEventEnd(start),
@@ -342,10 +360,15 @@ export async function updateAppointment(
   if (Object.keys(set).length > 0 || calendar !== undefined) {
     const refused = await db.transaction(async (tx) => {
       // One change at a time, so that two people can't each add it to a calendar of their own.
-      await tx.select({ id: schema.appointment.id }).from(schema.appointment).where(ownAppointment(householdId, id)).for("update");
+      await tx
+        .select({ id: schema.appointment.id })
+        .from(schema.appointment)
+        .where(ownAppointment(householdId, id))
+        .for("update");
       const change = await checkedCalendarChange(tx, providers, userId, id, calendar);
       if (isFailure(change)) return change;
-      if (Object.keys(set).length > 0) await tx.update(schema.appointment).set(set).where(ownAppointment(householdId, id));
+      if (Object.keys(set).length > 0)
+        await tx.update(schema.appointment).set(set).where(ownAppointment(householdId, id));
       await scheduleAppointmentReminders(tx, householdId, id);
       // Marking it done leaves its event as it is.
       if (change.calendar !== undefined || Object.keys(set).some((key) => key !== "doneAt")) {
@@ -376,7 +399,10 @@ export async function deleteAppointment(
   providers?: CalendarProviders,
 ): Promise<{ deleted: true } | AppointmentFailure> {
   const deleted = await db.transaction(async (tx) => {
-    const rows = await tx.delete(schema.appointment).where(ownAppointment(householdId, id)).returning({ id: schema.appointment.id });
+    const rows = await tx
+      .delete(schema.appointment)
+      .where(ownAppointment(householdId, id))
+      .returning({ id: schema.appointment.id });
     if (rows.length > 0) await recordCalendarWrites(tx, userId, id, { cancelled: true, deleted: true });
     return rows.length > 0;
   });

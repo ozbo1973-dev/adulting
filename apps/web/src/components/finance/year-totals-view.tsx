@@ -117,7 +117,9 @@ function ComparedCashFlow({
               {name}
             </TableHead>
             <TableCell className="text-right tabular-nums">{figure(cashFlow)}</TableCell>
-            <TableCell className="text-right tabular-nums text-muted-foreground">{figure(comparison.cashFlow)}</TableCell>
+            <TableCell className="text-right tabular-nums text-muted-foreground">
+              {figure(comparison.cashFlow)}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -246,7 +248,8 @@ function BudgetCashFlowDetail({ totals }: { totals: BudgetYearTotals }) {
       <p className="text-xs text-muted-foreground">
         From your transactions dated in {covered}, the months your budget covers this year; planned amounts are summed
         over its budget months. Transfers and account balances aren&rsquo;t part of cash flow.
-        {comparison && ` The ${comparison.label} Baseline's income and expenses are one total each for your whole budget.`}
+        {comparison &&
+          ` The ${comparison.label} Baseline's income and expenses are one total each for your whole budget.`}
       </p>
     </>
   );

@@ -9,7 +9,10 @@ import { dismissSupportAccessNotice, supportAccessNoticeFor } from "../support-a
 export function supportAccessNoticeRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {
-      return c.json({ notice: await supportAccessNoticeFor(getDb(), { user: c.get("user"), session: c.get("session") }) }, 200);
+      return c.json(
+        { notice: await supportAccessNoticeFor(getDb(), { user: c.get("user"), session: c.get("session") }) },
+        200,
+      );
     })
     .post("/dismiss", jsonBody(supportAccessNoticeDismissSchema), async (c) => {
       await dismissSupportAccessNotice(getDb(), c.get("user").id, new Date(c.req.valid("json").at));

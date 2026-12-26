@@ -23,7 +23,9 @@ type AppointmentLinks = { vehicleId: string | null; maintenanceItemId: string | 
 /** The "For" choice naming an Appointment's link: "" for nothing, "vehicle:<id>" or "item:<vehicleId>:<itemId>". */
 export function linkValue(link: AppointmentLinks) {
   if (link.vehicleId === null) return "";
-  return link.maintenanceItemId === null ? `vehicle:${link.vehicleId}` : `item:${link.vehicleId}:${link.maintenanceItemId}`;
+  return link.maintenanceItemId === null
+    ? `vehicle:${link.vehicleId}`
+    : `item:${link.vehicleId}:${link.maintenanceItemId}`;
 }
 
 export function linkFromValue(value: string): AppointmentLinks {
@@ -94,7 +96,10 @@ export function reconnectMessage(calendar: AppointmentCalendar, label: string) {
 }
 
 /** What an account is called when its provider gave no email. */
-const providerAccount: Record<CalendarProviderId, string> = { google: "Google account", microsoft: "Microsoft account" };
+const providerAccount: Record<CalendarProviderId, string> = {
+  google: "Google account",
+  microsoft: "Microsoft account",
+};
 
 /** `defaultValue` is the calendar a new Appointment starts on. */
 export type CalendarOptions = { options: { value: string; label: string }[]; defaultValue: string };
@@ -105,7 +110,8 @@ export function calendarOptions({ accounts, defaultCalendar }: CalendarConnectio
   const options = listed.flatMap((account) =>
     (account.calendars ?? []).map((calendar) => ({
       value: calendarValue({ accountId: account.accountId, calendarId: calendar.id }),
-      label: listed.length > 1 ? `${calendar.name} (${account.email ?? providerAccount[account.provider]})` : calendar.name,
+      label:
+        listed.length > 1 ? `${calendar.name} (${account.email ?? providerAccount[account.provider]})` : calendar.name,
     })),
   );
   const preferred = defaultCalendar && calendarValue(defaultCalendar);

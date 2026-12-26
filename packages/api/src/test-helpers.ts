@@ -99,7 +99,10 @@ export async function testApp(overrides: { app?: Partial<AppDeps>; auth?: Partia
     const invited = await request("POST", "/api/v1/household/invites", owner.cookie, { email: person.email });
     if (invited.status !== 201) throw new Error(`invite failed: ${invited.status} ${await invited.text()}`);
     const token = linkIn(outbox.at(-1)).split("/invite/")[1]!;
-    const accepted = await request("POST", "/api/v1/household/invites/accept", person.cookie, { token, confirmed: true });
+    const accepted = await request("POST", "/api/v1/household/invites/accept", person.cookie, {
+      token,
+      confirmed: true,
+    });
     if (accepted.status !== 200) throw new Error(`accept failed: ${accepted.status} ${await accepted.text()}`);
   }
 

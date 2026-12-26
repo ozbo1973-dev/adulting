@@ -23,7 +23,13 @@ type SeededTransaction = {
 /** One month of the demo user's cash in and out, by day of the month. */
 const month: SeededTransaction[] = [
   { day: 1, description: "Payroll deposit", category: "Salary", account: "Wells Fargo Joint", amountCents: 620_000 },
-  { day: 1, description: "Maple Street tenant rent", category: "Rental income", account: "Rental Checking", amountCents: 210_000 },
+  {
+    day: 1,
+    description: "Maple Street tenant rent",
+    category: "Rental income",
+    account: "Rental Checking",
+    amountCents: 210_000,
+  },
   {
     day: 1,
     description: "Home mortgage payment",
@@ -48,8 +54,22 @@ const month: SeededTransaction[] = [
     amountCents: 1_499,
     pastOnly: true,
   },
-  { day: 6, description: "Safeway", category: "Groceries", account: "Wells Fargo Joint", amountCents: 18_734, varies: true },
-  { day: 12, description: "Xcel Energy", category: "Utilities", account: "Wells Fargo Joint", amountCents: 14_210, varies: true },
+  {
+    day: 6,
+    description: "Safeway",
+    category: "Groceries",
+    account: "Wells Fargo Joint",
+    amountCents: 18_734,
+    varies: true,
+  },
+  {
+    day: 12,
+    description: "Xcel Energy",
+    category: "Utilities",
+    account: "Wells Fargo Joint",
+    amountCents: 14_210,
+    varies: true,
+  },
   {
     day: 14,
     description: "Citi card autopay",
@@ -60,10 +80,38 @@ const month: SeededTransaction[] = [
     paid: "Joint Citi Card",
   },
   { day: 18, description: "Shell", category: "Fuel", account: "Wells Fargo Joint", amountCents: 5_412, varies: true },
-  { day: 20, description: "King Soopers", category: "Groceries", account: "Wells Fargo Joint", amountCents: 23_118, varies: true },
-  { day: 22, description: "Denver Water", category: "Utilities", account: "Wells Fargo Joint", amountCents: 8_890, varies: true },
-  { day: 26, description: "Pho 79", category: "Dining out", account: "Wells Fargo Joint", amountCents: 6_475, varies: true },
-  { day: 27, description: "Costco", category: "Groceries", account: "Wells Fargo Joint", amountCents: 31_560, varies: true },
+  {
+    day: 20,
+    description: "King Soopers",
+    category: "Groceries",
+    account: "Wells Fargo Joint",
+    amountCents: 23_118,
+    varies: true,
+  },
+  {
+    day: 22,
+    description: "Denver Water",
+    category: "Utilities",
+    account: "Wells Fargo Joint",
+    amountCents: 8_890,
+    varies: true,
+  },
+  {
+    day: 26,
+    description: "Pho 79",
+    category: "Dining out",
+    account: "Wells Fargo Joint",
+    amountCents: 6_475,
+    varies: true,
+  },
+  {
+    day: 27,
+    description: "Costco",
+    category: "Groceries",
+    account: "Wells Fargo Joint",
+    amountCents: 31_560,
+    varies: true,
+  },
 ];
 
 /** How everyday spending in each seeded month compares with the first, so actuals differ from the plan. */

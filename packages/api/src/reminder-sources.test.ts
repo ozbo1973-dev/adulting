@@ -15,7 +15,8 @@ async function setup() {
     appUrl: origin,
     sendEmail: async (email, options) => {
       if (mail.failing) throw new Error("Resend is down");
-      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey)) mail.sent.push({ ...email, ...options });
+      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey))
+        mail.sent.push({ ...email, ...options });
       return "sent";
     },
   };
@@ -93,7 +94,13 @@ const sources: Source[] = [
     // A registration due 2026-11-01, so already Due Soon.
     add: async (app, cookie) => {
       const vehicle = (await send(app, "POST", "/api/v1/vehicles", cookie, { name: "Blue Civic" }))!;
-      const body = { vehicleId: vehicle.id, name: "Registration", repeat: "fixed_date", intervalMonths: 12, dueDate: "2026-11-01" };
+      const body = {
+        vehicleId: vehicle.id,
+        name: "Registration",
+        repeat: "fixed_date",
+        intervalMonths: 12,
+        dueDate: "2026-11-01",
+      };
       const { id } = (await send(app, "POST", "/api/v1/maintenance-items", cookie, body))!;
       return {
         link: `/vehicles/${vehicle.id}#maintenance-item-${id}`,

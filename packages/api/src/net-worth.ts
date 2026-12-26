@@ -6,7 +6,11 @@ import { withSnapshotsUpTo } from "./balance-snapshots";
 import { accountsWhere } from "./budget";
 
 /** A Collection that isn't the Household's has no Accounts in view. */
-export async function getNetWorth(db: Database, householdId: string, { month, collectionId }: NetWorthView): Promise<NetWorth> {
+export async function getNetWorth(
+  db: Database,
+  householdId: string,
+  { month, collectionId }: NetWorthView,
+): Promise<NetWorth> {
   const accounts = await accountsWhere(
     db,
     householdId,

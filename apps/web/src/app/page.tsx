@@ -1,4 +1,11 @@
-import { callerFor, getDashboard, getPreferences, isAdministrator, supportAccessNoticeFor, type AuthSession } from "@adulting/api";
+import {
+  callerFor,
+  getDashboard,
+  getPreferences,
+  isAdministrator,
+  supportAccessNoticeFor,
+  type AuthSession,
+} from "@adulting/api";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell/app-shell";
 import { PageContent } from "@/components/app-shell/page-content";
@@ -30,7 +37,11 @@ async function Dashboard({ session }: { session: AuthSession }) {
   ]);
 
   return (
-    <AppShell unreadReminders={dashboard.reminders.unreadCount} viewingAs={viewingAs(session)} supportAccessNotice={supportAccessNotice}>
+    <AppShell
+      unreadReminders={dashboard.reminders.unreadCount}
+      viewingAs={viewingAs(session)}
+      supportAccessNotice={supportAccessNotice}
+    >
       <PageContent width="wide">
         <PageHeader title="Dashboard" />
         {/* While viewing, the browser's time zone is the Administrator's, not the user's. */}

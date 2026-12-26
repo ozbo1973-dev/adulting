@@ -34,7 +34,12 @@ async function setup(keys: typeof signingKeys | null = signingKeys, { mailer = t
       headers,
       body: JSON.stringify({ timeZone: "America/Denver" }),
     });
-    await post(app, "/api/v1/appointments", { title: "Dentist cleaning", date: "2026-10-22", time: "09:30", reminderMinutes: [120] }, { cookie });
+    await post(
+      app,
+      "/api/v1/appointments",
+      { title: "Dentist cleaning", date: "2026-10-22", time: "09:30", reminderMinutes: [120] },
+      { cookie },
+    );
     return cookie;
   }
 
@@ -65,7 +70,9 @@ function sweep(app: App, headers: Record<string, string> = {}, body = "") {
 }
 
 async function unreadCount(app: App, cookie: string) {
-  return (await (await app.request("/api/v1/reminders/unread-count", { headers: { cookie } })).json()) as { count: number };
+  return (await (await app.request("/api/v1/reminders/unread-count", { headers: { cookie } })).json()) as {
+    count: number;
+  };
 }
 
 beforeEach(() => {
@@ -103,7 +110,11 @@ describe("POST /api/v1/reminder-sweep", () => {
     ["no signature", {}, ""],
     ["a signature by another key", { "upstash-signature": signature("sig_someone_else", "") }, ""],
     ["a signature over another body", { "upstash-signature": signature(signingKeys.currentSigningKey, "") }, "{}"],
-    ["an expired signature", { "upstash-signature": signature(signingKeys.currentSigningKey, "", { lifetimeSeconds: -60 }) }, ""],
+    [
+      "an expired signature",
+      { "upstash-signature": signature(signingKeys.currentSigningKey, "", { lifetimeSeconds: -60 }) },
+      "",
+    ],
     ["a garbled signature", { "upstash-signature": "not-a-jwt" }, ""],
   ])("refuses a request with %s, sending nothing", async (_, headers, body) => {
     const { app, withAppointment } = await setup();

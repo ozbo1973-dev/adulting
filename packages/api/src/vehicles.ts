@@ -113,7 +113,11 @@ async function vehiclesWhere(db: Database, householdId: string, where?: SQL): Pr
 
 /** Oldest first. */
 export function listVehicles(db: Database, { householdId }: Caller, { archived }: VehicleFilter): Promise<Vehicle[]> {
-  return vehiclesWhere(db, householdId, archived ? isNotNull(schema.vehicle.archivedAt) : isNull(schema.vehicle.archivedAt));
+  return vehiclesWhere(
+    db,
+    householdId,
+    archived ? isNotNull(schema.vehicle.archivedAt) : isNull(schema.vehicle.archivedAt),
+  );
 }
 
 async function findVehicle(db: Database, householdId: string, id: string) {
@@ -122,7 +126,11 @@ async function findVehicle(db: Database, householdId: string, id: string) {
 }
 
 /** Archived or not. */
-export async function getVehicle(db: Database, { householdId }: Caller, id: string): Promise<VehicleWithReadings | undefined> {
+export async function getVehicle(
+  db: Database,
+  { householdId }: Caller,
+  id: string,
+): Promise<VehicleWithReadings | undefined> {
   if (!isId(id)) return undefined;
   const vehicle = await findVehicle(db, householdId, id);
   if (!vehicle) return undefined;
@@ -147,9 +155,15 @@ export async function createVehicle(
       .returning({ id: schema.vehicle.id });
     if (maintenanceItems.length > 0) {
       // Postgres numbers each row's `seq` in the order of the values, which keeps them in the order given.
-      await tx
-        .insert(schema.maintenanceItem)
-        .values(maintenanceItems.map(({ name, ...schedule }) => ({ householdId, vehicleId: row!.id, name, ...scheduleOf(schedule), createdAt: new Date() })));
+      await tx.insert(schema.maintenanceItem).values(
+        maintenanceItems.map(({ name, ...schedule }) => ({
+          householdId,
+          vehicleId: row!.id,
+          name,
+          ...scheduleOf(schedule),
+          createdAt: new Date(),
+        })),
+      );
       await scheduleMaintenanceReminders(tx, householdId, { vehicleId: row!.id }, { reading: false });
     }
     return row!.id;
@@ -175,7 +189,8 @@ export async function updateVehicle(
   if (Object.keys(changes).length > 0) {
     await db.transaction(async (tx) => {
       await tx.update(schema.vehicle).set(changes).where(ownVehicle(householdId, id));
-      if (archived !== undefined) await scheduleMaintenanceReminders(tx, householdId, { vehicleId: id }, { reading: false });
+      if (archived !== undefined)
+        await scheduleMaintenanceReminders(tx, householdId, { vehicleId: id }, { reading: false });
     });
   }
   return (await findVehicle(db, householdId, id)) ?? { error: "not_found" };

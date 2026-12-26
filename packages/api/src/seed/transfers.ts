@@ -10,8 +10,20 @@ type SeededTransfer = { day: number; description: string; from: string; to: stri
 const month: SeededTransfer[] = [
   { day: 2, description: "Monthly savings", from: "Wells Fargo Joint", to: "Ally Savings", amountCents: 50_000 },
   // Across Collections: Personal tops up the Rental property's checking.
-  { day: 10, description: "Rental repairs reserve", from: "Wells Fargo Joint", to: "Rental Checking", amountCents: 30_000 },
-  { day: 15, description: "Brokerage contribution", from: "Wells Fargo Joint", to: "Vanguard Brokerage", amountCents: 25_000 },
+  {
+    day: 10,
+    description: "Rental repairs reserve",
+    from: "Wells Fargo Joint",
+    to: "Rental Checking",
+    amountCents: 30_000,
+  },
+  {
+    day: 15,
+    description: "Brokerage contribution",
+    from: "Wells Fargo Joint",
+    to: "Vanguard Brokerage",
+    amountCents: 25_000,
+  },
 ];
 
 /** Transfers over the last three months ending today (matching the seeded Budget Months). */

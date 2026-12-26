@@ -7,7 +7,11 @@ import { cookiesFrom, post } from "./test-helpers";
 
 type App = ReturnType<typeof createApp>;
 
-const signInScopes = ["openid", "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"];
+const signInScopes = [
+  "openid",
+  "https://www.googleapis.com/auth/userinfo.email",
+  "https://www.googleapis.com/auth/userinfo.profile",
+];
 
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
@@ -50,7 +54,8 @@ export function fakeGoogle() {
   const currentRefreshToken = () => `google-refresh-token-${refreshes}`;
   // Who consented shows in the token, so a test can tell whose connection a write went through.
   const accessToken = () => `${identity.sub === "google-123" ? "google" : identity.sub}-access-token-${refreshes}`;
-  const bearerOf = (init?: RequestInit) => new Headers(init?.headers).get("authorization")?.replace("Bearer ", "") ?? "";
+  const bearerOf = (init?: RequestInit) =>
+    new Headers(init?.headers).get("authorization")?.replace("Bearer ", "") ?? "";
   const authorized = (init?: RequestInit) => !revoked && bearerOf(init).endsWith(`-access-token-${refreshes}`);
 
   function eventsResponse(method: string, calendarId: string, eventId: string, body: GoogleEvent | undefined) {
@@ -58,7 +63,11 @@ export function fakeGoogle() {
     const stored = events.get(key);
     switch (method) {
       case "POST":
-        if (stored) return Response.json({ error: { code: 409, message: "The requested identifier already exists." } }, { status: 409 });
+        if (stored)
+          return Response.json(
+            { error: { code: 409, message: "The requested identifier already exists." } },
+            { status: 409 },
+          );
         events.set(key, { ...body!, status: "confirmed" });
         return Response.json(events.get(key));
       case "PUT":

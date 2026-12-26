@@ -24,8 +24,14 @@ function splitSettingsFromPersonal(update: PreferencesUpdate) {
   const isSetting = (key: string) => (HOUSEHOLD_SETTINGS as readonly string[]).includes(key);
   const entries = Object.entries(update);
   return {
-    settings: Object.fromEntries(entries.filter(([key]) => isSetting(key))) as Pick<PreferencesUpdate, HouseholdSetting>,
-    personal: Object.fromEntries(entries.filter(([key]) => !isSetting(key))) as Omit<PreferencesUpdate, HouseholdSetting>,
+    settings: Object.fromEntries(entries.filter(([key]) => isSetting(key))) as Pick<
+      PreferencesUpdate,
+      HouseholdSetting
+    >,
+    personal: Object.fromEntries(entries.filter(([key]) => !isSetting(key))) as Omit<
+      PreferencesUpdate,
+      HouseholdSetting
+    >,
   };
 }
 

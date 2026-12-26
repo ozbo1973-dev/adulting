@@ -90,11 +90,5 @@ export type { QStashSigningKeys } from "./routes/reminder-sweep";
 export { listServiceRecords, type ServiceRecord } from "./service-records";
 export { listTransactions, type Transaction } from "./transactions";
 export { listTransfers, type Transfer } from "./transfers";
-export {
-  getVehicle,
-  listVehicles,
-  type MileageReading,
-  type Vehicle,
-  type VehicleWithReadings,
-} from "./vehicles";
+export { getVehicle, listVehicles, type MileageReading, type Vehicle, type VehicleWithReadings } from "./vehicles";
 export { getYearTotals } from "./year-totals";

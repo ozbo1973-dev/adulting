@@ -17,7 +17,8 @@ async function setup() {
     appUrl: origin,
     sendEmail: async (email, options) => {
       if (mail.failing) throw new Error("Resend is down");
-      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey)) mail.sent.push({ ...email, ...options });
+      if (!mail.sent.some((each) => each.idempotencyKey === options.idempotencyKey))
+        mail.sent.push({ ...email, ...options });
       return "sent";
     },
   };
@@ -44,7 +45,9 @@ async function setup() {
     (await (await app.request("/api/v1/reminders", { headers: { origin, cookie } })).json()) as Inbox;
 
   const unread = async (cookie: string) =>
-    (await (await app.request("/api/v1/reminders/unread-count", { headers: { origin, cookie } })).json()) as { count: number };
+    (await (await app.request("/api/v1/reminders/unread-count", { headers: { origin, cookie } })).json()) as {
+      count: number;
+    };
 
   async function userIdOf(email: string) {
     const [row] = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, email));
@@ -65,7 +68,19 @@ async function setup() {
     mail.failing = failing;
   };
 
-  return { db, signUp, signIn, request, inbox, unread, mail, failEmails, userIdOf, joinHousehold, sweep: () => sweepReminders(db, mailer) };
+  return {
+    db,
+    signUp,
+    signIn,
+    request,
+    inbox,
+    unread,
+    mail,
+    failEmails,
+    userIdOf,
+    joinHousehold,
+    sweep: () => sweepReminders(db, mailer),
+  };
 }
 
 function at(instant: string) {
@@ -155,7 +170,10 @@ describe("a Household's Reminders", () => {
 
   it("emails each person at their own send time and time zone", async () => {
     const { request, sweep, mail, inbox, owner, partner } = await household();
-    await request(partner.cookie, "PATCH", "/api/v1/preferences", { timeZone: "Asia/Tokyo", reminderSendTime: "20:00" });
+    await request(partner.cookie, "PATCH", "/api/v1/preferences", {
+      timeZone: "Asia/Tokyo",
+      reminderSendTime: "20:00",
+    });
     await request(owner.cookie, "POST", "/api/v1/due-dates", rent); // Reminded 3 days before, on Oct 21.
 
     at("2026-10-21T12:00:00Z"); // 21:00 in Tokyo; 06:00 in Denver, before the Owner's 08:00.
@@ -199,7 +217,10 @@ describe("a Household's Reminders", () => {
   it("keeps the lead times of whoever chose them when someone else saves the Appointment unchanged", async () => {
     const { request, sweep, inbox, owner, partner } = await household();
     await request(partner.cookie, "PATCH", "/api/v1/preferences", { appointmentReminderMinutes: [60] });
-    const appointment = await request(owner.cookie, "POST", "/api/v1/appointments", { ...dentist, reminderMinutes: [120] });
+    const appointment = await request(owner.cookie, "POST", "/api/v1/appointments", {
+      ...dentist,
+      reminderMinutes: [120],
+    });
     await request(partner.cookie, "PATCH", `/api/v1/appointments/${appointment.id}`, { reminderMinutes: [120] });
 
     at("2026-10-22T13:35:00Z");
@@ -211,7 +232,10 @@ describe("a Household's Reminders", () => {
 
   it("withdraws pending sends for everyone, whoever cancels", async () => {
     const { request, sweep, inbox, mail, owner, partner } = await household();
-    const appointment = await request(owner.cookie, "POST", "/api/v1/appointments", { ...dentist, reminderMinutes: [120] });
+    const appointment = await request(owner.cookie, "POST", "/api/v1/appointments", {
+      ...dentist,
+      reminderMinutes: [120],
+    });
     await request(partner.cookie, "PATCH", `/api/v1/appointments/${appointment.id}`, { cancelled: true });
 
     at("2026-10-22T13:35:00Z");
@@ -378,7 +402,10 @@ describe("a Household's Reminders", () => {
     const partner = await signUp("partner");
     await request(partner.cookie, "PATCH", "/api/v1/preferences", { appointmentReminderMinutes: [120] });
     // Its Reminder falls due at 13:30 UTC on Oct 22, and no sweep sends it before the Partner joins.
-    const appointment = await request(owner.cookie, "POST", "/api/v1/appointments", { ...dentist, reminderMinutes: [120] });
+    const appointment = await request(owner.cookie, "POST", "/api/v1/appointments", {
+      ...dentist,
+      reminderMinutes: [120],
+    });
     at("2026-10-22T14:00:00Z");
     await joinHousehold(partner.email, owner.email);
     at("2026-10-22T14:30:00Z");
@@ -405,11 +432,19 @@ describe("a Household's Reminders", () => {
       lastDoneMileage: 40_000,
     });
     // This reading puts it within the Due Soon window, due at once, and no sweep sends it before the Partner joins.
-    await request(owner.cookie, "POST", "/api/v1/mileage-readings", { vehicleId: vehicle.id, date: "2026-10-19", mileage: 44_600 });
+    await request(owner.cookie, "POST", "/api/v1/mileage-readings", {
+      vehicleId: vehicle.id,
+      date: "2026-10-19",
+      mileage: 44_600,
+    });
     at("2026-10-20T12:30:00Z");
     await joinHousehold(partner.email, owner.email);
     at("2026-10-20T13:00:00Z");
-    await request(owner.cookie, "POST", "/api/v1/mileage-readings", { vehicleId: vehicle.id, date: "2026-10-20", mileage: 44_650 });
+    await request(owner.cookie, "POST", "/api/v1/mileage-readings", {
+      vehicleId: vehicle.id,
+      date: "2026-10-20",
+      mileage: 44_650,
+    });
 
     at("2026-10-20T13:30:00Z");
     await sweep();
@@ -433,7 +468,11 @@ describe("a Household's Reminders", () => {
 });
 
 describe("Reminders after the Owner hands over", () => {
-  async function handOver({ request, userIdOf }: Awaited<ReturnType<typeof setup>>, from: { cookie: string }, toEmail: string) {
+  async function handOver(
+    { request, userIdOf }: Awaited<ReturnType<typeof setup>>,
+    from: { cookie: string },
+    toEmail: string,
+  ) {
     await request(from.cookie, "POST", `/api/v1/household/partners/${await userIdOf(toEmail)}/make-owner`);
   }
 

@@ -84,7 +84,11 @@ function comparedWith(baseline: BaselineCashFlow | undefined): YearComparison | 
  * The Accounts' balances on the year's Dec 31, each its latest snapshot on or before it, and, when `compared`, their
  * changes since the year before's (see `netWorth`).
  */
-function yearBalances(year: string, accounts: readonly NetWorthAccount[], { compared }: { compared: boolean }): YearBalances {
+function yearBalances(
+  year: string,
+  accounts: readonly NetWorthAccount[],
+  { compared }: { compared: boolean },
+): YearBalances {
   const worth = netWorth({ asOf: baselineDate(year), since: baselineDate(previousYear(year)), accounts });
   const lines = compared
     ? worth.accounts
@@ -157,7 +161,9 @@ export function yearTotals({
   const byType = planVsActual({
     categories,
     plan: categories.flatMap((category) =>
-      plannedOf.has(category.id) && listed(category) ? [{ ...category, plannedCents: plannedOf.get(category.id)! }] : [],
+      plannedOf.has(category.id) && listed(category)
+        ? [{ ...category, plannedCents: plannedOf.get(category.id)! }]
+        : [],
     ),
     actuals,
   });

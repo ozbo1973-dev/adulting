@@ -55,25 +55,28 @@ describe("usePendingNavigation", () => {
   it.each([
     { method: "replace", other: "push", push: undefined },
     { method: "push", other: "replace", push: true },
-  ] as const)("stays pending from the call until the page it goes to with $method has rendered", async ({ method, other, push }) => {
-    const { result, rendered } = renderPending();
-    let pendingAtNavigation: boolean | undefined;
-    const finish = holdNavigation(router[method], () => (pendingAtNavigation = result.current.pending));
+  ] as const)(
+    "stays pending from the call until the page it goes to with $method has rendered",
+    async ({ method, other, push }) => {
+      const { result, rendered } = renderPending();
+      let pendingAtNavigation: boolean | undefined;
+      const finish = holdNavigation(router[method], () => (pendingAtNavigation = result.current.pending));
 
-    await runTo(result, { data: "ada" }, { navigateTo: (name) => `/users/${name}`, push });
+      await runTo(result, { data: "ada" }, { navigateTo: (name) => `/users/${name}`, push });
 
-    expect(pendingAtNavigation).toBe(true);
-    expect(router[method]).toHaveBeenCalledExactlyOnceWith("/users/ada");
-    expect(router.refresh).toHaveBeenCalledOnce();
-    expect(router.refresh).toHaveBeenCalledAfter(router[method]);
-    expect(router[other]).not.toHaveBeenCalled();
-    // Idle, then pending without a gap.
-    expect(rendered.lastIndexOf(false)).toBe(0);
-    expect(result.current.pending).toBe(true);
+      expect(pendingAtNavigation).toBe(true);
+      expect(router[method]).toHaveBeenCalledExactlyOnceWith("/users/ada");
+      expect(router.refresh).toHaveBeenCalledOnce();
+      expect(router.refresh).toHaveBeenCalledAfter(router[method]);
+      expect(router[other]).not.toHaveBeenCalled();
+      // Idle, then pending without a gap.
+      expect(rendered.lastIndexOf(false)).toBe(0);
+      expect(result.current.pending).toBe(true);
 
-    await act(async () => finish());
-    expect(result.current.pending).toBe(false);
-  });
+      await act(async () => finish());
+      expect(result.current.pending).toBe(false);
+    },
+  );
 
   it.each([
     ["has no navigateTo", undefined],

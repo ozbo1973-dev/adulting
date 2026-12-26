@@ -68,7 +68,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {/* Keyed on the saved values so the form resets to them after a save, or once the default time zone lands. */}
-          <PreferencesForm key={JSON.stringify(preferences)} preferences={preferences} canChangeHouseholdSettings={caller.role === "owner"} />
+          <PreferencesForm
+            key={JSON.stringify(preferences)}
+            preferences={preferences}
+            canChangeHouseholdSettings={caller.role === "owner"}
+          />
         </CardContent>
       </Card>
       <Card role="region" aria-labelledby="settings-household">
@@ -101,8 +105,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             />
           ) : (
             <p className="text-sm text-muted-foreground">
-              Google Calendar and Outlook calendars are coming soon: you&apos;ll be able to add Appointments to a calendar
-              you own. Until then, each Appointment can be downloaded as an .ics file.
+              Google Calendar and Outlook calendars are coming soon: you&apos;ll be able to add Appointments to a
+              calendar you own. Until then, each Appointment can be downloaded as an .ics file.
             </p>
           )}
         </CardContent>

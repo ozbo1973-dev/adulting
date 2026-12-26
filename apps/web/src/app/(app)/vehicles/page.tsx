@@ -23,9 +23,7 @@ export default async function VehiclesPage() {
     <PageContent>
       <PageHeader title="Vehicles" />
       {active.length === 0 ? (
-        <EmptyState>
-          No vehicles yet. Add your car, truck or motorcycle below.
-        </EmptyState>
+        <EmptyState>No vehicles yet. Add your car, truck or motorcycle below.</EmptyState>
       ) : (
         <Card className="py-0">
           <ul aria-label="Active vehicles" className="flex flex-col divide-y">

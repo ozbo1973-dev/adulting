@@ -24,7 +24,9 @@ function toggleSetup(page: Page, open: boolean) {
   const setup = setupButton(page);
   // Setup while it's still in the other state, which goes away once a click takes.
   const unchanged = setup.and(page.locator(`[aria-expanded="${String(!open)}"]`));
-  return clickUntil(unchanged, () => expect(setup).toHaveAttribute("aria-expanded", String(open), { timeout: TRY_TIMEOUT }));
+  return clickUntil(unchanged, () =>
+    expect(setup).toHaveAttribute("aria-expanded", String(open), { timeout: TRY_TIMEOUT }),
+  );
 }
 
 /**
@@ -86,7 +88,9 @@ test("moves between areas with the sidebar, marking the current page, detail pag
   await expect(page.getByRole("region", { name: "Budget" })).toBeVisible({ timeout: 20_000 });
 });
 
-test("groups the set-once Finance pages under Setup, which opens and closes by hand, mouse or keyboard", async ({ page }) => {
+test("groups the set-once Finance pages under Setup, which opens and closes by hand, mouse or keyboard", async ({
+  page,
+}) => {
   await page.goto("/finance/budget");
   const nav = sidebarNav(page);
   await expect(nav).toBeVisible({ timeout: 20_000 });
@@ -126,7 +130,9 @@ test("groups the set-once Finance pages under Setup, which opens and closes by h
   await expect(setup).not.toHaveAttribute("aria-current");
 });
 
-test("opens Setup by itself on its pages, detail pages included, and leaves it as it is elsewhere", async ({ page }) => {
+test("opens Setup by itself on its pages, detail pages included, and leaves it as it is elsewhere", async ({
+  page,
+}) => {
   await page.goto("/finance/categories");
   const nav = sidebarNav(page);
   await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
@@ -168,7 +174,9 @@ test("opens Setup by itself on its pages, detail pages included, and leaves it a
   await expect(setup).toHaveAttribute("aria-expanded", "false");
 });
 
-test("marks Setup active only while it's closed over the current page, and never as the current page", async ({ page }) => {
+test("marks Setup active only while it's closed over the current page, and never as the current page", async ({
+  page,
+}) => {
   await page.goto("/finance/categories");
   const nav = sidebarNav(page);
   await expect(page.getByRole("heading", { name: "Categories", level: 1 })).toBeVisible({ timeout: 20_000 });
@@ -191,7 +199,9 @@ test("marks Setup active only while it's closed over the current page, and never
   await expect(setup).toHaveAttribute("data-active", "false");
 });
 
-test("shows all ten Finance pages as icons with tooltips, and no Setup, once the sidebar is collapsed", async ({ page }) => {
+test("shows all ten Finance pages as icons with tooltips, and no Setup, once the sidebar is collapsed", async ({
+  page,
+}) => {
   await page.goto("/finance/budget");
   const nav = sidebarNav(page);
   await expect(nav).toBeVisible({ timeout: 20_000 });
@@ -212,7 +222,9 @@ test("shows all ten Finance pages as icons with tooltips, and no Setup, once the
   for (const name of financePages) await expectTooltipOnHover(page, nav.getByRole("link", { name }), name);
 });
 
-test("shows the dashboard, Transactions, Budget Months, Year totals and Net worth wide, and other pages narrow", async ({ page }) => {
+test("shows the dashboard, Transactions, Budget Months, Year totals and Net worth wide, and other pages narrow", async ({
+  page,
+}) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible({ timeout: 20_000 });
   const narrow = await contentWidth(page);
@@ -245,7 +257,9 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("dialog")).toBeHidden();
   });
 
-  test("keeps the drawer open while Setup opens and closes, and closes it after following a Setup page", async ({ page }) => {
+  test("keeps the drawer open while Setup opens and closes, and closes it after following a Setup page", async ({
+    page,
+  }) => {
     await page.goto("/finance/budget");
     await expect(page).toHaveURL(/\/finance\/budget\/\d{4}-\d{2}$/, { timeout: 20_000 });
 
@@ -269,7 +283,9 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("dialog")).toBeHidden();
   });
 
-  test("shows the drawer expanded, with Setup, even when the desktop sidebar is collapsed to icons", async ({ page }) => {
+  test("shows the drawer expanded, with Setup, even when the desktop sidebar is collapsed to icons", async ({
+    page,
+  }) => {
     // The cookie the desktop sidebar's toggle writes when it collapses.
     await page.context().addCookies([{ name: "sidebar_state", value: "false", url: "http://localhost:3000" }]);
     await page.goto("/finance/budget");
@@ -283,9 +299,6 @@ test.describe("on a phone", () => {
     for (const name of setupPages) await expect(drawer.getByRole("link", { name })).toBeHidden();
 
     await setup.click();
-    await expect(financeLinks(drawer)).toHaveText([
-      ...everydayPages,
-      ...setupPages,
-    ]);
+    await expect(financeLinks(drawer)).toHaveText([...everydayPages, ...setupPages]);
   });
 });

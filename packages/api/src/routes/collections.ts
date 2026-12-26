@@ -15,7 +15,12 @@ export function collectionsRoutes({ getDb }: AppDeps) {
       return c.json(await createCollection(getDb(), c.get("caller").householdId, c.req.valid("json")), 201);
     })
     .patch("/:id", idParam(), jsonBody(collectionInputSchema), async (c) => {
-      const result = await renameCollection(getDb(), c.get("caller").householdId, c.req.valid("param").id, c.req.valid("json"));
+      const result = await renameCollection(
+        getDb(),
+        c.get("caller").householdId,
+        c.req.valid("param").id,
+        c.req.valid("json"),
+      );
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })

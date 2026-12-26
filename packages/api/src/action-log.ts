@@ -38,7 +38,12 @@ export type LoggedAction = {
 };
 
 /** Pass the transaction the act itself runs in, so the entry is kept exactly when the act is. */
-export async function recordAction(db: Writer, by: ActingAdministrator, action: AdministratorActionKind, subject: ActionSubject) {
+export async function recordAction(
+  db: Writer,
+  by: ActingAdministrator,
+  action: AdministratorActionKind,
+  subject: ActionSubject,
+) {
   await db.insert(schema.administratorAction).values({
     administratorId: by.id,
     administratorEmail: by.email,
@@ -55,7 +60,13 @@ export const ACTION_LOG_LIMIT = 500;
 export async function listActions(db: Database): Promise<LoggedAction[]> {
   const action = schema.administratorAction;
   const rows = await db
-    .select({ id: action.id, administratorEmail: action.administratorEmail, action: action.action, subject: action.subject, at: action.at })
+    .select({
+      id: action.id,
+      administratorEmail: action.administratorEmail,
+      action: action.action,
+      subject: action.subject,
+      at: action.at,
+    })
     .from(action)
     .orderBy(desc(action.seq))
     .limit(ACTION_LOG_LIMIT);

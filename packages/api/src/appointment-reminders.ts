@@ -1,10 +1,5 @@
 import { schema } from "@adulting/database";
-import {
-  withDefaults,
-  appointmentReminder,
-  appointmentReminderSends,
-  type ReminderText,
-} from "@adulting/shared";
+import { withDefaults, appointmentReminder, appointmentReminderSends, type ReminderText } from "@adulting/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { reminderRecipients, scheduleSends, type ReminderRecipient } from "./reminder-schedule";
 import type { ReminderSource } from "./reminder-source";
@@ -39,7 +34,10 @@ export async function scheduleAppointmentReminders(db: Writer, householdId: stri
     })
     .from(schema.appointment)
     .where(
-      and(eq(schema.appointment.householdId, householdId), which === "all" ? undefined : eq(schema.appointment.id, which)),
+      and(
+        eq(schema.appointment.householdId, householdId),
+        which === "all" ? undefined : eq(schema.appointment.id, which),
+      ),
     );
   await scheduleSends(db, householdId, {
     column: "appointmentId",

@@ -74,7 +74,10 @@ export function TotpSetupForm() {
         aria-label="QR code for your authenticator app"
         className="self-center rounded-md"
       />
-      <p className="rounded-md border bg-muted px-3 py-2 text-center font-mono text-sm break-all" aria-label="Setup key">
+      <p
+        className="rounded-md border bg-muted px-3 py-2 text-center font-mono text-sm break-all"
+        aria-label="Setup key"
+      >
         {setupKeyIn(totpURI)}
       </p>
     </TotpCodeForm>

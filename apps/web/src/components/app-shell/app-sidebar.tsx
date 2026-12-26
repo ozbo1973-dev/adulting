@@ -26,7 +26,15 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Wordmark } from "@/components/wordmark";
-import { appointmentsNav, currentNavHref, financeNav, remindersNav, settingsNav, vehiclesNav, type NavItem } from "./nav";
+import {
+  appointmentsNav,
+  currentNavHref,
+  financeNav,
+  remindersNav,
+  settingsNav,
+  vehiclesNav,
+  type NavItem,
+} from "./nav";
 
 const everydayNav = financeNav.filter((item) => item.group !== "setup");
 const setupNav = financeNav.filter((item) => item.group === "setup");

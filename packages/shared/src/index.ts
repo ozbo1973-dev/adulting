@@ -125,13 +125,7 @@ export {
   type NetWorthChange,
   type NetWorthLine,
 } from "./net-worth";
-export {
-  planVsActual,
-  type ActualLine,
-  type ComparedLine,
-  type ComparedTotals,
-  type PlanLine,
-} from "./plan-vs-actual";
+export { planVsActual, type ActualLine, type ComparedLine, type ComparedTotals, type PlanLine } from "./plan-vs-actual";
 export { withDefaults, type EffectivePreferences, type SavedPreferences } from "./preferences";
 export { SUPPORT_ACCESS_HOURS } from "./support-access";
 export {

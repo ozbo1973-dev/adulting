@@ -33,7 +33,14 @@ const remindedItemColumns = {
   archived: sql<boolean>`${schema.vehicle.archivedAt} is not null`.mapWith(Boolean),
 };
 
-type RemindedItem = MaintenanceSchedule & { id: string; createdAt: Date; name: string; vehicleId: string; vehicleName: string; archived: boolean };
+type RemindedItem = MaintenanceSchedule & {
+  id: string;
+  createdAt: Date;
+  name: string;
+  vehicleId: string;
+  vehicleName: string;
+  archived: boolean;
+};
 
 function remindedItems(db: Writer, where: SQL | undefined): Promise<RemindedItem[]> {
   return db

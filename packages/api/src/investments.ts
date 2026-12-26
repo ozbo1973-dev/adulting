@@ -12,7 +12,11 @@ export async function investmentAccounts(db: Database, householdId: string) {
   );
 }
 
-export async function getInvestments(db: Database, householdId: string, { date }: InvestmentsView): Promise<Investments> {
+export async function getInvestments(
+  db: Database,
+  householdId: string,
+  { date }: InvestmentsView,
+): Promise<Investments> {
   const accounts = await investmentAccounts(db, householdId);
   return investments({ asOf: date, accounts: await withSnapshotsUpTo(db, accounts, date) });
 }

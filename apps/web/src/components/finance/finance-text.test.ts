@@ -29,7 +29,10 @@ function form(values: Record<string, string>) {
   return data;
 }
 
-function refusal(contract: { safeParse(input: unknown): { success: boolean; error?: { issues: { message: string }[] } } }, input: unknown) {
+function refusal(
+  contract: { safeParse(input: unknown): { success: boolean; error?: { issues: { message: string }[] } } },
+  input: unknown,
+) {
   const result = contract.safeParse(input);
   return result.success ? undefined : result.error?.issues[0]?.message;
 }
@@ -39,15 +42,23 @@ describe("an amount that can't be read", () => {
   const unreadable = { amount: "12.3.4" };
 
   it("is refused by a Transaction's edit, not kept", () => {
-    expect(refusal(transactionUpdateSchema, transactionFields(form({ ...unreadable, date: "2026-11-02", description: "Milk", categoryId: GROCERIES, accountId: CHECKING })))).toBe(
-      "Enter an amount in dollars and cents",
-    );
+    expect(
+      refusal(
+        transactionUpdateSchema,
+        transactionFields(
+          form({ ...unreadable, date: "2026-11-02", description: "Milk", categoryId: GROCERIES, accountId: CHECKING }),
+        ),
+      ),
+    ).toBe("Enter an amount in dollars and cents");
   });
 
   it("is refused by a Transfer's edit, not kept", () => {
-    expect(refusal(transferUpdateSchema, transferFields(form({ ...unreadable, date: "2026-11-02", fromAccountId: CHECKING, toAccountId: SAVINGS })))).toBe(
-      "Enter an amount in dollars and cents",
-    );
+    expect(
+      refusal(
+        transferUpdateSchema,
+        transferFields(form({ ...unreadable, date: "2026-11-02", fromAccountId: CHECKING, toAccountId: SAVINGS })),
+      ),
+    ).toBe("Enter an amount in dollars and cents");
   });
 
   it("is refused by a balance snapshot's edit, not kept", () => {
@@ -57,18 +68,32 @@ describe("an amount that can't be read", () => {
   });
 
   it("is refused by a Due Date's edit, not kept", () => {
-    expect(refusal(dueDateUpdateSchema, dueDateFields(form({ ...unreadable, title: "Rent", date: "2026-11-01", reminderDays: "3" })))).toBeDefined();
+    expect(
+      refusal(
+        dueDateUpdateSchema,
+        dueDateFields(form({ ...unreadable, title: "Rent", date: "2026-11-01", reminderDays: "3" })),
+      ),
+    ).toBeDefined();
   });
 
   it("is refused as a planned amount", () => {
-    expect(refusal(plannedAmountSchema, plannedAmountFields(form(unreadable)))).toBe("Enter an amount in dollars and cents");
+    expect(refusal(plannedAmountSchema, plannedAmountFields(form(unreadable)))).toBe(
+      "Enter an amount in dollars and cents",
+    );
   });
 });
 
 describe("transactionFields", () => {
   it("reads a Transaction as its contract takes it, trimmed", () => {
     const fields = transactionFields(
-      form({ date: "2026-11-02", amount: " $1,234.50 ", description: " Milk ", categoryId: GROCERIES, accountId: CHECKING, liabilityAccountId: "" }),
+      form({
+        date: "2026-11-02",
+        amount: " $1,234.50 ",
+        description: " Milk ",
+        categoryId: GROCERIES,
+        accountId: CHECKING,
+        liabilityAccountId: "",
+      }),
     );
 
     expect(transactionCreateSchema.parse(fields)).toEqual({
@@ -87,15 +112,22 @@ describe("transactionFields", () => {
   });
 
   it("is refused without an amount", () => {
-    expect(refusal(transactionCreateSchema, transactionFields(form({ date: "2026-11-02", amount: " ", description: "Milk", categoryId: GROCERIES, accountId: CHECKING })))).toBe(
-      "Enter an amount in dollars and cents",
-    );
+    expect(
+      refusal(
+        transactionCreateSchema,
+        transactionFields(
+          form({ date: "2026-11-02", amount: " ", description: "Milk", categoryId: GROCERIES, accountId: CHECKING }),
+        ),
+      ),
+    ).toBe("Enter an amount in dollars and cents");
   });
 });
 
 describe("transferFields", () => {
   it("reads a Transfer as its contract takes it, a blank description as none", () => {
-    const fields = transferFields(form({ date: "2026-11-02", amount: "500", description: "  ", fromAccountId: CHECKING, toAccountId: SAVINGS }));
+    const fields = transferFields(
+      form({ date: "2026-11-02", amount: "500", description: "  ", fromAccountId: CHECKING, toAccountId: SAVINGS }),
+    );
 
     expect(transferCreateSchema.parse(fields)).toEqual({
       date: "2026-11-02",
@@ -109,7 +141,10 @@ describe("transferFields", () => {
 
 describe("snapshotFields", () => {
   it("reads a negative balance", () => {
-    expect(snapshotFields(form({ date: "2026-11-02", amount: "-40.10" }))).toEqual({ date: "2026-11-02", amountCents: -4_010 });
+    expect(snapshotFields(form({ date: "2026-11-02", amount: "-40.10" }))).toEqual({
+      date: "2026-11-02",
+      amountCents: -4_010,
+    });
   });
 });
 
@@ -117,10 +152,17 @@ describe("accountFields", () => {
   it("reads an Account as its contract takes it, a blank website as none", () => {
     const fields = accountFields(form({ name: " Joint ", type: "checking", collectionId: CHECKING, website: " " }));
 
-    expect(accountCreateSchema.parse(fields)).toEqual({ name: "Joint", type: "checking", collectionId: CHECKING, website: null });
+    expect(accountCreateSchema.parse(fields)).toEqual({
+      name: "Joint",
+      type: "checking",
+      collectionId: CHECKING,
+      website: null,
+    });
   });
 
   it("is refused without a type", () => {
-    expect(refusal(accountUpdateSchema, accountFields(form({ name: "Joint", collectionId: CHECKING })))).toBe("Choose an account type");
+    expect(refusal(accountUpdateSchema, accountFields(form({ name: "Joint", collectionId: CHECKING })))).toBe(
+      "Choose an account type",
+    );
   });
 });

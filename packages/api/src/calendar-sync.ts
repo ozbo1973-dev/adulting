@@ -89,7 +89,12 @@ export function appointmentCalendar(
  * Whether `choice` is a calendar on one of the user's Connected Accounts that `providers` can write to. The calendar
  * itself isn't checked with the provider: one the user doesn't own refuses the write, which shows as failed.
  */
-export async function isConnectedCalendar(db: Writer, providers: CalendarProviders, userId: string, choice: CalendarChoice) {
+export async function isConnectedCalendar(
+  db: Writer,
+  providers: CalendarProviders,
+  userId: string,
+  choice: CalendarChoice,
+) {
   const [account] = await db
     .select({ providerId: schema.authAccount.providerId, scope: schema.authAccount.scope })
     .from(schema.authAccount)
@@ -122,16 +127,33 @@ export async function recordCalendarWrites(
 ) {
   const { calendar, cancelled, deleted = false } = change;
   const rows = await tx
-    .select({ id: event.id, accountId: event.accountId, calendarId: event.calendarId, wanted: event.wanted, op: event.op, state: event.state })
+    .select({
+      id: event.id,
+      accountId: event.accountId,
+      calendarId: event.calendarId,
+      wanted: event.wanted,
+      op: event.op,
+      state: event.state,
+    })
     .from(event)
     .where(eq(event.appointmentId, appointmentId));
   const onCalendar = (row: { accountId: string; calendarId: string }) =>
-    calendar === undefined ? undefined : calendar !== null && row.accountId === calendar.accountId && row.calendarId === calendar.calendarId;
+    calendar === undefined
+      ? undefined
+      : calendar !== null && row.accountId === calendar.accountId && row.calendarId === calendar.calendarId;
 
   if (calendar && !rows.some((row) => onCalendar(row))) {
     const [added] = await tx
       .insert(event)
-      .values({ userId, appointmentId, ...calendar, idempotencyKey: idempotencyKeyOf(appointmentId), wanted: true, op: "upsert", state: "pending" })
+      .values({
+        userId,
+        appointmentId,
+        ...calendar,
+        idempotencyKey: idempotencyKeyOf(appointmentId),
+        wanted: true,
+        op: "upsert",
+        state: "pending",
+      })
       .returning({ id: event.id });
     rows.push({ id: added!.id, ...calendar, wanted: true, op: "upsert", state: "pending" });
   }
@@ -184,13 +206,18 @@ export async function syncCalendarEvents(
             inArray(event.state, ["pending", "failed", "reconnect"]),
             inArray(
               event.userId,
-              db.select({ userId: schema.householdMember.userId }).from(schema.householdMember).where(eq(schema.householdMember.householdId, householdId)),
+              db
+                .select({ userId: schema.householdMember.userId })
+                .from(schema.householdMember)
+                .where(eq(schema.householdMember.householdId, householdId)),
             ),
             notExists(
               db
                 .select({ id: schema.appointment.id })
                 .from(schema.appointment)
-                .where(and(eq(schema.appointment.id, event.appointmentId), eq(schema.appointment.householdId, householdId))),
+                .where(
+                  and(eq(schema.appointment.id, event.appointmentId), eq(schema.appointment.householdId, householdId)),
+                ),
             ),
           ),
         ),
@@ -209,7 +236,11 @@ export async function syncCalendarEvents(
       const result = await provider.upsertEvent(target, body);
       await db
         .update(event)
-        .set(result.outcome === "done" ? { state: "done", providerEventId: result.providerEventId } : { state: result.outcome })
+        .set(
+          result.outcome === "done"
+            ? { state: "done", providerEventId: result.providerEventId }
+            : { state: result.outcome },
+        )
         .where(unchanged);
       continue;
     }
@@ -217,6 +248,10 @@ export async function syncCalendarEvents(
     // Deleted from a calendar the Appointment isn't on (any more): the row is done with.
     const gone = outcome === "done" && (!row.wanted || row.appointmentId !== appointmentId || body === null);
     if (gone) await db.delete(event).where(unchanged);
-    else await db.update(event).set({ state: outcome, ...(outcome === "done" ? { providerEventId: null } : {}) }).where(unchanged);
+    else
+      await db
+        .update(event)
+        .set({ state: outcome, ...(outcome === "done" ? { providerEventId: null } : {}) })
+        .where(unchanged);
   }
 }

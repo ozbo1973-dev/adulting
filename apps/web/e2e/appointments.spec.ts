@@ -36,11 +36,14 @@ test("shows the demo user's upcoming and past appointments", async ({ page }) =>
     "Reminders: 1 day before, 2 hours before",
   );
   await expect(upcoming.getByRole("listitem", { name: "Tire quote" })).toContainText("Cancelled");
-  await expect(page.getByRole("list", { name: "Past appointments" }).getByRole("listitem", { name: "Brake inspection" }))
-    .toContainText("For Work truck");
+  await expect(
+    page.getByRole("list", { name: "Past appointments" }).getByRole("listitem", { name: "Brake inspection" }),
+  ).toContainText("For Work truck");
 });
 
-test("adds an appointment for a maintenance item, edits it, cancels and restores it, and deletes it", async ({ page }) => {
+test("adds an appointment for a maintenance item, edits it, cancels and restores it, and deletes it", async ({
+  page,
+}) => {
   await openAppointments(page);
   const title = "E2E tire rotation";
   // The Add button opens the form in a dialog; one that's open is hydrated, so its submit sends.
@@ -91,7 +94,9 @@ test("adds an appointment for a maintenance item, edits it, cancels and restores
 
 test("downloads an appointment as an .ics file timed in UTC", async ({ page }) => {
   await openAppointments(page);
-  const row = page.getByRole("list", { name: "Upcoming appointments" }).getByRole("listitem", { name: "Dentist cleaning" });
+  const row = page
+    .getByRole("list", { name: "Upcoming appointments" })
+    .getByRole("listitem", { name: "Dentist cleaning" });
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -122,9 +127,13 @@ test("offers no calendar without a connected one, and routes a calendar retry", 
   await form.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(form).toHaveCount(0);
 
-  const row = page.getByRole("list", { name: "Upcoming appointments" }).getByRole("listitem", { name: "Dentist cleaning" });
+  const row = page
+    .getByRole("list", { name: "Upcoming appointments" })
+    .getByRole("listitem", { name: "Dentist cleaning" });
   const id = (await row.getAttribute("id"))?.replace(/^appointment-/, "");
-  const res = await page.request.post(`/api/v1/appointments/${id}/calendar/retry`, { headers: { origin: baseURL ?? "" } });
+  const res = await page.request.post(`/api/v1/appointments/${id}/calendar/retry`, {
+    headers: { origin: baseURL ?? "" },
+  });
 
   // 404 while switched off; switched on, an Appointment on no calendar has nothing to retry.
   expect([200, 404]).toContain(res.status());

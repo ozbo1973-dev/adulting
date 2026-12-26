@@ -138,7 +138,9 @@ describe("changing Collections", () => {
       error: "collection_not_empty",
       message: "Move or delete this collection's 1 account before deleting it.",
     });
-    expect(await budgetOf(app, avery)).toMatchObject({ collections: [{ id: personal.id, accounts: [{ id: card.id }] }] });
+    expect(await budgetOf(app, avery)).toMatchObject({
+      collections: [{ id: personal.id, accounts: [{ id: card.id }] }],
+    });
 
     expect((await send(app, "DELETE", `/api/v1/accounts/${card.id}`, avery)).status).toBe(204);
     expect((await send(app, "DELETE", `/api/v1/collections/${personal.id}`, avery)).status).toBe(204);
@@ -154,13 +156,28 @@ describe("changing Accounts", () => {
     const rental = await createCollection(app, avery, "Rental property");
     const loan = await createAccount(app, avery, { name: "House loan", type: "loan", collectionId: personal.id });
 
-    const edited = await send(app, "PATCH", `/api/v1/accounts/${loan.id}`, avery, { name: "Rental mortgage", type: "mortgage" });
+    const edited = await send(app, "PATCH", `/api/v1/accounts/${loan.id}`, avery, {
+      name: "Rental mortgage",
+      type: "mortgage",
+    });
     const moved = await send(app, "PATCH", `/api/v1/accounts/${loan.id}`, avery, { collectionId: rental.id });
 
     expect(edited.status).toBe(200);
-    expect(await edited.json()).toEqual({ id: loan.id, name: "Rental mortgage", type: "mortgage", collectionId: personal.id, website: null });
+    expect(await edited.json()).toEqual({
+      id: loan.id,
+      name: "Rental mortgage",
+      type: "mortgage",
+      collectionId: personal.id,
+      website: null,
+    });
     expect(moved.status).toBe(200);
-    expect(await moved.json()).toEqual({ id: loan.id, name: "Rental mortgage", type: "mortgage", collectionId: rental.id, website: null });
+    expect(await moved.json()).toEqual({
+      id: loan.id,
+      name: "Rental mortgage",
+      type: "mortgage",
+      collectionId: rental.id,
+      website: null,
+    });
     expect(await budgetOf(app, avery)).toMatchObject({
       collections: [
         { id: personal.id, accounts: [] },
@@ -199,7 +216,9 @@ describe("changing Accounts", () => {
     expect(await budgetOf(app, avery)).toMatchObject({
       collections: [{ accounts: [{ website: "https://www.wellsfargo.com" }, { website: null }] }],
     });
-    expect(await (await send(app, "GET", `/api/v1/accounts/${bare.id}`, avery)).json()).toMatchObject({ website: null });
+    expect(await (await send(app, "GET", `/api/v1/accounts/${bare.id}`, avery)).json()).toMatchObject({
+      website: null,
+    });
   });
 
   it("clears an Account's Website with null", async () => {
@@ -231,9 +250,18 @@ describe("Accounts with Transactions", () => {
     const groceries = (await (
       await send(app, "POST", "/api/v1/categories", avery, { name: "Groceries", type: "expense" })
     ).json()) as Created;
-    const transaction = { date: "2026-10-03", description: "Corner market", categoryId: groceries.id, accountId: checking.id };
+    const transaction = {
+      date: "2026-10-03",
+      description: "Corner market",
+      categoryId: groceries.id,
+      accountId: checking.id,
+    };
     await send(app, "POST", "/api/v1/transactions", avery, { ...transaction, amountCents: 8_412 });
-    await send(app, "POST", "/api/v1/transactions", avery, { ...transaction, amountCents: 60_000, liabilityAccountId: card.id });
+    await send(app, "POST", "/api/v1/transactions", avery, {
+      ...transaction,
+      amountCents: 60_000,
+      liabilityAccountId: card.id,
+    });
     return { app, avery, personal, checking, card, savings };
   }
 
@@ -245,7 +273,13 @@ describe("Accounts with Transactions", () => {
     const toProperty = await send(app, "PATCH", `/api/v1/accounts/${checking.id}`, avery, { type: "property" });
 
     expect(toSavings.status).toBe(200);
-    expect(await toSavings.json()).toEqual({ id: checking.id, name: "Checking", type: "savings", collectionId: personal.id, website: null });
+    expect(await toSavings.json()).toEqual({
+      id: checking.id,
+      name: "Checking",
+      type: "savings",
+      collectionId: personal.id,
+      website: null,
+    });
     for (const res of [toCard, toProperty]) {
       expect(res.status).toBe(409);
       expect(await res.json()).toEqual({
@@ -253,7 +287,9 @@ describe("Accounts with Transactions", () => {
         message: "This account has transactions or transfers out, so it must stay a cash account.",
       });
     }
-    expect(await budgetOf(app, avery)).toMatchObject({ collections: [{ accounts: [{ id: checking.id, type: "savings" }, {}, {}] }] });
+    expect(await budgetOf(app, avery)).toMatchObject({
+      collections: [{ accounts: [{ id: checking.id, type: "savings" }, {}, {}] }],
+    });
   });
 
   it("must stay a liability while payments are linked to them", async () => {
@@ -290,7 +326,9 @@ describe("Accounts with Transactions", () => {
       message: "Delete or move this account's 2 transactions before deleting it.",
     });
     expect(paid.status).toBe(409);
-    expect(await paid.json()).toMatchObject({ message: "Delete or move this account's 1 transaction before deleting it." });
+    expect(await paid.json()).toMatchObject({
+      message: "Delete or move this account's 1 transaction before deleting it.",
+    });
     const transactions = (await (await send(app, "GET", "/api/v1/transactions", avery)).json()) as Created[];
     for (const { id } of transactions) await send(app, "DELETE", `/api/v1/transactions/${id}`, avery);
     expect((await send(app, "DELETE", `/api/v1/accounts/${checking.id}`, avery)).status).toBe(204);
@@ -306,7 +344,11 @@ describe("Accounts with Transfers", () => {
     const personal = await createCollection(app, avery, "Personal");
     const checking = await createAccount(app, avery, { name: "Checking", type: "checking", collectionId: personal.id });
     const savings = await createAccount(app, avery, { name: "Savings", type: "savings", collectionId: personal.id });
-    const brokerage = await createAccount(app, avery, { name: "Brokerage", type: "investment", collectionId: personal.id });
+    const brokerage = await createAccount(app, avery, {
+      name: "Brokerage",
+      type: "investment",
+      collectionId: personal.id,
+    });
     const transfer = { date: "2026-10-02", amountCents: 50_000, fromAccountId: checking.id };
     await send(app, "POST", "/api/v1/transfers", avery, { ...transfer, toAccountId: savings.id });
     await send(app, "POST", "/api/v1/transfers", avery, { ...transfer, toAccountId: brokerage.id });
@@ -433,14 +475,22 @@ describe("invalid input", () => {
 
     const blankCollection = await send(app, "POST", "/api/v1/collections", avery, { name: "  " });
     const longName = await send(app, "POST", "/api/v1/collections", avery, { name: "x".repeat(101) });
-    const badAccount = await send(app, "POST", "/api/v1/accounts", avery, { name: "", type: "crypto", collectionId: "" });
+    const badAccount = await send(app, "POST", "/api/v1/accounts", avery, {
+      name: "",
+      type: "crypto",
+      collectionId: "",
+    });
     const blankRename = await send(app, "PATCH", `/api/v1/collections/${personal.id}`, avery, {});
 
     expect(blankCollection.status).toBe(400);
     expect(await messagesFrom(blankCollection)).toEqual(["Enter a collection name"]);
     expect(await messagesFrom(longName)).toEqual(["Use at most 100 characters"]);
     expect(badAccount.status).toBe(400);
-    expect(await messagesFrom(badAccount)).toEqual(["Enter an account name", "Choose an account type", "Choose a collection"]);
+    expect(await messagesFrom(badAccount)).toEqual([
+      "Enter an account name",
+      "Choose an account type",
+      "Choose a collection",
+    ]);
     expect(await messagesFrom(blankRename)).toEqual(["Enter a collection name"]);
     expect(await budgetOf(app, avery)).toMatchObject({ collections: [{ name: "Personal", accounts: [] }] });
   });
@@ -452,7 +502,13 @@ describe("invalid input", () => {
     const savings = await createAccount(app, avery, { name: "Savings", type: "savings", collectionId: personal.id });
     const account = { name: "Card", type: "credit_card", collectionId: personal.id };
 
-    for (const website of ["javascript:alert(1)", "data:text/html,<b>hi</b>", "file:///etc/passwd", "mailto:x@y.z", "not a url"]) {
+    for (const website of [
+      "javascript:alert(1)",
+      "data:text/html,<b>hi</b>",
+      "file:///etc/passwd",
+      "mailto:x@y.z",
+      "not a url",
+    ]) {
       const created = await send(app, "POST", "/api/v1/accounts", avery, { ...account, website });
       const updated = await send(app, "PATCH", `/api/v1/accounts/${savings.id}`, avery, { website });
       for (const res of [created, updated]) {
@@ -460,7 +516,9 @@ describe("invalid input", () => {
         expect(await messagesFrom(res)).toEqual(["Enter a website address"]);
       }
     }
-    expect(await budgetOf(app, avery)).toMatchObject({ collections: [{ accounts: [{ name: "Savings", website: null }] }] });
+    expect(await budgetOf(app, avery)).toMatchObject({
+      collections: [{ accounts: [{ name: "Savings", website: null }] }],
+    });
   });
 
   it("rejects fields that can't be set", async () => {
@@ -470,7 +528,9 @@ describe("invalid input", () => {
     const savings = await createAccount(app, avery, { name: "Savings", type: "savings", collectionId: personal.id });
 
     expect((await send(app, "POST", "/api/v1/collections", avery, { name: "X", userId: "someone" })).status).toBe(400);
-    expect((await send(app, "PATCH", `/api/v1/accounts/${savings.id}`, avery, { id: crypto.randomUUID() })).status).toBe(400);
+    expect(
+      (await send(app, "PATCH", `/api/v1/accounts/${savings.id}`, avery, { id: crypto.randomUUID() })).status,
+    ).toBe(400);
   });
 
   it("treats an id that can't exist as not found", async () => {

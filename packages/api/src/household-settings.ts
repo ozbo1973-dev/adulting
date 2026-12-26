@@ -10,7 +10,9 @@ export type HouseholdSetting = Exclude<keyof HouseholdColumns, (typeof NOT_SETTI
 
 /** Shared by everyone in the Household, where the rest of the preferences are each person's own. */
 export const householdSettingColumns = Object.fromEntries(
-  Object.entries(getTableColumns(schema.household)).filter(([key]) => !(NOT_SETTINGS as readonly string[]).includes(key)),
+  Object.entries(getTableColumns(schema.household)).filter(
+    ([key]) => !(NOT_SETTINGS as readonly string[]).includes(key),
+  ),
 ) as Pick<HouseholdColumns, HouseholdSetting>;
 
 export const HOUSEHOLD_SETTINGS = Object.keys(householdSettingColumns) as HouseholdSetting[];

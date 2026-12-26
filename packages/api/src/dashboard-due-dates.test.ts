@@ -3,7 +3,14 @@ import { dashboardDueDates } from "./dashboard-due-dates";
 import type { DueDate, DueDateOnDate } from "./due-dates";
 
 function onDate(date: string, paid: boolean, status: DueDateOnDate["status"]): DueDateOnDate {
-  const prefill = { date, amountCents: null, description: "", categoryId: null, accountId: null, liabilityAccountId: null };
+  const prefill = {
+    date,
+    amountCents: null,
+    description: "",
+    categoryId: null,
+    accountId: null,
+    liabilityAccountId: null,
+  };
   return { date, paid, status, linkedTransaction: null, prefill };
 }
 
@@ -28,11 +35,26 @@ function dueDate(fields: Partial<DueDate> & Pick<DueDate, "id">): DueDate {
 describe("dashboardDueDates", () => {
   it("lists only the Overdue and Due Soon, the Overdue first, each group by its earliest date", () => {
     const listed = dashboardDueDates([
-      dueDate({ id: "soon-later", status: "due_soon", nextDate: "2026-10-23", dates: [onDate("2026-10-23", false, "due_soon")] }),
+      dueDate({
+        id: "soon-later",
+        status: "due_soon",
+        nextDate: "2026-10-23",
+        dates: [onDate("2026-10-23", false, "due_soon")],
+      }),
       dueDate({ id: "neither", nextDate: "2026-11-15" }),
       dueDate({ id: "overdue-later", status: "overdue", overdueDates: ["2026-10-10"], nextDate: "2026-11-10" }),
-      dueDate({ id: "soon-earlier", status: "due_soon", nextDate: "2026-10-21", dates: [onDate("2026-10-21", false, "due_soon")] }),
-      dueDate({ id: "overdue-earlier", status: "overdue", overdueDates: ["2026-08-05", "2026-09-05"], nextDate: "2026-11-05" }),
+      dueDate({
+        id: "soon-earlier",
+        status: "due_soon",
+        nextDate: "2026-10-21",
+        dates: [onDate("2026-10-21", false, "due_soon")],
+      }),
+      dueDate({
+        id: "overdue-earlier",
+        status: "overdue",
+        overdueDates: ["2026-08-05", "2026-09-05"],
+        nextDate: "2026-11-05",
+      }),
     ]);
 
     expect(listed.map((row) => row.id)).toEqual(["overdue-earlier", "overdue-later", "soon-earlier", "soon-later"]);
@@ -57,16 +79,29 @@ describe("dashboardDueDates", () => {
         reminderDays: 30,
         status: "due_soon",
         nextDate: "2026-10-22",
-        dates: [
-          onDate("2026-10-22", true, null),
-          onDate("2026-11-05", false, "due_soon"),
-        ],
+        dates: [onDate("2026-10-22", true, null), onDate("2026-11-05", false, "due_soon")],
       }),
     ]);
 
     expect(listed).toEqual([
-      { id: "water", title: "Water bill", amountCents: 6_800, autopay: false, status: "overdue", date: "2026-08-10", moreDates: 1 },
-      { id: "card", title: "Card payment", amountCents: null, autopay: true, status: "due_soon", date: "2026-11-05", moreDates: 0 },
+      {
+        id: "water",
+        title: "Water bill",
+        amountCents: 6_800,
+        autopay: false,
+        status: "overdue",
+        date: "2026-08-10",
+        moreDates: 1,
+      },
+      {
+        id: "card",
+        title: "Card payment",
+        amountCents: null,
+        autopay: true,
+        status: "due_soon",
+        date: "2026-11-05",
+        moreDates: 0,
+      },
     ]);
   });
 

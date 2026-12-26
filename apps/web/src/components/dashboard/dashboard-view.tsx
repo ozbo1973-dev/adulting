@@ -107,9 +107,8 @@ function BudgetSection({ finance: { month, monthSummary } }: { finance: Dashboar
         </>
       ) : (
         <EmptyState>
-          This month&rsquo;s budget isn&rsquo;t started yet.{" "}
-          <InCardLink href="/finance/budget">Start it</InCardLink>{" "}
-          to track this month&rsquo;s savings.
+          This month&rsquo;s budget isn&rsquo;t started yet. <InCardLink href="/finance/budget">Start it</InCardLink> to
+          track this month&rsquo;s savings.
         </EmptyState>
       )}
     </Section>
@@ -121,8 +120,8 @@ function NetWorthSection({ finance: { hasAccounts, netWorth, netWorthSeries } }:
     <Section title="Net Worth" href="/finance/net-worth" linkLabel="View net worth" linksWholeCard>
       {!hasAccounts ? (
         <EmptyState>
-          No accounts yet. <InCardLink href="/finance/accounts">Add your accounts</InCardLink> and their balances to
-          see your net worth here.
+          No accounts yet. <InCardLink href="/finance/accounts">Add your accounts</InCardLink> and their balances to see
+          your net worth here.
         </EmptyState>
       ) : netWorth ? (
         <>
@@ -135,9 +134,8 @@ function NetWorthSection({ finance: { hasAccounts, netWorth, netWorthSeries } }:
         </>
       ) : (
         <EmptyState>
-          No balances yet.{" "}
-          <InCardLink href="/finance/accounts">Record your accounts&rsquo; balances</InCardLink>{" "}
-          to see your net worth.
+          No balances yet. <InCardLink href="/finance/accounts">Record your accounts&rsquo; balances</InCardLink> to see
+          your net worth.
         </EmptyState>
       )}
     </Section>

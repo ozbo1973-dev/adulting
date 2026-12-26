@@ -19,7 +19,14 @@ export function UseAdultingAs({ userId, name }: { userId: string; name: string }
 
   return (
     <div className="flex flex-col gap-1">
-      <Button type="button" variant="outline" size="sm" disabled={pending} onClick={start} aria-label={`Use Adulting as ${name}`}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={pending}
+        onClick={start}
+        aria-label={`Use Adulting as ${name}`}
+      >
         Use Adulting as them
       </Button>
       {error && <FormMessage tone="error">{error}</FormMessage>}

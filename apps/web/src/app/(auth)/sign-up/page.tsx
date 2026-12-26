@@ -8,5 +8,10 @@ export default async function SignUpPage({ searchParams }: PageProps<"/sign-up">
   await redirectIfSignedIn();
   const { invite, next } = await searchParams;
   const destination = signInDestination(invite, next);
-  return <SignUpForm destination={destination} socialSignIn={<SocialSignIn providers={getSocialProviders()} destination={destination} />} />;
+  return (
+    <SignUpForm
+      destination={destination}
+      socialSignIn={<SocialSignIn providers={getSocialProviders()} destination={destination} />}
+    />
+  );
 }

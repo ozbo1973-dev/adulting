@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_DUE_SOON_WINDOW, completeMaintenance, dueStatus, nextDue, type MaintenanceSchedule } from "./maintenance";
+import {
+  DEFAULT_DUE_SOON_WINDOW,
+  completeMaintenance,
+  dueStatus,
+  nextDue,
+  type MaintenanceSchedule,
+} from "./maintenance";
 
 const fromCompletion: MaintenanceSchedule = {
   repeat: "from_completion",
@@ -31,7 +37,12 @@ describe("next due, repeating from completion", () => {
   });
 
   it("has only the due point its one interval gives", () => {
-    const tireRotation = { ...fromCompletion, intervalMiles: 7_500, lastDoneDate: "2026-04-10", lastDoneMileage: 41_200 };
+    const tireRotation = {
+      ...fromCompletion,
+      intervalMiles: 7_500,
+      lastDoneDate: "2026-04-10",
+      lastDoneMileage: 41_200,
+    };
 
     expect(nextDue(tireRotation)).toEqual({ date: null, mileage: 48_700, overridden: false });
   });
@@ -89,7 +100,12 @@ describe("next due, repeating on a fixed date", () => {
 });
 
 describe("next due, one-time", () => {
-  const recall: MaintenanceSchedule = { ...fromCompletion, repeat: "one_time", dueDate: "2026-11-15", dueMileage: 45_000 };
+  const recall: MaintenanceSchedule = {
+    ...fromCompletion,
+    repeat: "one_time",
+    dueDate: "2026-11-15",
+    dueMileage: 45_000,
+  };
 
   it("is its single due point", () => {
     expect(nextDue(recall)).toEqual({ date: "2026-11-15", mileage: 45_000, overridden: false });
@@ -203,12 +219,22 @@ describe("completing an item", () => {
 
     const completed = { ...oilChange, ...completeMaintenance(oilChange, done) };
 
-    expect(completed).toMatchObject({ lastDoneDate: "2026-10-12", lastDoneMileage: 43_500, dueDate: null, dueMileage: null });
+    expect(completed).toMatchObject({
+      lastDoneDate: "2026-10-12",
+      lastDoneMileage: 43_500,
+      dueDate: null,
+      dueMileage: null,
+    });
     expect(nextDue(completed)).toEqual({ date: "2027-04-12", mileage: 48_500, overridden: false });
   });
 
   it("moves a fixed date on by its interval from the date it fell due, however early or late it's done", () => {
-    const registration = { ...fromCompletion, repeat: "fixed_date" as const, intervalMonths: 12, dueDate: "2026-09-30" };
+    const registration = {
+      ...fromCompletion,
+      repeat: "fixed_date" as const,
+      intervalMonths: 12,
+      dueDate: "2026-09-30",
+    };
 
     const completed = { ...registration, ...completeMaintenance(registration, done) };
 
@@ -222,9 +248,9 @@ describe("completing an item", () => {
     const completed = { ...recall, ...completeMaintenance(recall, done) };
 
     expect(nextDue(completed)).toBeUndefined();
-    expect(dueStatus(nextDue(completed), { today: "2026-10-20", mileage: 43_500, window: DEFAULT_DUE_SOON_WINDOW })).toBe(
-      "done",
-    );
+    expect(
+      dueStatus(nextDue(completed), { today: "2026-10-20", mileage: 43_500, window: DEFAULT_DUE_SOON_WINDOW }),
+    ).toBe("done");
   });
 
   it("changes nothing when it was done earlier than its last completion, as when logging old history", () => {
@@ -235,14 +261,26 @@ describe("completing an item", () => {
 
   it("leaves a fixed date as it is for a completion from an earlier period, as when logging the renewal it came from", () => {
     // Renewed on 2025-10-12, which set the 2026-09-30 expiry it's still due on.
-    const registration = { ...fromCompletion, repeat: "fixed_date" as const, intervalMonths: 12, dueDate: "2026-09-30" };
+    const registration = {
+      ...fromCompletion,
+      repeat: "fixed_date" as const,
+      intervalMonths: 12,
+      dueDate: "2026-09-30",
+    };
 
     expect(completeMaintenance(registration, { date: "2025-09-30", mileage: 31_000 })).toBeUndefined();
-    expect(completeMaintenance(registration, { date: "2025-10-12", mileage: 31_200 })).toMatchObject({ dueDate: "2027-09-30" });
+    expect(completeMaintenance(registration, { date: "2025-10-12", mileage: 31_200 })).toMatchObject({
+      dueDate: "2027-09-30",
+    });
   });
 
   it("moves a fixed date on once for completions on the same day", () => {
-    const registration = { ...fromCompletion, repeat: "fixed_date" as const, intervalMonths: 12, dueDate: "2026-09-30" };
+    const registration = {
+      ...fromCompletion,
+      repeat: "fixed_date" as const,
+      intervalMonths: 12,
+      dueDate: "2026-09-30",
+    };
     const renewed = { ...registration, ...completeMaintenance(registration, done) };
 
     expect(completeMaintenance(renewed, done)).toBeUndefined();

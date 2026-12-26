@@ -57,7 +57,10 @@ export function appointmentWhen(appointment: { date: string; time: string; timeZ
 }
 
 /** E.g. "Blue Civic: Oil change". */
-export function appointmentLinkLabel(links: { vehicle: { name: string } | null; maintenanceItem: { name: string } | null }) {
+export function appointmentLinkLabel(links: {
+  vehicle: { name: string } | null;
+  maintenanceItem: { name: string } | null;
+}) {
   const { vehicle, maintenanceItem } = links;
   if (vehicle === null) return null;
   return maintenanceItem === null ? vehicle.name : `${vehicle.name}: ${maintenanceItem.name}`;
@@ -92,7 +95,10 @@ export function appointmentEventDescription(appointment: { linkedTo: string | nu
 
 /** An instant as iCalendar's UTC date-time, e.g. "20261028T153000Z". */
 function utcDateTime(instant: Date) {
-  return instant.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  return instant
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
 }
 
 /**

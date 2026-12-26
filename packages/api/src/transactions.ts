@@ -37,7 +37,11 @@ function ownTransaction(householdId: string, id: string) {
 }
 
 /** Newest first and, within a day, last added first. */
-export function listTransactions(db: Database, householdId: string, filter: TransactionFilter = {}): Promise<Transaction[]> {
+export function listTransactions(
+  db: Database,
+  householdId: string,
+  filter: TransactionFilter = {},
+): Promise<Transaction[]> {
   const { month, categoryId, accountId, collectionId, q } = filter;
   const range = month === undefined ? undefined : monthRange(month);
   return db
@@ -68,7 +72,12 @@ function collectionAccountIds(db: Database, householdId: string, collectionId: s
 }
 
 /** In cents; Categories with none are left out. Given a `collectionId`, only that Collection's Transactions count. */
-export function actualsForMonth(db: Database, householdId: string, month: string, view: BudgetMonthView = {}): Promise<ActualLine[]> {
+export function actualsForMonth(
+  db: Database,
+  householdId: string,
+  month: string,
+  view: BudgetMonthView = {},
+): Promise<ActualLine[]> {
   return actualsBetween(db, householdId, monthRange(month), view);
 }
 
@@ -80,7 +89,10 @@ export function actualsBetween(
   { collectionId }: BudgetMonthView = {},
 ): Promise<ActualLine[]> {
   return db
-    .select({ categoryId: schema.transaction.categoryId, actualCents: sum(schema.transaction.amountCents).mapWith(Number) })
+    .select({
+      categoryId: schema.transaction.categoryId,
+      actualCents: sum(schema.transaction.amountCents).mapWith(Number),
+    })
     .from(schema.transaction)
     .where(
       and(
@@ -99,7 +111,9 @@ export async function transactionsUsingAccount(db: Database, householdId: string
   const [row] = await db
     .select({
       inAccount: sql<number>`count(*) filter (where ${schema.transaction.accountId} = ${accountId})`.mapWith(Number),
-      paying: sql<number>`count(*) filter (where ${schema.transaction.liabilityAccountId} = ${accountId})`.mapWith(Number),
+      paying: sql<number>`count(*) filter (where ${schema.transaction.liabilityAccountId} = ${accountId})`.mapWith(
+        Number,
+      ),
     })
     .from(schema.transaction)
     .where(eq(schema.transaction.householdId, householdId));
@@ -167,7 +181,8 @@ export async function updateTransaction(
   if (!current) return { error: "not_found" };
   if (Object.keys(update).length === 0) return current;
   // Sending null unlinks a payment; leaving it out keeps the link.
-  const liabilityAccountId = update.liabilityAccountId === undefined ? current.liabilityAccountId : update.liabilityAccountId;
+  const liabilityAccountId =
+    update.liabilityAccountId === undefined ? current.liabilityAccountId : update.liabilityAccountId;
   const changed = { ...current, ...update, liabilityAccountId };
   const refused = await refusal(db, householdId, changed, current.categoryId);
   if (refused) return refused;
@@ -179,7 +194,11 @@ export async function updateTransaction(
   return row ?? { error: "not_found" };
 }
 
-export async function deleteTransaction(db: Writer, householdId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
+export async function deleteTransaction(
+  db: Writer,
+  householdId: string,
+  id: string,
+): Promise<{ deleted: true } | BudgetFailure> {
   const deleted = await db
     .delete(schema.transaction)
     .where(ownTransaction(householdId, id))

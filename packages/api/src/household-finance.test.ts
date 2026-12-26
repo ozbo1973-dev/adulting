@@ -46,12 +46,20 @@ describe("the Budget of a Household", () => {
     const partner = await signUp("Partner", "partner@example.com");
     await joinHousehold(partner.id, owner.id);
 
-    const collection = (await (await request("POST", "/api/v1/collections", owner.cookie, { name: "Home" })).json()) as { id: string };
+    const collection = (await (
+      await request("POST", "/api/v1/collections", owner.cookie, { name: "Home" })
+    ).json()) as { id: string };
     const account = (await (
-      await request("POST", "/api/v1/accounts", owner.cookie, { name: "Checking", type: "checking", collectionId: collection.id })
+      await request("POST", "/api/v1/accounts", owner.cookie, {
+        name: "Checking",
+        type: "checking",
+        collectionId: collection.id,
+      })
     ).json()) as { id: string };
 
-    const budget = (await (await request("GET", "/api/v1/budget", partner.cookie)).json()) as { collections: { id: string }[] };
+    const budget = (await (await request("GET", "/api/v1/budget", partner.cookie)).json()) as {
+      collections: { id: string }[];
+    };
     expect(budget.collections.map((each) => each.id)).toEqual([collection.id]);
     expect((await request("GET", `/api/v1/accounts/${account.id}`, partner.cookie)).status).toBe(200);
     const renamed = await request("PATCH", `/api/v1/accounts/${account.id}`, partner.cookie, { name: "Joint" });
@@ -62,9 +70,15 @@ describe("the Budget of a Household", () => {
     const { signUp, request } = await setup();
     const avery = await signUp("Avery", "avery@example.com");
     const blake = await signUp("Blake", "blake@example.com");
-    const collection = (await (await request("POST", "/api/v1/collections", avery.cookie, { name: "Home" })).json()) as { id: string };
+    const collection = (await (
+      await request("POST", "/api/v1/collections", avery.cookie, { name: "Home" })
+    ).json()) as { id: string };
     const account = (await (
-      await request("POST", "/api/v1/accounts", avery.cookie, { name: "Checking", type: "checking", collectionId: collection.id })
+      await request("POST", "/api/v1/accounts", avery.cookie, {
+        name: "Checking",
+        type: "checking",
+        collectionId: collection.id,
+      })
     ).json()) as { id: string };
 
     const budget = (await (await request("GET", "/api/v1/budget", blake.cookie)).json()) as { collections: unknown[] };

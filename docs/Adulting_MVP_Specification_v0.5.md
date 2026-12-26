@@ -29,24 +29,24 @@ The MVP must be structured for future modules and a React Native mobile applicat
 
 ## Project Stack
 
-| Area | Technology | Purpose |
-| --- | --- | --- |
-| Web application | **Next.js (App Router) + TypeScript** | Primary responsive web experience. |
-| UI | **Tailwind CSS + shadcn/ui** | Components and styling through semantic theme tokens. |
-| API | **Hono within Next.js**, Node.js runtime | Modular, reusable endpoints for web and future mobile clients (`/api/v1`). |
-| Shared API contracts | **Hono RPC / typed client** | Type-safe communication without duplicating API definitions. |
-| Authentication | **Better Auth** (Drizzle adapter, `@better-auth/expo` later) | Sessions for web now and mobile later; also holds calendar OAuth tokens. |
-| Database | **Neon PostgreSQL** (Free plan at launch) | Private financial, vehicle, calendar and notification data. |
-| Database management | **Drizzle ORM + Drizzle Kit** | Schema, data access and migrations. |
-| Validation | **Zod** | Forms and API requests. |
-| Repository | **pnpm Workspaces monorepo**; Turborepo optional | Apps and shared packages. |
-| Testing | **Vitest**; integration and critical user-flow tests | Calculations, permissions, API behaviour, core workflows. |
-| Email | **Resend** | Reminder and account emails. |
-| Hosting | **Vercel Hobby** at launch; **Pro** once commercial | Single web/API deployment. |
-| Scheduling | **Upstash QStash** (Hobby) / **Vercel Cron** (Pro) | 15-minute reminder sweep trigger. |
-| Calendars | **`.ics`** export; **Google Calendar + Microsoft Outlook** connections | Create user-selected calendar events. |
-| AI — Optional | **OpenRouter** | Specifically approved AI-assisted experiences. |
-| Mobile — Future | **React Native + Expo + TypeScript** | iOS and Android on the existing API and contracts. |
+| Area                 | Technology                                                             | Purpose                                                                    |
+| -------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Web application      | **Next.js (App Router) + TypeScript**                                  | Primary responsive web experience.                                         |
+| UI                   | **Tailwind CSS + shadcn/ui**                                           | Components and styling through semantic theme tokens.                      |
+| API                  | **Hono within Next.js**, Node.js runtime                               | Modular, reusable endpoints for web and future mobile clients (`/api/v1`). |
+| Shared API contracts | **Hono RPC / typed client**                                            | Type-safe communication without duplicating API definitions.               |
+| Authentication       | **Better Auth** (Drizzle adapter, `@better-auth/expo` later)           | Sessions for web now and mobile later; also holds calendar OAuth tokens.   |
+| Database             | **Neon PostgreSQL** (Free plan at launch)                              | Private financial, vehicle, calendar and notification data.                |
+| Database management  | **Drizzle ORM + Drizzle Kit**                                          | Schema, data access and migrations.                                        |
+| Validation           | **Zod**                                                                | Forms and API requests.                                                    |
+| Repository           | **pnpm Workspaces monorepo**; Turborepo optional                       | Apps and shared packages.                                                  |
+| Testing              | **Vitest**; integration and critical user-flow tests                   | Calculations, permissions, API behaviour, core workflows.                  |
+| Email                | **Resend**                                                             | Reminder and account emails.                                               |
+| Hosting              | **Vercel Hobby** at launch; **Pro** once commercial                    | Single web/API deployment.                                                 |
+| Scheduling           | **Upstash QStash** (Hobby) / **Vercel Cron** (Pro)                     | 15-minute reminder sweep trigger.                                          |
+| Calendars            | **`.ics`** export; **Google Calendar + Microsoft Outlook** connections | Create user-selected calendar events.                                      |
+| AI — Optional        | **OpenRouter**                                                         | Specifically approved AI-assisted experiences.                             |
+| Mobile — Future      | **React Native + Expo + TypeScript**                                   | iOS and Android on the existing API and contracts.                         |
 
 **Architecture direction:** Keep Hono integrated with the Next.js application; do not deploy a separate API service. Better Auth is served by Hono at `/api/auth/*`; `/api/v1/*` is protected by session middleware. Group business rules by module instead of placing them inside page components or individual API handlers. The database and provider credentials remain accessible only to server-side services. The web app and future Expo app use the same versioned API.
 

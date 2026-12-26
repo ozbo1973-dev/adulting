@@ -56,7 +56,11 @@ export function PreferencesForm({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <TimeZoneField value={preferences.timeZone} />
-      <DueSoonFields days={preferences.dueSoonDays} miles={preferences.dueSoonMiles} readOnly={!canChangeHouseholdSettings} />
+      <DueSoonFields
+        days={preferences.dueSoonDays}
+        miles={preferences.dueSoonMiles}
+        readOnly={!canChangeHouseholdSettings}
+      />
       <div className="flex flex-col gap-2">
         <Label htmlFor="reminderSendTime">Send maintenance and due date reminders at</Label>
         <Input
@@ -67,9 +71,9 @@ export function PreferencesForm({
           defaultValue={preferences.reminderSendTime ?? DEFAULT_REMINDER_SEND_TIME}
         />
         <p className="text-sm text-muted-foreground">
-          A maintenance item reminds you once when it becomes due soon and once when it becomes overdue, at this time
-          of day for its due date. By mileage, it reminds you when a new reading makes it due. A finance due date
-          reminds you at this time of day, the days you chose before each time it falls due.
+          A maintenance item reminds you once when it becomes due soon and once when it becomes overdue, at this time of
+          day for its due date. By mileage, it reminds you when a new reading makes it due. A finance due date reminds
+          you at this time of day, the days you chose before each time it falls due.
         </p>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -96,8 +100,8 @@ export function PreferencesForm({
           selected={preferences.appointmentReminderMinutes ?? DEFAULT_APPOINTMENT_REMINDER_MINUTES}
         />
         <p className="text-sm text-muted-foreground">
-          New appointments start with these, and each can be changed on its own. Reminders show in the app, up to
-          about 15 minutes late.
+          New appointments start with these, and each can be changed on its own. Reminders show in the app, up to about
+          15 minutes late.
         </p>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -126,7 +130,11 @@ const subscribeToNothing = () => () => {};
 function TimeZoneField({ value }: { value: string | null }) {
   // The browser's zone and Intl's zone list differ between the server and the browser, so the server
   // renders only the saved zone and the browser fills in the rest after hydration.
-  const inBrowser = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  const inBrowser = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
   const [chosen, setChosen] = useState<string>();
   const selected = chosen ?? value ?? (inBrowser ? browserTimeZone() : "");
   const supported = inBrowser ? Intl.supportedValuesOf("timeZone") : [];

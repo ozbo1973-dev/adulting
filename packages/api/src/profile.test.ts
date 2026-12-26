@@ -216,6 +216,9 @@ describe("/api/v1/me", () => {
 
     expect((await patch(app, "/api/v1/me", { name: "   " }, avery)).status).toBe(400);
     expect((await patch(app, "/api/v1/me", { name: "Avery", email: "x@example.com" }, avery)).status).toBe(400);
-    expect(await (await get(app, "/api/v1/me", avery)).json()).toMatchObject({ name: "Avery", email: "avery@example.com" });
+    expect(await (await get(app, "/api/v1/me", avery)).json()).toMatchObject({
+      name: "Avery",
+      email: "avery@example.com",
+    });
   });
 });

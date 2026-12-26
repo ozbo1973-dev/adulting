@@ -47,5 +47,7 @@ export function yearLabel(year: string, months: readonly string[]) {
   const first = sorted[0];
   const last = sorted.at(-1);
   if (first === undefined || last === undefined || (first === `${year}-01` && last === `${year}-12`)) return year;
-  return first === last ? `${year} (${formatShortMonth(first)})` : `${year} (${formatShortMonth(first)}–${formatShortMonth(last)})`;
+  return first === last
+    ? `${year} (${formatShortMonth(first)})`
+    : `${year} (${formatShortMonth(first)}–${formatShortMonth(last)})`;
 }

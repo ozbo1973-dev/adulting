@@ -11,7 +11,12 @@ async function viewing(t: TestApp, as: "avery" | "blake" = "avery") {
   const viewed = as === "avery" ? avery : blake;
   await t.request("POST", "/api/v1/support-access", viewed.cookie, {});
   const administrator = await signInAsAdministrator(t);
-  const started = await t.request("POST", `/api/v1/admin/users/${viewed.id}/support-access-session`, administrator.cookie, {});
+  const started = await t.request(
+    "POST",
+    `/api/v1/admin/users/${viewed.id}/support-access-session`,
+    administrator.cookie,
+    {},
+  );
   expect(started.status).toBe(200);
   return { avery, blake, viewing: cookiesFrom(started) };
 }
@@ -22,7 +27,9 @@ async function expectRefused(res: Response) {
 }
 
 const householdPeople = async (t: TestApp, cookie: string) =>
-  (await t.get<{ members: { email: string; role: string }[] }>("/api/v1/household", cookie)).members.map(({ email, role }) => ({ email, role }));
+  (await t.get<{ members: { email: string; role: string }[] }>("/api/v1/household", cookie)).members.map(
+    ({ email, role }) => ({ email, role }),
+  );
 
 const bothStillIn = [
   { email: "avery@example.com", role: "owner" },
@@ -62,9 +69,16 @@ describe("an Administrator using Support Access can't", () => {
     const token = linkIn(t.outbox.at(-1)).split("/invite/")[1]!;
     await t.request("POST", "/api/v1/support-access", blake.cookie, {});
     const administrator = await signInAsAdministrator(t);
-    const started = await t.request("POST", `/api/v1/admin/users/${blake.id}/support-access-session`, administrator.cookie, {});
+    const started = await t.request(
+      "POST",
+      `/api/v1/admin/users/${blake.id}/support-access-session`,
+      administrator.cookie,
+      {},
+    );
 
-    await expectRefused(await t.request("POST", "/api/v1/household/invites/accept", cookiesFrom(started), { token, confirmed: true }));
+    await expectRefused(
+      await t.request("POST", "/api/v1/household/invites/accept", cookiesFrom(started), { token, confirmed: true }),
+    );
     expect(await householdPeople(t, avery.cookie)).toEqual([{ email: "avery@example.com", role: "owner" }]);
   });
 
@@ -79,7 +93,9 @@ describe("an Administrator using Support Access can't", () => {
       }),
     );
     // Server-side, past the sign-in rate limit the earlier sign-ins have reached.
-    await expect(t.auth.api.signInEmail({ body: { email: "avery@example.com", password: "correct horse battery" } })).resolves.toBeDefined();
+    await expect(
+      t.auth.api.signInEmail({ body: { email: "avery@example.com", password: "correct horse battery" } }),
+    ).resolves.toBeDefined();
   });
 
   it("set a password by asking for a reset link", async () => {
@@ -87,7 +103,9 @@ describe("an Administrator using Support Access can't", () => {
     const { viewing: asAvery } = await viewing(t);
     const sent = t.outbox.length;
 
-    await expectRefused(await t.request("POST", "/api/auth/request-password-reset", asAvery, { email: "avery@example.com" }));
+    await expectRefused(
+      await t.request("POST", "/api/auth/request-password-reset", asAvery, { email: "avery@example.com" }),
+    );
     expect(t.outbox).toHaveLength(sent);
   });
 
@@ -95,7 +113,9 @@ describe("an Administrator using Support Access can't", () => {
     const t = await testApp();
     const { avery, viewing: asAvery } = await viewing(t);
 
-    await expectRefused(await t.request("POST", "/api/auth/change-email", asAvery, { newEmail: "someone@example.com" }));
+    await expectRefused(
+      await t.request("POST", "/api/auth/change-email", asAvery, { newEmail: "someone@example.com" }),
+    );
     expect(await t.get("/api/v1/me", avery.cookie)).toMatchObject({ email: "avery@example.com" });
   });
 
@@ -103,7 +123,9 @@ describe("an Administrator using Support Access can't", () => {
     const t = await testApp();
     const { viewing: asAvery } = await viewing(t);
 
-    await expectRefused(await t.request("POST", "/api/auth/link-social", asAvery, { provider: "google", callbackURL: "/settings" }));
+    await expectRefused(
+      await t.request("POST", "/api/auth/link-social", asAvery, { provider: "google", callbackURL: "/settings" }),
+    );
     await expectRefused(await t.request("POST", "/api/auth/unlink-account", asAvery, { accountId: "any" }));
   });
 
@@ -111,8 +133,12 @@ describe("an Administrator using Support Access can't", () => {
     const t = await testApp();
     const { viewing: asAvery } = await viewing(t);
 
-    await expectRefused(await t.request("POST", "/api/auth/two-factor/enable", asAvery, { password: "correct horse battery" }));
-    await expectRefused(await t.request("POST", "/api/auth/two-factor/disable", asAvery, { password: "correct horse battery" }));
+    await expectRefused(
+      await t.request("POST", "/api/auth/two-factor/enable", asAvery, { password: "correct horse battery" }),
+    );
+    await expectRefused(
+      await t.request("POST", "/api/auth/two-factor/disable", asAvery, { password: "correct horse battery" }),
+    );
   });
 
   it("switch the user's Support Access on again, or off", async () => {
@@ -140,7 +166,9 @@ describe("an Administrator using Support Access can otherwise do what the user c
     const { viewing: asAvery } = await viewing(t);
 
     expect((await t.request("PATCH", "/api/v1/me", asAvery, { name: "Avery B" })).status).toBe(200);
-    expect((await t.request("POST", "/api/v1/household/invites", asAvery, { email: "cara@example.com" })).status).toBe(201);
+    expect((await t.request("POST", "/api/v1/household/invites", asAvery, { email: "cara@example.com" })).status).toBe(
+      201,
+    );
     expect((await t.request("DELETE", "/api/v1/support-access-session", asAvery)).status).toBe(200);
   });
 
@@ -148,7 +176,9 @@ describe("an Administrator using Support Access can otherwise do what the user c
     const t = await testApp();
     const { avery, blake } = await viewing(t);
 
-    expect((await t.request("POST", `/api/v1/household/partners/${blake.id}/make-owner`, avery.cookie)).status).toBe(204);
+    expect((await t.request("POST", `/api/v1/household/partners/${blake.id}/make-owner`, avery.cookie)).status).toBe(
+      204,
+    );
     expect(
       (
         await t.request("POST", "/api/auth/change-password", avery.cookie, {

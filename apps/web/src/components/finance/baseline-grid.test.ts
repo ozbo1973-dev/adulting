@@ -55,7 +55,9 @@ describe("what a blank balance shows", () => {
 
   it("shows the nearest older year's figure, which carries forward", () => {
     expect(carriedBalance(years, "2025", "checking")).toBe("1200.00");
-    expect(carriedBalance([column("2024", { checking: "5" }), column("2025", { checking: "7" })], "2025", "checking")).toBe("5");
+    expect(
+      carriedBalance([column("2024", { checking: "5" }), column("2025", { checking: "7" })], "2025", "checking"),
+    ).toBe("5");
   });
 
   it("shows No balance when no older year has one", () => {
@@ -70,7 +72,12 @@ const SAVINGS = "1c8f4d2b-4a5f-4b9c-8d2e-3f6a7b8c9d0e";
 describe("saving the run", () => {
   it("opens a saved run as typed text, oldest first", () => {
     const run = [
-      { year: "2024", incomeCents: 9_840_000, expenseCents: 8_965_050, balances: [{ accountId: CHECKING, amountCents: 120_000 }] },
+      {
+        year: "2024",
+        incomeCents: 9_840_000,
+        expenseCents: 8_965_050,
+        balances: [{ accountId: CHECKING, amountCents: 120_000 }],
+      },
       { year: "2025", incomeCents: 100_000, expenseCents: 0, balances: [] },
     ];
     expect(gridYears(run)).toEqual([
@@ -86,16 +93,30 @@ describe("saving the run", () => {
     ];
     expect(baselineInputSchema.parse(baselineInput(years))).toEqual({
       years: [
-        { year: "2024", incomeCents: 9_840_000, expenseCents: 8_965_050, balances: [{ accountId: CHECKING, amountCents: 120_000 }] },
+        {
+          year: "2024",
+          incomeCents: 9_840_000,
+          expenseCents: 8_965_050,
+          balances: [{ accountId: CHECKING, amountCents: 120_000 }],
+        },
         { year: "2025", incomeCents: 100_000, expenseCents: 0, balances: [{ accountId: SAVINGS, amountCents: 0 }] },
       ],
     });
   });
 
   it("leaves a blank or unreadable total for the contract to refuse", () => {
-    expect(baselineInputSchema.safeParse(baselineInput([{ year: "2025", income: "", expenses: "0", balances: {} }])).success).toBe(false);
-    expect(baselineInputSchema.safeParse(baselineInput([{ year: "2025", income: "abc", expenses: "0", balances: {} }])).success).toBe(false);
-    expect(baselineInputSchema.safeParse(baselineInput([{ year: "2025", income: "1", expenses: "0", balances: { [CHECKING]: "x" } }])).success).toBe(false);
+    expect(
+      baselineInputSchema.safeParse(baselineInput([{ year: "2025", income: "", expenses: "0", balances: {} }])).success,
+    ).toBe(false);
+    expect(
+      baselineInputSchema.safeParse(baselineInput([{ year: "2025", income: "abc", expenses: "0", balances: {} }]))
+        .success,
+    ).toBe(false);
+    expect(
+      baselineInputSchema.safeParse(
+        baselineInput([{ year: "2025", income: "1", expenses: "0", balances: { [CHECKING]: "x" } }]),
+      ).success,
+    ).toBe(false);
   });
 });
 
@@ -103,7 +124,12 @@ describe("what a refused save shows", () => {
   const accounts = [{ id: CHECKING, name: "Checking" }];
 
   it("names the Account and year of a taken date, and highlights its cell", () => {
-    const body = { error: "baseline_date_taken", year: "2024", accountId: CHECKING, message: "An account already has…" };
+    const body = {
+      error: "baseline_date_taken",
+      year: "2024",
+      accountId: CHECKING,
+      message: "An account already has…",
+    };
     expect(gridError(body, accounts)).toEqual({
       message:
         "Checking already has a balance of its own on Dec 31, 2024. Delete that balance, or leave Checking's 2024 Baseline balance blank.",
@@ -114,7 +140,9 @@ describe("what a refused save shows", () => {
   it("shows the API's message, naming the year, for the other refusals", () => {
     const message = "Your budget already covers 2026, so it can't have a Baseline. Remove 2026 and save again.";
     expect(gridError({ error: "baseline_overlaps_budget", year: "2026", message }, accounts)).toEqual({ message });
-    expect(gridError({ error: "invalid_body", issues: [{ message: "Enter at most 3 Baseline years." }] }, accounts)).toEqual({
+    expect(
+      gridError({ error: "invalid_body", issues: [{ message: "Enter at most 3 Baseline years." }] }, accounts),
+    ).toEqual({
       message: "Enter at most 3 Baseline years.",
     });
     expect(gridError(undefined, accounts)).toEqual({ message: "Couldn't save your change. Try again." });

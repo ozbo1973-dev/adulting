@@ -20,8 +20,14 @@ const appointmentFieldSchemas = {
     .max(APPOINTMENT_TITLE_MAX_LENGTH, `Use at most ${APPOINTMENT_TITLE_MAX_LENGTH} characters for the title`),
   date: z.iso.date("Enter the date of the appointment"),
   time: z.iso.time({ precision: -1, error: "Enter the time of the appointment, e.g. 09:30" }),
-  location: detailSchema(APPOINTMENT_LOCATION_MAX_LENGTH, `Use at most ${APPOINTMENT_LOCATION_MAX_LENGTH} characters for the location`),
-  notes: detailSchema(APPOINTMENT_NOTES_MAX_LENGTH, `Use at most ${APPOINTMENT_NOTES_MAX_LENGTH} characters for the notes`),
+  location: detailSchema(
+    APPOINTMENT_LOCATION_MAX_LENGTH,
+    `Use at most ${APPOINTMENT_LOCATION_MAX_LENGTH} characters for the location`,
+  ),
+  notes: detailSchema(
+    APPOINTMENT_NOTES_MAX_LENGTH,
+    `Use at most ${APPOINTMENT_NOTES_MAX_LENGTH} characters for the notes`,
+  ),
   /** What it's for, if anything: a Vehicle, or one of a Vehicle's Maintenance Items (and so that Vehicle too). */
   vehicleId: z.uuid("Choose one of your vehicles").nullable().optional(),
   maintenanceItemId: z.uuid("Choose one of your maintenance items").nullable().optional(),

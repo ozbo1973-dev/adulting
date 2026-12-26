@@ -56,7 +56,9 @@ export function SignInForm({
     return (
       <TotpCodeForm destination={destination} submitLabel="Sign in" autoFocus>
         <h2 className="text-lg font-semibold">Enter your code</h2>
-        <p className="text-sm text-muted-foreground">Enter the 6-digit code your authenticator app shows for Adulting.</p>
+        <p className="text-sm text-muted-foreground">
+          Enter the 6-digit code your authenticator app shows for Adulting.
+        </p>
       </TotpCodeForm>
     );
   }
@@ -76,7 +78,10 @@ export function SignInForm({
         <Link href="/forgot-password" className="text-muted-foreground underline-offset-4 hover:underline">
           Forgot password?
         </Link>
-        <Link href={destination === "/" ? "/sign-up" : `/sign-up?next=${encodeURIComponent(destination)}`} className="underline-offset-4 hover:underline">
+        <Link
+          href={destination === "/" ? "/sign-up" : `/sign-up?next=${encodeURIComponent(destination)}`}
+          className="underline-offset-4 hover:underline"
+        >
           Create an account
         </Link>
       </div>

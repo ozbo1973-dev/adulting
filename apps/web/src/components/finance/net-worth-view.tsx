@@ -35,7 +35,17 @@ export function Change({ kind, changeCents }: { kind: AccountKind; changeCents: 
   return <span className={cn("text-xs tabular-nums", tone(kind, changeCents))}>{changeLabel(kind, changeCents)}</span>;
 }
 
-function Total({ label, cents, kind, changeCents }: { label: string; cents: number; kind: AccountKind; changeCents: number }) {
+function Total({
+  label,
+  cents,
+  kind,
+  changeCents,
+}: {
+  label: string;
+  cents: number;
+  kind: AccountKind;
+  changeCents: number;
+}) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-2">
       <dt className="font-medium">{label}</dt>
@@ -172,7 +182,12 @@ export function NetWorthView({
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             <dl className="flex flex-col divide-y text-sm">
-              <Total label="Assets" cents={netWorth.assetsCents} kind="asset" changeCents={netWorth.change.assetsCents} />
+              <Total
+                label="Assets"
+                cents={netWorth.assetsCents}
+                kind="asset"
+                changeCents={netWorth.change.assetsCents}
+              />
               <Total label="Debt" cents={netWorth.debtCents} kind="liability" changeCents={netWorth.change.debtCents} />
               <Total
                 label="Estimated net worth"

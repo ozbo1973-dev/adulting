@@ -40,7 +40,11 @@ describe("/api/v1 session protection", () => {
     expect(routes.length).toBeGreaterThan(50);
     for (const { method, path } of routes) {
       const url = path.replace(/:\w+/g, "00000000-0000-4000-8000-000000000000");
-      const res = await app.request(url, { method, headers: { "content-type": "application/json", origin }, body: method === "GET" ? undefined : "{}" });
+      const res = await app.request(url, {
+        method,
+        headers: { "content-type": "application/json", origin },
+        body: method === "GET" ? undefined : "{}",
+      });
       expect(res.status, `${method} ${path}`).toBe(401);
     }
   });
