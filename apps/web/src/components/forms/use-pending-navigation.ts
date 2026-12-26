@@ -13,7 +13,10 @@ export type Navigation<T> = {
   push?: boolean;
 };
 
-/** When a call's success leads to another page, pending lasts until that page and the refreshed layout have rendered. */
+/**
+ * The pending state of one call at a time. When a call's success leads to another page, pending lasts until that
+ * page and the refreshed layout have rendered.
+ */
 export function usePendingNavigation() {
   const router = useRouter();
   const [calling, setCalling] = useState(false);

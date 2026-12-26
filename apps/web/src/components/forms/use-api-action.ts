@@ -15,8 +15,9 @@ export type Contract<T> = {
 };
 
 /**
- * On success the page is refreshed, so the server-rendered page shows the change. A success that leads to another
- * page is given as `navigateTo`, not navigated to by the caller, so the form stays pending until then.
+ * Runs one API call at a time. On success the page is refreshed, so the server-rendered page shows the change. A
+ * success that leads to another page is given as `navigateTo`, not navigated to by the caller, so the form stays
+ * pending until then.
  */
 export function useApiAction() {
   const router = useRouter();

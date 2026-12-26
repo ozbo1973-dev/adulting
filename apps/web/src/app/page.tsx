@@ -19,7 +19,6 @@ export default async function Home() {
   return <Dashboard session={session} />;
 }
 
-/** The signed-in landing page: what needs attention across the user's finances, Vehicles and Appointments. */
 async function Dashboard({ session }: { session: AuthSession }) {
   const { user } = session;
   // The saved time zone, null until there is one, so DefaultTimeZone can save the browser's; the dashboard's is UTC by then.
