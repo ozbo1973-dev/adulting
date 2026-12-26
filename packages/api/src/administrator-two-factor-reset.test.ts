@@ -11,7 +11,6 @@ function resetTwoFactor(t: TestApp, cookie: string, administratorId: string) {
   return t.request("POST", `/api/v1/admin/administrators/${administratorId}/reset-two-factor`, cookie);
 }
 
-/** Signs `administrator` in with their password, expecting no code to be asked for, then sets up TOTP again. */
 async function expectTotpSetUpAgain(t: TestApp, administrator: { email: string; password: string }) {
   const signedIn = await signInWithPassword(t, administrator);
   expect(signedIn.status).toBe(200);

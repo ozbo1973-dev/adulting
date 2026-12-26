@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getApiClient } from "@/lib/api-client";
 
-/** Add Administrator: they're emailed a link to choose a password, then set up TOTP at their first sign-in. */
 export function AddAdministrator() {
   return (
     <FormDialog

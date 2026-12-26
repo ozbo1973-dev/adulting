@@ -10,11 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 /**
- * An Administrator's act that can't be undone, in a dialog opened by `trigger`, that goes ahead only once `expected`
- * (a user's email, or a Household's name) is typed exactly. `act` gets what was typed, for the API to check again.
- * A failure stays open with the error inside; success closes it, then refreshes the page or goes where
- * `navigateTo` says (to leave a page the act removed, say). Reopened before that page renders, its confirm button is
- * still pending.
+ * Goes ahead only once `expected` is typed exactly; `act` gets what was typed, for the API to check again. A failure
+ * stays open with the error inside. Reopened before the page `navigateTo` leads to renders, its confirm button is still
+ * pending.
  *
  *   <ConfirmByTyping title="Make Blake the Owner" expected={blake.email} what="Blake's email" confirmLabel="Make Owner"
  *     trigger={<Button size="sm">Make Owner</Button>} act={(typed) => post({ json: { userId, email: typed } })}>
@@ -34,16 +32,14 @@ export function ConfirmByTyping({
 }: {
   title: string;
   trigger: React.ReactElement;
-  /** What must be typed, exactly, to confirm. */
   expected: string;
   /** What `expected` is, for the field's label "Type Blake's email to confirm": "Blake's email". */
   what: string;
   confirmLabel: string;
   destructive?: boolean;
   act: (typed: string) => Promise<Response>;
-  /** The path to go to on success, or `undefined` to stay on the page. */
+  /** `undefined` stays on the page. */
   navigateTo?: () => string | undefined;
-  /** What the act does, shown above the field. */
   children: React.ReactNode;
 }) {
   const fieldId = useId();
@@ -66,7 +62,7 @@ export function ConfirmByTyping({
 
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
-  /** Copies `expected` for pasting into the field. A browser that blocks or lacks the Clipboard API changes nothing: the value can still be selected by hand. */
+  /** A browser that blocks or lacks the Clipboard API changes nothing: the value can still be selected by hand. */
   async function copy() {
     try {
       await navigator.clipboard.writeText(expected);

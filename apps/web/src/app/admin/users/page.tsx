@@ -19,7 +19,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", t
 
 const ROLE_NAMES = { owner: "Owner", partner: "Partner" } as const;
 
-/** Every user, searchable by name or email. Administrators aren't users, so aren't listed. */
+/** Administrators aren't users, so aren't listed. */
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
   await requireAdministrator();
   const { search } = await searchParams;

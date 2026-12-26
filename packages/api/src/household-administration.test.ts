@@ -17,7 +17,6 @@ afterEach(() => {
 /** Past Better Auth's limit of three sign-ins in ten seconds. */
 const later = () => vi.setSystemTime(Date.now() + 10_000);
 
-/** Avery, the Owner, with Blake and Carol as her Partners, and Ada, an Administrator, signed in. */
 async function household() {
   const t = await testApp();
   const signUp = async (name: string, email: string) => {

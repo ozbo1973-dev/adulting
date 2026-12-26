@@ -27,7 +27,6 @@ import { requireAdministrator, type AdministratorEnv } from "../middleware/requi
 import { startSupportAccessSession, type StartSupportAccessSessionFailure } from "../support-access-sessions";
 import { refuseWith, type Refusal } from "./refusal";
 
-/** How each failure of adding an Administrator is answered. */
 function addAdministratorRefusalFor(failure: AddAdministratorFailure): Refusal {
   switch (failure.error) {
     case "user_email":
@@ -44,7 +43,6 @@ function addAdministratorRefusalFor(failure: AddAdministratorFailure): Refusal {
 
 const addAdministratorFailureResponse = refuseWith(addAdministratorRefusalFor);
 
-/** How each refusal to reset an Administrator's 2FA is answered. */
 function resetTwoFactorRefusalFor(failure: ResetTwoFactorFailure): Refusal {
   switch (failure.error) {
     case "not_found":
@@ -56,7 +54,6 @@ function resetTwoFactorRefusalFor(failure: ResetTwoFactorFailure): Refusal {
 
 const resetTwoFactorFailureResponse = refuseWith(resetTwoFactorRefusalFor);
 
-/** How each refusal to remove an Administrator is answered. */
 function removeAdministratorRefusalFor(failure: RemoveAdministratorFailure): Refusal {
   switch (failure.error) {
     case "not_found":
@@ -70,7 +67,6 @@ function removeAdministratorRefusalFor(failure: RemoveAdministratorFailure): Ref
 
 const removeAdministratorFailureResponse = refuseWith(removeAdministratorRefusalFor);
 
-/** How each refusal to start a Support Access session is answered. */
 function startSupportAccessSessionRefusalFor(failure: StartSupportAccessSessionFailure): Refusal {
   switch (failure.error) {
     case "not_found":
@@ -82,7 +78,6 @@ function startSupportAccessSessionRefusalFor(failure: StartSupportAccessSessionF
 
 const startSupportAccessSessionFailureResponse = refuseWith(startSupportAccessSessionRefusalFor);
 
-/** How each failure of Make Owner is answered. */
 function makeOwnerRefusalFor(failure: MakeOwnerFailure): Refusal {
   switch (failure.error) {
     case "not_found":
@@ -94,7 +89,6 @@ function makeOwnerRefusalFor(failure: MakeOwnerFailure): Refusal {
 
 const makeOwnerFailureResponse = refuseWith(makeOwnerRefusalFor);
 
-/** How each failure of Delete user is answered. */
 function deleteUserRefusalFor(failure: DeleteUserFailure): Refusal {
   switch (failure.error) {
     case "not_found":
@@ -108,7 +102,6 @@ function deleteUserRefusalFor(failure: DeleteUserFailure): Refusal {
 
 const deleteUserFailureResponse = refuseWith(deleteUserRefusalFor);
 
-/** How each failure of Delete Household is answered. */
 function deleteHouseholdRefusalFor(failure: DeleteHouseholdFailure): Refusal {
   switch (failure.error) {
     case "not_found":
@@ -120,17 +113,14 @@ function deleteHouseholdRefusalFor(failure: DeleteHouseholdFailure): Refusal {
 
 const deleteHouseholdFailureResponse = refuseWith(deleteHouseholdRefusalFor);
 
-/** The admin area's API. Every route under it is for signed-in Administrators only. */
 export function adminAreaRoutes({ getAuth, getDb, getAppMailer }: AppDeps) {
   return (
     new Hono<AdministratorEnv>()
       .use(requireAdministrator(getAuth))
-      // The signed-in Administrator.
       .get("/", (c) => {
         const { id, name, email } = c.get("user");
         return c.json({ id, name, email }, 200);
       })
-      // Every user, or those matching `?search=` by name or email.
       .get("/users", queryParams(userListFilterSchema), async (c) => {
         const users = await listUsers(getDb(), c.req.valid("query"));
         return c.json({ users }, 200);
@@ -138,32 +128,29 @@ export function adminAreaRoutes({ getAuth, getDb, getAppMailer }: AppDeps) {
       .get("/administrators", async (c) => {
         return c.json({ administrators: await listAdministrators(getDb()) }, 200);
       })
-      // Add Administrator.
       .post("/administrators", jsonBody(administratorAddSchema), async (c) => {
         const result = await addAdministrator(getDb(), getAuth(), c.get("user"), c.req.valid("json"), getAppMailer());
         if (isFailure(result)) return addAdministratorFailureResponse(c, result);
         return c.json(result, 201);
       })
-      // Remove Administrator: never the last one.
+      // Never the last one.
       .post("/administrators/:administratorId/remove", jsonBody(administratorRemoveSchema), async (c) => {
         const result = await removeAdministrator(getDb(), c.get("user"), c.req.param("administratorId"), c.req.valid("json"));
         if (isFailure(result)) return removeAdministratorFailureResponse(c, result);
         return c.body(null, 204);
       })
-      // Use Adulting as the user, with their Support Access: answers with the cookies that swap to their session.
+      // Answers with the cookies that swap to the user's session.
       .post("/users/:userId/support-access-session", async (c) => {
         const result = await startSupportAccessSession(getDb(), getAuth(), c.get("user"), c.req.param("userId"), c.req.raw.headers, getAppMailer());
         if (isFailure(result)) return startSupportAccessSessionFailureResponse(c, result);
         for (const cookie of result.headers.getSetCookie()) c.header("set-cookie", cookie, { append: true });
         return c.json(result.body, 200);
       })
-      // A Household and its people, for its Household page.
       .get("/households/:id", idParam(), async (c) => {
         const household = await getManagedHousehold(getDb(), c.req.valid("param").id);
         if (!household) return c.json({ error: "not_found" } as const, 404);
         return c.json({ household }, 200);
       })
-      // Make Owner: a Partner becomes the Owner, for an Owner who is gone.
       .post("/households/:id/make-owner", idParam(), jsonBody(administratorMakeOwnerSchema), async (c) => {
         const result = await makeOwner(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getAppMailer());
         if (isFailure(result)) return makeOwnerFailureResponse(c, result);
@@ -181,13 +168,11 @@ export function adminAreaRoutes({ getAuth, getDb, getAppMailer }: AppDeps) {
         if (isFailure(result)) return deleteHouseholdFailureResponse(c, result);
         return c.body(null, 204);
       })
-      // Reset 2FA: another Administrator sets TOTP up again at their next sign-in.
       .post("/administrators/:administratorId/reset-two-factor", async (c) => {
         const result = await resetTwoFactor(getDb(), c.get("user"), c.req.param("administratorId"));
         if (isFailure(result)) return resetTwoFactorFailureResponse(c, result);
         return c.body(null, 204);
       })
-      // The Action log, newest first.
       .get("/actions", async (c) => {
         return c.json({ actions: await listActions(getDb()) }, 200);
       })

@@ -9,11 +9,6 @@ import { getApiClient } from "@/lib/api-client";
 
 type Person = { id: string; name: string; email: string };
 
-/**
- * Delete user, on a person of the Household page, confirmed by typing their email. A Partner is just removed. An Owner
- * with Partners hands the Household to the Partner chosen here, the one who joined first unless another is picked.
- * An Owner with no Partners goes with their Household, so the page is left for the Users list.
- */
 export function DeleteUser({
   householdId,
   person,

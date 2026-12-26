@@ -4,7 +4,7 @@ import { ConfirmByTyping } from "@/components/admin/confirm-by-typing";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
-/** Make Owner, on a Partner of the Household page: for an Owner who is gone, confirmed by typing the Partner's email. */
+/** For an Owner who is gone. */
 export function MakeOwner({
   householdId,
   partner,

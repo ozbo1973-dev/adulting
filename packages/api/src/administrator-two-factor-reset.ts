@@ -8,9 +8,9 @@ import type { Writer } from "./writer";
 export type ResetTwoFactorFailure = { error: "not_found" } | { error: "own_two_factor" };
 
 /**
- * Reset 2FA: `by` clears another Administrator's TOTP, for one who has lost their authenticator app, and records it in
- * the Action log. They're signed out, and set TOTP up again at their next sign-in. Nobody resets their own: with one
- * Administrator, the developer script does (`resetAdministratorTwoFactorByEmail`).
+ * For an Administrator who has lost their authenticator app. They're signed out, and set TOTP up again at their next
+ * sign-in. Nobody resets their own: with one Administrator, the developer script does
+ * (`resetAdministratorTwoFactorByEmail`).
  */
 export async function resetTwoFactor(
   db: Database,
@@ -33,7 +33,7 @@ export async function resetTwoFactor(
 
 /**
  * The developer script's Reset 2FA, for when there's no other Administrator to do it. Run by nobody signed in, so it
- * isn't in the Action log. Returns null when `email` isn't an Administrator's.
+ * isn't in the Action log.
  */
 export async function resetAdministratorTwoFactorByEmail(db: Database, email: string): Promise<{ id: string; email: string } | null> {
   return db.transaction(async (tx) => {
@@ -49,8 +49,7 @@ export async function resetAdministratorTwoFactorByEmail(db: Database, email: st
 }
 
 /**
- * Takes away an Administrator's TOTP and signs them out everywhere, ending any Support Access session they're using.
- * Their next sign-in is by password alone, after which the admin area sends them to set TOTP up again. (No
+ * An Administrator's next sign-in is by password alone, after which the admin area sends them to set TOTP up again. (No
  * trusted-device rows exist to clear: sign-in never trusts one.)
  */
 async function clearTwoFactor(tx: Writer, userId: string) {
