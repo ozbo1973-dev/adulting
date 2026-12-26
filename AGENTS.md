@@ -12,6 +12,8 @@ The five default triage labels, plus `parent-spec` to mark the spec issue that t
 
 Rejected enhancements are recorded in `docs/out-of-scope/`, not the `.out-of-scope/` the triage skill names.
 
+A PR body lists work left for a later issue under `## Deferred`; a spec PR gathers its tickets' sections into one `needs-triage` issue.
+
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

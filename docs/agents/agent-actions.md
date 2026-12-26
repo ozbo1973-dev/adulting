@@ -27,13 +27,17 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
 2. **Add `agent:implement` to the first ticket.** On the first ticket, the job creates `spec/<parent>` from `develop`. The ticket's PR goes into `spec/<parent>`, and review and fix run on it automatically.
 3. **Check the PR and merge it into `spec/<parent>`**, as in steps 3–5 above. `close-ticket` closes the ticket.
 4. **Label the next ticket once the tickets it depends on have merged**, so it builds on their code. Tickets that don't depend on each other can be labelled at the same time.
-5. **Open a PR from `spec/<parent>` into `develop`** once every ticket has merged. To review the whole spec, add `agent:review`. It reviews the spec, then fixes what it finds.
+5. **Open a PR from `spec/<parent>` into `develop`** once every ticket has merged. Collect each ticket PR's `## Deferred` section into one `needs-triage` issue, and link it from the spec PR. To review the whole spec, add `agent:review`. It reviews the spec, then fixes what it finds.
 6. **Merge into `develop`, then close the parent spec issue by hand.**
 
 ## Releasing and keeping `develop` in sync
 
-- **To release:** open a PR from `develop` into `main`, and merge it once CI is green.
-- **After a workflow change merges into `main`, sync `develop`.** The `develop` ruleset only lets the repo admin do this directly:
+- **To release:** open a PR from `develop` into `main`, and once CI is green merge it with **Create a merge commit** (`gh pr merge <n> --merge`), not squash. A squash gives `main` copies of `develop`'s commits, so `develop` never syncs cleanly again.
+- **After anything merges into `main`, sync `develop`.** The `develop` ruleset only lets the repo admin do this directly. Fast-forward it:
+  ```
+  git fetch origin && git push origin origin/main:develop
+  ```
+  If that's rejected as non-fast-forward, `develop` has commits `main` doesn't (a PR landed on `develop` in between, or a workflow change was squash-merged into `main`). Merge instead:
   ```
   gh api repos/ozbo1973-dev/adulting/merges -f base=develop -f head=main -f commit_message="Merge main into develop"
   ```
