@@ -288,8 +288,8 @@ export async function createAppointment(
 
 /**
  * The Appointment keeps its time zone. Linking an item links its Vehicle too, and an item can't stay linked to another
- * Vehicle. Its Reminders are scheduled again for what it is now, and its calendar event is
- * updated, or deleted while it's cancelled; `calendar` moves it to another calendar, or with null takes it off.
+ * Vehicle. Its Reminders are scheduled again for what it is now, and its Calendar Event is updated, or deleted while
+ * it's cancelled; `calendar` moves it to another calendar, or with null takes it off.
  */
 export async function updateAppointment(
   db: Database,

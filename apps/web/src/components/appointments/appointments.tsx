@@ -40,7 +40,10 @@ import {
   type LinkGroup,
 } from "./appointment-text";
 
-/** `userTimeZone` is the user's now. `calendars` is given only while connected calendars are switched on. */
+/**
+ * An Appointment's time zone is shown only when it isn't `userTimeZone`. `calendars` is given only while connected
+ * calendars are switched on.
+ */
 export function AppointmentList({
   label,
   appointments,
