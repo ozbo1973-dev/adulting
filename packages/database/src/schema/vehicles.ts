@@ -16,7 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { household } from "./households";
 
-/** A Vehicle its Household keeps records for. An archived one (`archived_at` set) keeps its history. */
+/** An archived Vehicle (`archived_at` set) keeps its history. */
 export const vehicle = pgTable(
   "vehicle",
   {
@@ -25,7 +25,7 @@ export const vehicle = pgTable(
       .notNull()
       .references(() => household.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    // Identifying details and purchase information, each null when the user hasn't given it.
+    // Each null when the user hasn't given it.
     year: integer("year"),
     make: text("make"),
     model: text("model"),
@@ -49,7 +49,6 @@ export const vehicle = pgTable(
   ],
 );
 
-/** An odometer reading for a Vehicle as of a date. */
 export const mileageReading = pgTable(
   "mileage_reading",
   {
@@ -82,9 +81,9 @@ export const mileageReading = pgTable(
 export const maintenanceRepeat = pgEnum("maintenance_repeat", MAINTENANCE_REPEATS);
 
 /**
- * Something the Household keeps up with for a Vehicle. Its due point is worked out by `nextDue` in @adulting/shared:
- * `due_date`/`due_mileage` are the due point set directly (the manual override, a fixed date's due date, or a
- * one-time item's due point), and `last_done_*` its last completion (a one-time item is done once set).
+ * Its due point is worked out by `nextDue` in @adulting/shared: `due_date`/`due_mileage` are the due point set
+ * directly (the manual override, a fixed date's due date, or a one-time item's due point), and `last_done_*` its
+ * last completion (a one-time item is done once set).
  */
 export const maintenanceItem = pgTable(
   "maintenance_item",

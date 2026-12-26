@@ -6,16 +6,14 @@ import { MILEAGE_MAX } from "./mileage";
 
 export const MAINTENANCE_ITEM_NAME_MAX_LENGTH = 100;
 
-/** The longest date interval taken: ten years. */
 const INTERVAL_MONTHS_MAX = 120;
 
-/** The longest mileage interval taken. */
 const INTERVAL_MILES_MAX = 1_000_000;
 
 const mileageSchema = (message: string) =>
   z.int(message).min(0, message).max(MILEAGE_MAX, "Enter a smaller mileage").nullable().optional();
 
-/** A Maintenance Item's own fields; which of them its repeat mode needs is checked by `maintenanceScheduleIssue`. */
+/** Which of these its repeat mode needs is checked by `maintenanceScheduleIssue`. */
 const itemFieldSchemas = {
   name: z
     .string("Enter a name, e.g. Oil change")
@@ -41,11 +39,6 @@ const itemFieldSchemas = {
   dueMileage: mileageSchema("Enter the mileage it's next due at in whole miles"),
 };
 
-/**
- * What's wrong with `schedule` for its repeat mode, or undefined when nothing is. Repeating from completion
- * takes a date interval, a mileage interval or both; on a fixed date, a date interval and the date it falls due;
- * one-time, no interval and a due date, a due mileage or both.
- */
 export function maintenanceScheduleIssue(schedule: MaintenanceSchedule): string | undefined {
   const { repeat, intervalMonths, intervalMiles, dueDate, dueMileage } = schedule;
   switch (repeat) {
@@ -64,7 +57,6 @@ export function maintenanceScheduleIssue(schedule: MaintenanceSchedule): string 
   }
 }
 
-/** A schedule's fields from a create or update, with each one not sent as none. */
 export function scheduleOf(item: Partial<MaintenanceSchedule> & Pick<MaintenanceSchedule, "repeat">): MaintenanceSchedule {
   return {
     repeat: item.repeat,
@@ -77,23 +69,19 @@ export function scheduleOf(item: Partial<MaintenanceSchedule> & Pick<Maintenance
   };
 }
 
-/** A new item's fields: it repeats from completion unless `repeat` says otherwise. */
 const newItemFieldSchemas = { ...itemFieldSchemas, repeat: itemFieldSchemas.repeat.default("from_completion") };
 
-/** Refuses an item whose schedule doesn't fit its repeat mode. */
 function fitsItsRepeatMode(item: Partial<MaintenanceSchedule> & Pick<MaintenanceSchedule, "repeat">, ctx: z.RefinementCtx) {
   const issue = maintenanceScheduleIssue(scheduleOf(item));
   if (issue !== undefined) ctx.addIssue({ code: "custom", message: issue });
 }
 
-/** A new Maintenance Item for a Vehicle; it repeats from completion unless `repeat` says otherwise. */
 export const maintenanceItemCreateSchema = z
   .strictObject({ vehicleId: z.uuid("Choose a vehicle"), ...newItemFieldSchemas })
   .superRefine(fitsItsRepeatMode);
 
 export type MaintenanceItemCreate = z.infer<typeof maintenanceItemCreateSchema>;
 
-/** The most starting Maintenance Items a new Vehicle takes. */
 export const STARTING_ITEMS_MAX = 50;
 
 /** A Maintenance Item added with a new Vehicle, so it has no `vehicleId` yet. */
@@ -110,7 +98,6 @@ export const maintenanceItemUpdateSchema = z.strictObject(itemFieldSchemas).part
 
 export type MaintenanceItemUpdate = z.infer<typeof maintenanceItemUpdateSchema>;
 
-/** Which Maintenance Items to list: every one of the user's, or one Vehicle's. */
 export const maintenanceItemFilterSchema = z.object({ vehicleId: z.uuid().optional() });
 
 export type MaintenanceItemFilter = z.infer<typeof maintenanceItemFilterSchema>;
