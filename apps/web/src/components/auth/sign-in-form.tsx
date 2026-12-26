@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Field } from "@/components/auth/form-parts";
+import { TotpCodeForm } from "@/components/auth/totp-code-form";
 import { useAuthAction } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
@@ -30,16 +31,6 @@ export function SignInForm({
   /** Set once the password is right for someone with TOTP (an Administrator): a code from their app finishes signing in. */
   const [askingForCode, setAskingForCode] = useState(false);
 
-  async function onCode(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = String(new FormData(event.currentTarget).get("code")).replace(/\s/g, "");
-    await run(
-      () => authClient.twoFactor.verifyTotp({ code }),
-      "That code didn't match. Try the one your app shows now.",
-      { navigateTo: () => destination },
-    );
-  }
-
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -63,15 +54,10 @@ export function SignInForm({
 
   if (askingForCode) {
     return (
-      <form onSubmit={onCode} className="flex flex-col gap-4">
+      <TotpCodeForm destination={destination} submitLabel="Sign in" autoFocus>
         <h2 className="text-lg font-semibold">Enter your code</h2>
         <p className="text-sm text-muted-foreground">Enter the 6-digit code your authenticator app shows for Adulting.</p>
-        <Field label="Code" id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" autoFocus />
-        {error && <FormMessage tone="error">{error}</FormMessage>}
-        <Button type="submit" disabled={pending}>
-          {pending ? "Checking…" : "Sign in"}
-        </Button>
-      </form>
+      </TotpCodeForm>
     );
   }
 

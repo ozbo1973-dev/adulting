@@ -3,6 +3,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Field } from "@/components/auth/form-parts";
+import { TotpCodeForm } from "@/components/auth/totp-code-form";
 import { useAuthAction } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
@@ -37,16 +38,6 @@ export function TotpSetupForm() {
     setTotpURI(data.totpURI);
   }
 
-  async function onCode(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = String(new FormData(event.currentTarget).get("code")).replace(/\s/g, "");
-    await run(
-      () => authClient.twoFactor.verifyTotp({ code }),
-      "That code didn't match. Try the one your app shows now.",
-      { navigateTo: () => "/admin" },
-    );
-  }
-
   if (!totpURI) {
     return (
       <form onSubmit={onPassword} className="flex flex-col gap-4">
@@ -65,7 +56,7 @@ export function TotpSetupForm() {
   }
 
   return (
-    <form onSubmit={onCode} className="flex flex-col gap-4">
+    <TotpCodeForm destination="/admin" submitLabel="Turn on">
       <h2 className="text-lg font-semibold">Add Adulting to your authenticator app</h2>
       <p className="text-sm text-muted-foreground">
         Scan this QR code with your authenticator app. Or add an account in it with the setup key below, or{" "}
@@ -86,11 +77,6 @@ export function TotpSetupForm() {
       <p className="rounded-md border bg-muted px-3 py-2 text-center font-mono text-sm break-all" aria-label="Setup key">
         {setupKeyIn(totpURI)}
       </p>
-      <Field label="Code" id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" />
-      {error && <FormMessage tone="error">{error}</FormMessage>}
-      <Button type="submit" disabled={pending}>
-        {pending ? "Checking…" : "Turn on"}
-      </Button>
-    </form>
+    </TotpCodeForm>
   );
 }
