@@ -161,7 +161,6 @@ function onDate(dueDate: LoadedDueDate, date: string, today: string): DueDateOnD
   };
 }
 
-/** What it's tracked from and its paid dates stay inside. */
 function dueDateAsOf(dueDate: LoadedDueDate, today: string): DueDate {
   const { id, title, date, repeat, amountCents, category, reminderDays, autopay } = dueDate;
   return {

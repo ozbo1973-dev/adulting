@@ -15,9 +15,9 @@ export type DueDateSchedule = { date: string; repeat: DueDateRepeat | null };
 const MONTHS_PER_REPEAT: Record<DueDateRepeat, number> = { monthly: 1, yearly: 12 };
 
 /**
- * `from` and `until` both included, earliest first. A repeat counts each one from
- * the first date, so one on the 31st falls on a shorter month's last day and back on the 31st after (Jan 31, Feb 28,
- * Mar 31), and one on Feb 29 falls on Feb 28 in the years without one.
+ * `from` and `until` both included, earliest first. A repeat counts each one from the first date, so one on the 31st
+ * falls on a shorter month's last day and back on the 31st after (Jan 31, Feb 28, Mar 31), and one on Feb 29 falls on
+ * Feb 28 in the years without one.
  */
 export function dueDateOccurrences({ date, repeat }: DueDateSchedule, from: string, until: string): string[] {
   if (repeat === null) return date >= from && date <= until ? [date] : [];

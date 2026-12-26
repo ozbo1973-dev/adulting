@@ -39,7 +39,7 @@ function refusalFor(failure: DueDateFailure): Refusal {
   }
 }
 
-/** A date that isn't one names nothing. */
+/** A `:date` that isn't an ISO date names no paid date, so it's a 404 like an unknown `:id`. */
 const paidDateParamSchema = z.object({ id: z.uuid(), date: z.iso.date() });
 
 const failureResponse = refuseWith(refusalFor);

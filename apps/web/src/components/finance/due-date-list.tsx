@@ -108,7 +108,7 @@ function DueDateFields({
 /** The active Categories, income or expense alike. */
 type TransactionCategories = { transactionCategories: Category[] };
 
-/** `dueDates` come soonest next first. */
+/** `dueDates` come Overdue first, then by `nextDate`, soonest first. */
 export function DueDateList({
   dueDates,
   collections,
