@@ -28,7 +28,6 @@ import { CollectionOptions } from "./transaction-list";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
-/** The Budget's Collections and their Accounts: one-field changes made in place, an Account's edit in a dialog. */
 export function BudgetStructure({ budget }: { budget: Budget }) {
   return (
     <div className="flex flex-col gap-6">
@@ -171,7 +170,6 @@ function NewAccountForm({ collectionId }: { collectionId: string }) {
   );
 }
 
-/** The fields of an Account's edit form, prefilled. */
 function AccountFields({ account, collections }: { account: Account; collections: Collection[] }) {
   return (
     <div className="flex flex-col gap-3">
@@ -240,7 +238,7 @@ function AccountRow({ account, collections }: { account: Account; collections: C
   );
 }
 
-/** An Account's optional Website. Plain text, not `type="url"`, so a bare domain like `wellsfargo.com` is taken. */
+/** Plain text, not `type="url"`, so a bare domain like `wellsfargo.com` is taken. */
 function WebsiteInput(props: { id?: string; defaultValue?: string; className?: string }) {
   return (
     <Input

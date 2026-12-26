@@ -33,7 +33,7 @@ function ownTransfer(householdId: string, id: string) {
   return and(eq(schema.transfer.id, id), eq(schema.transfer.householdId, householdId));
 }
 
-/** The Household's Transfers matching every filter given, newest first and, within a day, last added first. */
+/** Newest first and, within a day, last added first. */
 export function listTransfers(db: Database, householdId: string, filter: TransferFilter = {}): Promise<Transfer[]> {
   const { month, accountId, collectionId, q } = filter;
   const range = month === undefined ? undefined : monthRange(month);
@@ -64,7 +64,6 @@ export function listTransfers(db: Database, householdId: string, filter: Transfe
     .orderBy(desc(schema.transfer.date), desc(schema.transfer.seq));
 }
 
-/** How many of the Household's Transfers left, or went to, the Account `accountId`. */
 export async function transfersUsingAccount(db: Database, householdId: string, accountId: string) {
   const [row] = await db
     .select({
@@ -76,7 +75,6 @@ export async function transfersUsingAccount(db: Database, householdId: string, a
   return row ?? { from: 0, to: 0 };
 }
 
-/** Why a Transfer between these Accounts can't be recorded for the user, if it can't. */
 async function refusal(
   db: Database,
   householdId: string,
@@ -92,7 +90,6 @@ async function refusal(
   return undefined;
 }
 
-/** Records a Transfer from one of the Household's cash Accounts to another of their Accounts. */
 export async function createTransfer(db: Database, householdId: string, input: TransferCreate): Promise<Transfer | BudgetFailure> {
   const refused = await refusal(db, householdId, input);
   if (refused) return refused;
@@ -103,7 +100,7 @@ export async function createTransfer(db: Database, householdId: string, input: T
   return row!;
 }
 
-/** Saves the changes in `update` to one of the Household's Transfers; the result must still be one that could be recorded. */
+/** The result must still be one that could be recorded. */
 export async function updateTransfer(
   db: Database,
   householdId: string,
