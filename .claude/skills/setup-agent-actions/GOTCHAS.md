@@ -70,5 +70,5 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
   Guard: concurrency is set per job (`agent-issue-<n>`, `agent-pr-<n>`).
 
 - **Syncing `develop` with `git push origin origin/main:develop` is rejected as non-fast-forward.**
-  Cause: once agent PRs merge into `develop`, it has commits `main` doesn't.
-  Fix: merge instead, with the `gh api …/merges` command in the user guide.
+  Cause: the release PR was squash-merged, or a PR landed on `develop` after the release merged, so `develop` has commits `main` doesn't.
+  Guard: releases merge with a merge commit, then `develop` fast-forwards. If `develop` moved in between, merge with the `gh api …/merges` command in the user guide.
