@@ -6,7 +6,6 @@ import { MILEAGE_MAX } from "./mileage";
 
 export const VEHICLE_NAME_MAX_LENGTH = 100;
 
-/** The newest model year taken is next year's, as models go on sale early. */
 const VEHICLE_YEAR_MIN = 1886;
 
 const PURCHASE_PRICE_MAX_CENTS = 10_000_000_000;
@@ -30,7 +29,8 @@ const vehicleDetailsSchema = z.strictObject({
   year: z
     .int("Enter a model year, e.g. 2019")
     .min(VEHICLE_YEAR_MIN, "Enter a model year, e.g. 2019")
-    .refine((year) => year <= new Date().getFullYear() + 1, "Enter a model year, e.g. 2019")
+    // The newest model year taken is next year's, as models go on sale early.
+    .refine((year) => year <=new Date().getFullYear() + 1, "Enter a model year, e.g. 2019")
     .nullable()
     .optional(),
   make: detailSchema(50, "Use at most 50 characters for the make"),
@@ -56,7 +56,7 @@ export const vehicleCreateSchema = vehicleDetailsSchema.extend({
 
 export type VehicleCreate = z.infer<typeof vehicleCreateSchema>;
 
-/** A partial update: only the fields sent change; null clears a detail. `archived` archives or unarchives. */
+/** A partial update: only the fields sent change; null clears a detail. */
 export const vehicleUpdateSchema = vehicleDetailsSchema.partial().extend({ archived: z.boolean().optional() });
 
 export type VehicleUpdate = z.infer<typeof vehicleUpdateSchema>;

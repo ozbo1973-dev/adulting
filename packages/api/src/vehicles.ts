@@ -38,7 +38,10 @@ export type MileageReading = { id: string; vehicleId: string; date: string; mile
 /** `readings` newest first. */
 export type VehicleWithReadings = Vehicle & { readings: MileageReading[] };
 
-/** Another Household's Vehicles, readings, Maintenance Items and Service Records are "not found", as if they didn't exist. */
+/**
+ * Another Household's Vehicles, Mileage Readings, Maintenance Items and Service Records are "not found", as if they
+ * didn't exist.
+ */
 export type VehicleFailure =
   | { error: "not_found" }
   | { error: "vehicle_not_found" }
@@ -82,7 +85,10 @@ function onePerDate<T>(write: () => Promise<T>): Promise<T | VehicleFailure> {
   return unlessTaken(ONE_PER_DATE, { error: "reading_date_taken" }, write);
 }
 
-/** Today is in the user's time zone (UTC until they save one): an odometer can't be read, nor a service done, ahead. */
+/**
+ * `today` is the user's, in their time zone (UTC until they save one): an odometer can't be read, nor a service
+ * done, ahead.
+ */
 export async function isAfterToday(db: Database, userId: string, date: string) {
   const { today } = await effectivePreferences(db, userId);
   // ISO calendar dates sort as strings.

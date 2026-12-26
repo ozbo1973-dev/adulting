@@ -81,8 +81,9 @@ export const mileageReading = pgTable(
 export const maintenanceRepeat = pgEnum("maintenance_repeat", MAINTENANCE_REPEATS);
 
 /**
- * Its due point is worked out by `nextDue` in @adulting/shared: `due_date`/`due_mileage` are the due point set directly (the manual override, a fixed date's due date, or a
- * one-time item's due point), and `last_done_*` its last completion (a one-time item is done once set).
+ * Its due point is worked out by `nextDue` in @adulting/shared: `due_date`/`due_mileage` are the due point set
+ * directly (the manual override, a fixed date's due date, or a one-time item's due point), and `last_done_*` its
+ * last completion (a one-time item is done once set).
  */
 export const maintenanceItem = pgTable(
   "maintenance_item",
