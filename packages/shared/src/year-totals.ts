@@ -8,12 +8,12 @@ import type { CategoryType } from "./category-types";
 import { netWorth, type NetWorthAccount, type NetWorthChange, type NetWorthLine } from "./net-worth";
 import { planVsActual, type ActualLine, type ComparedTotals } from "./plan-vs-actual";
 
-/** One type's Accounts added up: their balances, and their changes; null when none of them has a balance, or the year is compared with nothing. */
+/** `changeCents` is null when none of the type's Accounts has a balance, or the year is compared with nothing. */
 export type YearTypeTotal = { type: AccountType; balanceCents: number; changeCents: number | null };
 
 /** How the Accounts' balances moved over the year, from Balance Snapshots alone. */
 export type YearBalances = {
-  /** Each Account, in the order given, with its balance at the year's end and its change over the year. */
+  /** In the order given. */
   accounts: NetWorthLine[];
   /** Each type with Accounts, in `ACCOUNT_TYPES` order. */
   types: YearTypeTotal[];
@@ -24,30 +24,26 @@ export type YearBalances = {
   change: NetWorthChange | null;
 };
 
-/** The year's money in and out, from Transactions alone. */
 export type YearCashFlow = {
   incomeCents: number;
   expenseCents: number;
-  /** Income minus expenses. */
   savingsCents: number;
 };
 
 /** What the year's cash flow is compared with: the previous year's Baseline, entered by the user, by its label. */
 export type YearComparison = { label: string; cashFlow: YearCashFlow };
 
-/** A Baseline's year and its budget-wide income and expense totals, as the user entered them. */
+/** Budget-wide totals, as the user entered them. */
 export type BaselineCashFlow = { year: string; incomeCents: number; expenseCents: number };
 
-/** A year of the Budget, from its Budget Months. */
 export type BudgetYearTotals = {
   kind: "budget";
   year: string;
   /** The year for people, with the months covered when partial (`yearLabel`). */
   label: string;
-  /** The year's Budget Months, oldest first. */
+  /** Oldest first. */
   months: string[];
   cashFlow: YearCashFlow;
-  /** The Baseline's cash flow to compare with, when one was given; null otherwise. */
   comparison: YearComparison | null;
   /**
    * Each Category's planned amounts summed over the year's Budget Months against its Transactions in the
@@ -65,7 +61,7 @@ export type BaselineYearTotals = {
   /** The year, "YYYY": a Baseline is always a full year. */
   label: string;
   cashFlow: YearCashFlow;
-  /** The Baseline year before's cash flow; null for the oldest, which is compared with nothing. */
+  /** Null for the oldest Baseline, which is compared with nothing. */
   comparison: YearComparison | null;
   balances: YearBalances;
 };
@@ -129,17 +125,15 @@ export function yearTotals({
   accounts,
   baseline,
 }: {
-  /** "YYYY". */
   year: string;
   /** The year's Budget Months, "YYYY-MM", in any order. */
   months: readonly string[];
   /** Every Category in the Budget, archived or not, in the order they are listed. */
   categories: readonly { id: string; name: string; type: CategoryType; archived: boolean }[];
-  /** Each planned amount in each of the year's Budget Months. */
   plans: readonly { categoryId: string; plannedCents: number }[];
   /** What each Category's Transactions dated in the months the year's Budget Months cover add up to. */
   actuals: readonly ActualLine[];
-  /** The Accounts in view, with their Balance Snapshots in any order. */
+  /** Their snapshots come in any order. */
   accounts: readonly NetWorthAccount[];
   /**
    * The Baseline to compare the year's cash flow with. Its totals are the whole Budget's, so leave it out
@@ -192,7 +186,7 @@ export function baselineYearTotals({
   baseline: BaselineCashFlow;
   /** The Baseline for the year before `baseline`'s, when there is one. */
   previous?: BaselineCashFlow;
-  /** The Accounts in view, with their Balance Snapshots in any order. */
+  /** Their snapshots come in any order. */
   accounts: readonly NetWorthAccount[];
 }): BaselineYearTotals {
   return {

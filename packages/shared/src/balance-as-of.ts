@@ -7,7 +7,6 @@
  */
 export type DatedBalance = { date: string; amountCents: number; baseline?: boolean };
 
-/** The snapshot that gives the balance on `date`, or undefined before the first one. */
 export function balanceAsOf<T extends DatedBalance>(snapshots: readonly T[], date: string): T | undefined {
   let latest: T | undefined;
   for (const snapshot of snapshots) {

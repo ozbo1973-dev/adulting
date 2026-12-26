@@ -30,7 +30,6 @@ function firstOfMonth(today: Date, monthsAgo: number) {
   return `${date.getFullYear()}-${month}-01`;
 }
 
-/** A Balance Snapshot on the 1st of each of the last six months for every seeded Account. */
 export const seedBalanceSnapshots: SeedPart = async ({ db, householdId, today }) => {
   const { collections } = await getBudget(db, householdId);
   for (const account of collections.flatMap((collection) => collection.accounts)) {

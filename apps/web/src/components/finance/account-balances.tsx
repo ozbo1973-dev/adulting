@@ -26,12 +26,11 @@ import { snapshotFields } from "./finance-text";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
-/** What a balance is called: a liability's is the positive amount owed. */
 function balanceLabel(account: AccountWithSnapshots) {
   return accountKind(account.type) === "liability" ? "Amount owed" : "Balance";
 }
 
-/** A snapshot form's date and amount, empty but for today for a new one. */
+/** Empty but for today's date for a new snapshot. */
 function SnapshotFields({
   label,
   snapshot,
@@ -58,10 +57,6 @@ function SnapshotFields({
   );
 }
 
-/**
- * An Account's latest balance and its Balance Snapshot history, newest first, each with its change from the
- * one before, with a button to record one and each row's edit and delete.
- */
 export function AccountBalances({ account, today }: { account: AccountWithSnapshots; today: string }) {
   const latest = balanceAsOf(account.snapshots, today);
 
@@ -148,7 +143,7 @@ function NewSnapshotDialog({ account, today }: { account: AccountWithSnapshots; 
   );
 }
 
-/** One snapshot; `previous`, the one dated before it, if any, gives its change. */
+/** `previous` is the snapshot dated before this one, if any. */
 function SnapshotRow({
   snapshot,
   previous,
