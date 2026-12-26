@@ -6,7 +6,7 @@ import type { CalendarEventBody, CalendarEventTarget, CalendarProvider, Calendar
 /** Better Auth stores the scopes Google granted comma-joined, adding each new consent's to the old. */
 const grantedScopes = (stored: string | null) => new Set(stored?.split(",").map((scope) => scope.trim()) ?? []);
 
-/** The calendar scopes Google didn't grant: the user can untick each on the consent screen. */
+/** The user can untick each calendar scope on Google's consent screen. */
 export function missingCalendarScopes(stored: string | null): CalendarScope[] {
   const granted = grantedScopes(stored);
   return GOOGLE_CALENDAR_SCOPES.filter((scope) => !granted.has(scope));
@@ -57,7 +57,7 @@ async function ownedCalendars(auth: Auth, userId: string, { id: accountId }: { i
   return inOfferOrder(calendars);
 }
 
-/** Google Calendar's connection: its calendar scopes are ticked one by one, and asked for with a fresh consent. */
+/** Google's calendar scopes are ticked one by one, and asked for with a fresh consent. */
 export const googleCalendarAccess: CalendarAccess = {
   name: "Google Calendar",
   disabledCode: "GOOGLE_CALENDAR_DISABLED",
@@ -72,7 +72,7 @@ export const googleCalendarAccess: CalendarAccess = {
 const eventsUrl = (calendarId: string, eventId?: string) =>
   `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events${eventId === undefined ? "" : `/${encodeURIComponent(eventId)}`}`;
 
-/** An Appointment's event as Google Calendar's API takes it; `status` brings back one that was deleted. */
+/** `status` brings back an event that was deleted. */
 function googleEvent(eventId: string, body: CalendarEventBody) {
   const time = (instant: Date) => ({ dateTime: instant.toISOString(), timeZone: body.timeZone });
   return {
@@ -86,7 +86,7 @@ function googleEvent(eventId: string, body: CalendarEventBody) {
   };
 }
 
-/** What Google's answer to an events request means for the write: 401 is its tokens refused. */
+/** 401 is the account's tokens refused. */
 function outcomeOf(status: number | CalendarWriteOutcome): CalendarWriteOutcome {
   if (typeof status !== "number") return status;
   if (status >= 200 && status < 300) return "done";
@@ -94,12 +94,11 @@ function outcomeOf(status: number | CalendarWriteOutcome): CalendarWriteOutcome 
 }
 
 /**
- * Google Calendar as a calendar provider. An event's idempotency key is its client-supplied id, so a retry finds the
- * event its first try added: inserting it again answers 409, which counts as added, and the event is then updated to
- * match. Tokens Better Auth can't get (refused at refresh) ask for a reconnect.
+ * An event's idempotency key is its client-supplied id, so a retry finds the event its first try added: inserting it
+ * again answers 409, which counts as added, and the event is then updated to match. Tokens Better Auth can't get
+ * (refused at refresh) ask for a reconnect.
  */
 export function googleCalendarProvider(auth: Auth): CalendarProvider {
-  /** Sends an events request for `target`; its status, or why it couldn't be sent. */
   async function send(target: CalendarEventTarget, method: string, url: string, body?: unknown) {
     let accessToken: string;
     try {

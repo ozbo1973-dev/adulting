@@ -5,7 +5,6 @@ async function setup() {
   const base = await testApp();
   const { app } = base;
 
-  /** Signs up and verifies a user, returning their session cookie. */
   async function signUp(name: string, email: string) {
     return (await base.signUp(name, email)).cookie;
   }
@@ -87,7 +86,6 @@ describe("/api/v1/appointments", () => {
       // An Appointment for an item is for its Vehicle too.
       vehicle: { id: vehicleId, name: "Civic" },
       maintenanceItem: { id: itemId, name: "Oil change" },
-      // On no calendar, as none was chosen.
       calendar: null,
     });
   });

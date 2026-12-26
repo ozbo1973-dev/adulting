@@ -6,10 +6,8 @@ import { reminderMinutesFrom } from "../reminders/reminder-text";
 
 // Formatting and form parsing for Appointments, in a plain module so server components can call it too.
 
-/** A Vehicle an Appointment can be for, with the Maintenance Items it can be for. */
 export type LinkGroup = { vehicle: { id: string; name: string }; items: { id: string; name: string }[] };
 
-/** What Appointments can be for: each of `vehicles`, in order, with its items among `items`. */
 export function linkGroups(
   vehicles: Pick<Vehicle, "id" | "name">[],
   items: Pick<MaintenanceItem, "id" | "name" | "vehicleId">[],
@@ -20,7 +18,6 @@ export function linkGroups(
   }));
 }
 
-/** What an Appointment is for, as the API takes it. */
 type AppointmentLinks = { vehicleId: string | null; maintenanceItemId: string | null };
 
 /** The "For" choice naming an Appointment's link: "" for nothing, "vehicle:<id>" or "item:<vehicleId>:<itemId>". */
@@ -29,7 +26,6 @@ export function linkValue(link: AppointmentLinks) {
   return link.maintenanceItemId === null ? `vehicle:${link.vehicleId}` : `item:${link.vehicleId}:${link.maintenanceItemId}`;
 }
 
-/** The link a "For" choice names; see linkValue. */
 export function linkFromValue(value: string): AppointmentLinks {
   const [kind, vehicleId = null, maintenanceItemId = null] = value.split(":");
   switch (kind) {
@@ -42,7 +38,6 @@ export function linkFromValue(value: string): AppointmentLinks {
   }
 }
 
-/** Each "For" choice `groups` offer, by Vehicle: the Vehicle itself, then each of its items. */
 export function linkOptions(groups: LinkGroup[]) {
   return groups.map(({ vehicle, items }) => ({
     vehicle,
@@ -56,13 +51,9 @@ export function linkOptions(groups: LinkGroup[]) {
   }));
 }
 
-/** What a new Appointment form starts with: its title, date and "For" choice. */
 export type AppointmentDraft = { title: string; date: string; link: string };
 
-/**
- * The Appointment that "Schedule" on a Maintenance Item starts: for the item and its Vehicle, titled for it, on
- * the day it's next due, or `today` when that's passed or it has no due date.
- */
+/** What "Schedule" on a Maintenance Item fills the new Appointment form with. */
 export function scheduledAppointment(
   item: Pick<MaintenanceItem, "id" | "vehicleId" | "name" | "nextDue">,
   today: string,
@@ -75,29 +66,27 @@ export function scheduledAppointment(
   };
 }
 
-/** The calendar choice naming a calendar on a Connected Account; its ids can hold any character. */
+/** JSON, as either id can hold any character. */
 export function calendarValue(choice: CalendarChoice) {
   return JSON.stringify([choice.accountId, choice.calendarId]);
 }
 
-/** The calendar a calendar choice names; see calendarValue. */
 export function calendarFromValue(value: string): CalendarChoice {
   const [accountId, calendarId] = JSON.parse(value) as [string, string];
   return { accountId, calendarId };
 }
 
-/** The calendar an event is on, for its text: the viewer's own by name (see `calendarName`), or whose it is. */
 export function calendarLabel(calendars: CalendarOptions | undefined, calendar: AppointmentCalendar) {
   return calendar.owner.isCaller ? calendarName(calendars, calendar) : `${calendar.owner.name}'s calendar`;
 }
 
-/** The name a calendar is offered by, or its id when it isn't offered (its account can't list it now). */
+/** The id stands in when the calendar isn't offered, as its account can't list it now. */
 export function calendarName(calendars: CalendarOptions | undefined, calendar: CalendarChoice) {
   const value = calendarValue(calendar);
   return calendars?.options.find((option) => option.value === value)?.label ?? calendar.calendarId;
 }
 
-/** Who has to reconnect a calendar's account, and so what its event's status says when its tokens are refused. */
+/** What a Calendar Event's status says when its account's tokens are refused. */
 export function reconnectMessage(calendar: AppointmentCalendar, label: string) {
   return calendar.owner.isCaller
     ? `Reconnect this calendar's account to update ${label}.`
@@ -107,14 +96,10 @@ export function reconnectMessage(calendar: AppointmentCalendar, label: string) {
 /** What an account is called when its provider gave no email. */
 const providerAccount: Record<CalendarProviderId, string> = { google: "Google account", microsoft: "Microsoft account" };
 
-/** The calendars an Appointment can be added to, and the one a new Appointment starts on. */
+/** `defaultValue` is the calendar a new Appointment starts on. */
 export type CalendarOptions = { options: { value: string; label: string }[]; defaultValue: string };
 
-/**
- * Each calendar the user's connected accounts own, as listed (an account its provider won't answer for offers none),
- * named with its account's email when there are several. A new Appointment starts on the default calendar, or the
- * first offered without one; "" when none is.
- */
+/** An account its provider won't answer for offers no calendars. */
 export function calendarOptions({ accounts, defaultCalendar }: CalendarConnections): CalendarOptions {
   const listed = accounts.filter((account) => account.calendars !== null);
   const options = listed.flatMap((account) =>
@@ -128,10 +113,7 @@ export function calendarOptions({ accounts, defaultCalendar }: CalendarConnectio
   return { options, defaultValue };
 }
 
-/**
- * An Appointment form's calendar, as the API takes it: the chosen one while "Add to calendar" is ticked, else null.
- * Nothing when the form offers no calendars, so an Appointment stays where it is.
- */
+/** Nothing when the form offers no calendars, so an Appointment stays where it is. */
 function calendarField(form: HTMLFormElement): { calendar?: CalendarChoice | null } {
   const { text } = formFields(form);
   const value = text("calendar");
@@ -139,10 +121,7 @@ function calendarField(form: HTMLFormElement): { calendar?: CalendarChoice | nul
   return { calendar: text("addToCalendar") === "on" ? calendarFromValue(value) : null };
 }
 
-/**
- * An Appointment form's fields, as the API takes them: blank details are none, unticked Reminders aren't sent, and
- * an unticked "Add to calendar" takes it off its calendar.
- */
+/** Blank details are none, and an unticked "Add to calendar" takes the Appointment off its calendar. */
 export function appointmentFields(form: HTMLFormElement) {
   const { text } = formFields(form);
   return {
