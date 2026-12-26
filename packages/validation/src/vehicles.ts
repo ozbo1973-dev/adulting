@@ -30,7 +30,7 @@ const vehicleDetailsSchema = z.strictObject({
     .int("Enter a model year, e.g. 2019")
     .min(VEHICLE_YEAR_MIN, "Enter a model year, e.g. 2019")
     // The newest model year taken is next year's, as models go on sale early.
-    .refine((year) => year <=new Date().getFullYear() + 1, "Enter a model year, e.g. 2019")
+    .refine((year) => year <= new Date().getFullYear() + 1, "Enter a model year, e.g. 2019")
     .nullable()
     .optional(),
   make: detailSchema(50, "Use at most 50 characters for the make"),

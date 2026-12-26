@@ -25,8 +25,8 @@ export type SignInMethods = {
 };
 
 /**
- * An account granted every calendar scope is labelled for calendars too, while its provider's calendars are
- * switched on.
+ * A Connected Account granted every calendar scope is labelled for calendars too, while its provider's calendars
+ * are switched on.
  */
 export async function listSignInMethods(
   db: Database,

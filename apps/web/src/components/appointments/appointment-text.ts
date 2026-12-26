@@ -80,13 +80,13 @@ export function calendarLabel(calendars: CalendarOptions | undefined, calendar: 
   return calendar.owner.isCaller ? calendarName(calendars, calendar) : `${calendar.owner.name}'s calendar`;
 }
 
-/** The id stands in when the calendar isn't offered, as its account can't list it now. */
+/** The id stands in when the calendar isn't offered, as its Connected Account can't list it now. */
 export function calendarName(calendars: CalendarOptions | undefined, calendar: CalendarChoice) {
   const value = calendarValue(calendar);
   return calendars?.options.find((option) => option.value === value)?.label ?? calendar.calendarId;
 }
 
-/** What a Calendar Event's status says when its account's tokens are refused. */
+/** What a Calendar Event's status says when its Connected Account's tokens are refused. */
 export function reconnectMessage(calendar: AppointmentCalendar, label: string) {
   return calendar.owner.isCaller
     ? `Reconnect this calendar's account to update ${label}.`

@@ -55,7 +55,10 @@ export async function requireSession() {
   return { ...session, caller: await callerFor(getDb(), session.user) };
 }
 
-/** The TOTP setup page (`settingUpTotp`) is only for an Administrator without TOTP; one who has it goes to the admin area. */
+/**
+ * The TOTP setup page (`settingUpTotp`) is only for an Administrator without TOTP; one who has it goes to the
+ * admin area.
+ */
 export async function requireAdministrator({ settingUpTotp = false } = {}) {
   const session = await getSession();
   if (!session) redirect("/sign-in");

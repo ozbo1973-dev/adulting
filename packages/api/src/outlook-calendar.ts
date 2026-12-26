@@ -106,7 +106,7 @@ function outlookEvent(body: CalendarEventBody) {
 const calendarEventsUrl = (calendarId: string) => `${GRAPH}/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events`;
 const eventUrl = (eventId: string) => `${GRAPH}/v1.0/me/events/${encodeURIComponent(eventId)}`;
 
-/** 401 is the account's tokens refused. */
+/** 401 is the Connected Account's tokens refused. */
 function outcomeOf(res: Response | CalendarWriteOutcome): CalendarWriteOutcome {
   if (typeof res === "string") return res;
   if (res.ok) return "done";

@@ -67,8 +67,8 @@ export async function endIfSupportAccessOver(db: Writer, viewing: SupportAccessS
 }
 
 /**
- * Behind the End button in its banner. `headers` are the request's, carrying the cookie the plugin kept the Administrator's own session
- * in. The plugin's delete records the ending.
+ * Behind the End button in its banner. `headers` are the request's, carrying the cookie the plugin kept the
+ * Administrator's own session in. The plugin's delete records the ending.
  */
 export async function endSupportAccessSession(
   auth: Auth,

@@ -23,7 +23,6 @@ export type AdministratorActionKind = (typeof ADMINISTRATOR_ACTION_KINDS)[number
 /** A stored `action` that isn't a known kind is refused rather than shown as one. */
 const actionKind = z.enum(ADMINISTRATOR_ACTION_KINDS);
 
-/** The signed-in user of an admin route. */
 export type ActingAdministrator = { id: string; email: string };
 
 /** `label` is how the log names the subject: an email, or a Household's description. */

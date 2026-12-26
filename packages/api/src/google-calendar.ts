@@ -86,7 +86,7 @@ function googleEvent(eventId: string, body: CalendarEventBody) {
   };
 }
 
-/** 401 is the account's tokens refused. */
+/** 401 is the Connected Account's tokens refused. */
 function outcomeOf(status: number | CalendarWriteOutcome): CalendarWriteOutcome {
   if (typeof status !== "number") return status;
   if (status >= 200 && status < 300) return "done";
