@@ -13,10 +13,7 @@ import { getApiClient } from "@/lib/api-client";
 
 const roleNames = { owner: "Owner", partner: "Partner" } as const;
 
-/**
- * Settings' Household section: everyone sees who's in it and who's invited; only the Owner gets the controls.
- * Without `canChangePeople` (an Administrator using Support Access), there's no leaving, removing or handing over.
- */
+/** Without `canChangePeople` (an Administrator using Support Access), there's no leaving, removing or handing over. */
 export function HouseholdSettings({
   details,
   timeZone,
@@ -93,7 +90,6 @@ function RemoveButton({ person }: { person: HouseholdPerson }) {
   );
 }
 
-/** Hands the Owner role to a Partner, the Owner becoming a Partner. */
 function MakeOwnerButton({ person }: { person: HouseholdPerson }) {
   const { run, error, pending } = useApiAction();
   const message = `Make ${person.name} the Owner? You'll become a Partner, and lose the Owner's controls: changing the Household's settings, inviting, removing and handing over.`;
@@ -117,7 +113,6 @@ function MakeOwnerButton({ person }: { person: HouseholdPerson }) {
   );
 }
 
-/** Leaving, for a Partner or an Owner on their own; an Owner with Partners is told what to do first. */
 function LeaveHousehold({ blockedByPartners }: { blockedByPartners: boolean }) {
   const { run, error, pending } = useApiAction();
   const message = `Leave this Household? You'll get your ${copyExplanation}, and lose access to this one straight away.`;

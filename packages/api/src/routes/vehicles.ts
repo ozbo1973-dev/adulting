@@ -8,7 +8,7 @@ import type { SessionEnv } from "../middleware/require-session";
 import { createVehicle, getVehicle, listVehicles, updateVehicle } from "../vehicles";
 import { vehicleFailureResponse } from "./vehicle-failure";
 
-/** The signed-in user's Vehicles; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Vehicles answer 404, as if they didn't exist. */
 export function vehiclesRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", queryParams(vehicleFilterSchema), async (c) => {

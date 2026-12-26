@@ -9,7 +9,6 @@ const invite = schema.householdInvite;
 
 export type LeaveFailure = { error: "not_found" } | { error: "has_partners" };
 
-/** The user leaves the Household they're in, keeping a copy of its records. The Owner can only once no Partners remain. */
 export async function leaveHousehold(db: Database, { userId, householdId: id }: Caller): Promise<{ left: true; householdId: string } | LeaveFailure> {
   return db.transaction(async (tx) => {
     await lockHousehold(tx, id);
@@ -30,14 +29,12 @@ export async function leaveHousehold(db: Database, { userId, householdId: id }: 
 
 export type RemoveFailure = PartnerActFailure;
 
-/** Tells `email` they've been removed and that they now have their own Household. */
 async function sendRemovedEmail(mail: AppMailer, email: string, ownerName: string) {
   const text = `${ownerName} removed you from their Household on Adulting.\n\nYou now have your own Household, with a copy of the records as they stood when you were removed. Sign in to carry on:\n\n${mail.appUrl}\n`;
   // They're removed either way; the next time they sign in, their own Household is what they see.
   await sendNotices(mail, [{ to: email, subject: `${ownerName} removed you from their Adulting Household`, text }], "a removed Partner");
 }
 
-/** The Owner removes a Partner from their Household, the Partner keeping a copy of its records, and tells them by email. */
 export async function removePartner(
   db: Database,
   owner: Caller,

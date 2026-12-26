@@ -20,14 +20,13 @@ test.afterEach(() => {
   expect(broken, "API requests that failed").toEqual([]);
 });
 
-/** Opens the Vehicle named `name` from the Vehicles page. */
 async function openVehicle(page: Page, name: string) {
   await page.getByRole("link", { name }).first().click();
   // `pnpm dev` compiles the vehicle page on its first visit, which can outlast the default wait.
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible({ timeout: 20_000 });
 }
 
-/** Adds a Vehicle named `name` from the Vehicles page, with nothing from the starting list, and opens it. */
+/** With nothing from the starting list. */
 async function addVehicle(page: Page, name: string) {
   await page.goto("/vehicles");
   const form = await openAddVehicle(page);
@@ -40,12 +39,10 @@ async function addVehicle(page: Page, name: string) {
   await openVehicle(page, name);
 }
 
-/** Opens the Add a vehicle dialog from the Vehicles page. */
 function openAddVehicle(page: Page) {
   return openDialog(page, page.getByRole("button", { name: "Add a vehicle" }), "Add a vehicle");
 }
 
-/** Opens the Add a maintenance item dialog on a Vehicle's page. */
 function openAddItem(page: Page) {
   return openDialog(page, page.getByRole("button", { name: "Add maintenance item" }), "Add a maintenance item");
 }

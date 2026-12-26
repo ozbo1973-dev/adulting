@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
-/** Renders the hook, keeping every pending value it rendered with, oldest first. */
+/** Keeps every pending value the hook rendered with, oldest first. */
 function renderPending() {
   const rendered: boolean[] = [];
   const { result } = renderHook(() => {

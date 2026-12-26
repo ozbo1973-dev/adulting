@@ -11,10 +11,6 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
-/**
- * Opens this month's plan, or the latest month's; with no months yet, offers an optional Baseline and then
- * to start the first month.
- */
 export default async function BudgetPage() {
   const { user, caller } = await requireSession();
   const db = getDb();

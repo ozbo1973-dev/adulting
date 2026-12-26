@@ -31,10 +31,6 @@ import { appointmentsNav, currentNavHref, financeNav, remindersNav, settingsNav,
 const everydayNav = financeNav.filter((item) => item.group !== "setup");
 const setupNav = financeNav.filter((item) => item.group === "setup");
 
-/**
- * The signed-in sidebar: the wordmark, each area's pages, then Settings, the theme toggle and sign-out.
- * It collapses to icons on desktop and is a drawer on mobile, which closes once a link is followed.
- */
 export function AppSidebar({ unreadReminders }: { unreadReminders: number }) {
   const pathname = usePathname();
   const current = currentNavHref(pathname);
@@ -142,7 +138,6 @@ function SetupGroup({ pathname, current }: { pathname: string; current: string |
   );
 }
 
-/** One page's link, marked current when `current` is its href. A count of `unread` shows beside it when above zero. */
 function NavLink({
   item,
   current,
@@ -170,10 +165,7 @@ function NavLink({
   );
 }
 
-/**
- * A page's icon and label as a link, with `aria-current="page"` when `current` is its href; `children` follow the label.
- * It is the `asChild` child of a sidebar button, so it passes on to the link the props that button merges in.
- */
+/** PageLink is the `asChild` child of a sidebar button, so it passes on to the link the props that button merges in. */
 function PageLink({
   item,
   current,

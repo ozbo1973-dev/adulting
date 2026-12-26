@@ -8,7 +8,7 @@ import type { SessionEnv } from "../middleware/require-session";
 import { createMileageReading, deleteMileageReading, updateMileageReading } from "../vehicles";
 import { vehicleFailureResponse } from "./vehicle-failure";
 
-/** The signed-in user's Mileage Readings; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Mileage Readings answer 404, as if they didn't exist. */
 export function mileageReadingsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .post("/", jsonBody(mileageReadingCreateSchema), async (c) => {

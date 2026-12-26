@@ -15,7 +15,6 @@ import { seedVehicles } from "./vehicles";
 
 export { DEMO_USER } from "./demo-user";
 
-/** What each module's seed part gets: the demo user and their Household to own its data, and the day the seed runs. */
 export type SeedContext = {
   db: Database;
   userId: string;
@@ -31,7 +30,7 @@ export type SeedContext = {
 export type SeedPart = (context: SeedContext) => Promise<void>;
 
 /**
- * One part per module, each in its own file, run in order (later parts may rely on earlier ones' data).
+ * Parts run in order: later parts may rely on earlier ones' data.
  * A part creates its data through the module's own create functions, the ones `/api/v1` uses.
  */
 const parts: SeedPart[] = [

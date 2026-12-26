@@ -5,14 +5,13 @@ import { withSnapshotsUpTo } from "./balance-snapshots";
 import { accountsWhere } from "./budget";
 import { monthNetWorth } from "./net-worth";
 
-/** The Household's Investment, Retirement and Insurance Accounts, in every Collection. */
+/** From every Collection. */
 export async function investmentAccounts(db: Database, householdId: string) {
   return (await accountsWhere(db, householdId)).flatMap(({ id, name, type }) =>
     isInvestmentType(type) ? [{ id, name, type }] : [],
   );
 }
 
-/** The Household's Investment, Retirement and Insurance Accounts' balances on `date`, by `investments`. */
 export async function getInvestments(db: Database, householdId: string, { date }: InvestmentsView): Promise<Investments> {
   const accounts = await investmentAccounts(db, householdId);
   return investments({ asOf: date, accounts: await withSnapshotsUpTo(db, accounts, date) });

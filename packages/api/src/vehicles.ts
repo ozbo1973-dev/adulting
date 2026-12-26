@@ -17,7 +17,6 @@ import { isId } from "./id-param";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { mileagesFor } from "./mileages";
 
-/** A Vehicle with what's known of its details (null when not given) and its latest mileage, if any. */
 export type Vehicle = {
   id: string;
   name: string;
@@ -33,15 +32,15 @@ export type Vehicle = {
   latestMileage: DatedMileage | null;
 };
 
-/** An odometer reading for a Vehicle as of a date ("YYYY-MM-DD"). */
+/** `date` is "YYYY-MM-DD". */
 export type MileageReading = { id: string; vehicleId: string; date: string; mileage: number };
 
-/** A Vehicle with its Mileage Readings, newest first. */
+/** `readings` newest first. */
 export type VehicleWithReadings = Vehicle & { readings: MileageReading[] };
 
 /**
- * Why a change to a Vehicle, its readings, Maintenance Items or Service Records didn't happen. Another Household's are
- * "not found", as if they didn't exist.
+ * Another Household's Vehicles, Mileage Readings, Maintenance Items and Service Records are "not found", as if they
+ * didn't exist.
  */
 export type VehicleFailure =
   | { error: "not_found" }
@@ -80,17 +79,15 @@ function ownReading(householdId: string, id: string) {
   return and(eq(schema.mileageReading.id, id), eq(schema.mileageReading.householdId, householdId));
 }
 
-/** The unique key that keeps a Vehicle to one reading per date. */
 const ONE_PER_DATE = "mileage_reading_vehicle_id_date_unique";
 
-/** Runs a write that may hit ONE_PER_DATE, which reports as `reading_date_taken`. */
 function onePerDate<T>(write: () => Promise<T>): Promise<T | VehicleFailure> {
   return unlessTaken(ONE_PER_DATE, { error: "reading_date_taken" }, write);
 }
 
 /**
- * Whether `date` is after today in the user's time zone (UTC until they save one): an odometer can't be read, nor
- * a service done, ahead.
+ * `today` is the user's, in their time zone (UTC until they save one): an odometer can't be read, nor a service
+ * done, ahead.
  */
 export async function isAfterToday(db: Database, userId: string, date: string) {
   const { today } = await effectivePreferences(db, userId);
@@ -98,7 +95,6 @@ export async function isAfterToday(db: Database, userId: string, date: string) {
   return date > today;
 }
 
-/** The Household's Vehicles matching `where`, oldest first, each with its latest mileage. */
 async function vehiclesWhere(db: Database, householdId: string, where?: SQL): Promise<Vehicle[]> {
   const rows = await db
     .select(vehicleColumns)
@@ -115,18 +111,17 @@ async function vehiclesWhere(db: Database, householdId: string, where?: SQL): Pr
   });
 }
 
-/** The Household's active Vehicles, or with `archived`, its archived ones; oldest first. */
+/** Oldest first. */
 export function listVehicles(db: Database, { householdId }: Caller, { archived }: VehicleFilter): Promise<Vehicle[]> {
   return vehiclesWhere(db, householdId, archived ? isNotNull(schema.vehicle.archivedAt) : isNull(schema.vehicle.archivedAt));
 }
 
-/** One of the Household's Vehicles, or undefined if it has no such Vehicle. */
 async function findVehicle(db: Database, householdId: string, id: string) {
   const [vehicle] = await vehiclesWhere(db, householdId, eq(schema.vehicle.id, id));
   return vehicle;
 }
 
-/** One of the Household's Vehicles, archived or not, with its readings; undefined if it has no such Vehicle. */
+/** Archived or not. */
 export async function getVehicle(db: Database, { householdId }: Caller, id: string): Promise<VehicleWithReadings | undefined> {
   if (!isId(id)) return undefined;
   const vehicle = await findVehicle(db, householdId, id);
@@ -140,7 +135,6 @@ export async function getVehicle(db: Database, { householdId }: Caller, id: stri
   return { ...vehicle, readings };
 }
 
-/** Adds a Vehicle with its starting Maintenance Items, in the order given; all of it or none. */
 export async function createVehicle(
   db: Database,
   { householdId }: Caller,
@@ -163,10 +157,7 @@ export async function createVehicle(
   return (await findVehicle(db, householdId, id))!;
 }
 
-/**
- * Saves the changes in `update` to one of the Household's Vehicles; `archived` archives or unarchives it. Archiving drops
- * its items' pending Reminders, and unarchiving works them out again.
- */
+/** Archiving drops its items' pending Reminders, and unarchiving works them out again. */
 export async function updateVehicle(
   db: Database,
   { householdId }: Caller,
@@ -190,10 +181,7 @@ export async function updateVehicle(
   return (await findVehicle(db, householdId, id)) ?? { error: "not_found" };
 }
 
-/**
- * Records a reading for one of the Household's Vehicles, dated today or earlier; a Vehicle has at most one per date. A new
- * reading is when its items can become Due Soon or Overdue by mileage, and send their Reminders.
- */
+/** A new reading is when its Vehicle's items can become Due Soon or Overdue by mileage, and send their Reminders. */
 export async function createMileageReading(
   db: Database,
   { householdId, userId }: Caller,
@@ -214,10 +202,7 @@ export async function createMileageReading(
   );
 }
 
-/**
- * Saves the changes in `update` to one of the Household's readings; it stays dated today or earlier. A corrected reading
- * counts as entered, so its Vehicle's items go by the mileage as it now stands.
- */
+/** A corrected reading counts as entered, so its Vehicle's items go by the mileage as it now stands. */
 export async function updateMileageReading(
   db: Database,
   { householdId, userId }: Caller,
@@ -243,7 +228,7 @@ export async function updateMileageReading(
   );
 }
 
-/** Deletes one of the Household's readings; its Vehicle's items go by the mileage left, as a corrected reading does. */
+/** Its Vehicle's items go by the mileage left, as a corrected reading does. */
 export async function deleteMileageReading(
   db: Database,
   { householdId }: Caller,

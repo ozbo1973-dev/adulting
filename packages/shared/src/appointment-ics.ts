@@ -56,14 +56,13 @@ export function appointmentWhen(appointment: { date: string; time: string; timeZ
   return appointment.timeZone === userTimeZone ? when : `${when} (${appointment.timeZone})`;
 }
 
-/** What an Appointment is for, e.g. "Blue Civic: Oil change"; null when it isn't linked to anything. */
+/** E.g. "Blue Civic: Oil change". */
 export function appointmentLinkLabel(links: { vehicle: { name: string } | null; maintenanceItem: { name: string } | null }) {
   const { vehicle, maintenanceItem } = links;
   if (vehicle === null) return null;
   return maintenanceItem === null ? vehicle.name : `${vehicle.name}: ${maintenanceItem.name}`;
 }
 
-/** What an Appointment's `.ics` file says. */
 export type IcsAppointment = {
   id: string;
   title: string;
@@ -74,19 +73,17 @@ export type IcsAppointment = {
   location: string | null;
   notes: string | null;
   cancelled: boolean;
-  /** What it's for, e.g. "Blue Civic: Oil change"; null when it isn't linked to anything. */
+  /** What it's for, e.g. "Blue Civic: Oil change". */
   linkedTo: string | null;
 };
 
-/** How long an Appointment's calendar event lasts: Appointments have a start time only. */
+/** Appointments have a start time only, so their calendar events last this long. */
 const EVENT_LENGTH = 60 * MINUTE;
 
-/** When an Appointment's calendar event ends, given when it starts. */
 export function appointmentEventEnd(start: Date) {
   return new Date(start.getTime() + EVENT_LENGTH);
 }
 
-/** What an Appointment's calendar event says about it: what it's for, then its notes; "" for neither. */
 export function appointmentEventDescription(appointment: { linkedTo: string | null; notes: string | null }) {
   return [appointment.linkedTo === null ? null : `For ${appointment.linkedTo}`, appointment.notes]
     .filter((part) => part !== null)
@@ -132,7 +129,6 @@ const LINE_OCTETS = 75;
 
 const utf8 = new TextEncoder();
 
-/** `line` split over lines of at most LINE_OCTETS octets, each after the first starting with a space. */
 function fold(line: string) {
   const parts: string[] = [];
   let part = "";
@@ -149,7 +145,6 @@ function fold(line: string) {
   return parts.join("\r\n ");
 }
 
-/** Text as an iCalendar TEXT value: backslashes, semicolons, commas and line breaks escaped. */
 function escapeText(text: string) {
   return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }

@@ -24,13 +24,11 @@ export const appointment = pgTable(
     /** An IANA time zone, e.g. "America/Denver". */
     timeZone: text("time_zone").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
-    // Each null when the user hasn't given it.
     location: text("location"),
     notes: text("notes"),
     vehicleId: uuid("vehicle_id"),
     maintenanceItemId: uuid("maintenance_item_id"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
-    /** When the user marked it done, having attended it. */
     doneAt: timestamp("done_at", { withTimezone: true }),
     /**
      * How many minutes before it starts each of its Reminders is sent; empty for none. Copied from the user's

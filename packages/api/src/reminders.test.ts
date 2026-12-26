@@ -24,7 +24,6 @@ async function setup() {
   };
   const sweep = () => sweepReminders(db, mailer);
 
-  /** Signs up and verifies a user in Denver, returning their session cookie. */
   async function signUp(name: string, email: string) {
     const { cookie } = await base.signUp(name, email);
     await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });

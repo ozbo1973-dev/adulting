@@ -1,5 +1,3 @@
-// Reminders by email: when one is sent, what it says, and the key that keeps it to one email.
-
 import { createEmailSender, type Email, type SendEmailOptions } from "./email";
 
 const HOUR = 60 * 60_000;
@@ -11,28 +9,23 @@ const HOUR = 60 * 60_000;
  */
 const EMAIL_LATE_LIMIT = 24 * HOUR;
 
-/** The Resend idempotency key of a Reminder's email to one person: however often it's retried, it's one email to them. */
+/** However often a Reminder's email is retried, it's one email to each person. */
 export function reminderEmailIdempotencyKey(deliveryKey: string, userId: string) {
   return `reminder-email/${userId}/${deliveryKey}`;
 }
 
-/** Whether a Reminder due at `sendAt` is too late at `now` to email: more than 24 hours late. */
 export function isTooLateToEmail(sendAt: Date, now: Date) {
   return now.getTime() - sendAt.getTime() > EMAIL_LATE_LIMIT;
 }
 
-/** Sends Reminder emails: through Resend, keyed so a retry is harmless, with links into the app at `appUrl`. */
 export type ReminderMailer = {
-  /** Sends one email, or only prints it (`printed`) where Resend isn't configured, so it isn't taken as sent. */
+  /** `printed` where Resend isn't configured, so a printed email isn't taken as sent. */
   sendEmail: (email: Email, options: Required<SendEmailOptions>) => Promise<"sent" | "printed">;
   /** The app's origin, e.g. "https://adulting.example". */
   appUrl: string;
 };
 
-/**
- * The mailer for Reminder emails: through Resend once `resendApiKey` is set, from `from`. Without a key each email is
- * printed instead, as auth emails are, and left to send once a key is set.
- */
+/** Without a Resend key each email is printed instead, as auth emails are, and left to send once a key is set. */
 export function createReminderMailer({
   resendApiKey,
   from,
@@ -52,10 +45,7 @@ export function createReminderMailer({
   };
 }
 
-/**
- * A Reminder's email: its text, a link to the record it reminds of at `link` (a path in the app), and where to turn
- * emails of its `kind` of record off.
- */
+/** `link` is a path in the app, to the record the Reminder is about. */
 export function reminderEmail(
   { to, title, body, link, kind }: { to: string; title: string; body: string; link: string; kind: string },
   appUrl: string,

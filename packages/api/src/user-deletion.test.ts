@@ -38,7 +38,6 @@ async function people() {
   const deleteUser = (householdId: string, userId: string, email: string, cookie = ada.cookie, newOwnerId?: string) =>
     t.request("POST", `/api/v1/admin/households/${householdId}/delete-user`, cookie, { userId, email, newOwnerId });
 
-  /** Someone who joins Avery's Household as a Partner after Blake. */
   const laterPartner = async (name: string, email: string) => {
     later();
     const person = await t.signUp(name, email);

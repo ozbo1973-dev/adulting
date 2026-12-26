@@ -9,7 +9,10 @@ import { endSupportAccessSessions } from "./support-access";
 /** Where a browser goes once its Support Access session is over, to get back to the admin area. */
 export const SUPPORT_ACCESS_RETURN_PATH = "/support-access/return";
 
-/** The name the `admin` plugin keeps the Administrator's own session under while they use Support Access (its cookie ends with it). */
+/**
+ * The name the `admin` plugin keeps the Administrator's own session under while they use Support Access (its cookie
+ * ends with it).
+ */
 export const ADMINISTRATOR_SESSION_COOKIE = "admin_session";
 
 /**

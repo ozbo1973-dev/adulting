@@ -10,9 +10,9 @@ export type Confirmation = {
   title: string;
   /** What confirming does. Line breaks in it are kept. */
   message: string;
-  /** The button that confirms, named for the action, e.g. "Delete". */
+  /** Named for the action, e.g. "Delete". */
   confirmLabel: string;
-  /** Whether confirming deletes or removes something, which styles its button as destructive. */
+  /** Whether confirming deletes or removes something. */
   destructive: boolean;
 };
 

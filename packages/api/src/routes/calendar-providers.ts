@@ -6,7 +6,6 @@ import { outlookCalendarProvider } from "../outlook-calendar";
 
 const providerOf = { google: googleCalendarProvider, microsoft: outlookCalendarProvider };
 
-/** The calendar providers switched on, by Better Auth provider id; undefined while none is. */
 export function calendarProvidersOf(deps: AppDeps): CalendarProviders | undefined {
   const enabled = enabledCalendarProviders(calendarSwitchesOf(deps));
   if (enabled.length === 0) return undefined;

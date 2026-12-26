@@ -66,7 +66,7 @@ export const account = pgTable(
     collectionId: uuid("collection_id").notNull(),
     name: text("name").notNull(),
     type: accountType("type").notNull(),
-    // The Account's optional Website: an http(s) address only, since it's rendered into a link.
+    // An http(s) address only, since it's rendered into a link.
     website: text("website"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Creation order for listing: created_at can tie (PGlite keeps only milliseconds), and ids are random.
@@ -117,7 +117,6 @@ export const baseline = pgTable(
   },
   (table) => [
     check("baseline_year_format", sql`${table.year} ~ '^[0-9]{4}$'`),
-    // One Baseline per year.
     unique("baseline_household_id_year_unique").on(table.householdId, table.year),
     check("baseline_income_cents_not_negative", sql`${table.incomeCents} >= 0`),
     check("baseline_expense_cents_not_negative", sql`${table.expenseCents} >= 0`),
@@ -376,7 +375,7 @@ export const dueDate = pgTable(
     categoryId: uuid("category_id"),
     /** How many days before each occurrence its Reminder is sent. */
     reminderDays: integer("reminder_days").notNull(),
-    /** Whether it's paid automatically, so it's never Overdue. */
+    /** A Due Date on Autopay is never Overdue. */
     autopay: boolean("autopay").notNull().default(false),
     /**
      * The first date that can be Overdue: the user's today when it was created or Autopay was last turned off, and the
@@ -396,17 +395,18 @@ export const dueDate = pgTable(
     index("due_date_account_id_index").on(table.accountId),
     check("due_date_amount_cents_positive", sql`${table.amountCents} > 0`),
     check("due_date_reminder_days_range", sql`${table.reminderDays} between 0 and 90`),
-    // The Account must be the Due Date's own Household's. Deleting it keeps the Due Date and drops only the link:
-    // the budget_household migration sets just account_id to null (`SET NULL (account_id)`), which Drizzle can't declare, as nulling
-    // `household_id` too would fail.
+    // The Account must be the Due Date's own Household's. Deleting it keeps the Due Date and drops only the link: the
+    // budget_household migration sets just account_id to null (`SET NULL (account_id)`), which Drizzle can't declare,
+    // as nulling `household_id` too would fail.
     foreignKey({
       name: "due_date_account_fk",
       columns: [table.accountId, table.householdId],
       foreignColumns: [account.id, account.householdId],
     }).onDelete("set null"),
     index("due_date_category_id_index").on(table.categoryId),
-    // The Category must be the Due Date's own Household's. Being set here isn't use, so it doesn't keep the Category from
-    // being deleted; deleting it drops only the link, as for the Account: that migration sets just category_id to null.
+    // The Category must be the Due Date's own Household's. Being set here isn't use, so it doesn't keep the Category
+    // from being deleted; deleting it drops only the link, as for the Account: that migration sets just category_id
+    // to null.
     foreignKey({
       name: "due_date_category_fk",
       columns: [table.categoryId, table.householdId],

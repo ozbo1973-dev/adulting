@@ -4,10 +4,6 @@ import { cookiesFrom, linkIn, testApp } from "./test-helpers";
 
 type TestApp = Awaited<ReturnType<typeof testApp>>;
 
-/**
- * Avery, an Owner, with Blake as a Partner; and an Administrator viewing Adulting as one of them (Avery unless said),
- * who has switched Support Access on.
- */
 async function viewing(t: TestApp, as: "avery" | "blake" = "avery") {
   const avery = await t.signUp("Avery", "avery@example.com");
   const blake = await t.signUp("Blake", "blake@example.com");

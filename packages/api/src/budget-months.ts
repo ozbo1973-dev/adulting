@@ -11,13 +11,12 @@ import { lockHousehold } from "./households";
 import { actualsForMonth } from "./transactions";
 import type { Writer } from "./writer";
 
-/** A Category in one Budget Month's plan, with that month's planned amount in cents. */
 export type PlannedCategory = Category & { plannedCents: number };
 
 /**
- * A Budget Month ("YYYY-MM") and its own plan: its Categories, oldest first, with their planned amounts.
- * Its actuals are what each Category's Transactions dated in the month add up to, planned or not, in the
- * whole Budget or the Collection viewed; compare them with `planVsActual` from @adulting/shared.
+ * `month` is "YYYY-MM", and `categories` come oldest first. Its actuals are what each Category's Transactions dated in
+ * the month add up to, planned or not, in the whole Budget or the Collection viewed; compare them with `planVsActual`
+ * from @adulting/shared.
  */
 export type BudgetMonth = { id: string; month: string; categories: PlannedCategory[]; actuals: ActualLine[] };
 
@@ -31,10 +30,8 @@ function ownMonth(householdId: string, month: string) {
   return and(eq(schema.budgetMonth.householdId, householdId), eq(schema.budgetMonth.month, month));
 }
 
-/** The unique key that keeps a Budget to one of each month. */
 const ONE_PER_MONTH = "budget_month_budget_id_month_unique";
 
-/** The plan of the Budget Month `budgetMonthId`, narrowed to one Category if `categoryId` is given. */
 function plannedCategories(db: Database, budgetMonthId: string, categoryId?: string) {
   return db
     .select(plannedColumns)
@@ -49,7 +46,6 @@ function plannedCategories(db: Database, budgetMonthId: string, categoryId?: str
     .orderBy(asc(schema.category.seq));
 }
 
-/** A month with its plan, and its actuals in `view`. */
 async function withPlan(
   db: Database,
   householdId: string,
@@ -63,13 +59,12 @@ async function withPlan(
   };
 }
 
-/** One of the Household's Budget Months, without its plan, or undefined if they haven't started it. */
 export async function findMonth(db: Database, householdId: string, month: string) {
   const [row] = await db.select(monthColumns).from(schema.budgetMonth).where(ownMonth(householdId, month));
   return row;
 }
 
-/** The Household's Budget Months, oldest first. */
+/** Oldest first. */
 export function listBudgetMonths(db: Writer, householdId: string): Promise<BudgetMonthSummary[]> {
   return db
     .select(monthColumns)
@@ -78,10 +73,7 @@ export function listBudgetMonths(db: Writer, householdId: string): Promise<Budge
     .orderBy(asc(schema.budgetMonth.month));
 }
 
-/**
- * One of the Household's Budget Months with its plan, or undefined if they haven't started that month. Its
- * actuals are the whole Budget's, or only one Collection's if `view` names it.
- */
+/** Its actuals are the whole Budget's, or only one Collection's if `view` names it. */
 export async function getBudgetMonth(
   db: Database,
   householdId: string,
@@ -148,7 +140,6 @@ export async function createBudgetMonth(
   return withPlan(db, householdId, created);
 }
 
-/** Plans `plannedCents` for one of the Household's Categories in one of their months, adding it to that month's plan if needed. */
 export async function planCategory(
   db: Database,
   householdId: string,
@@ -176,7 +167,7 @@ export async function planCategory(
   return planned ?? { error: "category_not_found" };
 }
 
-/** Takes a Category out of one of the Household's months; the Category, and every other month, keep it. */
+/** Only this month's plan changes: the Category itself, and every other month's plan, keep it. */
 export async function unplanCategory(
   db: Database,
   householdId: string,

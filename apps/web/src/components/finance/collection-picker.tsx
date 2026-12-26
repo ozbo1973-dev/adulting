@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { NativeSelect } from "@/components/ui/native-select";
 import { withCollection } from "./collection-href";
 
-/** Chooses whether the page at `href` shows the whole Budget or one Collection. */
 export function CollectionPicker({
   href,
   collectionId,

@@ -78,11 +78,6 @@ function AccountRow({ line }: { line: InvestmentLine }) {
   );
 }
 
-/**
- * Investment, Retirement and Insurance Accounts by type, each with its latest entered balance and its change
- * from the snapshot before; totals by type and overall. Accounts with no balance yet are named, with a prompt
- * to add one.
- */
 export function InvestmentsView({ investments }: { investments: Investments }) {
   const empty = investments.types.every((each) => each.accounts.length === 0);
 

@@ -8,8 +8,8 @@ import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { getApiClient } from "@/lib/api-client";
 
 /**
- * Reset 2FA, for another Administrator who has lost their authenticator app: after confirming, they're signed out and
- * set up TOTP again at their next sign-in. The Administrators page leaves it off the signed-in Administrator's own row.
+ * For another Administrator who has lost their authenticator app; the Administrators page leaves it off the signed-in
+ * Administrator's own row.
  */
 export function ResetTwoFactor({ administratorId, name }: { administratorId: string; name: string }) {
   const [open, setOpen] = useState(false);

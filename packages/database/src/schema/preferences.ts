@@ -2,8 +2,8 @@ import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core"
 import { user } from "./auth";
 
 /**
- * A user's personal preferences, one row per user, created on first save. Each preference is its
- * own nullable column; null means the user hasn't set it and the API's default applies.
+ * One row per user, created on first save. Each preference is its own nullable column; null means the
+ * user hasn't set it and the API's default applies.
  */
 export const userPreferences = pgTable("user_preferences", {
   userId: text("user_id")

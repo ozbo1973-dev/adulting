@@ -3,7 +3,7 @@
 import type { AccountType } from "./account-types";
 import { balanceAsOf, type DatedBalance } from "./balance-as-of";
 
-/** The Account types in view, in the order shown. */
+/** In the order the view shows them. */
 const INVESTMENT_TYPES = ["investment", "retirement", "insurance"] as const satisfies readonly AccountType[];
 
 export type InvestmentType = (typeof INVESTMENT_TYPES)[number];
@@ -12,7 +12,7 @@ export function isInvestmentType(type: AccountType): type is InvestmentType {
   return (INVESTMENT_TYPES as readonly AccountType[]).includes(type);
 }
 
-/** An Account in view, with its Balance Snapshots in any order. */
+/** `snapshots` come in any order. */
 export type InvestmentAccount = { id: string; name: string; type: InvestmentType; snapshots: readonly DatedBalance[] };
 
 export type InvestmentLine = {
@@ -26,7 +26,6 @@ export type InvestmentLine = {
   baseline: boolean;
   /** The date of the snapshot before that one; null when it has no earlier snapshot. */
   previousDate: string | null;
-  /** Whether the snapshot before is a Baseline balance. */
   previousBaseline: boolean;
   /** How much the balance moved between those two snapshots; null without both. */
   changeCents: number | null;
@@ -34,7 +33,6 @@ export type InvestmentLine = {
 
 export type InvestmentTypeTotal = {
   type: InvestmentType;
-  /** The sum of its Accounts' balances. */
   totalCents: number;
   /** The sum of its Accounts' changes; null when none of them has an earlier snapshot to change from. */
   changeCents: number | null;
@@ -43,7 +41,6 @@ export type InvestmentTypeTotal = {
 };
 
 export type Investments = {
-  /** Every type's total. */
   totalCents: number;
   /** Every type's change; null when no Account has an earlier snapshot to change from. */
   changeCents: number | null;
@@ -55,16 +52,15 @@ function sum(cents: number[]) {
   return cents.reduce((total, each) => total + each, 0);
 }
 
-/** The sum of the changes there are, or null with none: no change to show isn't "no change". */
+/** Null with no changes: no change to show isn't "no change". */
 function sumOfChanges(changes: (number | null)[]) {
   const known = changes.filter((change) => change !== null);
   return known.length === 0 ? null : sum(known);
 }
 
 /**
- * The Accounts' balances on `asOf` ("YYYY-MM-DD") and how each moved between its latest snapshot and the one
- * before, totalled by type and overall. Snapshots come when the user enters them, so each Account's change
- * spans its own two dates.
+ * `asOf` is "YYYY-MM-DD". Each Account's change is between its latest snapshot and the one before: snapshots
+ * come when the user enters them, so each Account's change spans its own two dates.
  */
 export function investments({ asOf, accounts }: { asOf: string; accounts: readonly InvestmentAccount[] }): Investments {
   const lines = accounts.map(({ id, name, type, snapshots }): InvestmentLine => {

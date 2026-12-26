@@ -41,8 +41,8 @@ import {
 } from "./appointment-text";
 
 /**
- * A list of Appointments, each edited in a dialog; `userTimeZone` is the user's now. `calendars` are those they can
- * be added to, while connected calendars are switched on.
+ * An Appointment's time zone is shown only when it isn't `userTimeZone`. `calendars` is given only while connected
+ * calendars are switched on.
  */
 export function AppointmentList({
   label,
@@ -91,7 +91,6 @@ function AppointmentRow({
   const param = { id: appointment.id };
   const forWhat = appointmentLinkLabel(appointment);
   const editTitle = `Edit ${appointment.title}`;
-  // Where a done Appointment for a Vehicle is logged as a Service Record, prefilled from it.
   const logService =
     appointment.done && appointment.vehicle
       ? `/vehicles/${appointment.vehicle.id}?fromAppointment=${appointment.id}#log-service`
@@ -218,7 +217,6 @@ function AppointmentRow({
 
 type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
 
-/** Whether an Appointment's event is on its calendar, with a retry when a write didn't go through. */
 function CalendarStatus({
   calendar,
   label,
@@ -270,7 +268,7 @@ function CalendarStatus({
   }
 }
 
-/** A Calendar Event's status, wrapping rather than overflowing when its calendar's name is long. */
+/** Wraps rather than overflowing when the calendar's name is long. */
 function CalendarBadge({ variant, children }: { variant: BadgeVariant; children: React.ReactNode }) {
   return (
     <Badge variant={variant} className="max-w-full whitespace-normal">
@@ -279,16 +277,14 @@ function CalendarBadge({ variant, children }: { variant: BadgeVariant; children:
   );
 }
 
-/** When an Appointment's Reminders are sent, e.g. "Reminders: 1 day before, 2 hours before". */
 function remindersText(reminderMinutes: number[]) {
   if (reminderMinutes.length === 0) return "No reminders";
   return `Reminders: ${reminderMinutes.map((minutes) => reminderOffsetLabel(minutes).toLowerCase()).join(", ")}`;
 }
 
 /**
- * A button that opens the dialog to add an Appointment, starting on `today` in the user's time zone with the user's
- * default Reminders. With a `draft`, from "Schedule" on a Maintenance Item, the dialog starts open and filled in from
- * it, and closing it, saved or not, drops the draft from the URL.
+ * `today` is in the user's time zone. With a `draft`, from "Schedule" on a Maintenance Item, the dialog starts open
+ * and filled in from it, and closing it, saved or not, drops the draft from the URL.
  */
 export function NewAppointmentDialog({
   links,
@@ -333,8 +329,8 @@ export function NewAppointmentDialog({
 }
 
 /**
- * The fields of an Appointment form, `reminderMinutes` ticked. "Add to calendar" is
- * offered when `calendars` has any, or the Appointment is on one: ticked for a new Appointment, or as it is.
+ * "Add to calendar" is offered when `calendars` has any, or the Appointment is on one: ticked for a new Appointment,
+ * or as it is.
  */
 function AppointmentInputs({
   appointment,
@@ -413,7 +409,7 @@ function AppointmentInputs({
   );
 }
 
-/** "Add to calendar", and which one: at most one connected calendar per Appointment. */
+/** At most one connected calendar per Appointment. */
 function CalendarInputs({
   appointment,
   calendars,

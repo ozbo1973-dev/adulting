@@ -18,13 +18,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getApiClient } from "@/lib/api-client";
 import { formFields } from "@/lib/form-fields";
 
-/** The date and mileage fields of a reading form, as the API takes them. */
 function readingFields(form: HTMLFormElement) {
   const { text, whole } = formFields(form);
   return { date: text("date"), mileage: whole("mileage") };
 }
 
-/** Records a reading for `vehicleId`; resets the form once it's saved. */
 function useRecordReading(vehicleId: string) {
   const action = useApiAction();
 
@@ -40,10 +38,6 @@ function useRecordReading(vehicleId: string) {
   return { ...action, onSubmit };
 }
 
-/**
- * A Vehicle's latest mileage, a prompt to update it once it's stale (an active Vehicle's only), and its
- * Mileage Readings, newest first, added and edited in a dialog.
- */
 export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReadings; today: string }) {
   const latest = vehicle.latestMileage;
   // An archived Vehicle has nothing due, so it isn't asked for mileage.
@@ -109,10 +103,7 @@ export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReading
   );
 }
 
-/**
- * "Mileage last updated N days ago", with a field to record today's mileage there and then; named for the Vehicle
- * where it's one of several, as on the dashboard.
- */
+/** `vehicleName` names the Vehicle where it's one of several, as on the dashboard. */
 export function StaleMileagePrompt({
   vehicleId,
   vehicleName,
@@ -151,7 +142,6 @@ export function StaleMileagePrompt({
   );
 }
 
-/** The date and mileage inputs of the add and edit dialogs, prefilled from `reading` when editing. */
 function ReadingInputs({ reading, today }: { reading?: MileageReading; today: string }) {
   return (
     <>
@@ -176,7 +166,7 @@ function ReadingInputs({ reading, today }: { reading?: MileageReading; today: st
   );
 }
 
-/** A button that opens the add-Mileage Reading dialog, dated today each time it opens. */
+/** Dated today each time it opens. */
 function NewReadingDialog({ vehicleId, today }: { vehicleId: string; today: string }) {
   return (
     <FormDialog

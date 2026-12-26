@@ -8,7 +8,7 @@ import type { SessionEnv } from "../middleware/require-session";
 import { createTransaction, deleteTransaction, listTransactions, updateTransaction } from "../transactions";
 import { failureResponse } from "./budget-failure";
 
-/** The Household's Transactions; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Transactions answer 404, as if they didn't exist. */
 export function transactionsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", queryParams(transactionFilterSchema), async (c) => {

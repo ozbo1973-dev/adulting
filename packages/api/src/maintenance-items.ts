@@ -14,10 +14,7 @@ import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { maintenanceStatusOf } from "./maintenance-status";
 import type { VehicleFailure } from "./vehicles";
 
-/**
- * A Maintenance Item as stored, with when it's next due (null once a one-time item is done) and where it
- * stands today; the status is null on an archived Vehicle, which has nothing due.
- */
+/** `nextDue` is null once a one-time item is done; `status` is null on an archived Vehicle, which has nothing due. */
 export type MaintenanceItem = MaintenanceSchedule & {
   id: string;
   vehicleId: string;
@@ -26,7 +23,6 @@ export type MaintenanceItem = MaintenanceSchedule & {
   status: DueStatus | null;
 };
 
-/** A Maintenance Item's own columns, its schedule among them. */
 export const itemColumns = {
   id: schema.maintenanceItem.id,
   vehicleId: schema.maintenanceItem.vehicleId,
@@ -44,7 +40,6 @@ function ownItem(householdId: string, id: string) {
   return and(eq(schema.maintenanceItem.id, id), eq(schema.maintenanceItem.householdId, householdId));
 }
 
-/** The Household's items matching `where`, oldest first, each with its next due point and status today for `caller`. */
 async function itemsWhere(db: Database, caller: Caller, where?: SQL): Promise<MaintenanceItem[]> {
   const rows = await db
     .select({
@@ -68,7 +63,7 @@ async function itemsWhere(db: Database, caller: Caller, where?: SQL): Promise<Ma
   }));
 }
 
-/** The Household's Maintenance Items, or one of its Vehicles' (none for another Household's), in the order added. */
+/** In the order added; another Household's Vehicle has none. */
 export function listMaintenanceItems(
   db: Database,
   caller: Caller,
@@ -82,7 +77,6 @@ async function findItem(db: Database, caller: Caller, id: string) {
   return item;
 }
 
-/** Adds a Maintenance Item to one of the Household's Vehicles. */
 export async function createMaintenanceItem(
   db: Database,
   caller: Caller,
@@ -101,11 +95,7 @@ export async function createMaintenanceItem(
   return (await findItem(db, caller, id))!;
 }
 
-/**
- * Saves the changes in `update` to one of the Household's items. Setting the due date or mileage directly overrides
- * the calculation; null clears it. The item as changed must still fit its repeat mode, and changing the mode
- * forgets when it was last done.
- */
+/** Setting the due date or mileage directly overrides the calculation; null clears it. */
 export async function updateMaintenanceItem(
   db: Database,
   caller: Caller,
@@ -131,7 +121,7 @@ export async function updateMaintenanceItem(
   return (await findItem(db, caller, id)) ?? { error: "not_found" };
 }
 
-/** Deletes one of the Household's items, and its Reminders' sends with it. */
+/** Its Reminders' sends go with it. */
 export async function deleteMaintenanceItem(
   db: Database,
   { householdId }: Caller,

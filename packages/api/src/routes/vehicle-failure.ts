@@ -1,7 +1,7 @@
 import type { VehicleFailure } from "../vehicles";
 import { refuseWith, type Refusal } from "./refusal";
 
-/** How each failure is answered; a "not found" carries no message, as if the thing didn't exist. */
+/** A "not found" carries no message, as if the thing didn't exist. */
 function refusalFor(failure: VehicleFailure): Refusal {
   switch (failure.error) {
     case "reading_date_taken":
@@ -20,5 +20,4 @@ function refusalFor(failure: VehicleFailure): Refusal {
   }
 }
 
-/** The response for a change to a Vehicle, its readings, Maintenance Items or Service Records that didn't happen. */
 export const vehicleFailureResponse = refuseWith(refusalFor);

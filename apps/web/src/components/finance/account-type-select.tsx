@@ -4,7 +4,6 @@ import { NativeSelect } from "@/components/ui/native-select";
 
 const kindLabels: Record<AccountKind, string> = { cash: "Cash", liability: "Liabilities", asset: "Assets" };
 
-/** The Account types, grouped by kind: cash, liabilities and assets. */
 export function AccountTypeSelect(props: React.ComponentProps<"select">) {
   return (
     <NativeSelect {...props}>

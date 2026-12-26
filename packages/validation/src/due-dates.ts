@@ -6,7 +6,6 @@ import { BALANCE_MAX_CENTS } from "./finance";
 
 export const DUE_DATE_TITLE_MAX_LENGTH = 100;
 
-/** A Due Date's own fields. */
 const dueDateFieldSchemas = {
   title: z
     .string("Enter a title, e.g. Rent")
@@ -15,26 +14,26 @@ const dueDateFieldSchemas = {
     .max(DUE_DATE_TITLE_MAX_LENGTH, `Use at most ${DUE_DATE_TITLE_MAX_LENGTH} characters for the title`),
   /** Its first occurrence. */
   date: z.iso.date("Enter the date it's due"),
-  /** How it repeats; null or left out, it doesn't. */
+  /** Null or left out, it doesn't repeat. */
   repeat: z.enum(DUE_DATE_REPEATS, "Choose monthly or yearly").nullable().optional(),
-  /** Whole cents, always positive; null or left out, it has no amount. */
+  /** Null or left out, it has no amount. */
   amountCents: z
     .int("Enter an amount in dollars and cents")
     .min(1, "Enter an amount more than zero")
     .max(BALANCE_MAX_CENTS, "Enter a smaller amount")
     .nullable()
     .optional(),
-  /** One of the user's Accounts it's paid from or for; null or left out, none. */
+  /** One of the user's Accounts it's paid from or for. */
   accountId: z.uuid("Choose one of your accounts").nullable().optional(),
-  /** One of the user's expense Categories, active unless it's already the one set; null or left out, none. */
+  /** One of the user's expense Categories, active unless it's already the one set. */
   categoryId: z.uuid("Choose one of your expense categories").nullable().optional(),
-  /** How many days before each occurrence its Reminder is sent; DEFAULT_DUE_DATE_REMINDER_DAYS for a new one left out. */
+  /** Days before each occurrence; DEFAULT_DUE_DATE_REMINDER_DAYS for a new one left out. */
   reminderDays: z
     .int("Enter the reminder in whole days")
     .min(0, "Enter 0 days or more")
     .max(DUE_DATE_REMINDER_MAX_DAYS, `Enter at most ${DUE_DATE_REMINDER_MAX_DAYS} days`)
     .optional(),
-  /** Whether it's paid automatically, so it's never Overdue; off for a new one left out. */
+  /** Off for a new one left out. */
   autopay: z.boolean("Choose whether it's on Autopay").optional(),
 };
 

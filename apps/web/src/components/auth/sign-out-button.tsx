@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
-/** Signs out and goes to sign in. In a collapsed sidebar only its icon shows; its name stays "Sign out". */
+/** In a collapsed sidebar only its icon shows; its name stays "Sign out". */
 export function SignOutButton() {
   const router = useRouter();
 

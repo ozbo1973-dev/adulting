@@ -3,7 +3,7 @@ import type { AppDeps } from "../app";
 import type { SessionEnv } from "../middleware/require-session";
 import { getSupportAccess, switchOffSupportAccess, switchOnSupportAccess } from "../support-access";
 
-/** The signed-in user's own Support Access; there is no way to address another user's. */
+/** There is no way to address another user's Support Access. */
 export function supportAccessRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {

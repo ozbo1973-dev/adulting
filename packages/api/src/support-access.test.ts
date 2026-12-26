@@ -12,7 +12,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Freezes the clock at `instant`; only Date, so the database's own timers keep running. */
+/** Only Date, so the database's own timers keep running. */
 function clockAt(instant: Date) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(instant);

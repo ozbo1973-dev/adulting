@@ -28,16 +28,13 @@ export const reminderDelivery = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** The Household it's sent for; someone no longer in it isn't sent it. */
+    /** Someone no longer in the Household isn't sent it. */
     householdId: uuid("household_id")
       .notNull()
       .references(() => household.id, { onDelete: "cascade" }),
     deliveryKey: text("delivery_key").notNull(),
-    // Deleting the Appointment deletes its sends, sent or not.
     appointmentId: uuid("appointment_id").references(() => appointment.id, { onDelete: "cascade" }),
-    // Deleting the Maintenance Item deletes its sends, sent or not.
     maintenanceItemId: uuid("maintenance_item_id").references(() => maintenanceItem.id, { onDelete: "cascade" }),
-    // Deleting the Due Date deletes its sends, sent or not.
     dueDateId: uuid("due_date_id").references(() => dueDate.id, { onDelete: "cascade" }),
     sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
     /** When a sweep claimed it and created its Reminder; null while it's pending. */
@@ -80,7 +77,6 @@ export const reminder = pgTable(
     deliveryKey: text("delivery_key").notNull(),
     title: text("title").notNull(),
     body: text("body").notNull(),
-    /** When the user marked it read; null while it's unread. */
     readAt: timestamp("read_at", { withTimezone: true }),
     /** When it was sent. */
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

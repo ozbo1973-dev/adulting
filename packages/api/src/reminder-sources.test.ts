@@ -67,7 +67,6 @@ type Source = {
   /** Adds the record, returning where its emails link to and a change after which it no longer calls for the Reminder. */
   add: (app: App, cookie: string) => Promise<{ link: string; withdraw: () => Promise<unknown> }>;
   due: string;
-  /** The preference that turns its emails off. */
   emailsOff: Record<string, boolean>;
   /** How its emails name it, in how to turn them off. */
   kind: string;

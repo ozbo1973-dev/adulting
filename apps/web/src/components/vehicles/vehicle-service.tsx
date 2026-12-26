@@ -24,10 +24,7 @@ import { serviceRecordFields, type ServiceRecordDraft } from "./vehicle-text";
 
 type Items = Pick<MaintenanceItem, "id" | "name">[];
 
-/**
- * A Vehicle's service history, newest first, added and edited in a dialog; a logged service completes the
- * Maintenance Items of `items` ticked in it. With a `draft`, the dialog to log one starts open and filled in from it.
- */
+/** With a `draft`, the dialog to log a Service Record starts open and filled in from it. */
 export function VehicleService({
   vehicleId,
   records,
@@ -139,8 +136,8 @@ function RecordRow({ record, items, today }: { record: ServiceRecord; items: Ite
 }
 
 /**
- * A button that opens the dialog to log a Service Record. With a `draft`, from an Appointment's "Log service
- * record", the dialog starts open and filled in from it, and closing it, saved or not, drops the draft from the URL.
+ * A `draft` comes from an Appointment's "Log service record"; closing the dialog, saved or not, drops it from the
+ * URL.
  */
 function NewRecordDialog({
   vehicleId,
@@ -181,7 +178,6 @@ function NewRecordDialog({
   );
 }
 
-/** The fields of a Service Record form, with a box to tick for each item it completes. */
 function RecordInputs({
   record,
   items,

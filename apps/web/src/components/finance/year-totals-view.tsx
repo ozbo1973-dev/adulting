@@ -26,7 +26,6 @@ import { Change } from "./net-worth-view";
 /** A year with Budget Months, "YYYY", and its label (`yearLabel`), or a Baseline's, "2024 (Baseline)". */
 export type YearOption = { year: string; label: string; baseline: boolean };
 
-/** The Year Totals page for `year`, "YYYY". */
 function yearTotalsHref(year: string) {
   return `/finance/year-totals?year=${year}`;
 }
@@ -40,7 +39,7 @@ function Figure({ label, value, strong, tone }: { label: string; value: string; 
   );
 }
 
-/** Every year, the Baselines' then the Budget's, by its label; the one in view isn't a link. */
+/** `years` come the Baselines' first, then the Budget's. */
 function YearNav({ year, years }: { year: string; years: YearOption[] }) {
   return (
     <nav aria-label="Year" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -66,7 +65,6 @@ function YearNav({ year, years }: { year: string; years: YearOption[] }) {
   );
 }
 
-/** A column heading for a year's figures, marked when they're a Baseline's. */
 function YearHeading({ label, baseline }: { label: string; baseline: boolean }) {
   return (
     <span className="flex flex-col items-end gap-0.5 py-1">
@@ -150,7 +148,6 @@ function AddSnapshot({ line }: { line: NetWorthLine }) {
   );
 }
 
-/** An Account's balance at the year's end and, when the year is `compared`, its change. */
 function AccountRow({ year, line, compared }: { year: string; line: NetWorthLine; compared: boolean }) {
   return (
     <TableRow>
@@ -194,10 +191,6 @@ function AccountRow({ year, line, compared }: { year: string; line: NetWorthLine
   );
 }
 
-/**
- * A Budget year's cash flow by Category, each one's actual against its plan summed over the year, and where its
- * figures come from.
- */
 function BudgetCashFlowDetail({ totals }: { totals: BudgetYearTotals }) {
   const { months, comparison } = totals;
   // A year in view has at least one Budget Month.

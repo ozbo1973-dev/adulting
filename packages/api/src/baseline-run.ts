@@ -21,7 +21,7 @@ const baselineColumns = {
   expenseCents: schema.baseline.expenseCents,
 };
 
-/** The Household's Baselines, oldest first: a run of years, empty if they haven't entered one. */
+/** Oldest first. */
 export async function getBaselineRun(db: Database, householdId: string): Promise<Baseline[]> {
   const rows = await db
     .select(baselineColumns)

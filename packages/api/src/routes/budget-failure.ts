@@ -3,7 +3,6 @@ import type { BudgetFailure } from "../budget";
 import type { CategoryUse } from "../categories";
 import { refuseWith, type Refusal } from "./refusal";
 
-/** What a Category in use has: its Transactions, its planned amounts, or both. */
 function categoryUse({ transactions, plannedMonths }: CategoryUse) {
   const uses = [
     ...(transactions > 0 ? [`has ${counted(transactions, "transaction")}`] : []),
@@ -12,7 +11,7 @@ function categoryUse({ transactions, plannedMonths }: CategoryUse) {
   return uses.join(" and ");
 }
 
-/** How each failure is answered; a "not found" carries no message, as if the thing didn't exist. */
+/** A "not found" carries no message, as if the thing didn't exist. */
 function refusalFor(failure: BudgetFailure): Refusal {
   switch (failure.error) {
     case "collection_not_empty":
@@ -73,5 +72,4 @@ function refusalFor(failure: BudgetFailure): Refusal {
   }
 }
 
-/** The response for a change to the Budget that didn't happen. */
 export const failureResponse = refuseWith(refusalFor);

@@ -28,14 +28,13 @@ import { dueDateFields } from "./finance-text";
 import { AccountOptions } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
-/** The Accounts a Due Date can be for, and the active expense Categories it can be given. */
+/** `categories` are the active expense ones. */
 type Collections = { collections: Collection[]; categories: Category[] };
 
 const anyAccount = () => true;
 
 const repeatLabels = { monthly: "Monthly", yearly: "Yearly" } as const;
 
-/** The fields of a Due Date, empty for a new one. */
 function DueDateFields({
   dueDate,
   today,
@@ -106,13 +105,10 @@ function DueDateFields({
   );
 }
 
-/** The active Categories a paid date's Transaction can be recorded under, income or expense. */
+/** The active Categories, income or expense alike. */
 type TransactionCategories = { transactionCategories: Category[] };
 
-/**
- * The user's Due Dates, soonest next first, with a button to add one, each row's edit and delete, and each paid
- * date's Transaction to record.
- */
+/** `dueDates` come Overdue first, then by `nextDate`, soonest first. */
 export function DueDateList({
   dueDates,
   collections,
@@ -264,7 +260,6 @@ function DueDateRow({
   );
 }
 
-/** One date of a Due Date, with its controls, which offer its Transaction once it is marked paid. */
 function DueDateDate({
   dueDate,
   onDate,

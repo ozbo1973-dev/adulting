@@ -19,7 +19,6 @@ import { ConfirmButton } from "@/components/forms/use-confirm";
 
 const placeholders: Record<CategoryType, string> = { income: "e.g. Salary", expense: "e.g. Groceries" };
 
-/** The Budget's income and expense Categories, archived ones apart, with every change to them made in place. */
 export function CategoryList({ categories }: { categories: ListedCategory[] }) {
   const { active, archived } = byStanding(categories);
   return (
@@ -65,7 +64,6 @@ export function CategoryList({ categories }: { categories: ListedCategory[] }) {
   );
 }
 
-/** What the user confirms before archiving `category`, naming the later months that still plan it. */
 function archiveConfirmation({ name, plannedLater }: ListedCategory) {
   const archiving = `Archive the category "${name}"? ${ARCHIVED_NOTE}`;
   if (plannedLater.length === 0) return archiving;

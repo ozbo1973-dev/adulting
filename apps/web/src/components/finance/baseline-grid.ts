@@ -5,7 +5,6 @@ import { centsFromTyped } from "@/lib/form-fields";
 // The Baseline grid's state, in a plain module so it can be tested: one column per Baseline year, oldest first,
 // holding what the user typed. Nothing changes on the server until the whole run is saved.
 
-/** One Baseline year's column as typed: its income and expense totals and each Account's Dec 31 balance. */
 export type GridYear = { year: string; income: string; expenses: string; balances: Record<string, string> };
 
 /**
@@ -25,13 +24,12 @@ export function newerYear(years: readonly GridYear[], newestAllowed: number): st
   return String(Number(newest.year) + 1);
 }
 
-/** The run with a blank column added for `year`, kept oldest first. */
 export function withYear(years: readonly GridYear[], year: string): GridYear[] {
   const added: GridYear = { year, income: "", expenses: "", balances: {} };
   return [...years, added].sort((a, b) => a.year.localeCompare(b.year));
 }
 
-/** The run without its oldest year: the only one that can go alone, so the run stays consecutive. */
+/** Only the oldest year can go alone, so the run stays consecutive. */
 export function withoutOldest(years: readonly GridYear[]): GridYear[] {
   return years.slice(1);
 }
@@ -42,7 +40,7 @@ export function carriedBalance(years: readonly GridYear[], year: string, account
   return older.map((each) => each.balances[accountId]?.trim()).find(Boolean) ?? "No balance";
 }
 
-/** A saved run, oldest first, as the grid shows it. */
+/** `run` comes oldest first. */
 export function gridYears(run: readonly Baseline[]): GridYear[] {
   return run.map((baseline) => ({
     year: baseline.year,
@@ -73,7 +71,6 @@ export function baselineInput(years: readonly GridYear[]) {
 /** A refused save's body, as far as the grid reads it. */
 type RefusalBody = { error?: string; message?: string; issues?: { message: string }[]; year?: string; accountId?: string };
 
-/** The cell a refusal is about: an Account's balance for a year. */
 export type GridCell = { year: string; accountId: string };
 
 /**

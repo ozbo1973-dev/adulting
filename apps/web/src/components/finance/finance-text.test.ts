@@ -23,14 +23,12 @@ const CHECKING = "0b7e3c1a-3f4e-4a8b-9c1d-2e5f6a7b8c9d";
 const SAVINGS = "1c8f4d2b-4a5f-4b9c-8d2e-3f6a7b8c9d0e";
 const GROCERIES = "2d9a5e3c-5b6a-4cad-9e3f-4a7b8c9d0e1f";
 
-/** A form's data holding `values`. */
 function form(values: Record<string, string>) {
   const data = new FormData();
   for (const [name, value] of Object.entries(values)) data.set(name, value);
   return data;
 }
 
-/** The message a contract refuses `input` with, or undefined if it takes it. */
 function refusal(contract: { safeParse(input: unknown): { success: boolean; error?: { issues: { message: string }[] } } }, input: unknown) {
   const result = contract.safeParse(input);
   return result.success ? undefined : result.error?.issues[0]?.message;

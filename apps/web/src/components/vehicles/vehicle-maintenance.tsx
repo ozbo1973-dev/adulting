@@ -28,7 +28,6 @@ import {
   scheduleDescription,
 } from "./vehicle-text";
 
-/** A Vehicle's Maintenance Items with when each is next due and where it stands, added and edited in a dialog. */
 export function VehicleMaintenance({ vehicleId, items }: { vehicleId: string; items: MaintenanceItem[] }) {
   return (
     <Card role="region" aria-labelledby="maintenance">
@@ -141,7 +140,7 @@ function ItemRow({ item }: { item: MaintenanceItem }) {
   );
 }
 
-/** A button that opens the add-Maintenance Item dialog, its fields starting afresh each time. */
+/** Its fields start afresh each time it opens. */
 function NewItemDialog({ vehicleId }: { vehicleId: string }) {
   return (
     <FormDialog
@@ -159,10 +158,7 @@ function NewItemDialog({ vehicleId }: { vehicleId: string }) {
   );
 }
 
-/**
- * The fields of a Maintenance Item form, showing those its repeat mode uses.
- * Repeating from completion, a next due date or mileage given is the manual override.
- */
+/** Repeating from completion, a next due date or mileage given is the manual override. */
 function ItemInputs({ item }: { item?: MaintenanceItem }) {
   const [repeat, setRepeat] = useState<MaintenanceRepeat>(item?.repeat ?? "from_completion");
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (

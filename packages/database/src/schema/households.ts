@@ -6,10 +6,7 @@ export const HOUSEHOLD_ROLES = ["owner", "partner"] as const;
 export type HouseholdRole = (typeof HOUSEHOLD_ROLES)[number];
 export const householdRole = pgEnum("household_role", HOUSEHOLD_ROLES);
 
-/**
- * The people who share one set of records, and the settings they share. Each setting is its own nullable
- * column; null means it hasn't been set and the API's default applies.
- */
+/** Each setting is its own nullable column; null means it hasn't been set and the API's default applies. */
 export const household = pgTable("household", {
   id: uuid("id").primaryKey().defaultRandom(),
   /** Whether Year Totals' prompt to add a Baseline was dismissed. */
@@ -30,7 +27,7 @@ export const household = pgTable("household", {
     .$onUpdate(() => new Date()),
 });
 
-/** Which Household a user is in, and as what. The key on `userId` is what keeps a user to exactly one. */
+/** The key on `userId` is what keeps a user to exactly one Household. */
 export const householdMember = pgTable(
   "household_member",
   {

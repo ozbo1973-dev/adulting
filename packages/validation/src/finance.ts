@@ -48,7 +48,7 @@ const websiteSchema = z
   .nullable()
   .optional();
 
-/** An http(s) address with a host and no sign-in details, which are never kept and can disguise the host. */
+/** Sign-in details are never kept: they can disguise the host. */
 function isWebAddress(address: string) {
   if (!WEB_SCHEME.test(address)) return false;
   try {
@@ -73,14 +73,14 @@ export const accountCreateSchema = z.strictObject({
 
 export type AccountCreate = z.infer<typeof accountCreateSchema>;
 
-/** A partial update: only the fields sent change. Changing `collectionId` moves the Account. */
+/** Changing `collectionId` moves the Account. */
 export const accountUpdateSchema = accountCreateSchema.partial();
 
 export type AccountUpdate = z.infer<typeof accountUpdateSchema>;
 
 // The contract for /api/v1/balance-snapshots.
 
-/** The largest balance a snapshot takes, in cents: a trillion dollars, either way. */
+/** A trillion dollars, either way. */
 export const BALANCE_MAX_CENTS = 100_000_000_000_000;
 
 export const balanceSnapshotCreateSchema = z.strictObject({
@@ -95,7 +95,7 @@ export const balanceSnapshotCreateSchema = z.strictObject({
 
 export type BalanceSnapshotCreate = z.infer<typeof balanceSnapshotCreateSchema>;
 
-/** A partial update: only the fields sent change. Changing `accountId` moves the snapshot to another Account. */
+/** Changing `accountId` moves the snapshot to another Account. */
 export const balanceSnapshotUpdateSchema = balanceSnapshotCreateSchema.partial();
 
 export type BalanceSnapshotUpdate = z.infer<typeof balanceSnapshotUpdateSchema>;
@@ -116,12 +116,12 @@ export const categoryRenameSchema = categoryCreateSchema.pick({ name: true });
 
 export type CategoryRename = z.infer<typeof categoryRenameSchema>;
 
-/** A partial update: only the fields sent change. `archived` archives or restores the Category. */
+/** `archived` archives or restores the Category. */
 export const categoryUpdateSchema = categoryRenameSchema.partial().extend({ archived: z.boolean().optional() });
 
 export type CategoryUpdate = z.infer<typeof categoryUpdateSchema>;
 
-/** Which Categories to list: every one, or with `archived=true` or `false`, only archived or only active ones. */
+/** With `archived=true` or `false`, only archived or only active Categories; without it, every one. */
 export const categoryFilterSchema = z.object({
   archived: z
     .enum(["true", "false"])
@@ -138,7 +138,7 @@ export const monthSchema = z.string("Choose a month").regex(/^\d{4}-(0[1-9]|1[0-
 const baselineYearNameSchema = z.string("Enter a year").regex(/^[0-9]{4}$/, "Enter a year, e.g. 2025");
 
 /**
- * The Budget Month to start. `dropBaselineYears` confirms removing the Baselines it reaches: exactly the years the
+ * `dropBaselineYears` confirms removing the Baselines the new Budget Month reaches: exactly the years the
  * 409 `month_drops_baseline` named.
  */
 export const budgetMonthCreateSchema = z.strictObject({
@@ -259,12 +259,12 @@ export const transactionCreateSchema = z.strictObject({
 
 export type TransactionCreate = z.infer<typeof transactionCreateSchema>;
 
-/** A partial update: only the fields sent change. A `liabilityAccountId` of null unlinks the payment. */
+/** A `liabilityAccountId` of null unlinks the payment. */
 export const transactionUpdateSchema = transactionCreateSchema.partial();
 
 export type TransactionUpdate = z.infer<typeof transactionUpdateSchema>;
 
-/** Narrows the list of Transactions; every filter given must match. `q` searches descriptions. */
+/** Every filter given must match. `q` searches descriptions. */
 export const transactionFilterSchema = z.object({
   month: monthSchema.optional(),
   categoryId: z.uuid().optional(),
@@ -279,12 +279,11 @@ export type TransactionFilter = z.infer<typeof transactionFilterSchema>;
 
 export const transferCreateSchema = z.strictObject({
   date: z.iso.date("Enter a date"),
-  /** Whole cents, always positive. */
   amountCents: z
     .int("Enter an amount in dollars and cents")
     .min(1, "Enter an amount more than zero")
     .max(BALANCE_MAX_CENTS, "Enter a smaller amount"),
-  /** Optional; left out or blank, the Transfer has none. */
+  /** Left out or blank, the Transfer has none. */
   description: z
     .string("Enter a description")
     .trim()
@@ -298,12 +297,11 @@ export const transferCreateSchema = z.strictObject({
 
 export type TransferCreate = z.infer<typeof transferCreateSchema>;
 
-/** A partial update: only the fields sent change. */
 export const transferUpdateSchema = transferCreateSchema.partial();
 
 export type TransferUpdate = z.infer<typeof transferUpdateSchema>;
 
-/** Narrows the list of Transfers; every filter given must match. An Account or Collection matches either end. */
+/** Every filter given must match. An Account or Collection matches either end. */
 export const transferFilterSchema = z.object({
   month: monthSchema.optional(),
   accountId: z.uuid().optional(),

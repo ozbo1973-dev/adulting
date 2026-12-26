@@ -30,7 +30,6 @@ type Collections = { collections: Collection[] };
 const isCash = (account: Account) => isCashAccount(account.type);
 const anyAccount = () => true;
 
-/** Narrows the list by month, Account and Collection, and searches descriptions; the filters live in the URL. */
 export function TransferFilters({ filters, collections }: Collections & { filters: TransferFilter }) {
   return (
     <ListFilters action="/finance/transfers" filters={filters}>
@@ -50,7 +49,6 @@ export function TransferFilters({ filters, collections }: Collections & { filter
   );
 }
 
-/** The fields of a Transfer, empty for a new one. */
 function TransferFields({ transfer, today, collections }: Collections & { transfer?: Transfer; today: string }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -93,7 +91,7 @@ function TransferFields({ transfer, today, collections }: Collections & { transf
   );
 }
 
-/** The filtered Transfers, newest first, with their total, a button to record one and each row's edit and delete. */
+/** `transfers` come filtered, newest first. */
 export function TransferList({ transfers, collections, today }: Collections & { transfers: Transfer[]; today: string }) {
   const total = transfers.reduce((sum, transfer) => sum + transfer.amountCents, 0);
   const accountCount = collections.reduce((count, collection) => count + collection.accounts.length, 0);
@@ -170,7 +168,6 @@ function TransferRow({ transfer, collections, today }: Collections & { transfer:
   const { run, error, pending } = useApiAction();
   const param = { id: transfer.id };
   const accounts = collections.flatMap((collection) => collection.accounts);
-  /** An Account's name, with its Collection's. */
   const describe = (accountId: string) => {
     const account = accounts.find((candidate) => candidate.id === accountId);
     const collection = collections.find((candidate) => candidate.id === account?.collectionId);

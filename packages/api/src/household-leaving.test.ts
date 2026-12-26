@@ -153,7 +153,6 @@ function contentOf(row: Record<string, unknown>) {
 }
 const sortedContents = (rows: Record<string, unknown>[]) => rows.map((row) => JSON.stringify(contentOf(row))).sort();
 
-/** A copied table's rows in the Household. */
 async function rowsOf(db: Database, table: PgTable, householdId: string) {
   return (await db.select().from(table).where(householdRowsOf(table, householdId))) as Record<string, unknown>[];
 }

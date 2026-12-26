@@ -36,7 +36,7 @@ function ownTransaction(householdId: string, id: string) {
   return and(eq(schema.transaction.id, id), eq(schema.transaction.householdId, householdId));
 }
 
-/** The Household's Transactions matching every filter given, newest first and, within a day, last added first. */
+/** Newest first and, within a day, last added first. */
 export function listTransactions(db: Database, householdId: string, filter: TransactionFilter = {}): Promise<Transaction[]> {
   const { month, categoryId, accountId, collectionId, q } = filter;
   const range = month === undefined ? undefined : monthRange(month);
@@ -60,7 +60,6 @@ export function listTransactions(db: Database, householdId: string, filter: Tran
     .orderBy(desc(schema.transaction.date), desc(schema.transaction.seq));
 }
 
-/** The ids of the Household's Accounts in one of their Collections, as a subquery. */
 function collectionAccountIds(db: Database, householdId: string, collectionId: string) {
   return db
     .select({ id: schema.account.id })
@@ -68,18 +67,12 @@ function collectionAccountIds(db: Database, householdId: string, collectionId: s
     .where(and(eq(schema.account.collectionId, collectionId), eq(schema.account.householdId, householdId)));
 }
 
-/**
- * What each Category's Transactions in `month` add up to, in cents; Categories with none are left out.
- * Given a `collectionId`, only that Collection's Transactions count.
- */
+/** In cents; Categories with none are left out. Given a `collectionId`, only that Collection's Transactions count. */
 export function actualsForMonth(db: Database, householdId: string, month: string, view: BudgetMonthView = {}): Promise<ActualLine[]> {
   return actualsBetween(db, householdId, monthRange(month), view);
 }
 
-/**
- * What each Category's Transactions dated from `from` until (not on) `until` add up to, in cents;
- * Categories with none are left out. Given a `collectionId`, only that Collection's Transactions count.
- */
+/** From `from` until (not on) `until`, in cents; Categories with none are left out. */
 export function actualsBetween(
   db: Database,
   householdId: string,
@@ -102,7 +95,6 @@ export function actualsBetween(
     .groupBy(schema.transaction.categoryId);
 }
 
-/** How many of the Household's Transactions are in, or paid, the Account `accountId`. */
 export async function transactionsUsingAccount(db: Database, householdId: string, accountId: string) {
   const [row] = await db
     .select({
@@ -115,8 +107,8 @@ export async function transactionsUsingAccount(db: Database, householdId: string
 }
 
 /**
- * Why a Transaction with these Accounts and Category can't be recorded for the user, if it can't. An archived
- * Category takes no new Transactions, but a Transaction already in it (its `currentCategoryId`) can stay there.
+ * An archived Category takes no new Transactions, but a Transaction already in it (its `currentCategoryId`) can
+ * stay there.
  */
 async function refusal(
   db: Writer,
@@ -149,7 +141,6 @@ async function refusal(
   return undefined;
 }
 
-/** Records a Transaction in one of the Household's cash Accounts, under one of their Categories. */
 export async function createTransaction(
   db: Writer,
   householdId: string,
@@ -165,7 +156,7 @@ export async function createTransaction(
   return row!;
 }
 
-/** Saves the changes in `update` to one of the Household's Transactions; the result must still be one that could be recorded. */
+/** The result must still be one that could be recorded. */
 export async function updateTransaction(
   db: Database,
   householdId: string,

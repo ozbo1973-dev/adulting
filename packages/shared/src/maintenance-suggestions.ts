@@ -4,8 +4,8 @@ import type { MaintenanceRepeat } from "./maintenance";
 // not seeded rows: production databases only ever get migrations.
 
 /**
- * A Maintenance Item offered when adding a Vehicle, at a typical interval the user can change; only those
- * `tickedByDefault` start ticked. One on a fixed date asks for the date it next falls due, under `dueDateLabel`.
+ * Its interval is a typical one the user can change. One on a fixed date asks for the date it next falls due, under
+ * `dueDateLabel`.
  */
 export type MaintenanceSuggestion =
   | {

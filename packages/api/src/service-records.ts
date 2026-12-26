@@ -8,7 +8,7 @@ import { itemColumns } from "./maintenance-items";
 import { scheduleMaintenanceReminders } from "./maintenance-reminders";
 import { isAfterToday, type VehicleFailure } from "./vehicles";
 
-/** Maintenance done on a Vehicle as of a date ("YYYY-MM-DD"), with the Maintenance Items it completed. */
+/** `date` is "YYYY-MM-DD". */
 export type ServiceRecord = {
   id: string;
   vehicleId: string;
@@ -37,7 +37,6 @@ function ownRecord(householdId: string, id: string) {
   return and(eq(schema.serviceRecord.id, id), eq(schema.serviceRecord.householdId, householdId));
 }
 
-/** The Household's records matching `where`, newest first, each with the items it completed. */
 async function recordsWhere(db: Database, householdId: string, where?: SQL): Promise<ServiceRecord[]> {
   const rows = await db
     .select(recordColumns)
@@ -66,7 +65,7 @@ async function recordsWhere(db: Database, householdId: string, where?: SQL): Pro
   }));
 }
 
-/** The Household's Service Records, or one of its Vehicles' (none for another Household's), newest first. */
+/** Newest first; another Household's Vehicle has none. */
 export function listServiceRecords(
   db: Database,
   { householdId }: Caller,
@@ -80,10 +79,8 @@ async function findRecord(db: Database, householdId: string, id: string) {
   return record;
 }
 
-/** A Maintenance Item with its schedule, as completing it needs. */
 type ScheduledItem = MaintenanceSchedule & { id: string };
 
-/** The Household's items `ids` on `vehicleId`, with their schedules; undefined unless every one of them is. */
 async function itemsOnVehicle(
   db: Database,
   householdId: string,
@@ -104,7 +101,6 @@ async function itemsOnVehicle(
   return items.length === ids.length ? items : undefined;
 }
 
-/** Links `items` to the record `serviceRecordId` and completes each as of `done`, the record's date and mileage. */
 async function linkAndComplete(
   tx: Transaction,
   householdId: string,
@@ -124,10 +120,6 @@ async function linkAndComplete(
   }
 }
 
-/**
- * Logs a Service Record for one of the Household's Vehicles, dated today or earlier, completing the Vehicle's items
- * in `maintenanceItemIds` as `completeMaintenance` says. Its mileage counts as a new reading for Reminders.
- */
 export async function createServiceRecord(
   db: Database,
   { householdId, userId }: Caller,
@@ -152,10 +144,9 @@ export async function createServiceRecord(
 }
 
 /**
- * Saves the changes in `update` to one of the Household's records; it stays dated today or earlier. Items newly in
- * `maintenanceItemIds` are completed, and items taken out of it are left as they are. A new date or mileage
- * carries over to the items it still completes whose last completion is still this record's (the same date and
- * mileage).
+ * Items newly in `maintenanceItemIds` are completed, and items taken out of it are left as they are. A new date or
+ * mileage carries over to the items it still completes whose last completion is still this record's (the same date
+ * and mileage).
  */
 export async function updateServiceRecord(
   db: Database,
@@ -218,8 +209,8 @@ export async function updateServiceRecord(
 }
 
 /**
- * Deletes one of the Household's records; the items it completed are left as they are, and its Vehicle's items go by the
- * mileage left, as when a reading is deleted.
+ * The items it completed are left as they are, and its Vehicle's items go by the mileage left, as when a reading is
+ * deleted.
  */
 export async function deleteServiceRecord(
   db: Database,

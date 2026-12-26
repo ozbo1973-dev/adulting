@@ -36,10 +36,8 @@ import { ListFilters } from "./list-filters";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useApiAction } from "@/components/forms/use-api-action";
 
-/** The Budget's Accounts, Categories and their names, for picking and showing them. */
 type BudgetParts = { collections: Collection[]; categories: Category[] };
 
-/** Options for each Collection's Accounts that `include` allows, under the Collection's name. */
 export function AccountOptions({ collections, include }: { collections: Collection[]; include: (account: Account) => boolean }) {
   return collections.map((collection) => {
     const accounts = collection.accounts.filter(include);
@@ -56,7 +54,6 @@ export function AccountOptions({ collections, include }: { collections: Collecti
   });
 }
 
-/** Options for each of `collections`. */
 export function CollectionOptions({ collections }: { collections: Collection[] }) {
   return collections.map((collection) => (
     <option key={collection.id} value={collection.id}>
@@ -65,7 +62,6 @@ export function CollectionOptions({ collections }: { collections: Collection[] }
   ));
 }
 
-/** Options for `categories`: active ones by type, then archived ones, marked, under their own heading. */
 function CategoryOptions({ categories }: { categories: Category[] }) {
   const { active, archived } = byStanding(categories);
   return (
@@ -94,7 +90,6 @@ function CategoryOptions({ categories }: { categories: Category[] }) {
 
 const isLiability = (account: Account) => accountKind(account.type) === "liability";
 
-/** Narrows the list by month, Category, Account and Collection, and searches descriptions; the filters live in the URL. */
 export function TransactionFilters({ filters, collections, categories }: BudgetParts & { filters: TransactionFilter }) {
   return (
     <ListFilters action="/finance/transactions" filters={filters}>
@@ -120,10 +115,7 @@ export function TransactionFilters({ filters, collections, categories }: BudgetP
   );
 }
 
-/**
- * The fields of a Transaction, filled from `transaction`: one being edited, or one offered prefilled, whose blanks
- * (null) are left empty. Empty for a new one.
- */
+/** `transaction` is one being edited, or one offered prefilled, whose blanks (null) are left empty. */
 export function TransactionFields({
   transaction,
   today,
@@ -182,7 +174,7 @@ export function TransactionFields({
   );
 }
 
-/** The filtered Transactions, newest first, with totals, a button to record one and each row's edit and delete. */
+/** `transactions` come filtered, newest first. */
 export function TransactionList({
   transactions,
   collections,

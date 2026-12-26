@@ -8,7 +8,6 @@ import { usePendingNavigation, type Navigation, type Outcome } from "@/component
 /** A Better Auth client call's error, as far as choosing a message goes. Empty when the call threw. */
 type AuthError = { status?: number; message?: string };
 
-/** What a Better Auth client call resolves to. */
 type AuthResult<T> = { data: T; error: null } | { data: null; error: AuthError };
 
 /**
@@ -19,10 +18,7 @@ type AuthResult<T> = { data: T; error: null } | { data: null; error: AuthError }
  */
 type Fallback = string | ((error: AuthError) => string);
 
-/**
- * Runs one Better Auth client call, resolving to its data or to the message to show. Never throws. When the
- * call throws, a function `fallback` is called with `{}`.
- */
+/** Never throws. */
 export async function attempt<T>(call: () => Promise<AuthResult<T>>, fallback: Fallback): Promise<Outcome<T>> {
   const result = await call().catch(() => undefined);
   if (result && !result.error) return { data: result.data };
@@ -39,10 +35,7 @@ export function useAuthAction(initialError?: string) {
   const [error, setError] = useState(initialError);
   const { run: runPending, pending } = usePendingNavigation();
 
-  /**
-   * Runs `call`, then goes where `navigateTo` says if it succeeded. Resolves to its data, or to `undefined` with the
-   * error shown, without waiting for the navigation.
-   */
+  /** Resolves without waiting for the navigation. */
   async function run<T extends object>(
     call: () => Promise<AuthResult<T>>,
     fallback: Fallback,
@@ -57,10 +50,6 @@ export function useAuthAction(initialError?: string) {
     return outcome.data;
   }
 
-  /**
-   * Checks a form's `input` against its contract, showing the first problem if it fails; otherwise sends what
-   * the contract made of it with `call`, as `run` does.
-   */
   async function submit<T, D extends object>(
     contract: Contract<T>,
     input: unknown,

@@ -3,13 +3,9 @@ import { z } from "zod";
 
 // The contract for /api/v1/reminders, and the Reminder offsets Appointments and preferences take.
 
-/** The most Reminders one Appointment can send. */
 const APPOINTMENT_REMINDERS_MAX = 10;
 
-/**
- * When an Appointment's Reminders are sent, in minutes before it starts, longest first; empty for none. Each is at
- * most 4 weeks, and none is given twice.
- */
+/** When an Appointment's Reminders are sent, in minutes before it starts, longest first; empty for none. */
 export const reminderMinutesSchema = z
   .array(
     z
@@ -22,7 +18,6 @@ export const reminderMinutesSchema = z
   .refine((minutes) => new Set(minutes).size === minutes.length, "Choose each reminder once")
   .transform((minutes) => [...minutes].sort((a, b) => b - a));
 
-/** Marks a Reminder read, or unread again. */
 export const reminderUpdateSchema = z.strictObject({ read: z.boolean("Say whether it's read") });
 
 export type ReminderUpdate = z.infer<typeof reminderUpdateSchema>;

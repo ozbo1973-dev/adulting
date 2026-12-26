@@ -2,7 +2,6 @@ import { schema } from "@adulting/database";
 import { desc, eq, inArray } from "drizzle-orm";
 import type { Writer } from "./writer";
 
-/** Each of the Due Dates `rows`, with the dates marked paid of it; one with none has an empty list. */
 export async function withPaidDates<T extends { id: string }>(
   db: Writer,
   rows: readonly T[],
@@ -18,18 +17,15 @@ export async function withPaidDates<T extends { id: string }>(
   return rows.map((row) => ({ ...row, paidDates: paid.get(row.id) ?? [] }));
 }
 
-/** The Transaction recorded for one paid date. */
 export type LinkedTransaction = { id: string; amountCents: number };
 
-/** The Transactions recorded for a Due Date's paid dates, and where it was last paid from. */
 export type LinkedTransactions = {
-  /** Each paid date's linked Transaction (its id and amount), by date; a date with none isn't in it. */
+  /** By date; a date with none isn't in it. */
   transactions: ReadonlyMap<string, LinkedTransaction>;
-  /** The cash Account of its latest linked Transaction (by date, then the last recorded); null with none. */
+  /** The cash Account of its latest linked Transaction (by date, then the last recorded). */
   paidFromAccountId: string | null;
 };
 
-/** Each of the Due Dates `rows`, with the Transactions linked to its paid dates. */
 export async function withLinkedTransactions<T extends { id: string }>(
   db: Writer,
   rows: readonly T[],

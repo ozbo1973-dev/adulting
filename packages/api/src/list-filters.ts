@@ -1,7 +1,5 @@
 import { addMonths } from "@adulting/shared";
 
-// Helpers for the filters the Transaction and Transfer lists share.
-
 /** The first and last-plus-one days of `month` ("YYYY-MM"), as calendar dates. */
 export function monthRange(month: string) {
   return { from: `${month}-01`, until: `${addMonths(month, 1)}-01` };

@@ -12,7 +12,6 @@ const avery = { name: `Avery ${stamp}`, email: `avery-${stamp}@adulting.local` }
 const blake = { name: `Blake ${stamp}`, email: `blake-${stamp}@adulting.local` };
 const casey = { name: `Casey ${stamp}`, email: `casey-${stamp}@adulting.local` };
 
-/** Finds `email` in the Users list and opens their Household's page from it. */
 async function openHouseholdOf(page: Page, email: string, householdName: string) {
   await page.goto(`/admin/users?search=${encodeURIComponent(email)}`);
   await page.getByRole("table", { name: "Users" }).getByRole("link", { name: householdName }).click({ timeout: 20_000 });

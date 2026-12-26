@@ -17,7 +17,6 @@ import { scheduleSends } from "./reminder-schedule";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
-/** A Maintenance Item's schedule, with its Vehicle and whether that's archived, as its Reminders need. */
 const remindedItemColumns = {
   id: schema.maintenanceItem.id,
   name: schema.maintenanceItem.name,
@@ -36,7 +35,6 @@ const remindedItemColumns = {
 
 type RemindedItem = MaintenanceSchedule & { id: string; createdAt: Date; name: string; vehicleId: string; vehicleName: string; archived: boolean };
 
-/** The Maintenance Items matching `where`, with what their Reminders need. */
 function remindedItems(db: Writer, where: SQL | undefined): Promise<RemindedItem[]> {
   return db
     .select(remindedItemColumns)
@@ -57,7 +55,6 @@ function itemReminderText(item: RemindedItem, deliveryKey: string): ReminderText
   return maintenanceReminder({ name: item.name, vehicleName: item.vehicleName, kind, next });
 }
 
-/** Maintenance Items, as a Reminder Source. */
 export const maintenanceReminderSource: ReminderSource = {
   column: "maintenanceItemId",
   kind: "Maintenance item",
@@ -95,7 +92,6 @@ export const maintenanceReminderSource: ReminderSource = {
   },
 };
 
-/** Which of the Household's Maintenance Items to work out again: some of them, one Vehicle's, or every one. */
 type ItemSelection = { itemIds: string[] } | { vehicleId: string } | "all";
 
 /**

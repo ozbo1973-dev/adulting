@@ -11,7 +11,6 @@ async function setup() {
   const base = await testApp();
   const { app, db } = base;
 
-  /** Signs up and verifies a user in Denver, returning their session cookie. */
   async function signUp(name: string, email: string) {
     const { cookie } = await base.signUp(name, email);
     await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
@@ -398,7 +397,6 @@ describe("/api/v1/dashboard", () => {
 });
 
 describe("/api/v1/dashboard's Net Worth month-end series", () => {
-  /** A user with a checking Account, a card and a brokerage Account, and a way to record their balances. */
   async function withAccounts() {
     const { app, db, signUp } = await setup();
     const cookie = await signUp("Avery", "avery@example.com");

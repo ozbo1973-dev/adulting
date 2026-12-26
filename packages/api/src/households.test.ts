@@ -175,7 +175,7 @@ describe("a Household's Vehicles and Appointments", () => {
     vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
     const { app, db, avery } = await sharedHousehold();
     const mailer = { appUrl: origin, sendEmail: async () => "sent" as const };
-    /** Avery's Reminders after a sweep at \`instant\`, signing in again as the session has expired by then. */
+    /** Signs in again, as the session has expired by then. */
     async function remindersSweptAt(instant: string) {
       vi.setSystemTime(new Date(instant));
       await sweepReminders(db, mailer);
