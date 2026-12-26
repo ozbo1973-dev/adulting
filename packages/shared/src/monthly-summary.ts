@@ -24,11 +24,9 @@ export type MonthlySummary = {
   accounts: { id: string; name: string; startingCents: number | null; startingBaseline: boolean }[];
   incomeCents: number;
   expenseCents: number;
-  /** Income minus expenses. */
   savingsCents: number;
   transfersInCents: number;
   transfersOutCents: number;
-  /** Transfers in minus Transfers out. */
   netTransfersCents: number;
   /**
    * Start + income − expenses + net Transfers, over the Accounts with a starting balance (so, when every
@@ -69,7 +67,7 @@ export function monthlySummary({
   const next = `${addMonths(month, 1)}-01`;
   const dated = (from: string, until: string) => (row: { date: string }) => from <= row.date && row.date < until;
 
-  /** How much one Account's balance changed, as far as its Transactions and Transfers say, between two dates. */
+  /** `from` is inclusive and `until` exclusive. */
   function balanceChange(accountId: string, from: string, until: string) {
     const during = dated(from, until);
     const own = transactions.filter((transaction) => transaction.accountId === accountId && during(transaction));

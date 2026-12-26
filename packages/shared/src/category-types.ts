@@ -1,4 +1,4 @@
-/** A Category is for income or for expenses; it can't change once created. */
+/** A Category's type can't change once it's created. */
 export const CATEGORY_TYPES = ["income", "expense"] as const;
 
 export type CategoryType = (typeof CATEGORY_TYPES)[number];

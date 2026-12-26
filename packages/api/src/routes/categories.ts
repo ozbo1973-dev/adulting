@@ -8,7 +8,7 @@ import { jsonBody, queryParams } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse } from "./budget-failure";
 
-/** The Household's Categories; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Categories answer 404, as if they didn't exist. */
 export function categoriesRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", queryParams(categoryFilterSchema), async (c) => {

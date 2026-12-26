@@ -58,7 +58,6 @@ async function saveBaseline(page: Page) {
   }).toPass();
 }
 
-/** The form whose field is labelled `label`. */
 function formWith(page: Page, label: string) {
   return page.locator("form").filter({ has: page.getByLabel(label) });
 }
@@ -148,7 +147,6 @@ test("adds a collection with an account, renames the account, then deletes both"
   await expect(collection).toHaveCount(0);
 });
 
-/** An Account's Website, found by its accessible name. */
 function websiteOf(scope: Page | Locator, host: string) {
   return scope.getByRole("link", { name: `Open the website ${host} in a new tab` });
 }
@@ -306,7 +304,6 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await expect(row).toHaveCount(0);
 });
 
-/** Opens the Due Dates page's Add dialog. */
 function openAddDueDate(page: Page) {
   return openDialog(page, page.getByRole("button", { name: "Add a due date" }), "Add a due date");
 }
@@ -474,7 +471,6 @@ test("asks before undoing a paid date with a transaction, deleting both, and und
   await expect(offer).toHaveCount(0);
   await expect(today).toContainText("Transaction recorded");
 
-  // Cancelling changes nothing.
   await undo.click();
   await expect(asking).toContainText("This also deletes the $49.75 transaction recorded for it.");
   await asking.getByRole("button", { name: "Cancel" }).click();
@@ -482,7 +478,6 @@ test("asks before undoing a paid date with a transaction, deleting both, and und
   await expect(today).toContainText("Transaction recorded");
   await expect(undo).toBeVisible();
 
-  // Confirming undoes the date and deletes its transaction.
   await confirmDialog(page, undo, "Undo paid?", "Undo paid");
   await expect(mark).toBeVisible();
   await expect(today).not.toContainText("Transaction recorded");
@@ -717,7 +712,6 @@ test("shows a year's cash flow and balance movements apart, compared with the Ba
   await expect(balances).toContainText("Estimated net worth");
   await expect(balances.getByRole("region", { name: "By account" }).getByRole("columnheader", { name: "Change" })).toBeVisible();
 
-  // The oldest is compared with nothing.
   await yearItems(page).first().click();
   await expect(page.getByText(/^\d{4} is your oldest Baseline, so there’s nothing to compare it with\.$/)).toBeVisible();
   await expect(cashFlow.getByRole("columnheader")).toHaveCount(0);

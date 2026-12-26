@@ -31,7 +31,6 @@ const changes: Record<number, Record<string, number | null>> = {
 
 const MONTHS = 3;
 
-/** Income and expense Categories, and the last three Budget Months ending this month, with planned amounts. */
 export const seedBudgetMonths: SeedPart = async ({ db, householdId, thisMonth }) => {
   const ids = new Map<string, string>();
   for (const [name, type] of categories) ids.set(name, (await createCategory(db, householdId, { name, type })).id);
@@ -50,7 +49,7 @@ export const seedBudgetMonths: SeedPart = async ({ db, householdId, thisMonth })
   }
 };
 
-/** Archives the Category the demo user stopped using; its past planned amounts and Transactions stay. */
+/** The archived Category's past planned amounts and Transactions stay. */
 export const seedArchivedCategory: SeedPart = async ({ db, caller }) => {
   const category = (await listCategories(db, caller.householdId)).find((candidate) => candidate.name === ARCHIVED_CATEGORY);
   if (!category) throw new Error(`no seeded category "${ARCHIVED_CATEGORY}"`);

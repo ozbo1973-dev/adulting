@@ -7,7 +7,6 @@ async function setup() {
   const base = await testApp();
   const { app, db } = base;
 
-  /** Signs up and verifies a user, returning their session cookie. */
   async function signUp(name: string, email: string) {
     return (await base.signUp(name, email)).cookie;
   }
@@ -31,10 +30,6 @@ async function created(res: Response | Promise<Response>) {
   return (await (await res).json()) as Created;
 }
 
-/**
- * A user with two Collections: Personal (checking, savings, a credit card and a brokerage account) and
- * Rental (checking), and Salary, Rent, Groceries and Card payment Categories.
- */
 async function withBudget(name: string, email: string, { app, signUp }: Awaited<ReturnType<typeof setup>>) {
   const cookie = await signUp(name, email);
   const personal = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));

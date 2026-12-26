@@ -35,7 +35,6 @@ import { useApiAction } from "@/components/forms/use-api-action";
 /** A month to start once the user confirms it removes the Baselines for `years`. */
 type BaselineDrop = { month: string; years: string[] };
 
-/** The years a refused start would remove Baselines for, or undefined when it was refused for something else. */
 async function yearsToConfirm(res: Response) {
   if (res.status !== 409) return undefined;
   const body = (await res.json().catch(() => undefined)) as { error?: string; years?: string[] } | undefined;
@@ -43,9 +42,8 @@ async function yearsToConfirm(res: Response) {
 }
 
 /**
- * Starts the Budget Month `month` (a copy of the latest one), then shows it, in the Collection viewed if any. A month
- * that removes Baselines is asked about first, in `confirmation`, which the caller renders; it asks again if the
- * years have changed since.
+ * A started month is a copy of the latest one. A month that removes Baselines is asked about first, in
+ * `confirmation`, which the caller renders; it asks again if the years have changed since.
  */
 function useStartMonth(collectionId?: string) {
   const { submit, error, setError, pending } = useApiAction();
@@ -93,7 +91,6 @@ function useStartMonth(collectionId?: string) {
   return { start, error: drop ? undefined : error, pending, confirmation };
 }
 
-/** Asks before starting a month that removes Baselines, naming them. */
 function DropBaselinesDialog({
   month,
   years,
@@ -113,7 +110,7 @@ function DropBaselinesDialog({
   );
 }
 
-/** The form for the first Budget Month, which plans for every active Category. */
+/** The first Budget Month plans for every active Category. */
 export function StartFirstMonth({ thisMonth }: { thisMonth: string }) {
   const { start, error, pending, confirmation } = useStartMonth();
 
@@ -142,10 +139,7 @@ export function StartFirstMonth({ thisMonth }: { thisMonth: string }) {
   );
 }
 
-/**
- * A Budget Month's plan by income and expenses against what its Transactions add up to, with every
- * change to the plan made in this month only.
- */
+/** Every change to the plan is made in this month only. */
 export function BudgetMonthPlan({
   budgetMonth,
   months,
@@ -303,15 +297,11 @@ function MonthNav({ month, months, collectionId }: { month: string; months: stri
   );
 }
 
-/** The route for a Category's planned amount in a month. */
 function plannedRoute() {
   return getApiClient().api.v1["budget-months"][":month"].categories[":categoryId"];
 }
 
-/**
- * A Category's planned amount (editable) against its actual. One with Transactions but no plan this
- * month can be added to the plan.
- */
+/** A Category with Transactions but no plan this month can be added to the plan. */
 function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
   const { run, submit, error, pending } = useApiAction();
   const [editing, setEditing] = useState(false);

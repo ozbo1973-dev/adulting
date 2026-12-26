@@ -8,8 +8,8 @@ import { findMonth } from "./budget-months";
 import { monthRange } from "./list-filters";
 
 /**
- * One of the Household's Budget Months summed up by `monthlySummary`, for their whole Budget or, given a
- * `collectionId`, one Collection's cash Accounts. A Collection that isn't theirs has no Accounts in view.
+ * Only cash Accounts count: the whole Budget's or, given a `collectionId`, one Collection's. A Collection that isn't
+ * the Household's has no Accounts in view.
  */
 export async function getMonthlySummary(
   db: Database,

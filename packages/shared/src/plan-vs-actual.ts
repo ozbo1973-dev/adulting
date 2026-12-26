@@ -5,15 +5,14 @@ import { CATEGORY_TYPES, type CategoryType } from "./category-types";
 /** A Category; an archived one takes nothing new but still shows in history, marked (ADR 0004). */
 type CategoryLike = { id: string; name: string; type: CategoryType; archived: boolean };
 
-/** A Category in a month's plan, with its planned amount in cents. */
 export type PlanLine = CategoryLike & { plannedCents: number };
 
 /** The sum of one Category's Transactions in a month, in cents. */
 export type ActualLine = { categoryId: string; actualCents: number };
 
-/** One Category's planned and actual amounts; the difference is actual minus planned. */
+/** `differenceCents` is actual minus planned. */
 export type ComparedLine = CategoryLike & {
-  /** Whether the month's plan includes the Category; one it doesn't is planned at zero. */
+  /** False for a Category the month's plan doesn't include; it's planned at zero. */
   planned: boolean;
   plannedCents: number;
   actualCents: number;
