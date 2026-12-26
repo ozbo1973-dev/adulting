@@ -164,7 +164,7 @@ jobs:
             - Skip the skill's code-review step and the fixes it leads to: once the PR is open, the review job runs `/code-review` in a fresh session and the fix job applies its findings.
             - Local Postgres is already running (DATABASE_URL is set), so `pnpm test:e2e` works; skip `pnpm db:up`.
             - If the ticket is ambiguous or you are blocked, comment on issue #${{ env.ISSUE }} explaining why with `gh issue comment`, and stop without committing.
-            - When all checks pass and the work is committed: `git push -u origin ${{ steps.branch.outputs.name }}`, then `gh pr create --base ${{ steps.base.outputs.name }} --head ${{ steps.branch.outputs.name }}` with a title and a body that says `Closes #${{ env.ISSUE }}`.
+            - When all checks pass and the work is committed: `git push -u origin ${{ steps.branch.outputs.name }}`, then `gh pr create --base ${{ steps.base.outputs.name }} --head ${{ steps.branch.outputs.name }}` with a title and a body that says `Closes #${{ env.ISSUE }}`. List work you found and left for a later issue under `## Deferred` in the body.
           claude_args: |
             --model claude-opus-5-5
             --permission-mode acceptEdits

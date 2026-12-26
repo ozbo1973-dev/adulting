@@ -52,6 +52,7 @@ On a branch from `origin/main`, copy the four files and change only what the sur
   - put it in the repo's agent docs folder, or `docs/agents/` if there is none
   - change `owner/repo` in its sync command, and its CI check names
   - point to it from `AGENTS.md` or `CLAUDE.md`, in the same style as the file's other pointers
+  - copy the `## Deferred` line from this repo's `AGENTS.md` next to that pointer: local `/pr` and `/implement-spec` runs never read the workflow prompt
 - **Everything else stays as it is:** triggers, label names, `restrict_untrusted_prs`, the fork checks, the re-label check, the posted-review check, and job-level concurrency.
 
 Done when both checks pass:
