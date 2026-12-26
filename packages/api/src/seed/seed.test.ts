@@ -228,7 +228,6 @@ describe("db:seed", () => {
       expect(baseline.incomeCents).toBeGreaterThan(0);
       expect(baseline.expenseCents).toBeGreaterThan(0);
     }
-    // Each year's cash flow differs from the last.
     const cashFlows = years.map((baseline) => baseline.incomeCents - baseline.expenseCents);
     expect(new Set(cashFlows).size).toBe(3);
     const balancesOf = years.map(
@@ -330,7 +329,6 @@ describe("db:seed", () => {
     expect(past.length).toBeGreaterThan(0);
     expect([...upcoming, ...past].every((appointment) => appointment.timeZone === "America/Denver")).toBe(true);
     expect(upcoming.some((appointment) => appointment.maintenanceItem !== null)).toBe(true);
-    // One for no Vehicle at all, and one cancelled.
     expect(upcoming.some((appointment) => appointment.vehicle === null)).toBe(true);
     expect(upcoming.some((appointment) => appointment.cancelled)).toBe(true);
   });

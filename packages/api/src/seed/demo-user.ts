@@ -11,7 +11,7 @@ export const DEMO_USER = {
 
 /**
  * Deletes the demo user and its Household, and through `ON DELETE CASCADE` everything they own, then signs it up
- * again through Better Auth so the password is hashed as in a real sign-up. Returns the new user's id.
+ * again through Better Auth so the password is hashed as in a real sign-up.
  */
 export async function resetDemoUser(db: Database, secret: string): Promise<string> {
   // The demo inbox doesn't exist: the verification email goes nowhere and the user is marked verified.

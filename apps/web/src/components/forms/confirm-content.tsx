@@ -6,9 +6,8 @@ import { Button } from "@/components/ui/button";
 import { DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /**
- * What a plain confirm dialog shows, inside the caller's `Dialog`: the question, what it does (`children`, line breaks
- * kept), why it was refused if it was, and the button that does it beside Cancel. Cancel has focus on opening, so
- * pressing Enter straight away does nothing. To confirm by typing, use `ConfirmByTyping`; to ask from code, `useConfirm`.
+ * Goes inside the caller's `Dialog`. Cancel has focus on opening, so pressing Enter straight away does nothing. To
+ * confirm by typing, use `ConfirmByTyping`; to ask from code, `useConfirm`.
  */
 export function ConfirmContent({
   title,
@@ -22,7 +21,7 @@ export function ConfirmContent({
 }: {
   title: string;
   confirmLabel: string;
-  /** Whether confirming deletes or removes something, which styles its button as destructive. */
+  /** Whether confirming deletes or removes something. */
   destructive: boolean;
   error?: string;
   pending: boolean;

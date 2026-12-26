@@ -37,7 +37,6 @@ export function dueDateLine({
   return autopay ? `${when} · Autopay` : when;
 }
 
-/** This Budget Month's income and expense, planned against actual. */
 export type BudgetPlan = NonNullable<Dashboard["finance"]["monthSummary"]>["plan"];
 
 /**

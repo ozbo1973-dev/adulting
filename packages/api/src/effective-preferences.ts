@@ -4,7 +4,7 @@ import { eq, getTableColumns } from "drizzle-orm";
 import { householdSettingColumns } from "./household-settings";
 import type { Writer } from "./writer";
 
-/** Every preference with its default filled in, and today's date in the user's time zone. */
+/** `today` is the calendar date in the user's time zone. */
 export type EffectivePreferencesToday = EffectivePreferences & { today: string };
 
 /** What a user has saved: their personal preferences, and the settings of the Household they're in. */
@@ -24,10 +24,7 @@ export async function savedPreferences(db: Writer, userId: string): Promise<NonN
   return { ...personal, ...settings };
 }
 
-/**
- * A user's preferences as they take effect: each one not set at its default, plus `today`, the calendar date it is
- * now in their time zone. Takes a transaction, for the Reminder schedulers.
- */
+/** Takes a transaction, for the Reminder schedulers. */
 export async function effectivePreferences(db: Writer, userId: string): Promise<EffectivePreferencesToday> {
   const preferences = withDefaults(await savedPreferences(db, userId));
   return { ...preferences, today: calendarDateIn(preferences.timeZone) };

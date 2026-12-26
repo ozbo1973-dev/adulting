@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formFields } from "./form-fields";
 
-/** The readers for a form's data holding `values`. */
 function fields(values: Record<string, string>) {
   const data = new FormData();
   for (const [name, value] of Object.entries(values)) data.set(name, value);

@@ -3,7 +3,6 @@ import { z } from "zod";
 
 const idSchema = z.uuid();
 
-/** Whether `value` could be the id of a row; anything else names nothing. */
 export function isId(value: string) {
   return idSchema.safeParse(value).success;
 }
@@ -17,7 +16,6 @@ export function routeParams<T extends z.ZodType>(schema: T) {
   });
 }
 
-/** The `:id` route parameter. */
 export function idParam() {
   return routeParams(z.object({ id: idSchema }));
 }

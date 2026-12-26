@@ -9,21 +9,11 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTr
 type Submit = ReturnType<typeof useApiAction>["submit"];
 
 /**
- * A form in a dialog, opened by `trigger`. It owns being open: a failed save stays open with the error
- * inside, a successful one closes, and Esc, an outside click or Cancel close it, losing unsaved changes.
+ * A failed save stays open with the error inside; Esc, an outside click or Cancel close it, losing unsaved changes.
+ * `save` returns what `submit` resolves to.
  *
- * `save` gets the form and `useApiAction`'s `submit`, and returns what `submit` resolves to.
- *
- * Add: put it where the Add card was, with a button as the trigger and empty fields.
- *   <FormDialog title="Record a transfer" submitLabel="Add" trigger={<Button>Record a transfer</Button>}
- *     save={(form, submit) => submit(transferCreateSchema, transferFields(form), (json) => post({ json }))}>
- *     <TransferFields ... />
- *   </FormDialog>
- *
- * Edit: put it in the row's actions, with the row's Edit button as the trigger and the fields prefilled.
- *   <FormDialog title={`Edit ${name}`} trigger={<Button variant="ghost" size="sm">Edit</Button>} save={...}>
- *     <TransferFields transfer={transfer} ... />
- *   </FormDialog>
+ * Add: a button as the trigger and empty fields. Edit: in the row's actions, with the row's Edit button as the
+ * trigger and the fields prefilled.
  *
  * Opened by the page instead, as the Transaction a paid date offers is: pass `open` and `onOpenChange` and no `trigger`.
  * `onOpenChange(false)` is told every close, a successful save's too.
@@ -41,11 +31,10 @@ export function FormDialog({
   children,
 }: {
   title: string;
-  /** One element, such as a `Button`; it opens the dialog. Left out when the caller controls `open`. */
+  /** One element, such as a `Button`. Left out when the caller controls `open`. */
   trigger?: React.ReactElement;
   submitLabel?: string;
   cancelLabel?: string;
-  /** Set to control being open, with `onOpenChange`, rather than leave it to `trigger`. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   save: (form: HTMLFormElement, submit: Submit) => Promise<boolean>;
