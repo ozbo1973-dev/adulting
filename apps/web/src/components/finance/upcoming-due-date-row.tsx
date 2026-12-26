@@ -7,10 +7,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { CategoryName } from "./archived-mark";
 import { PaidDateActions } from "./due-date-transaction";
 
-/**
- * One upcoming date of a Due Date, with its controls, which offer its Transaction once it is marked paid. The
- * Categories are the active ones it can be recorded under.
- */
+/** `categories` are the active ones its Transaction can be recorded under. */
 export function UpcomingDueDateRow({
   occurrence,
   today,
