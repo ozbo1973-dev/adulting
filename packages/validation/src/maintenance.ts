@@ -43,7 +43,8 @@ export function maintenanceScheduleIssue(schedule: MaintenanceSchedule): string 
   const { repeat, intervalMonths, intervalMiles, dueDate, dueMileage } = schedule;
   switch (repeat) {
     case "from_completion":
-      if (intervalMonths === null && intervalMiles === null) return "Enter how often it's due, in months, miles or both";
+      if (intervalMonths === null && intervalMiles === null)
+        return "Enter how often it's due, in months, miles or both";
       return undefined;
     case "fixed_date":
       if (intervalMiles !== null || dueMileage !== null) return "An item on a fixed date repeats by date only";
@@ -57,7 +58,9 @@ export function maintenanceScheduleIssue(schedule: MaintenanceSchedule): string 
   }
 }
 
-export function scheduleOf(item: Partial<MaintenanceSchedule> & Pick<MaintenanceSchedule, "repeat">): MaintenanceSchedule {
+export function scheduleOf(
+  item: Partial<MaintenanceSchedule> & Pick<MaintenanceSchedule, "repeat">,
+): MaintenanceSchedule {
   return {
     repeat: item.repeat,
     intervalMonths: item.intervalMonths ?? null,
@@ -71,7 +74,10 @@ export function scheduleOf(item: Partial<MaintenanceSchedule> & Pick<Maintenance
 
 const newItemFieldSchemas = { ...itemFieldSchemas, repeat: itemFieldSchemas.repeat.default("from_completion") };
 
-function fitsItsRepeatMode(item: Partial<MaintenanceSchedule> & Pick<MaintenanceSchedule, "repeat">, ctx: z.RefinementCtx) {
+function fitsItsRepeatMode(
+  item: Partial<MaintenanceSchedule> & Pick<MaintenanceSchedule, "repeat">,
+  ctx: z.RefinementCtx,
+) {
   const issue = maintenanceScheduleIssue(scheduleOf(item));
   if (issue !== undefined) ctx.addIssue({ code: "custom", message: issue });
 }

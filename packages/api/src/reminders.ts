@@ -29,7 +29,11 @@ const delivery = schema.reminderDelivery;
 
 type ReminderEmailStatus = NonNullable<(typeof delivery.$inferSelect)["emailStatus"]>;
 
-const REMINDER_SOURCES: ReminderSource[] = [appointmentReminderSource, maintenanceReminderSource, dueDateReminderSource];
+const REMINDER_SOURCES: ReminderSource[] = [
+  appointmentReminderSource,
+  maintenanceReminderSource,
+  dueDateReminderSource,
+];
 
 /**
  * Works out every send of the Household's records again, for each person in it, as a change in who that is needs:
@@ -42,10 +46,9 @@ export async function scheduleHouseholdReminders(tx: Writer, householdId: string
 }
 
 /** The `reminder_delivery` columns naming its record, one per Reminder Source (each a nullable id). */
-const sourceColumns = Object.fromEntries(REMINDER_SOURCES.map((source) => [source.column, delivery[source.column]])) as Record<
-  ReminderSource["column"],
-  typeof delivery.appointmentId
->;
+const sourceColumns = Object.fromEntries(
+  REMINDER_SOURCES.map((source) => [source.column, delivery[source.column]]),
+) as Record<ReminderSource["column"], typeof delivery.appointmentId>;
 
 type SourcedSend = Record<ReminderSource["column"], string | null>;
 
@@ -158,12 +161,7 @@ async function membersOf(tx: Writer, sends: { userId: string; householdId: strin
   const members = await tx
     .select({ userId: schema.householdMember.userId, householdId: schema.householdMember.householdId })
     .from(schema.householdMember)
-    .where(
-      inArray(
-        schema.householdMember.userId,
-        [...new Set(sends.map((send) => send.userId))],
-      ),
-    );
+    .where(inArray(schema.householdMember.userId, [...new Set(sends.map((send) => send.userId))]));
   const memberships = new Set(members.map((member) => `${member.userId}/${member.householdId}`));
   return (send: { userId: string; householdId: string }) => memberships.has(`${send.userId}/${send.householdId}`);
 }
@@ -222,7 +220,10 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
       // Someone no longer in the Household gets none of its emails.
       .innerJoin(
         schema.householdMember,
-        and(eq(schema.householdMember.userId, delivery.userId), eq(schema.householdMember.householdId, delivery.householdId)),
+        and(
+          eq(schema.householdMember.userId, delivery.userId),
+          eq(schema.householdMember.householdId, delivery.householdId),
+        ),
       )
       .innerJoin(schema.user, eq(schema.user.id, delivery.userId))
       .leftJoin(schema.userPreferences, eq(schema.userPreferences.userId, delivery.userId))
@@ -246,7 +247,15 @@ function pendingEmails(db: Database, after: { sendAt: Date; id: string } | undef
  */
 async function emailReminder(
   mailer: ReminderMailer,
-  send: { userId: string; deliveryKey: string; sendAt: Date; to: string; title: string; body: string; preferences: ReminderPreferences },
+  send: {
+    userId: string;
+    deliveryKey: string;
+    sendAt: Date;
+    to: string;
+    title: string;
+    body: string;
+    preferences: ReminderPreferences;
+  },
   reminded: Reminded | undefined,
   now: Date,
 ): Promise<ReminderEmailStatus> {
@@ -255,7 +264,9 @@ async function emailReminder(
   if (!reminded.source.emailsOn(send.preferences)) return "off";
   try {
     const email = reminderEmail({ ...send, link: reminded.record.link, kind: reminded.source.kind }, mailer.appUrl);
-    const result = await mailer.sendEmail(email, { idempotencyKey: reminderEmailIdempotencyKey(send.deliveryKey, send.userId) });
+    const result = await mailer.sendEmail(email, {
+      idempotencyKey: reminderEmailIdempotencyKey(send.deliveryKey, send.userId),
+    });
     // Only printed, without a Resend key: it's sent by a sweep once a key is set, if it's not late by then.
     return result === "sent" ? "sent" : "pending";
   } catch (error) {
@@ -289,7 +300,10 @@ function reminderRows(db: Database, userId: string, where?: SQL, limit?: number)
   const query = db
     .select({ ...reminderColumns, ...sourceColumns })
     .from(schema.reminder)
-    .leftJoin(delivery, and(eq(delivery.deliveryKey, schema.reminder.deliveryKey), eq(delivery.userId, schema.reminder.userId)))
+    .leftJoin(
+      delivery,
+      and(eq(delivery.deliveryKey, schema.reminder.deliveryKey), eq(delivery.userId, schema.reminder.userId)),
+    )
     .where(and(mine(userId), where))
     .orderBy(desc(schema.reminder.seq));
   return limit === undefined ? query : query.limit(limit);
@@ -299,7 +313,8 @@ async function toReminders(db: Database, userId: string, rows: ReminderRow[]): P
   const statuses = await Promise.all(
     REMINDER_SOURCES.map(async (source) => {
       const ids = [...new Set(rows.flatMap((row) => row[source.column] ?? []))];
-      const statusOf = ids.length === 0 || !source.dueStatuses ? noDueStatus : await source.dueStatuses(db, userId, ids);
+      const statusOf =
+        ids.length === 0 || !source.dueStatuses ? noDueStatus : await source.dueStatuses(db, userId, ids);
       return { column: source.column, statusOf };
     }),
   );
@@ -353,7 +368,10 @@ export async function updateReminder(
   { read }: ReminderUpdate,
 ): Promise<Reminder | undefined> {
   if (!isId(id)) return undefined;
-  const [current] = await db.select({ readAt: schema.reminder.readAt }).from(schema.reminder).where(ownReminder(userId, id));
+  const [current] = await db
+    .select({ readAt: schema.reminder.readAt })
+    .from(schema.reminder)
+    .where(ownReminder(userId, id));
   if (!current) return undefined;
   // Read stays as when it was first read.
   const readAt = read ? (current.readAt ?? new Date()) : null;

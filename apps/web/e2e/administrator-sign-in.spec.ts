@@ -31,7 +31,9 @@ test("an Administrator sets up TOTP at their first sign-in, and gives a code at 
   await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible({ timeout: 20_000 });
   await expect(page).toHaveURL("/admin");
 
-  await clickUntil(page.getByRole("button", { name: "Sign out" }), () => expect(page).toHaveURL("/sign-in", { timeout: TRY_TIMEOUT }));
+  await clickUntil(page.getByRole("button", { name: "Sign out" }), () =>
+    expect(page).toHaveURL("/sign-in", { timeout: TRY_TIMEOUT }),
+  );
 
   // Now the password leads to a code, and the code into the admin area.
   await signInThroughTheForm(page, email, () =>

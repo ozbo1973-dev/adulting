@@ -19,11 +19,17 @@ export type SupportAccessNotice = { administratorName: string; at: Date; when: s
 
 /** Pass the transaction the session's start is recorded in. */
 export async function noteSupportAccessUsed(db: Writer, { user, administratorName, at }: SupportAccessUse) {
-  await db.update(schema.user).set({ supportAccessUsedAt: at, supportAccessUsedBy: administratorName }).where(eq(schema.user.id, user.id));
+  await db
+    .update(schema.user)
+    .set({ supportAccessUsedAt: at, supportAccessUsedBy: administratorName })
+    .where(eq(schema.user.id, user.id));
 }
 
 /** Not shown in a Support Access session: it's for the user, not the Administrator using Adulting as them. */
-export async function supportAccessNoticeFor(db: Database, { user, session }: SupportAccessSession): Promise<SupportAccessNotice | null> {
+export async function supportAccessNoticeFor(
+  db: Database,
+  { user, session }: SupportAccessSession,
+): Promise<SupportAccessNotice | null> {
   if (session.impersonatedBy) return null;
   const [row] = await db
     .select({ at: schema.user.supportAccessUsedAt, administratorName: schema.user.supportAccessUsedBy })
@@ -43,7 +49,11 @@ export async function dismissSupportAccessNotice(db: Database, userId: string, a
 }
 
 /** A failure is logged: the session has started either way. */
-export async function sendSupportAccessUsedEmail(db: Database, mail: AppMailer, { user, administratorName, at }: SupportAccessUse) {
+export async function sendSupportAccessUsedEmail(
+  db: Database,
+  mail: AppMailer,
+  { user, administratorName, at }: SupportAccessUse,
+) {
   const { timeZone } = await getPreferences(db, user.id);
   const email = {
     to: user.email,

@@ -26,21 +26,36 @@ export function budgetMonthsRoutes({ getDb }: AppDeps) {
       return c.json(result, 201);
     })
     .get("/:month", routeParams(monthParamSchema), queryParams(budgetMonthViewSchema), async (c) => {
-      const month = await getBudgetMonth(getDb(), c.get("caller").householdId, c.req.valid("param").month, c.req.valid("query"));
+      const month = await getBudgetMonth(
+        getDb(),
+        c.get("caller").householdId,
+        c.req.valid("param").month,
+        c.req.valid("query"),
+      );
       if (!month) return c.json({ error: "not_found" } as const, 404);
       return c.json(month, 200);
     })
     .get("/:month/summary", routeParams(monthParamSchema), queryParams(budgetMonthViewSchema), async (c) => {
-      const result = await getMonthlySummary(getDb(), c.get("caller").householdId, c.req.valid("param").month, c.req.valid("query"));
+      const result = await getMonthlySummary(
+        getDb(),
+        c.get("caller").householdId,
+        c.req.valid("param").month,
+        c.req.valid("query"),
+      );
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })
-    .put("/:month/categories/:categoryId", routeParams(plannedCategoryParamSchema), jsonBody(plannedAmountSchema), async (c) => {
-      const { month, categoryId } = c.req.valid("param");
-      const result = await planCategory(getDb(), c.get("caller").householdId, month, categoryId, c.req.valid("json"));
-      if (isFailure(result)) return failureResponse(c, result);
-      return c.json(result, 200);
-    })
+    .put(
+      "/:month/categories/:categoryId",
+      routeParams(plannedCategoryParamSchema),
+      jsonBody(plannedAmountSchema),
+      async (c) => {
+        const { month, categoryId } = c.req.valid("param");
+        const result = await planCategory(getDb(), c.get("caller").householdId, month, categoryId, c.req.valid("json"));
+        if (isFailure(result)) return failureResponse(c, result);
+        return c.json(result, 200);
+      },
+    )
     .delete("/:month/categories/:categoryId", routeParams(plannedCategoryParamSchema), async (c) => {
       const { month, categoryId } = c.req.valid("param");
       const result = await unplanCategory(getDb(), c.get("caller").householdId, month, categoryId);

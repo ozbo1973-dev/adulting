@@ -110,9 +110,33 @@ describe("year totals: balance movements", () => {
       months: ["2026-01"],
       ...noCashFlow,
       accounts: [
-        { id: "checking", name: "Checking", type: "checking", snapshots: [{ date: "2025-12-31", amountCents: 100_000 }, { date: "2026-12-31", amountCents: 130_000 }] },
-        { id: "joint", name: "Joint", type: "checking", snapshots: [{ date: "2025-12-01", amountCents: 50_000 }, { date: "2026-12-01", amountCents: 40_000 }] },
-        { id: "card", name: "Card", type: "credit_card", snapshots: [{ date: "2025-12-31", amountCents: 80_000 }, { date: "2026-12-31", amountCents: 20_000 }] },
+        {
+          id: "checking",
+          name: "Checking",
+          type: "checking",
+          snapshots: [
+            { date: "2025-12-31", amountCents: 100_000 },
+            { date: "2026-12-31", amountCents: 130_000 },
+          ],
+        },
+        {
+          id: "joint",
+          name: "Joint",
+          type: "checking",
+          snapshots: [
+            { date: "2025-12-01", amountCents: 50_000 },
+            { date: "2026-12-01", amountCents: 40_000 },
+          ],
+        },
+        {
+          id: "card",
+          name: "Card",
+          type: "credit_card",
+          snapshots: [
+            { date: "2025-12-31", amountCents: 80_000 },
+            { date: "2026-12-31", amountCents: 20_000 },
+          ],
+        },
         { id: "loan", name: "Loan", type: "loan", snapshots: [] },
       ],
     });
@@ -165,9 +189,27 @@ describe("year totals: cash flow", () => {
 
     expect(byType.income).toEqual({
       lines: [
-        { id: "salary", name: "Salary", type: "income", archived: false, planned: true, plannedCents: 1_050_000, actualCents: 1_060_000, differenceCents: 10_000 },
+        {
+          id: "salary",
+          name: "Salary",
+          type: "income",
+          archived: false,
+          planned: true,
+          plannedCents: 1_050_000,
+          actualCents: 1_060_000,
+          differenceCents: 10_000,
+        },
         // Never planned this year, but it has Transactions.
-        { id: "gift", name: "Gifts", type: "income", archived: false, planned: false, plannedCents: 0, actualCents: 5_000, differenceCents: 5_000 },
+        {
+          id: "gift",
+          name: "Gifts",
+          type: "income",
+          archived: false,
+          planned: false,
+          plannedCents: 0,
+          actualCents: 5_000,
+          differenceCents: 5_000,
+        },
       ],
       plannedCents: 1_050_000,
       actualCents: 1_065_000,
@@ -190,7 +232,9 @@ describe("year totals: cash flow", () => {
         { categoryId: "rent", actualCents: 450_000 },
         { categoryId: "fuel", actualCents: 200_000 },
       ],
-      accounts: [{ id: "checking", name: "Checking", type: "checking", snapshots: [{ date: "2026-12-31", amountCents: 1 }] }],
+      accounts: [
+        { id: "checking", name: "Checking", type: "checking", snapshots: [{ date: "2026-12-31", amountCents: 1 }] },
+      ],
     });
 
     expect(cashFlow).toEqual({ incomeCents: 600_000, expenseCents: 650_000, savingsCents: -50_000 });
@@ -206,7 +250,10 @@ describe("year totals: archived Categories", () => {
     { id: "tips", name: "Tips", type: "income" as const, archived: true },
   ];
   const listed = (totals: ReturnType<typeof yearTotals>) =>
-    [...totals.categories.income.lines, ...totals.categories.expense.lines].map(({ id, archived }) => ({ id, archived }));
+    [...totals.categories.income.lines, ...totals.categories.expense.lines].map(({ id, archived }) => ({
+      id,
+      archived,
+    }));
 
   it("lists an archived Category, marked, in a year it has a non-zero planned amount or Transactions", () => {
     const totals = yearTotals({
@@ -263,7 +310,16 @@ describe("year totals: archived Categories", () => {
     });
 
     expect(totals.categories.expense.lines).toEqual([
-      { id: "gym", name: "Gym", type: "expense", archived: true, planned: true, plannedCents: 0, actualCents: 4_000, differenceCents: 4_000 },
+      {
+        id: "gym",
+        name: "Gym",
+        type: "expense",
+        archived: true,
+        planned: true,
+        plannedCents: 0,
+        actualCents: 4_000,
+        differenceCents: 4_000,
+      },
     ]);
   });
 
@@ -279,13 +335,24 @@ describe("year totals: archived Categories", () => {
       accounts: [],
     };
     const withArchived = yearTotals({ ...year, categories });
-    const allActive = yearTotals({ ...year, categories: categories.map((category) => ({ ...category, archived: false })) });
+    const allActive = yearTotals({
+      ...year,
+      categories: categories.map((category) => ({ ...category, archived: false })),
+    });
 
     expect(withArchived.categories.expense.lines).toHaveLength(1);
     expect(allActive.categories.expense.lines).toHaveLength(2);
     expect(withArchived.cashFlow).toEqual(allActive.cashFlow);
-    expect(withArchived.categories.expense).toMatchObject({ plannedCents: 200_000, actualCents: 190_000, differenceCents: -10_000 });
-    expect(allActive.categories.expense).toMatchObject({ plannedCents: 200_000, actualCents: 190_000, differenceCents: -10_000 });
+    expect(withArchived.categories.expense).toMatchObject({
+      plannedCents: 200_000,
+      actualCents: 190_000,
+      differenceCents: -10_000,
+    });
+    expect(allActive.categories.expense).toMatchObject({
+      plannedCents: 200_000,
+      actualCents: 190_000,
+      differenceCents: -10_000,
+    });
   });
 });
 
@@ -337,19 +404,33 @@ describe("year totals: Baseline", () => {
           id: "brokerage",
           name: "Brokerage",
           type: "investment",
-          snapshots: [{ ...baselineEnd, amountCents: 0 }, { date: "2026-06-01", amountCents: 20_000 }, { date: "2026-12-01", amountCents: 30_000 }],
+          snapshots: [
+            { ...baselineEnd, amountCents: 0 },
+            { date: "2026-06-01", amountCents: 20_000 },
+            { date: "2026-12-01", amountCents: 30_000 },
+          ],
         },
         // Opened during 2026, left out of the Baseline.
         {
           id: "joint",
           name: "Joint",
           type: "checking",
-          snapshots: [{ date: "2026-06-01", amountCents: 20_000 }, { date: "2026-12-01", amountCents: 30_000 }],
+          snapshots: [
+            { date: "2026-06-01", amountCents: 20_000 },
+            { date: "2026-12-01", amountCents: 30_000 },
+          ],
         },
       ],
     });
 
-    expect(balances.accounts.map(({ id, changeCents, sinceDate, sinceBaseline }) => [id, changeCents, sinceDate, sinceBaseline])).toEqual([
+    expect(
+      balances.accounts.map(({ id, changeCents, sinceDate, sinceBaseline }) => [
+        id,
+        changeCents,
+        sinceDate,
+        sinceBaseline,
+      ]),
+    ).toEqual([
       ["brokerage", 30_000, "2025-12-31", true],
       ["joint", 10_000, "2026-06-01", false],
     ]);
@@ -361,7 +442,12 @@ describe("year totals: Baseline", () => {
       months: ["2027-01"],
       ...noCashFlow,
       accounts: [
-        { id: "home", name: "Home", type: "property", snapshots: [{ date: "2024-12-31", baseline: true, amountCents: 40_000_000 }] },
+        {
+          id: "home",
+          name: "Home",
+          type: "property",
+          snapshots: [{ date: "2024-12-31", baseline: true, amountCents: 40_000_000 }],
+        },
       ],
     });
 

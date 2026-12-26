@@ -108,7 +108,11 @@ export function dueDateShownDates(dueDate: TrackedDueDate, today: string): strin
   // A repeat falls due within a year of any day after its first date.
   const latestFrom = dueDate.repeat === null ? dueDate.date : addDays(today, -366);
   const latestPassed = dueDateOccurrences(dueDate, latestFrom, addDays(today, -1)).slice(-1);
-  const shown = new Set([...dueDateOverdueDates(dueDate, today), ...latestPassed, ...datesToNextUnpaid(dueDate, today)]);
+  const shown = new Set([
+    ...dueDateOverdueDates(dueDate, today),
+    ...latestPassed,
+    ...datesToNextUnpaid(dueDate, today),
+  ]);
   return [...shown].sort();
 }
 
@@ -228,7 +232,11 @@ export function dueDateReminder(
   { title, amountCents, accountName }: { title: string; amountCents: number | null; accountName: string | null },
   occurrence: string,
 ): ReminderText {
-  const parts = [`Due ${formatCalendarDate(occurrence)}`, amountCents === null ? null : formatCents(amountCents), accountName];
+  const parts = [
+    `Due ${formatCalendarDate(occurrence)}`,
+    amountCents === null ? null : formatCents(amountCents),
+    accountName,
+  ];
   return { title: `${title} is due`, body: parts.filter((part) => part !== null).join(" · ") };
 }
 

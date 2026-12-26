@@ -22,14 +22,26 @@ export function SupportAccessSettings({ endsAt, timeZone }: { endsAt: Date | nul
           <p className="text-sm">
             Support Access is <strong>on</strong> until {formatInstantIn(endsAt, timeZone)}.
           </p>
-          <Button type="button" variant="outline" className="self-start" disabled={pending} onClick={() => run(() => supportAccess().$delete())}>
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            disabled={pending}
+            onClick={() => run(() => supportAccess().$delete())}
+          >
             Switch off Support Access
           </Button>
         </>
       ) : (
         <>
           <p className="text-sm">Support Access is off.</p>
-          <Button type="button" variant="outline" className="self-start" disabled={pending} onClick={() => run(() => supportAccess().$post())}>
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            disabled={pending}
+            onClick={() => run(() => supportAccess().$post())}
+          >
             Switch on for {SUPPORT_ACCESS_HOURS} hours
           </Button>
         </>
@@ -38,4 +50,3 @@ export function SupportAccessSettings({ endsAt, timeZone }: { endsAt: Date | nul
     </div>
   );
 }
-

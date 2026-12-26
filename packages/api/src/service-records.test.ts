@@ -38,11 +38,19 @@ async function withVehicle() {
   const { app, signUp } = await setup();
   const cookie = await signUp("Avery", "avery@example.com");
   const civic = await create(app, cookie, "/api/v1/vehicles", { name: "Civic" });
-  await send(app, "POST", "/api/v1/mileage-readings", cookie, { vehicleId: civic.id, date: "2026-10-01", mileage: 43_000 });
+  await send(app, "POST", "/api/v1/mileage-readings", cookie, {
+    vehicleId: civic.id,
+    date: "2026-10-01",
+    mileage: 43_000,
+  });
   return { app, signUp, cookie, vehicleId: civic.id };
 }
 
-type Item = { id: string; lastDoneDate: string | null; nextDue: { date: string | null; mileage: number | null } | null };
+type Item = {
+  id: string;
+  lastDoneDate: string | null;
+  nextDue: { date: string | null; mileage: number | null } | null;
+};
 
 async function item(app: App, cookie: string, id: string) {
   const items = (await get(app, cookie, "/api/v1/maintenance-items")) as Item[];
@@ -118,7 +126,10 @@ describe("/api/v1/service-records", () => {
       nextDue: { date: "2027-04-12", mileage: 48_500, overridden: false },
     });
     // A year on from when it fell due, though renewed late.
-    expect(await item(app, cookie, registration.id)).toMatchObject({ nextDue: { date: "2027-09-30" }, status: "not_due" });
+    expect(await item(app, cookie, registration.id)).toMatchObject({
+      nextDue: { date: "2027-09-30" },
+      status: "not_due",
+    });
     expect(await item(app, cookie, recall.id)).toMatchObject({ nextDue: null, status: "done" });
   });
 
@@ -179,13 +190,24 @@ describe("/api/v1/service-records", () => {
     });
 
     expect(await res.json()).toMatchObject({ maintenanceItems: [{ id: oilChange.id }] });
-    expect(await item(app, cookie, oilChange.id)).toMatchObject({ lastDoneDate: "2026-08-01", lastDoneMileage: 42_000 });
+    expect(await item(app, cookie, oilChange.id)).toMatchObject({
+      lastDoneDate: "2026-08-01",
+      lastDoneMileage: 42_000,
+    });
   });
 
   it("edits a record: items added are completed, items taken out are left as they are", async () => {
     const { app, cookie, vehicleId } = await withVehicle();
-    const oilChange = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Oil change", intervalMonths: 6 });
-    const filter = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Air filter", intervalMonths: 12 });
+    const oilChange = await create(app, cookie, "/api/v1/maintenance-items", {
+      vehicleId,
+      name: "Oil change",
+      intervalMonths: 6,
+    });
+    const filter = await create(app, cookie, "/api/v1/maintenance-items", {
+      vehicleId,
+      name: "Air filter",
+      intervalMonths: 12,
+    });
     const record = await create(app, cookie, "/api/v1/service-records", {
       vehicleId,
       date: "2026-10-01",
@@ -199,8 +221,14 @@ describe("/api/v1/service-records", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ shop: "Quick Lube", maintenanceItems: [{ id: filter.id, name: "Air filter" }] });
-    expect(await item(app, cookie, filter.id)).toMatchObject({ lastDoneDate: "2026-10-01", nextDue: { date: "2027-10-01" } });
+    expect(await res.json()).toMatchObject({
+      shop: "Quick Lube",
+      maintenanceItems: [{ id: filter.id, name: "Air filter" }],
+    });
+    expect(await item(app, cookie, filter.id)).toMatchObject({
+      lastDoneDate: "2026-10-01",
+      nextDue: { date: "2027-10-01" },
+    });
     expect(await item(app, cookie, oilChange.id)).toMatchObject({ lastDoneDate: "2026-10-01" });
   });
 
@@ -212,7 +240,11 @@ describe("/api/v1/service-records", () => {
       intervalMonths: 6,
       intervalMiles: 5_000,
     });
-    const wipers = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Wipers", intervalMonths: 12 });
+    const wipers = await create(app, cookie, "/api/v1/maintenance-items", {
+      vehicleId,
+      name: "Wipers",
+      intervalMonths: 12,
+    });
     const record = await create(app, cookie, "/api/v1/service-records", {
       vehicleId,
       date: "2026-10-01",
@@ -234,7 +266,11 @@ describe("/api/v1/service-records", () => {
 
   it("deletes a record, leaving the items it completed as they are", async () => {
     const { app, cookie, vehicleId } = await withVehicle();
-    const oilChange = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Oil change", intervalMonths: 6 });
+    const oilChange = await create(app, cookie, "/api/v1/maintenance-items", {
+      vehicleId,
+      name: "Oil change",
+      intervalMonths: 6,
+    });
     const record = await create(app, cookie, "/api/v1/service-records", {
       vehicleId,
       date: "2026-10-01",
@@ -252,7 +288,11 @@ describe("/api/v1/service-records", () => {
 
   it("drops a deleted item from the records that completed it", async () => {
     const { app, cookie, vehicleId } = await withVehicle();
-    const oilChange = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Oil change", intervalMonths: 6 });
+    const oilChange = await create(app, cookie, "/api/v1/maintenance-items", {
+      vehicleId,
+      name: "Oil change",
+      intervalMonths: 6,
+    });
     await create(app, cookie, "/api/v1/service-records", {
       vehicleId,
       date: "2026-10-01",
@@ -268,7 +308,11 @@ describe("/api/v1/service-records", () => {
   it("refuses a record dated after today", async () => {
     const { app, cookie, vehicleId } = await withVehicle();
 
-    const res = await send(app, "POST", "/api/v1/service-records", cookie, { vehicleId, date: "2026-10-21", mileage: 43_100 });
+    const res = await send(app, "POST", "/api/v1/service-records", cookie, {
+      vehicleId,
+      date: "2026-10-21",
+      mileage: 43_100,
+    });
 
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: "service_in_future" });
@@ -307,7 +351,11 @@ describe("/api/v1/service-records", () => {
       const { app, signUp, vehicleId } = await withVehicle();
       const blake = await signUp("Blake", "blake@example.com");
 
-      const res = await send(app, "POST", "/api/v1/service-records", blake, { vehicleId, date: "2026-10-01", mileage: 1 });
+      const res = await send(app, "POST", "/api/v1/service-records", blake, {
+        vehicleId,
+        date: "2026-10-01",
+        mileage: 1,
+      });
 
       expect(res.status).toBe(404);
       expect(await res.json()).toEqual({ error: "vehicle_not_found" });
@@ -315,10 +363,18 @@ describe("/api/v1/service-records", () => {
 
     it("won't complete another user's item from a record of one's own", async () => {
       const { app, signUp, cookie, vehicleId } = await withVehicle();
-      const oilChange = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Oil change", intervalMonths: 6 });
+      const oilChange = await create(app, cookie, "/api/v1/maintenance-items", {
+        vehicleId,
+        name: "Oil change",
+        intervalMonths: 6,
+      });
       const blake = await signUp("Blake", "blake@example.com");
       const jeep = await create(app, blake, "/api/v1/vehicles", { name: "Jeep" });
-      const record = await create(app, blake, "/api/v1/service-records", { vehicleId: jeep.id, date: "2026-10-01", mileage: 9 });
+      const record = await create(app, blake, "/api/v1/service-records", {
+        vehicleId: jeep.id,
+        date: "2026-10-01",
+        mileage: 9,
+      });
 
       const created = await send(app, "POST", "/api/v1/service-records", blake, {
         vehicleId: jeep.id,
@@ -337,7 +393,11 @@ describe("/api/v1/service-records", () => {
 
     it("keeps each user's records to themselves, as if another's didn't exist", async () => {
       const { app, signUp, cookie, vehicleId } = await withVehicle();
-      const record = await create(app, cookie, "/api/v1/service-records", { vehicleId, date: "2026-10-01", mileage: 43_000 });
+      const record = await create(app, cookie, "/api/v1/service-records", {
+        vehicleId,
+        date: "2026-10-01",
+        mileage: 43_000,
+      });
       const blake = await signUp("Blake", "blake@example.com");
       const path = `/api/v1/service-records/${record.id}`;
 
@@ -350,7 +410,11 @@ describe("/api/v1/service-records", () => {
 
     it("won't move a record to another Vehicle", async () => {
       const { app, cookie, vehicleId } = await withVehicle();
-      const record = await create(app, cookie, "/api/v1/service-records", { vehicleId, date: "2026-10-01", mileage: 43_000 });
+      const record = await create(app, cookie, "/api/v1/service-records", {
+        vehicleId,
+        date: "2026-10-01",
+        mileage: 43_000,
+      });
       const truck = await create(app, cookie, "/api/v1/vehicles", { name: "Truck" });
 
       const res = await send(app, "PATCH", `/api/v1/service-records/${record.id}`, cookie, { vehicleId: truck.id });

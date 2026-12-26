@@ -62,7 +62,9 @@ describe("telling a user their Support Access was used", () => {
     const viewing = cookiesFrom(await startViewing(t, administrator.cookie, avery.id));
     const { notice } = await t.get<Notice>("/api/v1/support-access-notice", avery.cookie);
 
-    expect((await t.request("POST", "/api/v1/support-access-notice/dismiss", avery.cookie, { at: notice!.at })).status).toBe(200);
+    expect(
+      (await t.request("POST", "/api/v1/support-access-notice/dismiss", avery.cookie, { at: notice!.at })).status,
+    ).toBe(200);
     expect((await t.get<Notice>("/api/v1/support-access-notice", avery.cookie)).notice).toBeNull();
 
     await t.request("DELETE", "/api/v1/support-access-session", viewing);
@@ -89,7 +91,9 @@ describe("telling a user their Support Access was used", () => {
 
     await t.request("POST", "/api/v1/support-access-notice/dismiss", avery.cookie, { at: shown!.at });
 
-    expect((await t.get<Notice>("/api/v1/support-access-notice", avery.cookie)).notice).toMatchObject({ at: "2026-11-15T16:00:00.000Z" });
+    expect((await t.get<Notice>("/api/v1/support-access-notice", avery.cookie)).notice).toMatchObject({
+      at: "2026-11-15T16:00:00.000Z",
+    });
   });
 
   it("can't be dismissed by the Administrator during their session", async () => {

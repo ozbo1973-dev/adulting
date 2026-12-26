@@ -103,7 +103,14 @@ function DropBaselinesDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onCancel()}>
-      <ConfirmContent title={title} confirmLabel="Remove and add month" destructive error={error} pending={pending} onConfirm={onConfirm}>
+      <ConfirmContent
+        title={title}
+        confirmLabel="Remove and add month"
+        destructive
+        error={error}
+        pending={pending}
+        onConfirm={onConfirm}
+      >
         {body}
       </ConfirmContent>
     </Dialog>

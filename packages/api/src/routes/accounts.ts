@@ -23,7 +23,12 @@ export function accountsRoutes({ getDb }: AppDeps) {
       return c.json(result, 201);
     })
     .patch("/:id", idParam(), jsonBody(accountUpdateSchema), async (c) => {
-      const result = await updateAccount(getDb(), c.get("caller").householdId, c.req.valid("param").id, c.req.valid("json"));
+      const result = await updateAccount(
+        getDb(),
+        c.get("caller").householdId,
+        c.req.valid("param").id,
+        c.req.valid("json"),
+      );
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })

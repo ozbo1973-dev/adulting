@@ -27,7 +27,13 @@ const oilChange: RemindedMaintenanceItem = {
 const window = { days: 30, miles: 500 };
 
 // Now is 2026-10-20 06:00 in Denver (12:00 UTC).
-const denver = { now: new Date("2026-10-20T12:00:00Z"), timeZone: "America/Denver", sendTime: "08:00", window, mileage: null };
+const denver = {
+  now: new Date("2026-10-20T12:00:00Z"),
+  timeZone: "America/Denver",
+  sendTime: "08:00",
+  window,
+  mileage: null,
+};
 
 describe("maintenanceReminderSends", () => {
   it("sends Due Soon at the send time on the day the window opens, and Overdue the day after it falls due", () => {
@@ -92,7 +98,10 @@ describe("maintenanceReminderSends", () => {
 
   it("keys each send by the item and its due point, so completing it keys the next cycle's anew", () => {
     const [before] = maintenanceReminderSends(oilChange, denver);
-    const [after] = maintenanceReminderSends({ ...oilChange, lastDoneDate: "2026-10-19", lastDoneMileage: 44_100 }, denver);
+    const [after] = maintenanceReminderSends(
+      { ...oilChange, lastDoneDate: "2026-10-19", lastDoneMileage: 44_100 },
+      denver,
+    );
 
     expect(before!.deliveryKey).toBe("maintenance:0d6c1f2e-3a4b-4c1a-9a51-5b0c6a3e8f7e:2026-12-01:45000:due_soon");
     expect(after!.deliveryKey).toBe("maintenance:0d6c1f2e-3a4b-4c1a-9a51-5b0c6a3e8f7e:2027-04-19:49100:due_soon");
@@ -122,15 +131,27 @@ describe("maintenanceReminder", () => {
   it("names the item, its Vehicle, what it's become and when it's due", () => {
     const due = { date: "2026-12-01", mileage: 45_000, overridden: false };
 
-    expect(maintenanceReminder({ name: "Oil change", vehicleName: "Blue Civic", kind: "due_soon", next: due })).toEqual({
-      title: "Oil change is due soon",
-      body: "Blue Civic: due Dec 1, 2026 or at 45,000 mi",
-    });
+    expect(maintenanceReminder({ name: "Oil change", vehicleName: "Blue Civic", kind: "due_soon", next: due })).toEqual(
+      {
+        title: "Oil change is due soon",
+        body: "Blue Civic: due Dec 1, 2026 or at 45,000 mi",
+      },
+    );
     expect(
-      maintenanceReminder({ name: "Registration", vehicleName: "Blue Civic", kind: "overdue", next: { ...due, mileage: null } }),
+      maintenanceReminder({
+        name: "Registration",
+        vehicleName: "Blue Civic",
+        kind: "overdue",
+        next: { ...due, mileage: null },
+      }),
     ).toEqual({ title: "Registration is overdue", body: "Blue Civic: was due Dec 1, 2026" });
     expect(
-      maintenanceReminder({ name: "Tire rotation", vehicleName: "Work truck", kind: "overdue", next: { ...due, date: null } }),
+      maintenanceReminder({
+        name: "Tire rotation",
+        vehicleName: "Work truck",
+        kind: "overdue",
+        next: { ...due, date: null },
+      }),
     ).toEqual({ title: "Tire rotation is overdue", body: "Work truck: was due at 45,000 mi" });
   });
 });

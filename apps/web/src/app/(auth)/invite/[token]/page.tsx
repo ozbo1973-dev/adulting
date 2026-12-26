@@ -19,14 +19,18 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       return (
         <div className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">Invite no longer works</h2>
-          <FormMessage tone="error">This invite has expired, been cancelled or already been used. Ask for a new one.</FormMessage>
+          <FormMessage tone="error">
+            This invite has expired, been cancelled or already been used. Ask for a new one.
+          </FormMessage>
         </div>
       );
     case "sign_in":
       return (
         <div className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">Join {view.ownerName}&apos;s Household</h2>
-          <p className="text-sm text-muted-foreground">This invite is for {view.email}. Sign in, or create an account, with that email to accept it.</p>
+          <p className="text-sm text-muted-foreground">
+            This invite is for {view.email}. Sign in, or create an account, with that email to accept it.
+          </p>
           <Link href={`/sign-in${query}`} className={buttonVariants()}>
             Sign in
           </Link>
@@ -55,7 +59,8 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
         <div className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">You have Partners</h2>
           <FormMessage tone="error">
-            You can&apos;t join {view.ownerName}&apos;s Household while you have Partners in your own. Hand it over or remove them first.
+            You can&apos;t join {view.ownerName}&apos;s Household while you have Partners in your own. Hand it over or
+            remove them first.
           </FormMessage>
         </div>
       );

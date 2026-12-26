@@ -38,7 +38,11 @@ async function withVehicle() {
   const { app, signUp } = await setup();
   const cookie = await signUp("Avery", "avery@example.com");
   const civic = await create(app, cookie, "/api/v1/vehicles", { name: "Civic" });
-  await send(app, "POST", "/api/v1/mileage-readings", cookie, { vehicleId: civic.id, date: "2026-10-01", mileage: 43_000 });
+  await send(app, "POST", "/api/v1/mileage-readings", cookie, {
+    vehicleId: civic.id,
+    date: "2026-10-01",
+    mileage: 43_000,
+  });
   return { app, signUp, cookie, vehicleId: civic.id };
 }
 
@@ -151,7 +155,10 @@ describe("/api/v1/maintenance-items", () => {
       { name: "Registration", repeat: "fixed_date", intervalMonths: 12, intervalMiles: 10_000, dueDate: "2027-01-01" },
       "An item on a fixed date repeats by date only",
     ],
-    [{ name: "Recall fix", repeat: "one_time", intervalMonths: 6, dueDate: "2027-01-01" }, "A one-time item has no interval"],
+    [
+      { name: "Recall fix", repeat: "one_time", intervalMonths: 6, dueDate: "2027-01-01" },
+      "A one-time item has no interval",
+    ],
     [{ name: "Recall fix", repeat: "one_time" }, "Enter when it's due, by date, mileage or both"],
     [{ name: " ", intervalMonths: 6 }, "Enter a name, e.g. Oil change"],
     [{ name: "Oil change", intervalMonths: 0 }, "Enter the date interval in whole months"],
@@ -172,15 +179,25 @@ describe("/api/v1/maintenance-items", () => {
     for (const name of ["Tire rotation", "Air filter", "Brake inspection"]) {
       await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name, intervalMiles: 7_500 });
     }
-    await create(app, cookie, "/api/v1/maintenance-items", { vehicleId: truck.id, name: "Air filter", intervalMonths: 12 });
+    await create(app, cookie, "/api/v1/maintenance-items", {
+      vehicleId: truck.id,
+      name: "Air filter",
+      intervalMonths: 12,
+    });
 
-    const names = async (path: string) => ((await get(app, cookie, path)) as { name: string }[]).map((item) => item.name);
+    const names = async (path: string) =>
+      ((await get(app, cookie, path)) as { name: string }[]).map((item) => item.name);
     expect(await names(`/api/v1/maintenance-items?vehicleId=${vehicleId}`)).toEqual([
       "Tire rotation",
       "Air filter",
       "Brake inspection",
     ]);
-    expect(await names("/api/v1/maintenance-items")).toEqual(["Tire rotation", "Air filter", "Brake inspection", "Air filter"]);
+    expect(await names("/api/v1/maintenance-items")).toEqual([
+      "Tire rotation",
+      "Air filter",
+      "Brake inspection",
+      "Air filter",
+    ]);
   });
 
   it("edits an item's intervals, and sets and clears a manual override of its next due date", async () => {
@@ -217,7 +234,11 @@ describe("/api/v1/maintenance-items", () => {
 
   it("changes an item's repeat mode when the item fits the new one", async () => {
     const { app, cookie, vehicleId } = await withVehicle();
-    const item = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Inspection", intervalMonths: 12 });
+    const item = await create(app, cookie, "/api/v1/maintenance-items", {
+      vehicleId,
+      name: "Inspection",
+      intervalMonths: 12,
+    });
     const path = `/api/v1/maintenance-items/${item.id}`;
 
     const refused = await send(app, "PATCH", path, cookie, { repeat: "fixed_date" });
@@ -255,7 +276,11 @@ describe("/api/v1/maintenance-items", () => {
 
   it("deletes an item", async () => {
     const { app, cookie, vehicleId } = await withVehicle();
-    const item = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Wipers", intervalMonths: 12 });
+    const item = await create(app, cookie, "/api/v1/maintenance-items", {
+      vehicleId,
+      name: "Wipers",
+      intervalMonths: 12,
+    });
 
     const res = await send(app, "DELETE", `/api/v1/maintenance-items/${item.id}`, cookie);
 
@@ -337,7 +362,11 @@ describe("/api/v1/maintenance-items", () => {
 
     it("keeps each user's items to themselves, as if another's didn't exist", async () => {
       const { app, signUp, cookie, vehicleId } = await withVehicle();
-      const item = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Oil change", intervalMonths: 6 });
+      const item = await create(app, cookie, "/api/v1/maintenance-items", {
+        vehicleId,
+        name: "Oil change",
+        intervalMonths: 6,
+      });
       const blake = await signUp("Blake", "blake@example.com");
       const path = `/api/v1/maintenance-items/${item.id}`;
 
@@ -350,7 +379,11 @@ describe("/api/v1/maintenance-items", () => {
 
     it("won't move an item to another Vehicle", async () => {
       const { app, cookie, vehicleId } = await withVehicle();
-      const item = await create(app, cookie, "/api/v1/maintenance-items", { vehicleId, name: "Oil change", intervalMonths: 6 });
+      const item = await create(app, cookie, "/api/v1/maintenance-items", {
+        vehicleId,
+        name: "Oil change",
+        intervalMonths: 6,
+      });
       const truck = await create(app, cookie, "/api/v1/vehicles", { name: "Truck" });
 
       const res = await send(app, "PATCH", `/api/v1/maintenance-items/${item.id}`, cookie, { vehicleId: truck.id });

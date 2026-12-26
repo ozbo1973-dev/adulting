@@ -14,7 +14,11 @@ export function SocialSignIn({ providers, destination = "/" }: { providers: Soci
   async function signIn(provider: SocialProvider) {
     setPending(provider);
     // Navigates away to the provider; a failure comes back to /sign-in as ?error=.
-    const { error } = await authClient.signIn.social({ provider, callbackURL: destination, errorCallbackURL: "/sign-in" });
+    const { error } = await authClient.signIn.social({
+      provider,
+      callbackURL: destination,
+      errorCallbackURL: "/sign-in",
+    });
     if (error) setPending(undefined);
   }
 

@@ -1,6 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { schema, type Database } from "@adulting/database";
-import { administratorAddSchema, passwordSchema, type AdministratorAdd, type AdministratorRemove } from "@adulting/validation";
+import {
+  administratorAddSchema,
+  passwordSchema,
+  type AdministratorAdd,
+  type AdministratorRemove,
+} from "@adulting/validation";
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { recordAction, type ActingAdministrator } from "./action-log";
@@ -89,7 +94,8 @@ export async function listAdministrators(db: Database): Promise<ListedAdministra
 
 const SET_PASSWORD_LINK_LIFETIME_MS = 7 * 86_400_000;
 
-export type RemoveAdministratorFailure = { error: "not_found" } | { error: "email_mismatch" } | { error: "last_administrator" };
+export type RemoveAdministratorFailure =
+  { error: "not_found" } | { error: "email_mismatch" } | { error: "last_administrator" };
 
 /**
  * Their account is deleted, so their sessions end and they can't sign in. The last Administrator is never removed:
@@ -123,7 +129,8 @@ export async function removeAdministrator(
   });
 }
 
-export type AddAdministratorFailure ={ error: "user_email" } | { error: "administrator_email" } | { error: "email_failed" };
+export type AddAdministratorFailure =
+  { error: "user_email" } | { error: "administrator_email" } | { error: "email_failed" };
 
 /** They set up TOTP at their first sign-in. */
 export async function addAdministrator(
@@ -139,7 +146,9 @@ export async function addAdministrator(
   let user: { id: string };
   try {
     // Without a password: they choose one from the email. Called without headers, the plugin's endpoint trusts the server.
-    ({ user } = await auth.api.createUser({ body: { name, email, role: ADMINISTRATOR_ROLE, data: { emailVerified: true } } }));
+    ({ user } = await auth.api.createUser({
+      body: { name, email, role: ADMINISTRATOR_ROLE, data: { emailVerified: true } },
+    }));
   } catch (error) {
     // Someone signed up, or was added, with the email since it was checked.
     const takenSince = await emailTakenFailure(db, email);

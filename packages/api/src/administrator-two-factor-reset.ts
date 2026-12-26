@@ -35,12 +35,17 @@ export async function resetTwoFactor(
  * The developer script's Reset 2FA, for when there's no other Administrator to do it. Run by nobody signed in, so it
  * isn't in the Action log.
  */
-export async function resetAdministratorTwoFactorByEmail(db: Database, email: string): Promise<{ id: string; email: string } | null> {
+export async function resetAdministratorTwoFactorByEmail(
+  db: Database,
+  email: string,
+): Promise<{ id: string; email: string } | null> {
   return db.transaction(async (tx) => {
     const [administrator] = await tx
       .select({ id: schema.user.id, email: schema.user.email })
       .from(schema.user)
-      .where(and(eq(sql`lower(${schema.user.email})`, email.trim().toLowerCase()), eq(schema.user.role, ADMINISTRATOR_ROLE)))
+      .where(
+        and(eq(sql`lower(${schema.user.email})`, email.trim().toLowerCase()), eq(schema.user.role, ADMINISTRATOR_ROLE)),
+      )
       .for("update");
     if (!administrator) return null;
     await clearTwoFactor(tx, administrator.id);

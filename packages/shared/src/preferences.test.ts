@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { withDefaults, type SavedPreferences } from "./preferences";
 
 /** Every preference saved as null, keyed off what `withDefaults` returns so a new one is included. */
-const unset = Object.fromEntries(Object.keys(withDefaults(null)).map((key) => [key, null])) as NonNullable<SavedPreferences>;
+const unset = Object.fromEntries(
+  Object.keys(withDefaults(null)).map((key) => [key, null]),
+) as NonNullable<SavedPreferences>;
 
 describe("preferences with defaults", () => {
   it("gives every default when the user has set nothing", () => {

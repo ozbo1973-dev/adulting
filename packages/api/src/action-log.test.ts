@@ -12,11 +12,18 @@ describe("the Action log", () => {
     const ada = await signInAsAdministrator(t);
     const before = Date.now();
 
-    await t.request("POST", "/api/v1/admin/administrators", ada.cookie, { name: "Grace", email: "grace@adulting.example" });
+    await t.request("POST", "/api/v1/admin/administrators", ada.cookie, {
+      name: "Grace",
+      email: "grace@adulting.example",
+    });
 
     const [entry, ...others] = await loggedActions(t, ada.cookie);
     expect(others).toEqual([]);
-    expect(entry).toMatchObject({ administratorEmail: ada.email, action: "added_administrator", subject: "grace@adulting.example" });
+    expect(entry).toMatchObject({
+      administratorEmail: ada.email,
+      action: "added_administrator",
+      subject: "grace@adulting.example",
+    });
     expect(new Date(entry!.at).getTime()).toBeGreaterThanOrEqual(before - 1000);
     expect(new Date(entry!.at).getTime()).toBeLessThanOrEqual(Date.now());
   });
@@ -26,7 +33,12 @@ describe("the Action log", () => {
     const ada = await signInAsAdministrator(t);
     vi.useFakeTimers({ toFake: ["Date"] });
 
-    for (const email of ["first@adulting.example", "second@adulting.example", "third@adulting.example", "fourth@adulting.example"]) {
+    for (const email of [
+      "first@adulting.example",
+      "second@adulting.example",
+      "third@adulting.example",
+      "fourth@adulting.example",
+    ]) {
       await t.request("POST", "/api/v1/admin/administrators", ada.cookie, { name: "New", email });
     }
 

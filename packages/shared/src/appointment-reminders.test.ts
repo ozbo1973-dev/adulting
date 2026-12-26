@@ -56,7 +56,13 @@ describe("reminderOffsetLabel", () => {
 });
 
 describe("appointmentReminder", () => {
-  const dentist = { title: "Dentist cleaning", date: "2026-10-28", time: "09:30", timeZone: "America/Denver", location: null };
+  const dentist = {
+    title: "Dentist cleaning",
+    date: "2026-10-28",
+    time: "09:30",
+    timeZone: "America/Denver",
+    location: null,
+  };
 
   it("names the Appointment and when it is, on its own wall clock", () => {
     expect(appointmentReminder(dentist, "America/Denver")).toEqual({

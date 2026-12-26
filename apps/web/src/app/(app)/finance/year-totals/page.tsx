@@ -28,7 +28,10 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
   // Months come oldest first, so their years do too.
   const budgetYears = [...new Set(months.map((month) => month.slice(0, 4)))].map((each): YearOption => ({
     year: each,
-    label: yearLabel(each, months.filter((month) => month.startsWith(`${each}-`))),
+    label: yearLabel(
+      each,
+      months.filter((month) => month.startsWith(`${each}-`)),
+    ),
     baseline: false,
   }));
   const thisYear = today.slice(0, 4);
@@ -38,7 +41,8 @@ export default async function YearTotalsPage({ searchParams }: { searchParams: P
     ...budgetYears,
   ];
   const firstBudgetYear = budgetYears[0]?.year;
-  const prompt = firstBudgetYear !== undefined && !baselinePromptDismissed ? baselinePrompt(baselineRun, firstBudgetYear) : null;
+  const prompt =
+    firstBudgetYear !== undefined && !baselinePromptDismissed ? baselinePrompt(baselineRun, firstBudgetYear) : null;
 
   let content;
   if (fallback === undefined) {

@@ -93,7 +93,10 @@ test.describe("signed out", () => {
     await expect(budget.getByRole("link", { name: "View budget" })).toHaveAttribute("href", "/finance/budget");
     // With no accounts, the whole Net Worth card still goes to the Net Worth page.
     await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
-    await expect(netWorth.getByRole("link", { name: "Add your accounts" })).toHaveAttribute("href", "/finance/accounts");
+    await expect(netWorth.getByRole("link", { name: "Add your accounts" })).toHaveAttribute(
+      "href",
+      "/finance/accounts",
+    );
     // The empty states' own links sit above their cards', and still go where they go.
     await netWorth.getByRole("link", { name: "Add your accounts" }).click();
     await expect(page).toHaveURL("/finance/accounts", { timeout: 20_000 });

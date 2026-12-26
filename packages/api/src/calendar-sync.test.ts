@@ -16,7 +16,10 @@ afterEach(() => {
 /** A user in Denver with their Google Calendar connected, owning `personal` and `work`. */
 async function connected() {
   const { app, db, auth, signUp } = await testApp({
-    auth: { socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } }, googleCalendarEnabled: true },
+    auth: {
+      socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } },
+      googleCalendarEnabled: true,
+    },
     app: { isGoogleCalendarEnabled: () => true },
   });
   const google = fakeGoogle();
@@ -42,7 +45,13 @@ function send(app: App, method: string, path: string, cookie: string, body?: unk
   });
 }
 
-const oilChange = { title: "Oil change", date: "2026-10-28", time: "09:30", location: "Main St Auto", notes: "Bring the coupon" };
+const oilChange = {
+  title: "Oil change",
+  date: "2026-10-28",
+  time: "09:30",
+  location: "Main St Auto",
+  notes: "Bring the coupon",
+};
 
 async function addAppointment(app: App, cookie: string, body: Record<string, unknown>) {
   const res = await send(app, "POST", "/api/v1/appointments", cookie, body);
@@ -54,9 +63,17 @@ describe("adding an Appointment to Google Calendar", () => {
   it("creates an event on the chosen calendar, at its time, and shows it added", async () => {
     const { app, google, cookie, accountId } = await connected();
 
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
-    expect(appointment.calendar).toEqual({ accountId, calendarId: work.id, status: "added", owner: { name: "Avery", isCaller: true } });
+    expect(appointment.calendar).toEqual({
+      accountId,
+      calendarId: work.id,
+      status: "added",
+      owner: { name: "Avery", isCaller: true },
+    });
     expect(google.events()).toEqual([
       expect.objectContaining({
         status: "confirmed",
@@ -81,7 +98,10 @@ async function patch(app: App, cookie: string, id: string, body: Record<string, 
 describe("keeping the event in step with its Appointment", () => {
   it("updates the same event when the Appointment is edited", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     const edited = await patch(app, cookie, appointment.id, { title: "Tyre rotation", time: "11:00" });
 
@@ -98,11 +118,19 @@ describe("keeping the event in step with its Appointment", () => {
 
   it("moves the event to another calendar, deleting it from the first", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     const moved = await patch(app, cookie, appointment.id, { calendar: { accountId, calendarId: personal.id } });
 
-    expect(moved.calendar).toEqual({ accountId, calendarId: personal.id, status: "added", owner: { name: "Avery", isCaller: true } });
+    expect(moved.calendar).toEqual({
+      accountId,
+      calendarId: personal.id,
+      status: "added",
+      owner: { name: "Avery", isCaller: true },
+    });
     const [workEvent, personalEvent] = google.events();
     expect(workEvent).toMatchObject({ status: "cancelled" });
     expect(personalEvent).toMatchObject({ status: "confirmed", summary: "Oil change" });
@@ -110,7 +138,10 @@ describe("keeping the event in step with its Appointment", () => {
 
   it("deletes the event when the Appointment is taken off its calendar", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     const takenOff = await patch(app, cookie, appointment.id, { calendar: null });
 
@@ -120,7 +151,10 @@ describe("keeping the event in step with its Appointment", () => {
 
   it("leaves the event as it is when the Appointment is marked done", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     await patch(app, cookie, appointment.id, { done: true });
 
@@ -131,21 +165,37 @@ describe("keeping the event in step with its Appointment", () => {
 describe("cancelling and deleting", () => {
   it("deletes the event when the Appointment is cancelled, and adds it back when it's restored", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     const cancelled = await patch(app, cookie, appointment.id, { cancelled: true });
     const cancelledEvents = google.events();
     const restored = await patch(app, cookie, appointment.id, { cancelled: false });
 
-    expect(cancelled.calendar).toEqual({ accountId, calendarId: work.id, status: "removed", owner: { name: "Avery", isCaller: true } });
+    expect(cancelled.calendar).toEqual({
+      accountId,
+      calendarId: work.id,
+      status: "removed",
+      owner: { name: "Avery", isCaller: true },
+    });
     expect(cancelledEvents).toMatchObject([{ status: "cancelled" }]);
-    expect(restored.calendar).toEqual({ accountId, calendarId: work.id, status: "added", owner: { name: "Avery", isCaller: true } });
+    expect(restored.calendar).toEqual({
+      accountId,
+      calendarId: work.id,
+      status: "added",
+      owner: { name: "Avery", isCaller: true },
+    });
     expect(google.events()).toMatchObject([{ status: "confirmed", summary: "Oil change" }]);
   });
 
   it("deletes the event when the Appointment is deleted", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     const res = await send(app, "DELETE", `/api/v1/appointments/${appointment.id}`, cookie);
 
@@ -155,7 +205,10 @@ describe("cancelling and deleting", () => {
 
   it("retries a deleted Appointment's failed event delete on the next change", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
     google.failNextEventRequests(503);
     await send(app, "DELETE", `/api/v1/appointments/${appointment.id}`, cookie);
     const afterFailure = google.events();
@@ -171,7 +224,10 @@ describe("retries", () => {
   it("shows a write Google failed as failed, and retries it", async () => {
     const { app, google, cookie, accountId } = await connected();
     google.failNextEventRequests("unreachable");
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     const res = await send(app, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie);
 
@@ -184,9 +240,14 @@ describe("retries", () => {
   it("counts Google's 409 as added when a retry finds the event a lost answer added", async () => {
     const { app, google, cookie, accountId } = await connected();
     google.failNextEventRequests("lost");
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
-    const retried = (await (await send(app, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie)).json()) as Appointment;
+    const retried = (await (
+      await send(app, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie)
+    ).json()) as Appointment;
 
     expect(appointment.calendar).toMatchObject({ status: "failed" });
     expect(retried.calendar).toMatchObject({ status: "added" });
@@ -201,7 +262,10 @@ describe("retries", () => {
 
   it("uses a valid Google event id, the same for the Appointment on any calendar", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
     await patch(app, cookie, appointment.id, { calendar: { accountId, calendarId: personal.id } });
 
     const ids = new Set(google.events().map(({ id }) => id));
@@ -215,12 +279,17 @@ describe("retries", () => {
 describe("a revoked or expired connection", () => {
   it("asks to reconnect when Google refuses the tokens, then catches the event up on retry", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
     google.revoke();
 
     const edited = await patch(app, cookie, appointment.id, { title: "Tyre rotation" });
     await connectCalendar(app, cookie);
-    const retried = (await (await send(app, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie)).json()) as Appointment;
+    const retried = (await (
+      await send(app, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie)
+    ).json()) as Appointment;
 
     expect(edited.title).toBe("Tyre rotation");
     expect(edited.calendar).toMatchObject({ status: "reconnect" });
@@ -234,7 +303,10 @@ describe("a revoked or expired connection", () => {
     await connectCalendar(app, cookie);
     google.revoke();
 
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     expect(appointment.calendar).toMatchObject({ status: "reconnect" });
     expect(google.eventRequests).toEqual([]);
@@ -243,7 +315,10 @@ describe("a revoked or expired connection", () => {
   it("keeps the .ics download while a reconnect is needed", async () => {
     const { app, google, cookie, accountId } = await connected();
     google.revoke();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     const res = await send(app, "GET", `/api/v1/appointments/${appointment.id}/ics`, cookie);
 
@@ -255,7 +330,10 @@ describe("a revoked or expired connection", () => {
 describe("disconnecting the calendar's account", () => {
   it("leaves the event in place and the Appointment on no calendar", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
 
     const unlinked = await post(app, "/api/auth/unlink-account", { accountId }, { cookie });
     const edited = await patch(app, cookie, appointment.id, { title: "Tyre rotation" });
@@ -291,9 +369,17 @@ describe("choosing a calendar", () => {
 
   it("refuses a calendar, and offers no retry, while Google Calendar is switched off", async () => {
     const { db, auth, cookie, accountId } = await connected();
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isGoogleCalendarEnabled: () => false });
+    const switchedOff = createApp({
+      getDb: () => db,
+      getAuth: () => auth,
+      getAppMailer: unsentAppMail,
+      isGoogleCalendarEnabled: () => false,
+    });
 
-    const res = await send(switchedOff, "POST", "/api/v1/appointments", cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const res = await send(switchedOff, "POST", "/api/v1/appointments", cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
     const appointment = await addAppointment(switchedOff, cookie, { ...oilChange, calendar: null });
     const retry = await send(switchedOff, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie);
 
@@ -306,7 +392,10 @@ describe("choosing a calendar", () => {
 describe("writes left waiting", () => {
   it("deletes a deleted Appointment's event once a needed reconnect is made", async () => {
     const { app, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
     google.revoke();
     await send(app, "DELETE", `/api/v1/appointments/${appointment.id}`, cookie);
     const whileRevoked = google.events();
@@ -320,11 +409,23 @@ describe("writes left waiting", () => {
 
   it("records a change made while Google Calendar is switched off, and carries it out on retry once it's on", async () => {
     const { app, db, auth, google, cookie, accountId } = await connected();
-    const appointment = await addAppointment(app, cookie, { ...oilChange, calendar: { accountId, calendarId: work.id } });
-    const switchedOff = createApp({ getDb: () => db, getAuth: () => auth, getAppMailer: unsentAppMail, isGoogleCalendarEnabled: () => false });
+    const appointment = await addAppointment(app, cookie, {
+      ...oilChange,
+      calendar: { accountId, calendarId: work.id },
+    });
+    const switchedOff = createApp({
+      getDb: () => db,
+      getAuth: () => auth,
+      getAppMailer: unsentAppMail,
+      isGoogleCalendarEnabled: () => false,
+    });
 
-    const cancelled = (await (await send(switchedOff, "PATCH", `/api/v1/appointments/${appointment.id}`, cookie, { cancelled: true })).json()) as Appointment;
-    const retried = (await (await send(app, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie)).json()) as Appointment;
+    const cancelled = (await (
+      await send(switchedOff, "PATCH", `/api/v1/appointments/${appointment.id}`, cookie, { cancelled: true })
+    ).json()) as Appointment;
+    const retried = (await (
+      await send(app, "POST", `/api/v1/appointments/${appointment.id}/calendar/retry`, cookie)
+    ).json()) as Appointment;
 
     expect(cancelled.calendar).toMatchObject({ status: "pending" });
     expect(retried.calendar).toMatchObject({ status: "removed" });

@@ -28,7 +28,9 @@ type Created = { id: string };
 /** A user with one Collection holding a checking Account and a credit card. */
 async function withAccounts(name: string, email: string, { app, signUp }: Awaited<ReturnType<typeof setup>>) {
   const cookie = await signUp(name, email);
-  const collection = (await (await send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" })).json()) as Created;
+  const collection = (await (
+    await send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" })
+  ).json()) as Created;
   async function account(accountName: string, type: string) {
     const body = { name: accountName, type, collectionId: collection.id };
     return (await (await send(app, "POST", "/api/v1/accounts", cookie, body)).json()) as Created;
@@ -59,7 +61,13 @@ describe("/api/v1/balance-snapshots", () => {
 
     expect(res.status).toBe(201);
     const august = (await res.json()) as Created;
-    expect(august).toEqual({ id: expect.any(String), accountId: card.id, date: "2026-08-01", amountCents: 250_000, baseline: false });
+    expect(august).toEqual({
+      id: expect.any(String),
+      accountId: card.id,
+      date: "2026-08-01",
+      amountCents: 250_000,
+      baseline: false,
+    });
     // A liability's balance stays the positive amount owed.
     expect(await accountOf(app, cookie, card.id)).toEqual({
       id: card.id,
@@ -89,10 +97,18 @@ describe("changing Balance Snapshots", () => {
     const moved = await send(app, "PATCH", `/api/v1/balance-snapshots/${snapshot.id}`, cookie, { accountId: card.id });
 
     expect(edited.status).toBe(200);
-    expect(await edited.json()).toEqual({ id: snapshot.id, accountId: checking.id, date: "2026-08-02", amountCents: 6_000, baseline: false });
+    expect(await edited.json()).toEqual({
+      id: snapshot.id,
+      accountId: checking.id,
+      date: "2026-08-02",
+      amountCents: 6_000,
+      baseline: false,
+    });
     expect(moved.status).toBe(200);
     expect(await accountOf(app, cookie, checking.id)).toMatchObject({ snapshots: [] });
-    expect(await accountOf(app, cookie, card.id)).toMatchObject({ snapshots: [{ id: snapshot.id, amountCents: 6_000 }] });
+    expect(await accountOf(app, cookie, card.id)).toMatchObject({
+      snapshots: [{ id: snapshot.id, amountCents: 6_000 }],
+    });
 
     expect((await send(app, "DELETE", `/api/v1/balance-snapshots/${snapshot.id}`, cookie)).status).toBe(204);
     expect(await accountOf(app, cookie, card.id)).toMatchObject({ snapshots: [] });
@@ -103,14 +119,20 @@ describe("changing Balance Snapshots", () => {
     const { app } = context;
     const { cookie, checking, card } = await withAccounts("Avery", "avery@example.com", context);
     await addSnapshot(app, cookie, { accountId: checking.id, date: "2026-08-01", amountCents: 5_000 });
-    const september = await addSnapshot(app, cookie, { accountId: checking.id, date: "2026-09-01", amountCents: 7_000 });
+    const september = await addSnapshot(app, cookie, {
+      accountId: checking.id,
+      date: "2026-09-01",
+      amountCents: 7_000,
+    });
 
     const added = await send(app, "POST", "/api/v1/balance-snapshots", cookie, {
       accountId: checking.id,
       date: "2026-08-01",
       amountCents: 1,
     });
-    const edited = await send(app, "PATCH", `/api/v1/balance-snapshots/${september.id}`, cookie, { date: "2026-08-01" });
+    const edited = await send(app, "PATCH", `/api/v1/balance-snapshots/${september.id}`, cookie, {
+      date: "2026-08-01",
+    });
     const otherAccount = await send(app, "POST", "/api/v1/balance-snapshots", cookie, {
       accountId: card.id,
       date: "2026-08-01",
@@ -181,7 +203,11 @@ describe("another user's Accounts and Balance Snapshots", () => {
 
   it("can't have snapshots added to, or moved into, them", async () => {
     const { app, avery, blake, averysAccount } = await averyAndBlake();
-    const blakes = await addSnapshot(app, blake.cookie, { accountId: blake.card.id, date: "2026-08-01", amountCents: 1 });
+    const blakes = await addSnapshot(app, blake.cookie, {
+      accountId: blake.card.id,
+      date: "2026-08-01",
+      amountCents: 1,
+    });
 
     const added = await send(app, "POST", "/api/v1/balance-snapshots", blake.cookie, {
       accountId: avery.checking.id,
@@ -229,7 +255,11 @@ describe("invalid snapshots", () => {
     const { app } = context;
     const { cookie, checking } = await withAccounts("Avery", "avery@example.com", context);
 
-    const blank = await send(app, "POST", "/api/v1/balance-snapshots", cookie, { accountId: "", date: "", amountCents: "" });
+    const blank = await send(app, "POST", "/api/v1/balance-snapshots", cookie, {
+      accountId: "",
+      date: "",
+      amountCents: "",
+    });
     const badValues = await send(app, "POST", "/api/v1/balance-snapshots", cookie, {
       accountId: checking.id,
       date: "2026-02-30",
@@ -237,7 +267,11 @@ describe("invalid snapshots", () => {
     });
 
     expect(blank.status).toBe(400);
-    expect(await messagesFrom(blank)).toEqual(["Choose an account", "Enter a date", "Enter an amount in dollars and cents"]);
+    expect(await messagesFrom(blank)).toEqual([
+      "Choose an account",
+      "Enter a date",
+      "Enter an amount in dollars and cents",
+    ]);
     expect(await messagesFrom(badValues)).toEqual(["Enter a date", "Enter an amount in dollars and cents"]);
     expect(await accountOf(app, cookie, checking.id)).toMatchObject({ snapshots: [] });
   });
@@ -246,7 +280,11 @@ describe("invalid snapshots", () => {
     const context = await setup();
     const { app } = context;
     const { cookie, checking, card } = await withAccounts("Avery", "avery@example.com", context);
-    const overdrawn = await addSnapshot(app, cookie, { accountId: checking.id, date: "2026-08-01", amountCents: -2_000 });
+    const overdrawn = await addSnapshot(app, cookie, {
+      accountId: checking.id,
+      date: "2026-08-01",
+      amountCents: -2_000,
+    });
 
     const added = await send(app, "POST", "/api/v1/balance-snapshots", cookie, {
       accountId: card.id,

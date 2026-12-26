@@ -6,7 +6,15 @@ import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
 /** Not a Reminder. `at` is when the session started, which dismissing names, so a later session's banner stays. */
-export function SupportAccessUsedBanner({ administratorName, at, when }: { administratorName: string; at: string; when: string }) {
+export function SupportAccessUsedBanner({
+  administratorName,
+  at,
+  when,
+}: {
+  administratorName: string;
+  at: string;
+  when: string;
+}) {
   const { run, pending } = useApiAction();
 
   return (

@@ -19,7 +19,9 @@ async function invite(page: Page, email: string) {
     await page.getByLabel("Invite someone by email").fill(email);
     // Exact, as "Resend invite to…" contains it.
     await page.getByRole("button", { name: "Send invite", exact: true }).click({ timeout: TRY_TIMEOUT });
-    await expect(page.getByRole("list", { name: "Pending invites" }).getByText(email)).toBeVisible({ timeout: TRY_TIMEOUT });
+    await expect(page.getByRole("list", { name: "Pending invites" }).getByText(email)).toBeVisible({
+      timeout: TRY_TIMEOUT,
+    });
   }).toPass();
 }
 
@@ -55,7 +57,10 @@ async function signUpAndJoin(browser: Browser, email: string) {
   return { context, invitee };
 }
 
-test("the Owner invites, resends and cancels, and the invitee signs up from the link, joins and leaves", async ({ page, browser }) => {
+test("the Owner invites, resends and cancels, and the invitee signs up from the link, joins and leaves", async ({
+  page,
+  browser,
+}) => {
   await page.goto("/settings");
   const household = page.getByRole("region", { name: "Household" });
   await expect(household.getByText("Owner")).toBeVisible({ timeout: 20_000 });
@@ -66,7 +71,9 @@ test("the Owner invites, resends and cancels, and the invitee signs up from the 
   const resend = household.getByRole("button", { name: `Resend invite to ${inviteeEmail}` });
   await expect(async () => {
     await resend.click({ timeout: TRY_TIMEOUT });
-    await expect(household.getByRole("listitem").filter({ hasText: inviteeEmail }).getByText("Done.")).toBeVisible({ timeout: TRY_TIMEOUT });
+    await expect(household.getByRole("listitem").filter({ hasText: inviteeEmail }).getByText("Done.")).toBeVisible({
+      timeout: TRY_TIMEOUT,
+    });
   }).toPass();
 
   await invite(page, cancelledEmail);
@@ -118,11 +125,18 @@ test("the Owner removes a Partner, who keeps a copy", async ({ page, browser }) 
   try {
     await page.reload();
     await expect(household.getByText(removedEmail)).toBeVisible({ timeout: 20_000 });
-    await confirmDialog(page, household.getByRole("button", { name: "Remove Robin Invitee" }), "Remove Partner", "Remove");
+    await confirmDialog(
+      page,
+      household.getByRole("button", { name: "Remove Robin Invitee" }),
+      "Remove Partner",
+      "Remove",
+    );
     await expect(household.getByText(removedEmail)).toHaveCount(0, { timeout: 20_000 });
 
     await invitee.goto("/settings");
-    await expect(invitee.getByRole("region", { name: "Household" }).getByText("Owner")).toBeVisible({ timeout: 20_000 });
+    await expect(invitee.getByRole("region", { name: "Household" }).getByText("Owner")).toBeVisible({
+      timeout: 20_000,
+    });
   } finally {
     await context.close();
   }
@@ -155,11 +169,18 @@ test("the Owner makes a Partner the Owner, who hands it back", async ({ page, br
     await expect(invitee.getByLabel("Days before the due date")).toBeEditable();
     const handBack = theirs.getByRole("button", { name: /^Make .+ the Owner$/ });
     await confirmDialog(invitee, handBack, "Hand over the Household", "Make Owner");
-    await expect(theirs.getByRole("listitem").filter({ hasText: handedOverEmail }).getByText("Partner", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(
+      theirs.getByRole("listitem").filter({ hasText: handedOverEmail }).getByText("Partner", { exact: true }),
+    ).toBeVisible({ timeout: 20_000 });
 
     // Owner again, the demo user removes them, leaving the Household as it was.
     await page.reload();
-    await confirmDialog(page, household.getByRole("button", { name: "Remove Robin Invitee" }), "Remove Partner", "Remove");
+    await confirmDialog(
+      page,
+      household.getByRole("button", { name: "Remove Robin Invitee" }),
+      "Remove Partner",
+      "Remove",
+    );
     await expect(household.getByText(handedOverEmail)).toHaveCount(0, { timeout: 20_000 });
   } finally {
     await context.close();

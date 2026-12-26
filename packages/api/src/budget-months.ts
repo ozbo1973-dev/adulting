@@ -149,7 +149,9 @@ export async function planCategory(
 ): Promise<PlannedCategory | BudgetFailure> {
   const budgetMonth = await findMonth(db, householdId, month);
   if (!budgetMonth) return { error: "not_found" };
-  const categories = await householdRowsById(db, householdId, schema.category, [categoryId], { archived: categoryColumns.archived });
+  const categories = await householdRowsById(db, householdId, schema.category, [categoryId], {
+    archived: categoryColumns.archived,
+  });
   const category = categories.get(categoryId);
   if (!category) return { error: "category_not_found" };
   // An archived Category's existing plan lines stay editable, but it joins no plan it isn't already in.

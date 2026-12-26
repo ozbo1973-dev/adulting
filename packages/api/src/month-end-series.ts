@@ -1,4 +1,12 @@
-import { accountKind, addMonths, balanceAsOf, lastDayOf, monthOf, type AccountType, type DatedBalance } from "@adulting/shared";
+import {
+  accountKind,
+  addMonths,
+  balanceAsOf,
+  lastDayOf,
+  monthOf,
+  type AccountType,
+  type DatedBalance,
+} from "@adulting/shared";
 
 /** How many month-ends a series covers at most, ending with this month's. */
 const SERIES_MONTHS = 12;

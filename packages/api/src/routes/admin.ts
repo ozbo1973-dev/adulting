@@ -36,7 +36,8 @@ function addAdministratorRefusalFor(failure: AddAdministratorFailure): Refusal {
     case "email_failed":
       return {
         status: 502,
-        message: "They were added, but their email couldn't be sent. They can choose a password with “Forgot password” at sign-in.",
+        message:
+          "They were added, but their email couldn't be sent. They can choose a password with “Forgot password” at sign-in.",
       };
   }
 }
@@ -48,7 +49,10 @@ function resetTwoFactorRefusalFor(failure: ResetTwoFactorFailure): Refusal {
     case "not_found":
       return { status: 404 };
     case "own_two_factor":
-      return { status: 409, message: "You can't reset your own 2FA. Another Administrator can, or the developer script." };
+      return {
+        status: 409,
+        message: "You can't reset your own 2FA. Another Administrator can, or the developer script.",
+      };
   }
 }
 
@@ -135,13 +139,25 @@ export function adminAreaRoutes({ getAuth, getDb, getAppMailer }: AppDeps) {
       })
       // Never the last one.
       .post("/administrators/:administratorId/remove", jsonBody(administratorRemoveSchema), async (c) => {
-        const result = await removeAdministrator(getDb(), c.get("user"), c.req.param("administratorId"), c.req.valid("json"));
+        const result = await removeAdministrator(
+          getDb(),
+          c.get("user"),
+          c.req.param("administratorId"),
+          c.req.valid("json"),
+        );
         if (isFailure(result)) return removeAdministratorFailureResponse(c, result);
         return c.body(null, 204);
       })
       // Answers with the cookies that swap to the user's session.
       .post("/users/:userId/support-access-session", async (c) => {
-        const result = await startSupportAccessSession(getDb(), getAuth(), c.get("user"), c.req.param("userId"), c.req.raw.headers, getAppMailer());
+        const result = await startSupportAccessSession(
+          getDb(),
+          getAuth(),
+          c.get("user"),
+          c.req.param("userId"),
+          c.req.raw.headers,
+          getAppMailer(),
+        );
         if (isFailure(result)) return startSupportAccessSessionFailureResponse(c, result);
         for (const cookie of result.headers.getSetCookie()) c.header("set-cookie", cookie, { append: true });
         return c.json(result.body, 200);
@@ -152,19 +168,37 @@ export function adminAreaRoutes({ getAuth, getDb, getAppMailer }: AppDeps) {
         return c.json({ household }, 200);
       })
       .post("/households/:id/make-owner", idParam(), jsonBody(administratorMakeOwnerSchema), async (c) => {
-        const result = await makeOwner(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getAppMailer());
+        const result = await makeOwner(
+          getDb(),
+          c.get("user"),
+          c.req.valid("param").id,
+          c.req.valid("json"),
+          getAppMailer(),
+        );
         if (isFailure(result)) return makeOwnerFailureResponse(c, result);
         return c.body(null, 204);
       })
       // Delete user: a Partner, or an Owner along with their Household when they have no Partners.
       .post("/households/:id/delete-user", idParam(), jsonBody(administratorDeleteUserSchema), async (c) => {
-        const result = await deleteUser(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getAppMailer());
+        const result = await deleteUser(
+          getDb(),
+          c.get("user"),
+          c.req.valid("param").id,
+          c.req.valid("json"),
+          getAppMailer(),
+        );
         if (isFailure(result)) return deleteUserFailureResponse(c, result);
         return c.body(null, 204);
       })
       // Delete Household: it, every record in it, and everyone in it.
       .post("/households/:id/delete", idParam(), jsonBody(administratorDeleteHouseholdSchema), async (c) => {
-        const result = await deleteHousehold(getDb(), c.get("user"), c.req.valid("param").id, c.req.valid("json"), getAppMailer());
+        const result = await deleteHousehold(
+          getDb(),
+          c.get("user"),
+          c.req.valid("param").id,
+          c.req.valid("json"),
+          getAppMailer(),
+        );
         if (isFailure(result)) return deleteHouseholdFailureResponse(c, result);
         return c.body(null, 204);
       })

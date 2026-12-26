@@ -24,7 +24,11 @@ type CalendarListPage = {
  * left out. The token comes through Better Auth, which refreshes it when it's expiring and saves any
  * rotated refresh token. Null when Google won't answer for this account.
  */
-async function ownedCalendars(auth: Auth, userId: string, { id: accountId }: { id: string }): Promise<OwnedCalendar[] | null> {
+async function ownedCalendars(
+  auth: Auth,
+  userId: string,
+  { id: accountId }: { id: string },
+): Promise<OwnedCalendar[] | null> {
   let accessToken: string;
   try {
     ({ accessToken } = await auth.api.getAccessToken({ body: { accountId, userId } }));
@@ -49,7 +53,11 @@ async function ownedCalendars(auth: Auth, userId: string, { id: accountId }: { i
     }
     for (const item of page.items ?? []) {
       if (item.accessRole !== "owner") continue;
-      calendars.push({ id: item.id, name: item.summaryOverride ?? item.summary ?? item.id, primary: item.primary === true });
+      calendars.push({
+        id: item.id,
+        name: item.summaryOverride ?? item.summary ?? item.id,
+        primary: item.primary === true,
+      });
     }
     pageToken = page.nextPageToken;
   } while (pageToken);
@@ -102,14 +110,19 @@ export function googleCalendarProvider(auth: Auth): CalendarProvider {
   async function send(target: CalendarEventTarget, method: string, url: string, body?: unknown) {
     let accessToken: string;
     try {
-      ({ accessToken } = await auth.api.getAccessToken({ body: { accountId: target.accountId, userId: target.userId } }));
+      ({ accessToken } = await auth.api.getAccessToken({
+        body: { accountId: target.accountId, userId: target.userId },
+      }));
     } catch {
       return "reconnect" as const;
     }
     try {
       const res = await fetch(url, {
         method,
-        headers: { authorization: `Bearer ${accessToken}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       return res.status;

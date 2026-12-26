@@ -15,7 +15,10 @@ function categoryUse({ transactions, plannedMonths }: CategoryUse) {
 function refusalFor(failure: BudgetFailure): Refusal {
   switch (failure.error) {
     case "collection_not_empty":
-      return { status: 409, message: `Move or delete this collection's ${counted(failure.accounts, "account")} before deleting it.` };
+      return {
+        status: 409,
+        message: `Move or delete this collection's ${counted(failure.accounts, "account")} before deleting it.`,
+      };
     case "snapshot_date_taken":
       return { status: 409, message: "This account already has a balance for that date. Edit that one instead." };
     case "negative_amount_owed":
@@ -29,13 +32,22 @@ function refusalFor(failure: BudgetFailure): Refusal {
     case "payment_not_expense":
       return { status: 400, message: "Only an expense can pay a card or loan. Choose an expense category." };
     case "account_must_stay_cash":
-      return { status: 409, message: "This account has transactions or transfers out, so it must stay a cash account." };
+      return {
+        status: 409,
+        message: "This account has transactions or transfers out, so it must stay a cash account.",
+      };
     case "account_must_stay_liability":
       return { status: 409, message: "Payments are linked to this account, so it must stay a liability." };
     case "account_has_transactions":
-      return { status: 409, message: `Delete or move this account's ${counted(failure.transactions, "transaction")} before deleting it.` };
+      return {
+        status: 409,
+        message: `Delete or move this account's ${counted(failure.transactions, "transaction")} before deleting it.`,
+      };
     case "category_in_use":
-      return { status: 409, message: `This category ${categoryUse(failure)}, so it can't be deleted. Archive it instead.` };
+      return {
+        status: 409,
+        message: `This category ${categoryUse(failure)}, so it can't be deleted. Archive it instead.`,
+      };
     case "category_archived":
       return { status: 409, message: "This category is archived. Restore it before using it again." };
     case "transfer_not_from_cash":
@@ -43,7 +55,10 @@ function refusalFor(failure: BudgetFailure): Refusal {
     case "transfer_to_same_account":
       return { status: 400, message: "Transfer to a different account than the one it came from." };
     case "account_has_transfers":
-      return { status: 409, message: `Delete or move this account's ${counted(failure.transfers, "transfer")} before deleting it.` };
+      return {
+        status: 409,
+        message: `Delete or move this account's ${counted(failure.transfers, "transfer")} before deleting it.`,
+      };
     case "baseline_overlaps_budget":
       return {
         status: 409,
@@ -61,7 +76,8 @@ function refusalFor(failure: BudgetFailure): Refusal {
     case "month_drops_baseline":
       return {
         status: 409,
-        message: "Your budget would cover years that have a Baseline. Confirm removing those Baselines to add this month.",
+        message:
+          "Your budget would cover years that have a Baseline. Confirm removing those Baselines to add this month.",
         details: { years: failure.years },
       };
     case "not_found":

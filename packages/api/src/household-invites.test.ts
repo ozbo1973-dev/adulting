@@ -24,12 +24,16 @@ type HouseholdBody = {
 
 async function setup() {
   const { app, db, outbox, signIn, signUp, request } = await testApp({
-    auth: { socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } }, googleCalendarEnabled: true },
+    auth: {
+      socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } },
+      googleCalendarEnabled: true,
+    },
     app: { isGoogleCalendarEnabled: () => true },
   });
 
   const invite = (cookie: string, email: string) => request("POST", "/api/v1/household/invites", cookie, { email });
-  const householdSeenBy = async (cookie: string) => (await (await request("GET", "/api/v1/household", cookie)).json()) as HouseholdBody;
+  const householdSeenBy = async (cookie: string) =>
+    (await (await request("GET", "/api/v1/household", cookie)).json()) as HouseholdBody;
 
   const latestToken = () => linkIn(outbox.at(-1)).split("/invite/")[1]!;
 
@@ -48,7 +52,21 @@ async function setup() {
   };
 
   const avery = await signUp("Avery", "avery@example.com");
-  return { app, db, outbox, signIn, signUp, request, invite, invited, householdSeenBy, latestToken, accept, addVehicle, avery };
+  return {
+    app,
+    db,
+    outbox,
+    signIn,
+    signUp,
+    request,
+    invite,
+    invited,
+    householdSeenBy,
+    latestToken,
+    accept,
+    addVehicle,
+    avery,
+  };
 }
 
 /** Avery, with Blake in her Household as a Partner. */
@@ -228,7 +246,10 @@ describe("the link", () => {
     const res = await accept(carol.cookie, token);
 
     expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({ error: "wrong_email", message: expect.stringContaining("blake@example.com") });
+    expect(await res.json()).toMatchObject({
+      error: "wrong_email",
+      message: expect.stringContaining("blake@example.com"),
+    });
   });
 
   it("is refused while the email is unverified", async () => {
@@ -248,8 +269,14 @@ describe("the link", () => {
     const blake = await signUp("Blake", "blake@example.com");
     const token = await invited(avery, "blake@example.com");
 
-    expect(await describeInvite(db, token, undefined)).toMatchObject({ status: "sign_in", email: "blake@example.com", ownerName: "Avery" });
-    expect(await describeInvite(db, token, { id: blake.id, email: "blake@example.com", emailVerified: true })).toMatchObject({
+    expect(await describeInvite(db, token, undefined)).toMatchObject({
+      status: "sign_in",
+      email: "blake@example.com",
+      ownerName: "Avery",
+    });
+    expect(
+      await describeInvite(db, token, { id: blake.id, email: "blake@example.com", emailVerified: true }),
+    ).toMatchObject({
       status: "ready",
       warning: null,
     });
@@ -286,10 +313,14 @@ describe("joining", () => {
     const { avery, invited, signUp, db } = await setup();
     const blake = await signUp("Blake", "blake@example.com");
     const own = (await householdOf(db, blake.id))!.id;
-    await db.insert(schema.reminder).values({ userId: blake.id, householdId: own, deliveryKey: "past", title: "Past", body: "..." });
+    await db
+      .insert(schema.reminder)
+      .values({ userId: blake.id, householdId: own, deliveryKey: "past", title: "Past", body: "..." });
     const token = await invited(avery, "blake@example.com");
 
-    expect(await describeInvite(db, token, { id: blake.id, email: "blake@example.com", emailVerified: true })).toMatchObject({
+    expect(
+      await describeInvite(db, token, { id: blake.id, email: "blake@example.com", emailVerified: true }),
+    ).toMatchObject({
       status: "ready",
       warning: null,
     });
@@ -308,7 +339,9 @@ describe("joining", () => {
     expect(await unconfirmed.json()).toMatchObject({ error: "confirmation_required" });
     expect(await db.select().from(schema.vehicle)).toHaveLength(1);
     expect(await householdOf(db, blake.id)).toEqual({ id: own, role: "owner" });
-    expect(await describeInvite(db, token, { id: blake.id, email: "blake@example.com", emailVerified: true })).toMatchObject({
+    expect(
+      await describeInvite(db, token, { id: blake.id, email: "blake@example.com", emailVerified: true }),
+    ).toMatchObject({
       status: "ready",
       warning: "delete_records",
     });
@@ -328,7 +361,9 @@ describe("joining", () => {
 
     await accept(blake.cookie, token);
 
-    const preferences = (await (await request("GET", "/api/v1/preferences", blake.cookie)).json()) as { timeZone: string };
+    const preferences = (await (await request("GET", "/api/v1/preferences", blake.cookie)).json()) as {
+      timeZone: string;
+    };
     expect(preferences.timeZone).toBe("Europe/London");
     const me = (await (await request("GET", "/api/v1/me", blake.cookie)).json()) as { name: string };
     expect(me.name).toBe("Blake");
@@ -344,7 +379,9 @@ describe("joining", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "has_partners" });
     expect((await householdOf(db, avery.id))?.role).toBe("owner");
-    expect(await describeInvite(db, token, { id: avery.id, email: "avery@example.com", emailVerified: true })).toMatchObject({
+    expect(
+      await describeInvite(db, token, { id: avery.id, email: "avery@example.com", emailVerified: true }),
+    ).toMatchObject({
       status: "has_partners",
     });
   });
@@ -357,7 +394,9 @@ describe("joining", () => {
 
     const unconfirmed = await accept(blake.cookie, token);
     expect(unconfirmed.status).toBe(409);
-    expect(await describeInvite(db, token, { id: blake.id, email: "blake@example.com", emailVerified: true })).toMatchObject({
+    expect(
+      await describeInvite(db, token, { id: blake.id, email: "blake@example.com", emailVerified: true }),
+    ).toMatchObject({
       warning: "leave_household",
     });
 
@@ -388,13 +427,20 @@ describe("joining", () => {
   it("gives the new Partner the Household's upcoming Reminders, dated from when they joined", async () => {
     const { avery, invited, signUp, accept, request, db } = await setup();
     const blake = await signUp("Blake", "blake@example.com");
-    const res = await request("POST", "/api/v1/appointments", avery.cookie, { title: "Dentist", ...farAway, reminderMinutes: [60] });
+    const res = await request("POST", "/api/v1/appointments", avery.cookie, {
+      title: "Dentist",
+      ...farAway,
+      reminderMinutes: [60],
+    });
     expect(res.status).toBe(201);
     const token = await invited(avery, "blake@example.com");
 
     await accept(blake.cookie, token);
 
-    const deliveries = await db.select().from(schema.reminderDelivery).where(eq(schema.reminderDelivery.userId, blake.id));
+    const deliveries = await db
+      .select()
+      .from(schema.reminderDelivery)
+      .where(eq(schema.reminderDelivery.userId, blake.id));
     // At his own lead times, 1 day and 2 hours before by default.
     expect(deliveries).toHaveLength(2);
     const [member] = await db.select().from(schema.householdMember).where(eq(schema.householdMember.userId, blake.id));
@@ -418,17 +464,44 @@ describe("joining", () => {
 describe("after joining", () => {
   it("the Partner sees and changes the Household's Budget, Vehicles, Appointments and Due Dates", async () => {
     const { avery, blake, request } = await withPartner();
-    const vehicle = await (await request("POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json() as { id: string };
-    const appointment = await (await request("POST", "/api/v1/appointments", avery.cookie, { title: "Dentist", ...farAway })).json() as { id: string };
-    const collection = await (await request("POST", "/api/v1/collections", avery.cookie, { name: "Banks" })).json() as { id: string };
-    const checking = await (await request("POST", "/api/v1/accounts", avery.cookie, { name: "Checking", type: "checking", collectionId: collection.id })).json() as { id: string };
-    const dueDate = await (await request("POST", "/api/v1/due-dates", avery.cookie, { title: "Rent", date: "2099-01-01", repeat: "monthly", accountId: checking.id })).json() as { id?: string };
+    const vehicle = (await (await request("POST", "/api/v1/vehicles", avery.cookie, { name: "Civic" })).json()) as {
+      id: string;
+    };
+    const appointment = (await (
+      await request("POST", "/api/v1/appointments", avery.cookie, { title: "Dentist", ...farAway })
+    ).json()) as { id: string };
+    const collection = (await (
+      await request("POST", "/api/v1/collections", avery.cookie, { name: "Banks" })
+    ).json()) as { id: string };
+    const checking = (await (
+      await request("POST", "/api/v1/accounts", avery.cookie, {
+        name: "Checking",
+        type: "checking",
+        collectionId: collection.id,
+      })
+    ).json()) as { id: string };
+    const dueDate = (await (
+      await request("POST", "/api/v1/due-dates", avery.cookie, {
+        title: "Rent",
+        date: "2099-01-01",
+        repeat: "monthly",
+        accountId: checking.id,
+      })
+    ).json()) as { id?: string };
 
-    expect((await request("PATCH", `/api/v1/vehicles/${vehicle.id}`, blake.cookie, { name: "Accord" })).status).toBe(200);
-    expect((await request("PATCH", `/api/v1/appointments/${appointment.id}`, blake.cookie, { title: "Dentist 2" })).status).toBe(200);
-    expect((await request("PATCH", `/api/v1/collections/${collection.id}`, blake.cookie, { name: "Cash" })).status).toBe(200);
+    expect((await request("PATCH", `/api/v1/vehicles/${vehicle.id}`, blake.cookie, { name: "Accord" })).status).toBe(
+      200,
+    );
+    expect(
+      (await request("PATCH", `/api/v1/appointments/${appointment.id}`, blake.cookie, { title: "Dentist 2" })).status,
+    ).toBe(200);
+    expect(
+      (await request("PATCH", `/api/v1/collections/${collection.id}`, blake.cookie, { name: "Cash" })).status,
+    ).toBe(200);
     expect(dueDate.id, "the Due Date was added").toBeDefined();
-    expect((await request("PATCH", `/api/v1/due-dates/${dueDate.id}`, blake.cookie, { title: "Mortgage" })).status).toBe(200);
+    expect(
+      (await request("PATCH", `/api/v1/due-dates/${dueDate.id}`, blake.cookie, { title: "Mortgage" })).status,
+    ).toBe(200);
   });
 
   it("a Partner can't change the due-soon window but can change their own time zone and Reminder emails", async () => {
@@ -438,7 +511,10 @@ describe("after joining", () => {
     expect(refused.status).toBe(403);
     expect(await refused.json()).toMatchObject({ error: "owner_only" });
     expect((await request("PATCH", "/api/v1/preferences", blake.cookie, { dueSoonMiles: 50 })).status).toBe(403);
-    const own = await request("PATCH", "/api/v1/preferences", blake.cookie, { timeZone: "Europe/London", dueDateReminderEmails: false });
+    const own = await request("PATCH", "/api/v1/preferences", blake.cookie, {
+      timeZone: "Europe/London",
+      dueDateReminderEmails: false,
+    });
     expect(own.status).toBe(200);
     expect(await own.json()).toMatchObject({ timeZone: "Europe/London", dueDateReminderEmails: false });
     expect((await request("PATCH", "/api/v1/preferences", avery.cookie, { dueSoonDays: 7 })).status).toBe(200);
@@ -457,7 +533,9 @@ describe("Calendar Events on joining", () => {
     google.hasCalendars([calendar]);
     const blake = await context.signUp("Blake", "blake@example.com");
     await connectCalendar(context.app, blake.cookie);
-    const connections = (await (await context.request("GET", "/api/v1/calendars", blake.cookie)).json()) as CalendarConnections;
+    const connections = (await (
+      await context.request("GET", "/api/v1/calendars", blake.cookie)
+    ).json()) as CalendarConnections;
     const accountId = connections.accounts[0]!.accountId;
     const add = async (title: string) => {
       const res = await context.request("POST", "/api/v1/appointments", blake.cookie, {
@@ -501,7 +579,9 @@ describe("Calendar Events on joining", () => {
     await accept(blake.cookie, token, true);
 
     expect(await db.select().from(schema.calendarEvent)).toEqual([expect.objectContaining({ state: "failed" })]);
-    const added = await (await request("POST", "/api/v1/appointments", avery.cookie, { title: "Dentist", ...farAway })).json() as { id: string };
+    const added = (await (
+      await request("POST", "/api/v1/appointments", avery.cookie, { title: "Dentist", ...farAway })
+    ).json()) as { id: string };
     await request("DELETE", `/api/v1/appointments/${added.id}`, blake.cookie);
     expect(google.events()).toEqual([expect.objectContaining({ status: "cancelled" })]);
   });
@@ -515,12 +595,18 @@ describe("Calendar Events on joining", () => {
     google.hasCalendars([calendar]);
     const blake = await context.signUp("Blake", "blake@example.com");
     await connectCalendar(context.app, blake.cookie);
-    const accountId = ((await (await context.request("GET", "/api/v1/calendars", blake.cookie)).json()) as CalendarConnections).accounts[0]!.accountId;
+    const accountId = (
+      (await (await context.request("GET", "/api/v1/calendars", blake.cookie)).json()) as CalendarConnections
+    ).accounts[0]!.accountId;
     const toAverys = await context.invited(context.avery, "blake@example.com");
     await context.accept(blake.cookie, toAverys);
-    const appointment = await (
-      await context.request("POST", "/api/v1/appointments", blake.cookie, { title: "Haircut", ...farAway, calendar: { accountId, calendarId: calendar.id } })
-    ).json() as Appointment;
+    const appointment = (await (
+      await context.request("POST", "/api/v1/appointments", blake.cookie, {
+        title: "Haircut",
+        ...farAway,
+        calendar: { accountId, calendarId: calendar.id },
+      })
+    ).json()) as Appointment;
     const carol = await context.signUp("Carol", "carol@example.com");
     const token = await context.invited(carol, "blake@example.com");
     return { ...context, google, blake, carol, appointment, token };
@@ -533,14 +619,18 @@ describe("Calendar Events on joining", () => {
 
     expect(google.events()).toEqual([expect.objectContaining({ status: "cancelled", summary: "Haircut" })]);
     expect(await db.select().from(schema.calendarEvent)).toEqual([]);
-    const edited = (await (await request("PATCH", `/api/v1/appointments/${appointment.id}`, avery.cookie, { title: "Haircut 2" })).json()) as Appointment;
+    const edited = (await (
+      await request("PATCH", `/api/v1/appointments/${appointment.id}`, avery.cookie, { title: "Haircut 2" })
+    ).json()) as Appointment;
     expect(edited.calendar).toBeNull();
   });
 
   it("doesn't delete a leaving Partner's event again when it's already gone, and leaves no row behind", async () => {
     const { google, blake, appointment, token, accept, request, db } = await partnerOnCalendar();
     await request("PATCH", `/api/v1/appointments/${appointment.id}`, blake.cookie, { cancelled: true });
-    expect(await db.select().from(schema.calendarEvent)).toEqual([expect.objectContaining({ op: "delete", state: "done" })]);
+    expect(await db.select().from(schema.calendarEvent)).toEqual([
+      expect.objectContaining({ op: "delete", state: "done" }),
+    ]);
     const requestsBefore = google.eventRequests.length;
 
     expect((await accept(blake.cookie, token, true)).status).toBe(200);
@@ -555,11 +645,15 @@ describe("Calendar Events on joining", () => {
 
     await accept(blake.cookie, token, true);
 
-    expect(await db.select().from(schema.calendarEvent)).toEqual([expect.objectContaining({ state: "failed", op: "delete", wanted: false })]);
+    expect(await db.select().from(schema.calendarEvent)).toEqual([
+      expect.objectContaining({ state: "failed", op: "delete", wanted: false }),
+    ]);
     expect(google.events()).toEqual([expect.objectContaining({ status: "confirmed" })]);
 
     // Any later change among the Appointments of the Household they're in now.
-    const added = (await (await request("POST", "/api/v1/appointments", carol.cookie, { title: "Dentist", ...farAway })).json()) as { id: string };
+    const added = (await (
+      await request("POST", "/api/v1/appointments", carol.cookie, { title: "Dentist", ...farAway })
+    ).json()) as { id: string };
     await request("DELETE", `/api/v1/appointments/${added.id}`, blake.cookie);
 
     expect(google.events()).toEqual([expect.objectContaining({ status: "cancelled" })]);

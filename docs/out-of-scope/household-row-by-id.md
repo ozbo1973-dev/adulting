@@ -7,7 +7,7 @@
 Most calls look like this, with the id written twice:
 
 ```ts
-(await householdRowsById(db, householdId, schema.category, [categoryId], columns)).get(categoryId)
+(await householdRowsById(db, householdId, schema.category, [categoryId], columns)).get(categoryId);
 ```
 
 A single-id form would remove that repetition, but it fails the deletion test in `CODING_STANDARDS.md`:
@@ -25,7 +25,8 @@ It also wouldn't simplify the callers it is meant to help. Several ids are optio
 
 ```ts
 const collections = await householdRowsById(db, householdId, schema.collection, [update.collectionId]);
-if (update.collectionId !== undefined && !collections.has(update.collectionId)) return { error: "collection_not_found" };
+if (update.collectionId !== undefined && !collections.has(update.collectionId))
+  return { error: "collection_not_found" };
 ```
 
 For a missing id, a single-id form could only return `undefined`, which is the same answer as "not the Household's". So those callers would still need their own check for a missing id. Making it reject a missing id would just move the check to every call site.

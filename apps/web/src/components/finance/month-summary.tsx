@@ -55,8 +55,8 @@ export function MonthSummary({ month, summary }: { month: string; summary: Month
             />
           </dl>
           <p className="text-xs text-muted-foreground">
-            The starting balance comes from each cash account&rsquo;s balance snapshot on or before {first}, or from last
-            month&rsquo;s ending balance when that snapshot is older.
+            The starting balance comes from each cash account&rsquo;s balance snapshot on or before {first}, or from
+            last month&rsquo;s ending balance when that snapshot is older.
           </p>
           {fromBaseline.length > 0 && (
             <div className="flex flex-col gap-1">

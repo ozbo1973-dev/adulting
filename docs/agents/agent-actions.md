@@ -12,6 +12,7 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
    - At the end of every run, `agent:implement` is removed from the issue.
 
    If the issue is unclear, or the agent gets blocked, it comments on the issue and stops without opening a PR.
+
 3. **Check the PR.** Read the review and the fix summary, and make sure CI (`check`, `e2e`) is green. Each job's summary page has an **agent report**: the skills, subagents and tools it used, and any tool calls that were denied.
 4. **Adjust it if you need to:**
    - **A targeted change:** comment `@claude …` on the PR, for example `@claude revert the fix for Standards 2, it was right before`.

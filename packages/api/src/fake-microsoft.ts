@@ -16,7 +16,13 @@ const signInScopes = ["openid", "profile", "email", "offline_access", `${GRAPH}/
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 /** Claims the id token carries: a personal account by default. */
-export type MicrosoftIdentity = { oid: string; tid: string; email?: string; preferred_username?: string; name?: string };
+export type MicrosoftIdentity = {
+  oid: string;
+  tid: string;
+  email?: string;
+  preferred_username?: string;
+  name?: string;
+};
 
 export type OutlookCalendar = {
   id: string;
@@ -53,7 +59,12 @@ const EVENT_PATH = /^\/v1\.0\/me\/events\/([^/]+)$/;
  * a page at a time and keeps events on them, a POST repeating a live event's `transactionId` answering with that event.
  */
 export function fakeMicrosoft() {
-  let identity: MicrosoftIdentity = { oid: "microsoft-456", tid: MICROSOFT_PERSONAL_TENANT, email: "avery@outlook.com", name: "Avery" };
+  let identity: MicrosoftIdentity = {
+    oid: "microsoft-456",
+    tid: MICROSOFT_PERSONAL_TENANT,
+    email: "avery@outlook.com",
+    name: "Avery",
+  };
   let granted = signInScopes;
   let refreshes = 0;
   let calendars: OutlookCalendar[] = [];
@@ -76,7 +87,10 @@ export function fakeMicrosoft() {
         return Response.json({ error: { code: "ErrorItemNotFound" } }, { status: 404 });
       }
       const repeated = [...events.values()].find(
-        (event) => event.calendarId === calendarId && body?.transactionId !== undefined && event.transactionId === body.transactionId,
+        (event) =>
+          event.calendarId === calendarId &&
+          body?.transactionId !== undefined &&
+          event.transactionId === body.transactionId,
       );
       if (repeated) return Response.json(repeated, { status: 201 });
       // Graph's ids are long base64 strings, which can hold "/" and "=".
@@ -86,7 +100,8 @@ export function fakeMicrosoft() {
     }
     const eventPath = EVENT_PATH.exec(path);
     const stored = eventPath ? events.get(decodeURIComponent(eventPath[1]!)) : undefined;
-    if (!eventPath || (method !== "PATCH" && method !== "DELETE")) return new Response("method not allowed", { status: 405 });
+    if (!eventPath || (method !== "PATCH" && method !== "DELETE"))
+      return new Response("method not allowed", { status: 405 });
     if (!stored) return Response.json({ error: { code: "ErrorItemNotFound" } }, { status: 404 });
     if (method === "PATCH") {
       events.set(stored.id, { ...stored, ...body, id: stored.id, calendarId: stored.calendarId });
@@ -167,7 +182,10 @@ export function fakeMicrosoft() {
     },
     /** What the user consents to on Microsoft's next consent screen, beyond sign-in's, named as Graph names them. */
     willGrant(scopes: readonly string[]) {
-      granted = [...signInScopes, ...scopes.filter((scope) => scope !== "offline_access").map((scope) => `${GRAPH}/${scope}`)];
+      granted = [
+        ...signInScopes,
+        ...scopes.filter((scope) => scope !== "offline_access").map((scope) => `${GRAPH}/${scope}`),
+      ];
     },
     /** The calendars Graph lists, `perPage` to a page. */
     hasCalendars(list: OutlookCalendar[], perPage = 2) {

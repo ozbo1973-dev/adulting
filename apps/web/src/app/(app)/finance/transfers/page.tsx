@@ -15,15 +15,17 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const { today } = await effectivePreferences(db, user.id);
   const filters = filtersFrom(transferFilterSchema, await searchParams, monthOf(today));
   if (!filters.success) notFound();
-  const [transfers, budget] = await Promise.all([listTransfers(db, caller.householdId, filters.data), getBudget(db, caller.householdId)]);
+  const [transfers, budget] = await Promise.all([
+    listTransfers(db, caller.householdId, filters.data),
+    getBudget(db, caller.householdId),
+  ]);
 
   return (
     <PageContent>
       <PageHeader title="Transfers" />
       <p className="text-sm text-muted-foreground">
-        Record money moved from a checking, savings or cash account to another of your accounts, such as savings, a
-        loan or an investment. Transfers are never income or expenses, and balances still come from the balances you
-        enter.
+        Record money moved from a checking, savings or cash account to another of your accounts, such as savings, a loan
+        or an investment. Transfers are never income or expenses, and balances still come from the balances you enter.
       </p>
       <TransferFilters filters={filters.data} collections={budget.collections} />
       <TransferList transfers={transfers} collections={budget.collections} today={today} />

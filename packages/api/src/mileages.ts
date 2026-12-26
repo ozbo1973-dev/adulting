@@ -6,14 +6,23 @@ export async function mileagesFor(db: Database, vehicleIds: string[]): Promise<M
   const byVehicle = new Map<string, DatedMileage[]>(vehicleIds.map((id) => [id, []]));
   if (vehicleIds.length === 0) return byVehicle;
   const readings = await db
-    .select({ vehicleId: schema.mileageReading.vehicleId, date: schema.mileageReading.date, mileage: schema.mileageReading.mileage })
+    .select({
+      vehicleId: schema.mileageReading.vehicleId,
+      date: schema.mileageReading.date,
+      mileage: schema.mileageReading.mileage,
+    })
     .from(schema.mileageReading)
     .where(inArray(schema.mileageReading.vehicleId, vehicleIds));
   const records = await db
-    .select({ vehicleId: schema.serviceRecord.vehicleId, date: schema.serviceRecord.date, mileage: schema.serviceRecord.mileage })
+    .select({
+      vehicleId: schema.serviceRecord.vehicleId,
+      date: schema.serviceRecord.date,
+      mileage: schema.serviceRecord.mileage,
+    })
     .from(schema.serviceRecord)
     .where(inArray(schema.serviceRecord.vehicleId, vehicleIds));
-  for (const { vehicleId, date, mileage } of [...readings, ...records]) byVehicle.get(vehicleId)?.push({ date, mileage });
+  for (const { vehicleId, date, mileage } of [...readings, ...records])
+    byVehicle.get(vehicleId)?.push({ date, mileage });
   return byVehicle;
 }
 

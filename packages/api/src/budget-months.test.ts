@@ -74,7 +74,13 @@ describe("the first Budget Month", () => {
       actuals: [],
     });
     expect(planned.status).toBe(200);
-    expect(await planned.json()).toEqual({ id: salary.id, name: "Salary", type: "income", archived: false, plannedCents: 500_000 });
+    expect(await planned.json()).toEqual({
+      id: salary.id,
+      name: "Salary",
+      type: "income",
+      archived: false,
+      plannedCents: 500_000,
+    });
     expect(await monthOf(app, cookie, "2026-08")).toMatchObject({
       categories: [{ plannedCents: 500_000 }, { plannedCents: 180_000 }, { plannedCents: 0 }],
     });
@@ -117,7 +123,10 @@ describe("a new Budget Month", () => {
     const again = await startMonth(app, cookie, "2026-08");
 
     expect(again.status).toBe(409);
-    expect(await again.json()).toEqual({ error: "month_taken", message: "That month's budget has already been started." });
+    expect(await again.json()).toEqual({
+      error: "month_taken",
+      message: "That month's budget has already been started.",
+    });
     expect(await monthOf(app, cookie, "2026-08")).toEqual(august);
   });
 });
@@ -203,12 +212,24 @@ describe("a Budget Month's actuals", () => {
     const { app } = context;
     const { cookie, salary, rent, groceries } = await withCategories("Avery", "avery@example.com", context);
     const gifts = await addCategory(app, cookie, "Gifts", "expense");
-    const personal = (await (await send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" })).json()) as Created;
+    const personal = (await (
+      await send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" })
+    ).json()) as Created;
     const checking = (await (
-      await send(app, "POST", "/api/v1/accounts", cookie, { name: "Checking", type: "checking", collectionId: personal.id })
+      await send(app, "POST", "/api/v1/accounts", cookie, {
+        name: "Checking",
+        type: "checking",
+        collectionId: personal.id,
+      })
     ).json()) as Created;
     const spend = (date: string, amountCents: number, categoryId: string) =>
-      send(app, "POST", "/api/v1/transactions", cookie, { date, amountCents, description: "x", categoryId, accountId: checking.id });
+      send(app, "POST", "/api/v1/transactions", cookie, {
+        date,
+        amountCents,
+        description: "x",
+        categoryId,
+        accountId: checking.id,
+      });
     await startMonth(app, cookie, "2026-10");
     await spend("2026-09-30", 99_999, groceries.id);
     await spend("2026-10-01", 520_000, salary.id);
@@ -219,7 +240,9 @@ describe("a Budget Month's actuals", () => {
     await spend("2026-10-20", 4_500, gifts.id);
     await spend("2026-11-01", 99_999, groceries.id);
 
-    const october = (await monthOf(app, cookie, "2026-10")) as { actuals: { categoryId: string; actualCents: number }[] };
+    const october = (await monthOf(app, cookie, "2026-10")) as {
+      actuals: { categoryId: string; actualCents: number }[];
+    };
 
     expect(new Set(october.actuals)).toEqual(
       new Set([
@@ -287,7 +310,10 @@ describe("browsing Budget Months", () => {
       { id: expect.any(String), month: "2026-10" },
     ]);
     expect(past.status).toBe(200);
-    expect(await past.json()).toMatchObject({ month: "2025-12", categories: [{ id: salary.id, plannedCents: 510_000 }, {}, {}] });
+    expect(await past.json()).toMatchObject({
+      month: "2025-12",
+      categories: [{ id: salary.id, plannedCents: 510_000 }, {}, {}],
+    });
     expect(missing.status).toBe(404);
   });
 });

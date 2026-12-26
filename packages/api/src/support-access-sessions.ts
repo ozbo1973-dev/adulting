@@ -50,7 +50,10 @@ export async function startSupportAccessSession(
   const use: SupportAccessUse = { user, administratorName: by.name, at: new Date() };
   await db.transaction(async (tx) => {
     // The plugin gives every session the same length; this one ends with the user's Support Access.
-    await tx.update(schema.session).set({ expiresAt: endsAt }).where(eq(schema.session.token, started.response.session.token));
+    await tx
+      .update(schema.session)
+      .set({ expiresAt: endsAt })
+      .where(eq(schema.session.token, started.response.session.token));
     await recordAction(tx, by, "started_support_access", { label: user.email, id: user.id });
     await noteSupportAccessUsed(tx, use);
   });
@@ -59,7 +62,11 @@ export async function startSupportAccessSession(
 }
 
 /** Whatever its session row's expiry says, a Support Access session ends once the user's Support Access is off. */
-export async function endIfSupportAccessOver(db: Writer, viewing: SupportAccessSession, now = new Date()): Promise<boolean> {
+export async function endIfSupportAccessOver(
+  db: Writer,
+  viewing: SupportAccessSession,
+  now = new Date(),
+): Promise<boolean> {
   if (!viewing.session.impersonatedBy) return false;
   if ((await getSupportAccess(db, viewing.user.id, now)).endsAt) return false;
   await endSupportAccessSessions(db, eq(schema.session.token, viewing.session.token));

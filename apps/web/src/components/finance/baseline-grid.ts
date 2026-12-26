@@ -69,7 +69,13 @@ export function baselineInput(years: readonly GridYear[]) {
 }
 
 /** A refused save's body, as far as the grid reads it. */
-type RefusalBody = { error?: string; message?: string; issues?: { message: string }[]; year?: string; accountId?: string };
+type RefusalBody = {
+  error?: string;
+  message?: string;
+  issues?: { message: string }[];
+  year?: string;
+  accountId?: string;
+};
 
 export type GridCell = { year: string; accountId: string };
 

@@ -49,9 +49,7 @@ export function VehicleService({
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {records.length === 0 ? (
-          <EmptyState>
-            No service records yet. Log one below.
-          </EmptyState>
+          <EmptyState>No service records yet. Log one below.</EmptyState>
         ) : (
           <Table aria-label="Service records">
             <TableHeader>
@@ -199,7 +197,11 @@ function RecordInputs({
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {field("date", "Date", { type: "date", defaultValue: record?.date ?? draft?.date ?? today, max: today })}
-      {field("mileage", "Mileage at service", { defaultValue: record?.mileage ?? "", inputMode: "numeric", placeholder: "e.g. 43,760" })}
+      {field("mileage", "Mileage at service", {
+        defaultValue: record?.mileage ?? "",
+        inputMode: "numeric",
+        placeholder: "e.g. 43,760",
+      })}
       {field("cost", "Cost (optional)", {
         defaultValue: record?.costCents == null ? "" : textFromCents(record.costCents),
         inputMode: "decimal",

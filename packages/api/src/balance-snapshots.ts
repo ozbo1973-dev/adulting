@@ -56,7 +56,11 @@ function onePerDate<T>(write: () => Promise<T>): Promise<T | BudgetFailure> {
   return unlessTaken(ONE_PER_DATE, { error: "snapshot_date_taken" }, write);
 }
 
-export async function getAccount(db: Database, householdId: string, id: string): Promise<AccountWithSnapshots | undefined> {
+export async function getAccount(
+  db: Database,
+  householdId: string,
+  id: string,
+): Promise<AccountWithSnapshots | undefined> {
   if (!isId(id)) return undefined;
   const [account] = await accountsWhere(db, householdId, eq(schema.account.id, id));
   if (!account) return undefined;

@@ -81,7 +81,12 @@ describe("a Budget Month's summary", () => {
       transfers: [{ fromAccountId: "checking", toAccountId: "rental", date: "2026-10-03", amountCents: 40_000 }],
     });
 
-    expect(summary).toMatchObject({ transfersInCents: 0, transfersOutCents: 0, netTransfersCents: 0, endingCents: 150_000 });
+    expect(summary).toMatchObject({
+      transfersInCents: 0,
+      transfersOutCents: 0,
+      netTransfersCents: 0,
+      endingCents: 150_000,
+    });
   });
 
   it("counts only the Transactions in Accounts in view", () => {
@@ -223,7 +228,12 @@ describe("a Budget Month's summary", () => {
         transfers: [],
       });
 
-      expect(summary).toMatchObject({ startingCents: null, incomeCents: 10_000, savingsCents: 10_000, endingCents: null });
+      expect(summary).toMatchObject({
+        startingCents: null,
+        incomeCents: 10_000,
+        savingsCents: 10_000,
+        endingCents: null,
+      });
       expect(monthlySummary({ month: "2026-10", accounts: [], transactions: [], transfers: [] })).toMatchObject({
         startingCents: null,
         accounts: [],

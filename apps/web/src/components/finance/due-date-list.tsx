@@ -68,7 +68,9 @@ function DueDateFields({
           name="amount"
           inputMode="decimal"
           placeholder="e.g. 1850.00"
-          defaultValue={dueDate === undefined || dueDate.amountCents === null ? undefined : textFromCents(dueDate.amountCents)}
+          defaultValue={
+            dueDate === undefined || dueDate.amountCents === null ? undefined : textFromCents(dueDate.amountCents)
+          }
         />
       </Field>
       <Field label="Account (optional)">
@@ -98,7 +100,12 @@ function DueDateFields({
         />
       </Field>
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
-        <input type="checkbox" name="autopay" defaultChecked={dueDate?.autopay ?? false} className="size-4 accent-primary" />
+        <input
+          type="checkbox"
+          name="autopay"
+          defaultChecked={dueDate?.autopay ?? false}
+          className="size-4 accent-primary"
+        />
         Autopay (paid automatically, so it&apos;s never overdue)
       </label>
     </div>
@@ -209,7 +216,9 @@ function DueDateRow({
           </span>
         </div>
         <div className="flex items-center gap-3">
-          {dueDate.amountCents !== null && <span className="font-medium tabular-nums">{formatCents(dueDate.amountCents)}</span>}
+          {dueDate.amountCents !== null && (
+            <span className="font-medium tabular-nums">{formatCents(dueDate.amountCents)}</span>
+          )}
           <div className="flex gap-1">
             <FormDialog
               title={`Edit ${dueDate.title}`}
@@ -224,12 +233,7 @@ function DueDateRow({
                 )
               }
             >
-              <DueDateFields
-                dueDate={dueDate}
-                collections={collections}
-                categories={categories}
-                today={today}
-              />
+              <DueDateFields dueDate={dueDate} collections={collections} categories={categories} today={today} />
             </FormDialog>
             <DeleteButton
               what="due date"

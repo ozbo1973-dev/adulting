@@ -66,7 +66,11 @@ async function setup() {
 type App = Awaited<ReturnType<typeof setup>>["app"];
 
 async function signInWith(app: App, provider: Provider) {
-  const start = await post(app, "/api/auth/sign-in/social", { provider, callbackURL: "/", errorCallbackURL: "/sign-in" });
+  const start = await post(app, "/api/auth/sign-in/social", {
+    provider,
+    callbackURL: "/",
+    errorCallbackURL: "/sign-in",
+  });
   const { url } = (await start.json()) as { url: string };
   const state = new URL(url).searchParams.get("state");
   return app.request(`/api/auth/callback/${provider}?code=fake-code&state=${state}`, {
@@ -222,7 +226,12 @@ describe("OAuth tokens", () => {
 
     const callback = await signInWith(app, "google");
     const [stored] = await db.select().from(schema.authAccount).where(eq(schema.authAccount.providerId, "google"));
-    const usable = await post(app, "/api/auth/get-access-token", { accountId: stored?.id }, { cookie: cookiesFrom(callback) });
+    const usable = await post(
+      app,
+      "/api/auth/get-access-token",
+      { accountId: stored?.id },
+      { cookie: cookiesFrom(callback) },
+    );
 
     expect(stored?.accessToken).not.toContain("google-access-token");
     expect(stored?.refreshToken).not.toContain("google-refresh-token");
@@ -234,7 +243,9 @@ describe("OAuth tokens", () => {
     const { app, providers } = await setup();
     providers.willSignInAs("google", googleUser);
     const session = cookiesFrom(await signInWith(app, "google"));
-    const { connectedAccounts: [google] } = await connectedAccounts(app, session);
+    const {
+      connectedAccounts: [google],
+    } = await connectedAccounts(app, session);
 
     const refresh = await post(app, "/api/auth/refresh-token", { accountId: google!.id }, { cookie: session });
 
@@ -334,7 +345,9 @@ describe("unlinking a sign-in method", () => {
     const session = cookiesFrom(await signInWith(app, "google"));
     providers.willSignInAs("microsoft", personalMicrosoftUser);
     await linkWith(app, "microsoft", session);
-    const { connectedAccounts: [google] } = await connectedAccounts(app, session);
+    const {
+      connectedAccounts: [google],
+    } = await connectedAccounts(app, session);
 
     const res = await unlink(app, session, google!.id);
 
@@ -348,7 +361,9 @@ describe("unlinking a sign-in method", () => {
     const { app, providers } = await setup();
     providers.willSignInAs("google", googleUser);
     const session = cookiesFrom(await signInWith(app, "google"));
-    const { connectedAccounts: [google] } = await connectedAccounts(app, session);
+    const {
+      connectedAccounts: [google],
+    } = await connectedAccounts(app, session);
 
     const res = await unlink(app, session, google!.id);
 

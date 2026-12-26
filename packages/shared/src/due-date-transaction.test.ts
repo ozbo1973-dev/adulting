@@ -28,7 +28,10 @@ describe("dueDateTransactionPrefill", () => {
   });
 
   it("leaves the amount blank for a Due Date without one", () => {
-    const prefill = dueDateTransactionPrefill({ ...rent, amountCents: null }, "2026-10-15", { today, paidFromAccountId: null });
+    const prefill = dueDateTransactionPrefill({ ...rent, amountCents: null }, "2026-10-15", {
+      today,
+      paidFromAccountId: null,
+    });
     expect(prefill.amountCents).toBeNull();
   });
 
@@ -66,7 +69,10 @@ describe("dueDateTransactionPrefill", () => {
   it("prefills neither Account for an asset Account, or none", () => {
     const house = { ...rent, account: { id: cardId, type: "property" as const } };
     const options = { today, paidFromAccountId: checkingId };
-    expect(dueDateTransactionPrefill(house, "2026-10-15", options)).toMatchObject({ accountId: null, liabilityAccountId: null });
+    expect(dueDateTransactionPrefill(house, "2026-10-15", options)).toMatchObject({
+      accountId: null,
+      liabilityAccountId: null,
+    });
     expect(dueDateTransactionPrefill({ ...rent, account: null }, "2026-10-15", options)).toMatchObject({
       accountId: null,
       liabilityAccountId: null,

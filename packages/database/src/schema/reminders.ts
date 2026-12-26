@@ -50,12 +50,16 @@ export const reminderDelivery = pgTable(
     unique("reminder_delivery_delivery_key_user_id_unique").on(table.deliveryKey, table.userId),
     index("reminder_delivery_household_id_index").on(table.householdId),
     // What each sweep looks for: pending sends, soonest first.
-    index("reminder_delivery_pending_index").on(table.sendAt).where(sql`${table.sentAt} is null`),
+    index("reminder_delivery_pending_index")
+      .on(table.sendAt)
+      .where(sql`${table.sentAt} is null`),
     index("reminder_delivery_appointment_id_index").on(table.appointmentId),
     index("reminder_delivery_maintenance_item_id_index").on(table.maintenanceItemId),
     index("reminder_delivery_due_date_id_index").on(table.dueDateId),
     // What each sweep emails: those whose email is still to send, or to retry.
-    index("reminder_delivery_email_pending_index").on(table.sendAt).where(sql`${table.emailStatus} = 'pending'`),
+    index("reminder_delivery_email_pending_index")
+      .on(table.sendAt)
+      .where(sql`${table.emailStatus} = 'pending'`),
   ],
 );
 
@@ -87,6 +91,8 @@ export const reminder = pgTable(
     unique("reminder_delivery_key_user_id_unique").on(table.deliveryKey, table.userId),
     index("reminder_household_id_index").on(table.householdId),
     index("reminder_user_id_seq_index").on(table.userId, table.seq),
-    index("reminder_unread_index").on(table.userId).where(sql`${table.readAt} is null`),
+    index("reminder_unread_index")
+      .on(table.userId)
+      .where(sql`${table.readAt} is null`),
   ],
 );

@@ -25,7 +25,10 @@ export default async function AdminActionLogPage() {
 
   return (
     <>
-      <PageHeader title="Action log" description={`What Administrators have done, newest first (the latest ${ACTION_LOG_LIMIT}).`} />
+      <PageHeader
+        title="Action log"
+        description={`What Administrators have done, newest first (the latest ${ACTION_LOG_LIMIT}).`}
+      />
       {actions.length === 0 ? (
         <EmptyState>No Administrator has done anything yet.</EmptyState>
       ) : (

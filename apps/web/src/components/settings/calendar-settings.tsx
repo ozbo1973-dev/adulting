@@ -2,7 +2,12 @@
 
 import type { CalendarConnection, CalendarConnections } from "@adulting/api";
 import { counted } from "@adulting/shared";
-import { CALENDAR_SCOPES, defaultCalendarSchema, type CalendarProviderId, type CalendarScope } from "@adulting/validation";
+import {
+  CALENDAR_SCOPES,
+  defaultCalendarSchema,
+  type CalendarProviderId,
+  type CalendarScope,
+} from "@adulting/validation";
 import { useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
@@ -27,10 +32,12 @@ const providerWords: Record<CalendarProviderId, { company: string; calendar: str
   microsoft: { company: "Microsoft", calendar: "Outlook calendar" },
 };
 
-const accountName = (account: CalendarConnection) => account.email ?? `${providerWords[account.provider].company} account`;
+const accountName = (account: CalendarConnection) =>
+  account.email ?? `${providerWords[account.provider].company} account`;
 
 /** "Google Calendar or Outlook calendar", for the providers switched on. */
-const calendarNames = (providers: CalendarProviderId[]) => providers.map((provider) => providerWords[provider].calendar).join(" or ");
+const calendarNames = (providers: CalendarProviderId[]) =>
+  providers.map((provider) => providerWords[provider].calendar).join(" or ");
 
 /** After connecting, the provider sends the user back to /settings?calendar=connected. */
 export function CalendarSettings({
@@ -97,7 +104,9 @@ export function CalendarSettings({
               <li key={account.accountId} className="flex flex-col gap-1 p-3">
                 <span className="text-sm font-medium">
                   {accountName(account)}{" "}
-                  <span className="font-normal text-muted-foreground">({providerWords[account.provider].calendar})</span>
+                  <span className="font-normal text-muted-foreground">
+                    ({providerWords[account.provider].calendar})
+                  </span>
                 </span>
                 <AccountStatus account={account} />
               </li>
@@ -108,8 +117,8 @@ export function CalendarSettings({
 
       {justConnected && connections.accounts.length === 0 && (
         <FormMessage tone="error">
-          Adulting wasn&apos;t given access to your calendars, so none were connected. Connect again and allow
-          calendar access on the consent screen.
+          Adulting wasn&apos;t given access to your calendars, so none were connected. Connect again and allow calendar
+          access on the consent screen.
         </FormMessage>
       )}
 
@@ -191,13 +200,10 @@ function AccountStatus({ account }: { account: CalendarConnection }) {
   if (account.calendars === null) {
     return (
       <span className="text-sm text-muted-foreground">
-        {company} stopped accepting Adulting&apos;s access to this account. Connect it again to keep using its calendars.
+        {company} stopped accepting Adulting&apos;s access to this account. Connect it again to keep using its
+        calendars.
       </span>
     );
   }
-  return (
-    <span className="text-sm text-muted-foreground">
-      {counted(account.calendars.length, "calendar")} you own
-    </span>
-  );
+  return <span className="text-sm text-muted-foreground">{counted(account.calendars.length, "calendar")} you own</span>;
 }

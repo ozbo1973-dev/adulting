@@ -18,6 +18,8 @@ export async function householdRowsById<Columns extends SelectedFields = Record<
   const rows = (await db
     .select({ ...columns, id: table.id })
     .from(table)
-    .where(and(inArray(table.id, distinctIds), eq(table.householdId, householdId)))) as ({ id: string } & SelectResultFields<Columns>)[];
+    .where(and(inArray(table.id, distinctIds), eq(table.householdId, householdId)))) as ({
+    id: string;
+  } & SelectResultFields<Columns>)[];
   return new Map(rows.map((row) => [row.id, row]));
 }

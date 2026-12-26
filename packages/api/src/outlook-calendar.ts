@@ -20,9 +20,16 @@ function hasCalendarAccess(stored: string | null) {
  * calendars. Offline access comes with every Microsoft consent (Better Auth asks for it at sign-in too); without it
  * a refresh fails, which asks for a reconnect.
  */
-const missingCalendarScopes = (stored: string | null): CalendarScope[] => (hasCalendarAccess(stored) ? [] : ["Calendars.ReadWrite"]);
+const missingCalendarScopes = (stored: string | null): CalendarScope[] =>
+  hasCalendarAccess(stored) ? [] : ["Calendars.ReadWrite"];
 
-type GraphCalendar = { id: string; name?: string; isDefaultCalendar?: boolean; canEdit?: boolean; owner?: { address?: string } };
+type GraphCalendar = {
+  id: string;
+  name?: string;
+  isDefaultCalendar?: boolean;
+  canEdit?: boolean;
+  owner?: { address?: string };
+};
 
 type CalendarsPage = { value?: GraphCalendar[]; "@odata.nextLink"?: string };
 
@@ -32,7 +39,11 @@ type CalendarsPage = { value?: GraphCalendar[]; "@odata.nextLink"?: string };
  * calendar, which may not be the account's email: Microsoft names an account signed up with another provider's
  * email "outlook_…@outlook.com". Null when Microsoft won't answer for this account.
  */
-async function ownedCalendars(auth: Auth, userId: string, account: { id: string; email: string | null }): Promise<OwnedCalendar[] | null> {
+async function ownedCalendars(
+  auth: Auth,
+  userId: string,
+  account: { id: string; email: string | null },
+): Promise<OwnedCalendar[] | null> {
   let accessToken: string;
   try {
     ({ accessToken } = await auth.api.getAccessToken({ body: { accountId: account.id, userId } }));
@@ -61,7 +72,11 @@ async function ownedCalendars(auth: Auth, userId: string, account: { id: string;
   return inOfferOrder(
     listed
       .filter((calendar) => calendar.canEdit === true && owner !== undefined && ownerOf(calendar) === owner)
-      .map((calendar) => ({ id: calendar.id, name: calendar.name ?? calendar.id, primary: calendar.isDefaultCalendar === true })),
+      .map((calendar) => ({
+        id: calendar.id,
+        name: calendar.name ?? calendar.id,
+        primary: calendar.isDefaultCalendar === true,
+      })),
   );
 }
 
@@ -122,14 +137,19 @@ export function outlookCalendarProvider(auth: Auth): CalendarProvider {
   async function send(target: CalendarEventTarget, method: string, url: string, body?: unknown) {
     let accessToken: string;
     try {
-      ({ accessToken } = await auth.api.getAccessToken({ body: { accountId: target.accountId, userId: target.userId } }));
+      ({ accessToken } = await auth.api.getAccessToken({
+        body: { accountId: target.accountId, userId: target.userId },
+      }));
     } catch {
       return "reconnect" as const;
     }
     try {
       return await fetch(url, {
         method,
-        headers: { authorization: `Bearer ${accessToken}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
@@ -148,7 +168,10 @@ export function outlookCalendarProvider(auth: Auth): CalendarProvider {
         // Anything but gone from the calendar since (deleted there): it's added again below.
         if (typeof res === "string" || res.status !== 404) return { outcome };
       }
-      const res = await send(target, "POST", calendarEventsUrl(target.calendarId), { ...event, transactionId: target.idempotencyKey });
+      const res = await send(target, "POST", calendarEventsUrl(target.calendarId), {
+        ...event,
+        transactionId: target.idempotencyKey,
+      });
       const outcome = outcomeOf(res);
       if (outcome !== "done" || typeof res === "string") return { outcome: outcome === "done" ? "failed" : outcome };
       try {

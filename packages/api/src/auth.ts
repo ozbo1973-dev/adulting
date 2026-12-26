@@ -124,7 +124,8 @@ export function createAuth({
         // the user's Support Access: refreshed, it still ends when that does.
         update: {
           before: async (data, ctx) => {
-            const refreshing = ctx?.context.session?.session as { userId: string; expiresAt: Date; impersonatedBy?: string | null } | undefined;
+            const refreshing = ctx?.context.session?.session as
+              { userId: string; expiresAt: Date; impersonatedBy?: string | null } | undefined;
             if (!data.expiresAt || !refreshing?.impersonatedBy) return;
             const end = await supportAccessSessionEnd(db, refreshing);
             if (new Date(data.expiresAt) > end) return { data: { ...data, expiresAt: end } };

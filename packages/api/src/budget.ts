@@ -65,7 +65,10 @@ function ownAccount(householdId: string, id: string) {
 /** Creates the Household's Budget on first use. */
 export async function budgetIdFor(db: Database, householdId: string): Promise<string> {
   await db.insert(schema.budget).values({ householdId }).onConflictDoNothing({ target: schema.budget.householdId });
-  const [row] = await db.select({ id: schema.budget.id }).from(schema.budget).where(eq(schema.budget.householdId, householdId));
+  const [row] = await db
+    .select({ id: schema.budget.id })
+    .from(schema.budget)
+    .where(eq(schema.budget.householdId, householdId));
   if (!row) throw new Error("the Household no longer exists");
   return row.id;
 }
@@ -144,7 +147,11 @@ export async function deleteCollection(
   return { error: "collection_not_empty", accounts };
 }
 
-export async function createAccount(db: Database, householdId: string, input: AccountCreate): Promise<Account | BudgetFailure> {
+export async function createAccount(
+  db: Database,
+  householdId: string,
+  input: AccountCreate,
+): Promise<Account | BudgetFailure> {
   const collections = await householdRowsById(db, householdId, schema.collection, [input.collectionId]);
   if (!collections.has(input.collectionId)) return { error: "collection_not_found" };
   const [row] = await db
@@ -167,7 +174,8 @@ export async function updateAccount(
   const [current] = await accountsWhere(db, householdId, eq(schema.account.id, id));
   if (!current) return { error: "not_found" };
   const collections = await householdRowsById(db, householdId, schema.collection, [update.collectionId]);
-  if (update.collectionId !== undefined && !collections.has(update.collectionId)) return { error: "collection_not_found" };
+  if (update.collectionId !== undefined && !collections.has(update.collectionId))
+    return { error: "collection_not_found" };
   if (Object.keys(update).length === 0) return current;
   if (update.type !== undefined && accountKind(update.type) !== accountKind(current.type)) {
     const { inAccount, paying } = await transactionsUsingAccount(db, householdId, id);
@@ -175,15 +183,26 @@ export async function updateAccount(
     if (inAccount + from > 0 && !isCashAccount(update.type)) return { error: "account_must_stay_cash" };
     if (paying > 0 && accountKind(update.type) !== "liability") return { error: "account_must_stay_liability" };
   }
-  const [row] = await db.update(schema.account).set(update).where(ownAccount(householdId, id)).returning(accountColumns);
+  const [row] = await db
+    .update(schema.account)
+    .set(update)
+    .where(ownAccount(householdId, id))
+    .returning(accountColumns);
   return row ?? { error: "not_found" };
 }
 
-export async function deleteAccount(db: Database, householdId: string, id: string): Promise<{ deleted: true } | BudgetFailure> {
+export async function deleteAccount(
+  db: Database,
+  householdId: string,
+  id: string,
+): Promise<{ deleted: true } | BudgetFailure> {
   const { inAccount, paying } = await transactionsUsingAccount(db, householdId, id);
   if (inAccount + paying > 0) return { error: "account_has_transactions", transactions: inAccount + paying };
   const { from, to } = await transfersUsingAccount(db, householdId, id);
   if (from + to > 0) return { error: "account_has_transfers", transfers: from + to };
-  const deleted = await db.delete(schema.account).where(ownAccount(householdId, id)).returning({ id: schema.account.id });
+  const deleted = await db
+    .delete(schema.account)
+    .where(ownAccount(householdId, id))
+    .returning({ id: schema.account.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }

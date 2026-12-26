@@ -92,7 +92,11 @@ function TransferFields({ transfer, today, collections }: Collections & { transf
 }
 
 /** `transfers` come filtered, newest first. */
-export function TransferList({ transfers, collections, today }: Collections & { transfers: Transfer[]; today: string }) {
+export function TransferList({
+  transfers,
+  collections,
+  today,
+}: Collections & { transfers: Transfer[]; today: string }) {
   const total = transfers.reduce((sum, transfer) => sum + transfer.amountCents, 0);
   const accountCount = collections.reduce((count, collection) => count + collection.accounts.length, 0);
   const hasCashAccount = collections.some((collection) => collection.accounts.some(isCash));

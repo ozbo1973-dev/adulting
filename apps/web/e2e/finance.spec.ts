@@ -247,7 +247,11 @@ test("records, edits and deletes an account's balance, each in a dialog", async 
 
 test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await page.goto("/finance/transactions");
-  const form = await openDialog(page, page.getByRole("button", { name: "Record a transaction" }), "Record a transaction");
+  const form = await openDialog(
+    page,
+    page.getByRole("button", { name: "Record a transaction" }),
+    "Record a transaction",
+  );
   await form.getByLabel("Amount").fill("12.34");
   await form.getByLabel("Description").fill("E2E coffee");
   await form.getByLabel("Category").selectOption({ label: "Dining out" });
@@ -314,7 +318,10 @@ test("adds, edits and deletes a due date, listing its next occurrences and its c
   await expect(page.getByRole("table", { name: "Upcoming due dates" })).toContainText("Joint Citi Card payment");
   // Due within its 4 days: Due Soon, on its row and on its next date, as a warning Badge as on Reminders.
   await expect(
-    page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Joint Citi Card payment" }).getByText("Due soon", { exact: true }),
+    page
+      .getByRole("list", { name: "Due dates" })
+      .getByRole("listitem", { name: "Joint Citi Card payment" })
+      .getByText("Due soon", { exact: true }),
   ).toHaveAttribute("data-variant", "warning");
   await expect(
     page
@@ -324,7 +331,10 @@ test("adds, edits and deletes a due date, listing its next occurrences and its c
       .getByText("Due soon", { exact: true }),
   ).toHaveAttribute("data-variant", "warning");
   await expect(
-    page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "Estimated tax payment" }).getByText("Due soon"),
+    page
+      .getByRole("list", { name: "Due dates" })
+      .getByRole("listitem", { name: "Estimated tax payment" })
+      .getByText("Due soon"),
   ).toHaveCount(0);
 
   const dueDates = page.getByRole("list", { name: "Due dates" });
@@ -342,7 +352,10 @@ test("adds, edits and deletes a due date, listing its next occurrences and its c
   await expect(row).toContainText("Wells Fargo Joint · Utilities");
   await expect(row).toContainText("reminds 3 days before");
   await expect(
-    page.getByRole("table", { name: "Upcoming due dates" }).getByRole("row", { name: /E2E water bill/ }).first(),
+    page
+      .getByRole("table", { name: "Upcoming due dates" })
+      .getByRole("row", { name: /E2E water bill/ })
+      .first(),
   ).toContainText("Utilities");
 
   await row.getByRole("button", { name: "Edit" }).click();
@@ -393,7 +406,9 @@ test("marks a due date's next date paid, clearing its Due Soon, and undoes it", 
   await expect(row).toHaveCount(0);
 });
 
-test("marks a due date paid and saves the transaction it offers, skipping it and recording it later", async ({ page }) => {
+test("marks a due date paid and saves the transaction it offers, skipping it and recording it later", async ({
+  page,
+}) => {
   await page.goto("/finance/due-dates");
   const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E gas bill" });
   // Due today, the form's date unless changed.
@@ -440,7 +455,9 @@ test("marks a due date paid and saves the transaction it offers, skipping it and
   await expect(row).toHaveCount(0);
 });
 
-test("asks before undoing a paid date with a transaction, deleting both, and undoes one without at once", async ({ page }) => {
+test("asks before undoing a paid date with a transaction, deleting both, and undoes one without at once", async ({
+  page,
+}) => {
   await page.goto("/finance/due-dates");
   const row = page.getByRole("list", { name: "Due dates" }).getByRole("listitem", { name: "E2E water bill" });
   const form = await openAddDueDate(page);
@@ -571,7 +588,9 @@ test("shows a month's planned and actual amounts", async ({ page }) => {
   await expect(page.getByRole("row").filter({ hasText: "Payroll deposit" })).toBeVisible();
 });
 
-test("summarizes a month for the whole budget or one collection, prompting for a missing snapshot", async ({ page }) => {
+test("summarizes a month for the whole budget or one collection, prompting for a missing snapshot", async ({
+  page,
+}) => {
   await page.goto("/finance/budget");
   const summary = page.getByRole("region", { name: "Summary" });
   await expect(summary).toContainText("Starting balance");
@@ -583,7 +602,10 @@ test("summarizes a month for the whole budget or one collection, prompting for a
   }).toPass();
   await expect(summary).toContainText("Transfers in");
   await expect(summary).toContainText("Net transfers");
-  await expect(page.getByRole("link", { name: "View this month’s transactions" })).toHaveAttribute("href", /collectionId=/);
+  await expect(page.getByRole("link", { name: "View this month’s transactions" })).toHaveAttribute(
+    "href",
+    /collectionId=/,
+  );
 
   // A Collection whose only cash Account has no snapshot yet.
   await page.goto("/finance/accounts");
@@ -613,7 +635,9 @@ test("summarizes a month for the whole budget or one collection, prompting for a
   await expect(collection).toHaveCount(0);
 });
 
-test("shows assets, debt and net worth, with debt paid down, for the whole budget or one collection", async ({ page }) => {
+test("shows assets, debt and net worth, with debt paid down, for the whole budget or one collection", async ({
+  page,
+}) => {
   await page.goto("/finance/net-worth");
   const totals = page.getByRole("region", { name: /Totals on/ });
   await expect(totals).toContainText("Assets");
@@ -642,7 +666,9 @@ test("shows assets, debt and net worth, with debt paid down, for the whole budge
   await expect(page.getByRole("region", { name: "Assets" })).toContainText("Maple Street Rental");
 });
 
-test("shows investment, retirement and insurance balances as entered, totalled by type, with their changes", async ({ page }) => {
+test("shows investment, retirement and insurance balances as entered, totalled by type, with their changes", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Investments" }).click();
   await expect(page).toHaveURL(/\/finance\/investments$/);
@@ -706,16 +732,24 @@ test("shows a year's cash flow and balance movements apart, compared with the Ba
   await expect(yearItems(page).nth(3)).not.toContainText("Baseline");
   await yearItems(page).nth(2).click();
   await expect(page).toHaveURL(/\?year=\d{4}$/);
-  await expect(cashFlow).toContainText(/Income and expenses you entered for \d{4}: one total each for your whole budget\./);
+  await expect(cashFlow).toContainText(
+    /Income and expenses you entered for \d{4}: one total each for your whole budget\./,
+  );
   await expect(cashFlow.getByRole("columnheader").filter({ hasText: "Baseline (entered by you)" })).toHaveCount(2);
   await expect(cashFlow.getByRole("region", { name: "Income by category" })).toHaveCount(0);
   await expect(balances).toContainText("Estimated net worth");
-  await expect(balances.getByRole("region", { name: "By account" }).getByRole("columnheader", { name: "Change" })).toBeVisible();
+  await expect(
+    balances.getByRole("region", { name: "By account" }).getByRole("columnheader", { name: "Change" }),
+  ).toBeVisible();
 
   await yearItems(page).first().click();
-  await expect(page.getByText(/^\d{4} is your oldest Baseline, so there’s nothing to compare it with\.$/)).toBeVisible();
+  await expect(
+    page.getByText(/^\d{4} is your oldest Baseline, so there’s nothing to compare it with\.$/),
+  ).toBeVisible();
   await expect(cashFlow.getByRole("columnheader")).toHaveCount(0);
-  await expect(balances.getByRole("region", { name: "By account" }).getByRole("columnheader", { name: "Change" })).toHaveCount(0);
+  await expect(
+    balances.getByRole("region", { name: "By account" }).getByRole("columnheader", { name: "Change" }),
+  ).toHaveCount(0);
 });
 
 test("edits, removes and adds Baseline years, and remembers dismissing the prompt to add one", async ({ page }) => {
@@ -732,7 +766,10 @@ test("edits, removes and adds Baseline years, and remembers dismissing the promp
   );
 
   // The newest year is the one the Budget's first year is compared with.
-  await page.getByRole("textbox", { name: /^Income for \d{4}$/ }).last().fill("123,456.78");
+  await page
+    .getByRole("textbox", { name: /^Income for \d{4}$/ })
+    .last()
+    .fill("123,456.78");
   await saveBaseline(page);
   const firstYear = Number(await openFirstYear(page));
   await expect(page.getByRole("region", { name: "Cash flow" })).toContainText("$123,456.78");
@@ -869,7 +906,10 @@ test("archives a category, leaves it out of a new month, names the later months 
   await expect(row("Dining out")).toHaveCount(0);
 
   await page.goto("/finance/categories");
-  const restore = archivedList.getByRole("listitem").filter({ hasText: "Dining out" }).getByRole("button", { name: "Restore" });
+  const restore = archivedList
+    .getByRole("listitem")
+    .filter({ hasText: "Dining out" })
+    .getByRole("button", { name: "Restore" });
   await clickUntil(restore, () => expect(archivedList).not.toContainText("Dining out", { timeout: TRY_TIMEOUT }));
 
   // Restoring changes no month's plan: the new month still leaves it out, but offers it again.
@@ -881,9 +921,15 @@ test("archives a category, leaves it out of a new month, names the later months 
 
   // Fuel is in the month just started, which comes after this one.
   await page.goto("/finance/categories");
-  const confirmation = await openDialog(page, row("Fuel").getByRole("button", { name: "Archive" }), "Archive category?");
+  const confirmation = await openDialog(
+    page,
+    row("Fuel").getByRole("button", { name: "Archive" }),
+    "Archive category?",
+  );
   // A paragraph of its own, below what archiving does: the rendered text keeps the line breaks.
-  expect(await confirmation.getByText(/still planned in/).innerText()).toContain(`\n\nIt's still planned in ${nextMonth}`);
+  expect(await confirmation.getByText(/still planned in/).innerText()).toContain(
+    `\n\nIt's still planned in ${nextMonth}`,
+  );
   await confirmation.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(archivedList).toContainText("Fuel");
   await archivedList.getByRole("listitem").filter({ hasText: "Fuel" }).getByRole("button", { name: "Restore" }).click();

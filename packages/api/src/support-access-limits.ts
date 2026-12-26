@@ -39,7 +39,10 @@ export function refuseDuringSupportAccess(getAuth: () => Auth) {
       const result = await getAuth().api.getSession({ headers: c.req.raw.headers });
       if (result?.session.impersonatedBy) {
         return c.json(
-          { error: "not_during_support_access", message: "An Administrator using Support Access can't do this." } as const,
+          {
+            error: "not_during_support_access",
+            message: "An Administrator using Support Access can't do this.",
+          } as const,
           403,
         );
       }

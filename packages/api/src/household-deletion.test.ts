@@ -54,10 +54,13 @@ async function people() {
 
 describe("Delete Household", () => {
   it("removes the Household, every record in it, and every user in it", async () => {
-    const { request, deleteHousehold, rowsOf, exists, avery, blake, erin, averysHousehold, erinsHousehold } = await people();
+    const { request, deleteHousehold, rowsOf, exists, avery, blake, erin, averysHousehold, erinsHousehold } =
+      await people();
     const civic = { name: "Civic", maintenanceItems: [{ name: "Oil change", intervalMonths: 6 }] };
     expect((await request("POST", "/api/v1/vehicles", avery.cookie, civic)).status).toBe(201);
-    expect((await request("POST", "/api/v1/household/invites", avery.cookie, { email: "dana@example.com" })).status).toBe(201);
+    expect(
+      (await request("POST", "/api/v1/household/invites", avery.cookie, { email: "dana@example.com" })).status,
+    ).toBe(201);
     expect((await request("POST", "/api/v1/vehicles", erin.cookie, { name: "Golf" })).status).toBe(201);
     expect(await rowsOf(averysHousehold)).toBeGreaterThan(3);
     const erinsRows = await rowsOf(erinsHousehold);

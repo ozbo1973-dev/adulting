@@ -138,7 +138,11 @@ describe("recording a Transaction", () => {
   it("links a card or loan payment to the liability Account it paid", async () => {
     const context = await setup();
     const { app } = context;
-    const { cookie, checking, savings, card, cardPayment, salary } = await withBudget("Avery", "avery@example.com", context);
+    const { cookie, checking, savings, card, cardPayment, salary } = await withBudget(
+      "Avery",
+      "avery@example.com",
+      context,
+    );
     const payment = {
       date: "2026-10-12",
       amountCents: 60_000,
@@ -181,7 +185,11 @@ describe("changing a Transaction", () => {
   it("edits only the fields sent, and keeps it in a cash Account", async () => {
     const context = await setup();
     const { app } = context;
-    const { cookie, checking, savings, card, salary, groceries, cardPayment } = await withBudget("Avery", "avery@example.com", context);
+    const { cookie, checking, savings, card, salary, groceries, cardPayment } = await withBudget(
+      "Avery",
+      "avery@example.com",
+      context,
+    );
     const { id } = await created(
       record(app, cookie, {
         date: "2026-10-03",
@@ -338,7 +346,13 @@ describe("finding Transactions", () => {
       const { app } = context;
       const { cookie, checking, groceries } = await withBudget("Avery", "avery@example.com", context);
       for (const description of ["First", "Second", "Third"]) {
-        await record(app, cookie, { date: "2026-10-03", amountCents: 100, description, categoryId: groceries.id, accountId: checking.id });
+        await record(app, cookie, {
+          date: "2026-10-03",
+          amountCents: 100,
+          description,
+          categoryId: groceries.id,
+          accountId: checking.id,
+        });
       }
 
       expect(descriptions(await list(app, cookie))).toEqual(["Third", "Second", "First"]);
@@ -356,7 +370,10 @@ describe("finding Transactions", () => {
       "Tenant rent",
       "October pay",
     ]);
-    expect(descriptions(await list(app, cookie, `?categoryId=${groceries.id}`))).toEqual(["Supermarket 100%", "Corner Market"]);
+    expect(descriptions(await list(app, cookie, `?categoryId=${groceries.id}`))).toEqual([
+      "Supermarket 100%",
+      "Corner Market",
+    ]);
     expect(descriptions(await list(app, cookie, `?accountId=${checking.id}&month=2026-10`))).toEqual([
       "Supermarket 100%",
       "October pay",
@@ -427,8 +444,12 @@ describe("another user's Transactions", () => {
       await record(app, blake.cookie, { ...mine, accountId: avery.checking.id }),
       await record(app, blake.cookie, { ...mine, categoryId: avery.groceries.id }),
       await record(app, blake.cookie, { ...mine, categoryId: blake.cardPayment.id, liabilityAccountId: avery.card.id }),
-      await send(app, "PATCH", `/api/v1/transactions/${transaction.id}`, avery.cookie, { accountId: blake.checking.id }),
-      await send(app, "PATCH", `/api/v1/transactions/${transaction.id}`, avery.cookie, { categoryId: blake.groceries.id }),
+      await send(app, "PATCH", `/api/v1/transactions/${transaction.id}`, avery.cookie, {
+        accountId: blake.checking.id,
+      }),
+      await send(app, "PATCH", `/api/v1/transactions/${transaction.id}`, avery.cookie, {
+        categoryId: blake.groceries.id,
+      }),
     ];
 
     expect(responses.map((res) => res.status)).toEqual([404, 404, 404, 404, 404]);

@@ -19,7 +19,12 @@ export type ComparedLine = CategoryLike & {
   differenceCents: number;
 };
 
-export type ComparedTotals = { lines: ComparedLine[]; plannedCents: number; actualCents: number; differenceCents: number };
+export type ComparedTotals = {
+  lines: ComparedLine[];
+  plannedCents: number;
+  actualCents: number;
+  differenceCents: number;
+};
 
 /**
  * The month's income and expenses, planned vs actual. Lines follow the plan's order, then any Category
@@ -38,7 +43,9 @@ export function planVsActual({
   const actualOf = new Map(actuals.map((line) => [line.categoryId, line.actualCents]));
   const plannedIds = new Set(plan.map((line) => line.id));
   const lines: ComparedLine[] = [
-    ...plan.map(({ id, name, type, archived, plannedCents }) => compared({ id, name, type, archived }, true, plannedCents)),
+    ...plan.map(({ id, name, type, archived, plannedCents }) =>
+      compared({ id, name, type, archived }, true, plannedCents),
+    ),
     ...categories
       .filter((category) => !plannedIds.has(category.id) && actualOf.has(category.id))
       .map(({ id, name, type, archived }) => compared({ id, name, type, archived }, false, 0)),

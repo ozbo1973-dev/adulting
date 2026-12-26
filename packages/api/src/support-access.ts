@@ -71,11 +71,15 @@ export async function endSupportAccessSessions(db: Writer, which: SQL) {
     .returning({ userId: schema.session.userId, administratorId: schema.session.impersonatedBy });
   if (ended.length === 0) return;
   const ids = [...new Set(ended.flatMap((session) => [session.userId, session.administratorId!]))];
-  const people = await db.select({ id: schema.user.id, email: schema.user.email }).from(schema.user).where(inArray(schema.user.id, ids));
+  const people = await db
+    .select({ id: schema.user.id, email: schema.user.email })
+    .from(schema.user)
+    .where(inArray(schema.user.id, ids));
   const byId = new Map(people.map((person) => [person.id, person]));
   for (const session of ended) {
     const administrator = byId.get(session.administratorId!);
     const user = byId.get(session.userId);
-    if (administrator && user) await recordAction(db, administrator, "ended_support_access", { label: user.email, id: user.id });
+    if (administrator && user)
+      await recordAction(db, administrator, "ended_support_access", { label: user.email, id: user.id });
   }
 }

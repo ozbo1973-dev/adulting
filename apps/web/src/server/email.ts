@@ -16,5 +16,9 @@ export function getAppMailer(): AppMailer {
 
 export function getReminderMailer(): ReminderMailer {
   const env = getServerEnv();
-  return createReminderMailer({ resendApiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM ?? "", appUrl: env.BETTER_AUTH_URL });
+  return createReminderMailer({
+    resendApiKey: env.RESEND_API_KEY,
+    from: env.EMAIL_FROM ?? "",
+    appUrl: env.BETTER_AUTH_URL,
+  });
 }

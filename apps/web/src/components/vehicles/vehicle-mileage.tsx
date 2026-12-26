@@ -58,9 +58,7 @@ export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReading
               <p className="text-sm text-muted-foreground">As of {formatCalendarDate(latest.date)}</p>
             </div>
           ) : (
-            <EmptyState>
-              No mileage yet. Record a reading below.
-            </EmptyState>
+            <EmptyState>No mileage yet. Record a reading below.</EmptyState>
           )}
           {staleDays !== undefined && <StaleMileagePrompt vehicleId={vehicle.id} days={staleDays} today={today} />}
           <div>
@@ -76,9 +74,7 @@ export function VehicleMileage({ vehicle, today }: { vehicle: VehicleWithReading
         </CardHeader>
         <CardContent>
           {vehicle.readings.length === 0 ? (
-            <EmptyState>
-              No mileage recorded for this vehicle yet.
-            </EmptyState>
+            <EmptyState>No mileage recorded for this vehicle yet.</EmptyState>
           ) : (
             <Table aria-label="Mileage readings">
               <TableHeader>
@@ -146,21 +142,10 @@ function ReadingInputs({ reading, today }: { reading?: MileageReading; today: st
   return (
     <>
       <Field label="Date">
-        <Input
-          name="date"
-          type="date"
-          defaultValue={reading?.date ?? today}
-          max={today}
-          className="sm:w-44"
-        />
+        <Input name="date" type="date" defaultValue={reading?.date ?? today} max={today} className="sm:w-44" />
       </Field>
       <Field label="Mileage">
-        <Input
-          name="mileage"
-          inputMode="numeric"
-          placeholder="e.g. 43,760"
-          defaultValue={reading?.mileage}
-        />
+        <Input name="mileage" inputMode="numeric" placeholder="e.g. 43,760" defaultValue={reading?.mileage} />
       </Field>
     </>
   );

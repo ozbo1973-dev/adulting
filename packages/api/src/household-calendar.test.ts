@@ -19,7 +19,10 @@ afterEach(() => {
 /** Avery, the Owner, with Google Calendar connected, and Blake, a Partner in the same Household. */
 async function household({ partnerConnected = false } = {}) {
   const { app, db, signUp, request } = await testApp({
-    auth: { socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } }, googleCalendarEnabled: true },
+    auth: {
+      socialProviders: { google: { clientId: "google-client", clientSecret: "google-secret" } },
+      googleCalendarEnabled: true,
+    },
     app: { isGoogleCalendarEnabled: () => true },
   });
   const google = fakeGoogle();
@@ -59,7 +62,18 @@ async function household({ partnerConnected = false } = {}) {
   const onAverysCalendar = () =>
     add(avery.cookie, { ...oilChange, calendar: { accountId: averysAccount, calendarId: averysCalendar.id } });
 
-  return { db, google, avery, blake, averysAccount, blakesAccount: blakesAccount!, request, add, patch, onAverysCalendar };
+  return {
+    db,
+    google,
+    avery,
+    blake,
+    averysAccount,
+    blakesAccount: blakesAccount!,
+    request,
+    add,
+    patch,
+    onAverysCalendar,
+  };
 }
 
 describe("a Partner changing an Appointment on the Owner's calendar", () => {
@@ -72,7 +86,10 @@ describe("a Partner changing an Appointment on the Owner's calendar", () => {
     expect(edited.calendar).toMatchObject({ calendarId: averysCalendar.id, status: "added" });
     expect(google.events()).toEqual([expect.objectContaining({ status: "confirmed", summary: "Tyre rotation" })]);
     expect(google.eventRequests.map(({ method }) => method)).toEqual(["POST", "PUT"]);
-    expect(google.eventRequests.at(-1)).toMatchObject({ calendarId: averysCalendar.id, token: "google-access-token-0" });
+    expect(google.eventRequests.at(-1)).toMatchObject({
+      calendarId: averysCalendar.id,
+      token: "google-access-token-0",
+    });
   });
 
   it("deletes the Owner's Calendar Event when the Partner cancels it, and brings it back when they restore it", async () => {
@@ -108,7 +125,9 @@ describe("a Partner changing an Appointment on the Owner's calendar", () => {
     const { google, blake, averysAccount, onAverysCalendar, patch } = await household();
     const appointment = await onAverysCalendar();
 
-    const saved = await patch(blake.cookie, appointment.id, { calendar: { accountId: averysAccount, calendarId: averysCalendar.id } });
+    const saved = await patch(blake.cookie, appointment.id, {
+      calendar: { accountId: averysAccount, calendarId: averysCalendar.id },
+    });
 
     expect(saved.calendar).toMatchObject({ calendarId: averysCalendar.id, status: "added" });
     expect(google.eventRequests).toHaveLength(1);
@@ -149,12 +168,16 @@ describe("everyone in the Household seeing a Calendar Event", () => {
     };
 
     google.failNextEventRequests(500);
-    expect((await patch(blake.cookie, appointment.id, { title: "Tyre rotation" })).calendar).toMatchObject({ status: "failed" });
+    expect((await patch(blake.cookie, appointment.id, { title: "Tyre rotation" })).calendar).toMatchObject({
+      status: "failed",
+    });
     expect((await retry(blake.cookie)).calendar).toMatchObject({ status: "added" });
     expect(google.eventRequests.at(-1)).toMatchObject({ method: "PUT", token: "google-access-token-0" });
 
     google.failNextEventRequests(500);
-    expect((await patch(avery.cookie, appointment.id, { title: "Brakes" })).calendar).toMatchObject({ status: "failed" });
+    expect((await patch(avery.cookie, appointment.id, { title: "Brakes" })).calendar).toMatchObject({
+      status: "failed",
+    });
     expect((await retry(avery.cookie)).calendar).toMatchObject({ status: "added" });
     expect(google.events()).toEqual([expect.objectContaining({ summary: "Brakes" })]);
   });
@@ -167,7 +190,9 @@ describe("everyone in the Household seeing a Calendar Event", () => {
     const edited = await patch(blake.cookie, appointment.id, { title: "Tyre rotation" });
 
     expect(edited.calendar).toMatchObject({ status: "reconnect", owner: { name: "Avery", isCaller: false } });
-    const seen = (await (await request("GET", `/api/v1/appointments/${appointment.id}`, avery.cookie)).json()) as Appointment;
+    const seen = (await (
+      await request("GET", `/api/v1/appointments/${appointment.id}`, avery.cookie)
+    ).json()) as Appointment;
     expect(seen.calendar).toMatchObject({ status: "reconnect", owner: { name: "Avery", isCaller: true } });
   });
 
@@ -187,15 +212,27 @@ describe("adding an Appointment to a calendar", () => {
     const { google, avery, blake, blakesAccount, add, patch } = await household({ partnerConnected: true });
     const appointment = await add(avery.cookie, oilChange);
 
-    const added = await patch(blake.cookie, appointment.id, { calendar: { accountId: blakesAccount, calendarId: blakesCalendar.id } });
+    const added = await patch(blake.cookie, appointment.id, {
+      calendar: { accountId: blakesAccount, calendarId: blakesCalendar.id },
+    });
 
-    expect(added.calendar).toMatchObject({ calendarId: blakesCalendar.id, status: "added", owner: { name: "Blake", isCaller: true } });
-    expect(google.eventRequests).toMatchObject([{ method: "POST", calendarId: blakesCalendar.id, token: "google-456-access-token-0" }]);
+    expect(added.calendar).toMatchObject({
+      calendarId: blakesCalendar.id,
+      status: "added",
+      owner: { name: "Blake", isCaller: true },
+    });
+    expect(google.eventRequests).toMatchObject([
+      { method: "POST", calendarId: blakesCalendar.id, token: "google-456-access-token-0" },
+    ]);
 
     const edited = await patch(avery.cookie, appointment.id, { title: "Tyre rotation" });
 
     expect(edited.calendar).toMatchObject({ calendarId: blakesCalendar.id, owner: { name: "Blake", isCaller: false } });
-    expect(google.eventRequests.at(-1)).toMatchObject({ method: "PUT", calendarId: blakesCalendar.id, token: "google-456-access-token-0" });
+    expect(google.eventRequests.at(-1)).toMatchObject({
+      method: "PUT",
+      calendarId: blakesCalendar.id,
+      token: "google-456-access-token-0",
+    });
   });
 
   it("refuses the Partner adding it to a calendar on the Owner's account", async () => {

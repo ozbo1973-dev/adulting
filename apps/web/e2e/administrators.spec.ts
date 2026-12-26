@@ -31,7 +31,11 @@ test("an Administrator adds one, resets another's 2FA, and removes one", async (
     await expect(row(added.email)).toContainText("Not set up yet", { timeout: 20_000 });
 
     // Reset 2FA: Grace is signed out, and sets TOTP up again at her next sign-in.
-    const reset = await openDialog(page, row(grace.email).getByRole("button", { name: `Reset ${grace.name}'s 2FA` }), `Reset ${grace.name}'s 2FA`);
+    const reset = await openDialog(
+      page,
+      row(grace.email).getByRole("button", { name: `Reset ${grace.name}'s 2FA` }),
+      `Reset ${grace.name}'s 2FA`,
+    );
     await reset.getByRole("button", { name: "Reset 2FA" }).click();
     await expect(reset).toBeHidden({ timeout: 20_000 });
     await expect(row(grace.email)).toContainText("Not set up yet", { timeout: 20_000 });
@@ -39,7 +43,13 @@ test("an Administrator adds one, resets another's 2FA, and removes one", async (
     await expect(gracesPage).toHaveURL("/sign-in", { timeout: 20_000 });
 
     // Remove, confirmed by typing their email: they're gone from the list.
-    await confirmByTyping(page, row(added.email).getByRole("button", { name: `Remove ${added.name}` }), `Remove ${added.name}`, added.email, "Remove Administrator");
+    await confirmByTyping(
+      page,
+      row(added.email).getByRole("button", { name: `Remove ${added.name}` }),
+      `Remove ${added.name}`,
+      added.email,
+      "Remove Administrator",
+    );
     await expect(row(added.email)).toHaveCount(0, { timeout: 20_000 });
     await expect(row(grace.email)).toBeVisible();
   } finally {

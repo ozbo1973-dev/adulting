@@ -63,12 +63,20 @@ describe("db:seed", () => {
     };
 
     expect(budget.collections.map((collection) => collection.name)).toEqual(["Personal", "Rental property"]);
-    const types = new Set(budget.collections.flatMap((collection) => collection.accounts.map((account) => account.type)));
+    const types = new Set(
+      budget.collections.flatMap((collection) => collection.accounts.map((account) => account.type)),
+    );
     expect(types).toEqual(
       new Set(["checking", "savings", "credit_card", "mortgage", "property", "investment", "retirement", "insurance"]),
     );
-    expect(budget.collections[1]?.accounts.map((account) => account.type)).toEqual(["checking", "mortgage", "property"]);
-    const websites = budget.collections.flatMap((collection) => collection.accounts.flatMap((account) => account.website ?? []));
+    expect(budget.collections[1]?.accounts.map((account) => account.type)).toEqual([
+      "checking",
+      "mortgage",
+      "property",
+    ]);
+    const websites = budget.collections.flatMap((collection) =>
+      collection.accounts.flatMap((account) => account.website ?? []),
+    );
     expect(websites).toHaveLength(3);
     for (const website of websites) expect(new URL(website).hostname).toMatch(/\.example\.com$/);
   });
@@ -142,7 +150,9 @@ describe("db:seed", () => {
     await seed({ db, secret: testSecret, today });
     const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
     const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
-    const budget = (await get("/api/v1/budget")) as { collections: { accounts: { id: string; name: string; type: AccountType }[] }[] };
+    const budget = (await get("/api/v1/budget")) as {
+      collections: { accounts: { id: string; name: string; type: AccountType }[] }[];
+    };
     const accounts = budget.collections.flatMap((collection) => collection.accounts);
     const typeOf = (id: string) => accounts.find((account) => account.id === id)?.type;
     const transactions = (await get("/api/v1/transactions")) as {
@@ -153,7 +163,9 @@ describe("db:seed", () => {
 
     expect(transactions.every((transaction) => isCashAccount(typeOf(transaction.accountId)!))).toBe(true);
     // Nothing after the day the seed runs.
-    expect(transactions.every((transaction) => transaction.date >= "2026-08-01" && transaction.date <= "2026-10-16")).toBe(true);
+    expect(
+      transactions.every((transaction) => transaction.date >= "2026-08-01" && transaction.date <= "2026-10-16"),
+    ).toBe(true);
     const payments = transactions.filter((transaction) => transaction.liabilityAccountId !== null);
     expect(payments.map((payment) => typeOf(payment.liabilityAccountId!))).toContain("credit_card");
     for (const month of ["2026-08", "2026-09", "2026-10"]) {
@@ -197,7 +209,11 @@ describe("db:seed", () => {
     };
     const accounts = budget.collections.flatMap((collection) => collection.accounts);
     const accountOf = (id: string) => accounts.find((account) => account.id === id)!;
-    const transfers = (await get("/api/v1/transfers")) as { date: string; fromAccountId: string; toAccountId: string }[];
+    const transfers = (await get("/api/v1/transfers")) as {
+      date: string;
+      fromAccountId: string;
+      toAccountId: string;
+    }[];
 
     expect(transfers.length).toBeGreaterThan(3);
     expect(transfers.every((transfer) => isCashAccount(accountOf(transfer.fromAccountId).type))).toBe(true);
@@ -218,9 +234,16 @@ describe("db:seed", () => {
     const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
     const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json();
     const budget = (await get("/api/v1/budget")) as { collections: { accounts: { id: string; name: string }[] }[] };
-    const nameOf = new Map(budget.collections.flatMap((collection) => collection.accounts).map((account) => [account.id, account.name]));
+    const nameOf = new Map(
+      budget.collections.flatMap((collection) => collection.accounts).map((account) => [account.id, account.name]),
+    );
     const { years } = (await get("/api/v1/baseline")) as {
-      years: { year: string; incomeCents: number; expenseCents: number; balances: { accountId: string; amountCents: number }[] }[];
+      years: {
+        year: string;
+        incomeCents: number;
+        expenseCents: number;
+        balances: { accountId: string; amountCents: number }[];
+      }[];
     };
 
     expect(years.map((baseline) => baseline.year)).toEqual(["2023", "2024", "2025"]);
@@ -359,7 +382,9 @@ describe("db:seed", () => {
     expect(dueDates.some((dueDate) => dueDate.account !== null)).toBe(true);
     expect(dueDates.some((dueDate) => dueDate.category?.name === "Utilities")).toBe(true);
     const daysAhead = (date: string) => (Date.parse(date) - Date.parse("2026-10-16")) / 86_400_000;
-    const within = dueDates.filter((dueDate) => dueDate.nextDate !== null && daysAhead(dueDate.nextDate) <= dueDate.reminderDays);
+    const within = dueDates.filter(
+      (dueDate) => dueDate.nextDate !== null && daysAhead(dueDate.nextDate) <= dueDate.reminderDays,
+    );
     expect(within.map((dueDate) => dueDate.repeat).sort()).toEqual(["monthly", "yearly"]);
     expect(dueDates.filter((dueDate) => dueDate.status === "due_soon")).toEqual(within);
     // One Overdue, listed first, for one date passed unpaid; and one on Autopay, whose passed dates aren't.
@@ -407,7 +432,9 @@ describe("db:seed", () => {
 
     await seed({ db, secret: testSecret, today: new Date(2026, 10, 8) });
     const cookie = cookiesFrom(await signIn(app, DEMO_USER.email, DEMO_USER.password));
-    const reminders = (await (await app.request("/api/v1/reminders", { headers: { cookie } })).json()) as { title: string }[];
+    const reminders = (await (await app.request("/api/v1/reminders", { headers: { cookie } })).json()) as {
+      title: string;
+    }[];
     vi.useRealTimers();
 
     expect(reminders.map((reminder) => reminder.title)).toContain("Joint Citi Card payment is due");

@@ -29,7 +29,12 @@ export function maintenanceItemsRoutes({ getDb }: AppDeps) {
       return c.json(result, 201);
     })
     .patch("/:id", idParam(), jsonBody(maintenanceItemUpdateSchema), async (c) => {
-      const result = await updateMaintenanceItem(getDb(), c.get("caller"), c.req.valid("param").id, c.req.valid("json"));
+      const result = await updateMaintenanceItem(
+        getDb(),
+        c.get("caller"),
+        c.req.valid("param").id,
+        c.req.valid("json"),
+      );
       if (isFailure(result)) return vehicleFailureResponse(c, result);
       return c.json(result, 200);
     })

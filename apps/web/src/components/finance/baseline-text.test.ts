@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { baselineCovers, baselinePrompt, dropBaselinesConfirmation, editBaselineLabel, removeAllConfirmation } from "./baseline-text";
+import {
+  baselineCovers,
+  baselinePrompt,
+  dropBaselinesConfirmation,
+  editBaselineLabel,
+  removeAllConfirmation,
+} from "./baseline-text";
 
 const one = [{ year: "2025" }];
 const three = [{ year: "2023" }, { year: "2024" }, { year: "2025" }];

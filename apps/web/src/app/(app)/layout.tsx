@@ -11,7 +11,11 @@ export default async function SignedInLayout({ children }: { children: React.Rea
     supportAccessNoticeFor(getDb(), session),
   ]);
   return (
-    <AppShell unreadReminders={unreadReminders} viewingAs={viewingAs(session)} supportAccessNotice={supportAccessNotice}>
+    <AppShell
+      unreadReminders={unreadReminders}
+      viewingAs={viewingAs(session)}
+      supportAccessNotice={supportAccessNotice}
+    >
       {children}
     </AppShell>
   );

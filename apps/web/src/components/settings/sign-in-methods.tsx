@@ -48,7 +48,11 @@ export function SignInMethods({
     setPending(provider);
     setError(undefined);
     // Navigates away to the provider; a failure comes back to /settings as ?error=.
-    const { error } = await authClient.linkSocial({ provider, callbackURL: "/settings", errorCallbackURL: "/settings" });
+    const { error } = await authClient.linkSocial({
+      provider,
+      callbackURL: "/settings",
+      errorCallbackURL: "/settings",
+    });
     if (error) {
       setPending(undefined);
       setError(error.message ?? "Couldn't connect that Google or Microsoft account. Try again.");
@@ -84,7 +88,10 @@ export function SignInMethods({
                     {account.email && <span className="text-sm text-muted-foreground">{account.email}</span>}
                     <span className="flex gap-1">
                       {account.uses.map((use) => (
-                        <span key={use} className="rounded-sm bg-secondary px-1.5 py-0.5 text-xs text-secondary-foreground">
+                        <span
+                          key={use}
+                          className="rounded-sm bg-secondary px-1.5 py-0.5 text-xs text-secondary-foreground"
+                        >
                           {useLabels[use]}
                         </span>
                       ))}
@@ -156,12 +163,7 @@ function RemoveButton({
   onClick: () => void;
 }) {
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={disabled || !removable}
-      onClick={onClick}
-    >
+    <Button variant="outline" size="sm" disabled={disabled || !removable} onClick={onClick}>
       {pending ? "Removing…" : "Remove"}
     </Button>
   );

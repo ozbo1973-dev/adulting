@@ -20,7 +20,12 @@ export function transfersRoutes({ getDb }: AppDeps) {
       return c.json(result, 201);
     })
     .patch("/:id", idParam(), jsonBody(transferUpdateSchema), async (c) => {
-      const result = await updateTransfer(getDb(), c.get("caller").householdId, c.req.valid("param").id, c.req.valid("json"));
+      const result = await updateTransfer(
+        getDb(),
+        c.get("caller").householdId,
+        c.req.valid("param").id,
+        c.req.valid("json"),
+      );
       if (isFailure(result)) return failureResponse(c, result);
       return c.json(result, 200);
     })

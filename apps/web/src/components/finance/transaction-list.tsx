@@ -38,7 +38,13 @@ import { useApiAction } from "@/components/forms/use-api-action";
 
 type BudgetParts = { collections: Collection[]; categories: Category[] };
 
-export function AccountOptions({ collections, include }: { collections: Collection[]; include: (account: Account) => boolean }) {
+export function AccountOptions({
+  collections,
+  include,
+}: {
+  collections: Collection[];
+  include: (account: Account) => boolean;
+}) {
   return collections.map((collection) => {
     const accounts = collection.accounts.filter(include);
     if (accounts.length === 0) return null;
@@ -133,7 +139,9 @@ export function TransactionFields({
           inputMode="decimal"
           placeholder="e.g. 84.12"
           defaultValue={
-            transaction === undefined || transaction.amountCents === null ? undefined : textFromCents(transaction.amountCents)
+            transaction === undefined || transaction.amountCents === null
+              ? undefined
+              : textFromCents(transaction.amountCents)
           }
         />
       </Field>
@@ -186,7 +194,9 @@ export function TransactionList({
     transactions
       .filter((transaction) => categoryOf.get(transaction.categoryId)?.type === type)
       .reduce((sum, transaction) => sum + transaction.amountCents, 0);
-  const hasCashAccount = collections.some((collection) => collection.accounts.some((account) => isCashAccount(account.type)));
+  const hasCashAccount = collections.some((collection) =>
+    collection.accounts.some((account) => isCashAccount(account.type)),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -209,9 +219,7 @@ export function TransactionList({
       )}
       <Card>
         <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <h2 className="text-lg font-semibold">
-            {counted(transactions.length, "transaction")}
-          </h2>
+          <h2 className="text-lg font-semibold">{counted(transactions.length, "transaction")}</h2>
           <dl className="flex gap-4 text-sm tabular-nums">
             <div className="flex gap-1">
               <dt className="text-muted-foreground">Income</dt>
@@ -266,7 +274,9 @@ function NewTransactionDialog({ collections, categories, today }: BudgetParts & 
       submitLabel="Add"
       trigger={<Button>Record a transaction</Button>}
       save={(form, submit) =>
-        submit(transactionCreateSchema, transactionFields(form), (json) => getApiClient().api.v1.transactions.$post({ json }))
+        submit(transactionCreateSchema, transactionFields(form), (json) =>
+          getApiClient().api.v1.transactions.$post({ json }),
+        )
       }
     >
       <TransactionFields collections={collections} categories={categories} today={today} />

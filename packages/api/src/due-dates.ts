@@ -131,17 +131,19 @@ async function dueDatesWhere(db: Database, householdId: string, where?: SQL) {
     .leftJoin(schema.category, eq(schema.category.id, schema.dueDate.categoryId))
     .where(and(eq(schema.dueDate.householdId, householdId), where))
     .orderBy(asc(schema.dueDate.seq));
-  const dueDates = rows.map(({ accountId, accountName, accountType, categoryId, categoryName, categoryArchivedAt, ...row }) => ({
-    ...row,
-    account:
-      accountId === null || accountName === null || accountType === null
-        ? null
-        : { id: accountId, name: accountName, type: accountType },
-    category:
-      categoryId === null || categoryName === null
-        ? null
-        : { id: categoryId, name: categoryName, archived: categoryArchivedAt !== null },
-  }));
+  const dueDates = rows.map(
+    ({ accountId, accountName, accountType, categoryId, categoryName, categoryArchivedAt, ...row }) => ({
+      ...row,
+      account:
+        accountId === null || accountName === null || accountType === null
+          ? null
+          : { id: accountId, name: accountName, type: accountType },
+      category:
+        categoryId === null || categoryName === null
+          ? null
+          : { id: categoryId, name: categoryName, archived: categoryArchivedAt !== null },
+    }),
+  );
   return withLinkedTransactions(db, await withPaidDates(db, dueDates));
 }
 
@@ -288,8 +290,15 @@ export async function updateDueDate(
 }
 
 /** The Reminders it has yet to send go with it. */
-export async function deleteDueDate(db: Database, caller: Caller, id: string): Promise<{ deleted: true } | DueDateFailure> {
-  const deleted = await db.delete(schema.dueDate).where(ownDueDate(caller.householdId, id)).returning({ id: schema.dueDate.id });
+export async function deleteDueDate(
+  db: Database,
+  caller: Caller,
+  id: string,
+): Promise<{ deleted: true } | DueDateFailure> {
+  const deleted = await db
+    .delete(schema.dueDate)
+    .where(ownDueDate(caller.householdId, id))
+    .returning({ id: schema.dueDate.id });
   return deleted.length > 0 ? { deleted: true } : { error: "not_found" };
 }
 

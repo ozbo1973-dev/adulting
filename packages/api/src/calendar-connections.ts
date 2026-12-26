@@ -1,5 +1,10 @@
 import { schema, type Database } from "@adulting/database";
-import { CALENDAR_SCOPES, type CalendarProviderId, type CalendarScope, type DefaultCalendar } from "@adulting/validation";
+import {
+  CALENDAR_SCOPES,
+  type CalendarProviderId,
+  type CalendarScope,
+  type DefaultCalendar,
+} from "@adulting/validation";
 import { APIError } from "better-auth/api";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Auth } from "./auth";
@@ -19,13 +24,20 @@ const calendarAccess: Record<CalendarProviderId, CalendarAccess> = {
   microsoft: outlookCalendarAccess,
 };
 
-const isCalendarProvider = (providerId: string): providerId is CalendarProviderId => Object.hasOwn(calendarAccess, providerId);
+const isCalendarProvider = (providerId: string): providerId is CalendarProviderId =>
+  Object.hasOwn(calendarAccess, providerId);
 
 export function enabledCalendarProviders({ googleCalendarEnabled, outlookCalendarEnabled }: CalendarSwitches) {
-  return [...(googleCalendarEnabled ? ["google" as const] : []), ...(outlookCalendarEnabled ? ["microsoft" as const] : [])];
+  return [
+    ...(googleCalendarEnabled ? ["google" as const] : []),
+    ...(outlookCalendarEnabled ? ["microsoft" as const] : []),
+  ];
 }
 
-export function calendarSwitchesOf(deps: { isGoogleCalendarEnabled?: () => boolean; isOutlookCalendarEnabled?: () => boolean }) {
+export function calendarSwitchesOf(deps: {
+  isGoogleCalendarEnabled?: () => boolean;
+  isOutlookCalendarEnabled?: () => boolean;
+}) {
   return {
     googleCalendarEnabled: deps.isGoogleCalendarEnabled?.() ?? false,
     outlookCalendarEnabled: deps.isOutlookCalendarEnabled?.() ?? false,
@@ -126,7 +138,8 @@ export async function listCalendarConnections(
           provider: account.provider,
           email,
           missingScopes,
-          calendars: missingScopes.length > 0 ? null : await access.ownedCalendars(auth, userId, { id: account.id, email }),
+          calendars:
+            missingScopes.length > 0 ? null : await access.ownedCalendars(auth, userId, { id: account.id, email }),
         };
       }),
     ),
@@ -145,7 +158,9 @@ export async function setDefaultCalendar(
   choice: DefaultCalendar,
   switches: CalendarSwitches,
 ): Promise<boolean> {
-  const account = (await calendarProviderAccounts(db, userId, switches)).find((candidate) => candidate.id === choice.accountId);
+  const account = (await calendarProviderAccounts(db, userId, switches)).find(
+    (candidate) => candidate.id === choice.accountId,
+  );
   if (!account || !usedForCalendars(account, switches)) return false;
   const email = await emailFromIdToken(account.idToken, auth.options.secret);
   const calendars = await calendarAccess[account.provider].ownedCalendars(auth, userId, { id: account.id, email });

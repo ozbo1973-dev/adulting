@@ -37,7 +37,8 @@ async function setup() {
 
   const join = base.joinHousehold;
 
-  const makeOwner = (by: Person, to: string) => request("POST", `/api/v1/household/partners/${to}/make-owner`, by.cookie);
+  const makeOwner = (by: Person, to: string) =>
+    request("POST", `/api/v1/household/partners/${to}/make-owner`, by.cookie);
 
   return { db, signUp, request, get, invite, join, makeOwner };
 }
@@ -54,7 +55,12 @@ async function household() {
   return { ...context, avery, blake, carol, householdId };
 }
 
-const averyAsOwner = (avery: Person, householdId: string): Caller => ({ userId: avery.id, householdId, role: "owner", name: "Avery" });
+const averyAsOwner = (avery: Person, householdId: string): Caller => ({
+  userId: avery.id,
+  householdId,
+  role: "owner",
+  name: "Avery",
+});
 
 /** Emailing that goes nowhere, for what's called directly. */
 const mail = { sendEmail: async () => {}, appUrl: "http://localhost:3000" };
@@ -84,7 +90,9 @@ describe("making a Partner the Owner", () => {
     expect((await makeOwner(avery, blake.id)).status).toBe(204);
 
     const dueSoon = { dueSoonDays: 10 };
-    expect((await request("POST", "/api/v1/household/invites", avery.cookie, { email: "dana@example.com" })).status).toBe(403);
+    expect(
+      (await request("POST", "/api/v1/household/invites", avery.cookie, { email: "dana@example.com" })).status,
+    ).toBe(403);
     expect((await request("PATCH", "/api/v1/preferences", avery.cookie, dueSoon)).status).toBe(403);
     expect((await request("DELETE", `/api/v1/household/partners/${carol.id}`, avery.cookie)).status).toBe(403);
     expect((await makeOwner(avery, carol.id)).status).toBe(403);
@@ -121,7 +129,9 @@ describe("making a Partner the Owner", () => {
   it("leaves exactly one Owner when two handovers are made at once", async () => {
     const { get, makeOwner, avery, blake, carol } = await household();
 
-    const statuses = (await Promise.all([makeOwner(avery, blake.id), makeOwner(avery, carol.id)])).map((res) => res.status);
+    const statuses = (await Promise.all([makeOwner(avery, blake.id), makeOwner(avery, carol.id)])).map(
+      (res) => res.status,
+    );
 
     expect(statuses.filter((status) => status === 204)).toHaveLength(1);
     const roles = rolesOf(await get<Details>("/api/v1/household", avery.cookie));
@@ -149,7 +159,10 @@ describe("making a Partner the Owner", () => {
 
     expect((await request("POST", "/api/v1/household/leave", avery.cookie)).status).toBe(200);
 
-    expect(await get<Details>("/api/v1/household", avery.cookie)).toMatchObject({ role: "owner", members: [{ email: avery.email }] });
+    expect(await get<Details>("/api/v1/household", avery.cookie)).toMatchObject({
+      role: "owner",
+      members: [{ email: avery.email }],
+    });
     expect(rolesOf(await get<Details>("/api/v1/household", blake.cookie))).toEqual({
       "blake@example.com": "owner",
       "carol@example.com": "partner",
@@ -163,7 +176,9 @@ describe("making a Partner the Owner", () => {
 
     expect((await makeOwner(avery, blake.id)).status).toBe(204);
 
-    expect((await request("POST", "/api/v1/household/invites/accept", dana.cookie, { token, confirmed: true })).status).toBe(200);
+    expect(
+      (await request("POST", "/api/v1/household/invites/accept", dana.cookie, { token, confirmed: true })).status,
+    ).toBe(200);
     expect(await householdOf(db, dana.id)).toEqual({ id: householdId, role: "partner" });
   });
 });

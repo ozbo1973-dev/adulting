@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { loggedActions, setUpTotp, signInAsAdministrator, signInWithPassword, testAdministrator } from "./administrator-test-helpers";
+import {
+  loggedActions,
+  setUpTotp,
+  signInAsAdministrator,
+  signInWithPassword,
+  testAdministrator,
+} from "./administrator-test-helpers";
 import { resetAdministratorTwoFactorByEmail } from "./administrator-two-factor-reset";
 import { cookiesFrom, testApp } from "./test-helpers";
 
@@ -41,7 +47,9 @@ describe("resetting another Administrator's 2FA", () => {
     await t.request("POST", "/api/v1/support-access", avery.cookie, {});
     const ada = await signInAsAdministrator(t);
     const locked = await signInAsAdministrator(t, grace);
-    const viewing = cookiesFrom(await t.request("POST", `/api/v1/admin/users/${avery.id}/support-access-session`, locked.cookie, {}));
+    const viewing = cookiesFrom(
+      await t.request("POST", `/api/v1/admin/users/${avery.id}/support-access-session`, locked.cookie, {}),
+    );
     expect((await t.request("GET", "/api/v1/me", viewing)).status).toBe(200);
 
     await resetTwoFactor(t, ada.cookie, locked.id);

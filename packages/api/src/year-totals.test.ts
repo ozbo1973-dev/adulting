@@ -52,7 +52,14 @@ function plan(app: App, cookie: string, month: string, categoryId: string, plann
   return send(app, "PUT", `/api/v1/budget-months/${month}/categories/${categoryId}`, cookie, { plannedCents });
 }
 
-function transaction(app: App, cookie: string, accountId: string, categoryId: string, date: string, amountCents: number) {
+function transaction(
+  app: App,
+  cookie: string,
+  accountId: string,
+  categoryId: string,
+  date: string,
+  amountCents: number,
+) {
   return send(app, "POST", "/api/v1/transactions", cookie, {
     accountId,
     categoryId,
@@ -122,7 +129,10 @@ describe("year totals", () => {
   it("counts only Transactions in the months the year's Budget Months cover, as a partial year has no figures before it", async () => {
     const context = await setup();
     const { app } = context;
-    const { cookie, checking, salary } = await withBudget("Avery", "avery@example.com", context, ["2026-10", "2026-12"]);
+    const { cookie, checking, salary } = await withBudget("Avery", "avery@example.com", context, [
+      "2026-10",
+      "2026-12",
+    ]);
     // Before the first Budget Month.
     await transaction(app, cookie, checking.id, salary.id, "2026-09-30", 999_999);
     // Between Budget Months, so covered.
@@ -170,7 +180,11 @@ describe("year totals", () => {
   it("compares the first year with the Baseline from the year just before it and changes its Accounts from their Baseline balances", async () => {
     const context = await setup();
     const { app } = context;
-    const { cookie, checking, card, salary } = await withBudget("Avery", "avery@example.com", context, ["2026-10", "2026-12", "2027-01"]);
+    const { cookie, checking, card, salary } = await withBudget("Avery", "avery@example.com", context, [
+      "2026-10",
+      "2026-12",
+      "2027-01",
+    ]);
     await send(app, "PUT", "/api/v1/baseline", cookie, {
       years: [
         {
@@ -213,13 +227,22 @@ describe("year totals", () => {
     const { app } = context;
     const { cookie, checking } = await withBudget("Avery", "avery@example.com", context, ["2026-10"]);
     await send(app, "PUT", "/api/v1/baseline", cookie, {
-      years: [{ year: "2024", incomeCents: 2_000_000, expenseCents: 1_700_000, balances: [{ accountId: checking.id, amountCents: 300_000 }] }],
+      years: [
+        {
+          year: "2024",
+          incomeCents: 2_000_000,
+          expenseCents: 1_700_000,
+          balances: [{ accountId: checking.id, amountCents: 300_000 }],
+        },
+      ],
     });
     await snapshot(app, cookie, checking.id, "2026-12-31", 800_000);
 
     expect((await yearTotalsOf(app, cookie, "?year=2026")).body).toMatchObject({
       comparison: null,
-      balances: { accounts: [{ id: checking.id, changeCents: 500_000, sinceDate: "2024-12-31", sinceBaseline: true }, {}] },
+      balances: {
+        accounts: [{ id: checking.id, changeCents: 500_000, sinceDate: "2024-12-31", sinceBaseline: true }, {}],
+      },
     });
   });
 
@@ -229,7 +252,12 @@ describe("year totals", () => {
     const { cookie, checking, card } = await withBudget("Avery", "avery@example.com", context, ["2026-01"]);
     await send(app, "PUT", "/api/v1/baseline", cookie, {
       years: [
-        { year: "2023", incomeCents: 1_800_000, expenseCents: 1_600_000, balances: [{ accountId: checking.id, amountCents: 200_000 }] },
+        {
+          year: "2023",
+          incomeCents: 1_800_000,
+          expenseCents: 1_600_000,
+          balances: [{ accountId: checking.id, amountCents: 200_000 }],
+        },
         {
           year: "2024",
           incomeCents: 2_000_000,
@@ -240,7 +268,12 @@ describe("year totals", () => {
           ],
         },
         // Checking left out, so its 2024 balance carries forward.
-        { year: "2025", incomeCents: 2_100_000, expenseCents: 2_200_000, balances: [{ accountId: card.id, amountCents: 20_000 }] },
+        {
+          year: "2025",
+          incomeCents: 2_100_000,
+          expenseCents: 2_200_000,
+          balances: [{ accountId: card.id, amountCents: 20_000 }],
+        },
       ],
     });
 
@@ -253,7 +286,10 @@ describe("year totals", () => {
       year: "2024",
       label: "2024",
       cashFlow: { incomeCents: 2_000_000, expenseCents: 1_700_000, savingsCents: 300_000 },
-      comparison: { label: "2023", cashFlow: { incomeCents: 1_800_000, expenseCents: 1_600_000, savingsCents: 200_000 } },
+      comparison: {
+        label: "2023",
+        cashFlow: { incomeCents: 1_800_000, expenseCents: 1_600_000, savingsCents: 200_000 },
+      },
       balances: {
         accounts: [
           {
@@ -306,7 +342,12 @@ describe("year totals", () => {
     const { cookie, checking } = await withBudget("Avery", "avery@example.com", context, ["2026-01"]);
     await send(app, "PUT", "/api/v1/baseline", cookie, {
       years: [
-        { year: "2024", incomeCents: 1_800_000, expenseCents: 1_600_000, balances: [{ accountId: checking.id, amountCents: 200_000 }] },
+        {
+          year: "2024",
+          incomeCents: 1_800_000,
+          expenseCents: 1_600_000,
+          balances: [{ accountId: checking.id, amountCents: 200_000 }],
+        },
         { year: "2025", incomeCents: 2_000_000, expenseCents: 1_700_000, balances: [] },
       ],
     });
@@ -337,7 +378,9 @@ describe("year totals", () => {
     const context = await setup();
     const { app } = context;
     const { cookie } = await withBudget("Avery", "avery@example.com", context, ["2026-01"]);
-    await send(app, "PUT", "/api/v1/baseline", cookie, { years: [{ year: "2024", incomeCents: 0, expenseCents: 0, balances: [] }] });
+    await send(app, "PUT", "/api/v1/baseline", cookie, {
+      years: [{ year: "2024", incomeCents: 0, expenseCents: 0, balances: [] }],
+    });
 
     expect((await yearTotalsOf(app, cookie, "?year=2025")).status).toBe(404);
   });
@@ -354,7 +397,9 @@ describe("year totals", () => {
     const in2026 = (await yearTotalsOf(app, cookie, "?year=2026")).body;
     const in2027 = (await yearTotalsOf(app, cookie, "?year=2027")).body;
 
-    expect(in2026).toMatchObject({ categories: { expense: { lines: [{ id: rent.id, archived: true, plannedCents: 1_500 }] } } });
+    expect(in2026).toMatchObject({
+      categories: { expense: { lines: [{ id: rent.id, archived: true, plannedCents: 1_500 }] } },
+    });
     expect(in2027).toMatchObject({ categories: { expense: { lines: [], plannedCents: 0, actualCents: 0 } } });
   });
 

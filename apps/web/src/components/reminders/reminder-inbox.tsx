@@ -68,7 +68,10 @@ function ReminderRow({ reminder, sentAt }: { reminder: Reminder; sentAt: string 
   return (
     <li
       aria-label={reminder.title}
-      className={cn("flex flex-col gap-2 border-l-4 p-4", reminder.read ? "border-l-transparent" : "border-l-primary bg-accent/40")}
+      className={cn(
+        "flex flex-col gap-2 border-l-4 p-4",
+        reminder.read ? "border-l-transparent" : "border-l-primary bg-accent/40",
+      )}
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">

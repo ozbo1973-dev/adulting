@@ -72,7 +72,17 @@ export function netWorth({
   const lines = accounts.map(({ id, name, type, snapshots }): NetWorthLine => {
     const latest = balanceAsOf(snapshots, asOf);
     if (!latest) {
-      return { id, name, type, balanceCents: null, date: null, baseline: false, changeCents: null, sinceDate: null, sinceBaseline: false };
+      return {
+        id,
+        name,
+        type,
+        balanceCents: null,
+        date: null,
+        baseline: false,
+        changeCents: null,
+        sinceDate: null,
+        sinceBaseline: false,
+      };
     }
     // First recorded during the period, it moved from its first snapshot: being added isn't a change.
     const before = balanceAsOf(snapshots, since) ?? firstAfter(snapshots, since)!;
