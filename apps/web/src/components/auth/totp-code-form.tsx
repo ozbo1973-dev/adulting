@@ -16,7 +16,6 @@ export function TotpCodeForm({
   destination: string;
   submitLabel: string;
   autoFocus?: boolean;
-  /** What sits above the Code field. */
   children: React.ReactNode;
 }) {
   const { run, pending, error } = useAuthAction();
