@@ -40,7 +40,6 @@ export type OutlookEvent = {
   end?: DateTimeTimeZone;
 };
 
-/** A Graph events request the fake answered. */
 export type GraphEventRequest = { method: string; path: string; status: number };
 
 type Failure = number | "unreachable" | "lost";
@@ -208,7 +207,6 @@ export function startOutlookConnect(app: App, session: string, scopes: readonly 
   );
 }
 
-/** Runs the whole connect: start, consent at Microsoft, and come back to the callback. */
 export async function connectOutlook(app: App, session: string) {
   const start = await startOutlookConnect(app, session);
   const { url } = (await start.json()) as { url: string };

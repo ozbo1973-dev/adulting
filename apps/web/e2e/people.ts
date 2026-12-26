@@ -5,13 +5,12 @@ import { clearRateLimits, createTestAdministrator, TEST_PASSWORD, totpCode } fro
 // Signing in people other than the demo user, each in a browser of their own: throwaway users and Administrators the
 // journey creates (server.ts), so the demo user the other specs rely on is left as seeded.
 
-/** A browser with nobody signed in. The caller closes its context. */
+/** The caller closes the page's context. */
 export async function signedOutPage(browser: Browser) {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   return context.newPage();
 }
 
-/** Fills in the sign-in form with `email` and the test password, until the form has gone on to `done`. */
 export async function signInThroughTheForm(page: Page, email: string, done: () => Promise<void>) {
   await clearRateLimits();
   await page.goto("/sign-in");
@@ -27,7 +26,6 @@ export async function signInThroughTheForm(page: Page, email: string, done: () =
   );
 }
 
-/** Signs the throwaway user `email` in, in a browser of their own, and leaves them on their dashboard. */
 export async function signInAsUser(browser: Browser, email: string) {
   const page = await signedOutPage(browser);
   // The first sign-in against `next dev` waits for the dashboard to compile.
@@ -36,9 +34,8 @@ export async function signInAsUser(browser: Browser, email: string) {
 }
 
 /**
- * Creates the Administrator `email` and signs them in, in a browser of their own, setting up TOTP as the setup page
- * does but through Better Auth's endpoints, and leaves them in the admin area. Returns their page and setup key, for
- * codes later on.
+ * Sets up TOTP as the setup page does, but through Better Auth's endpoints. The setup key is returned for codes later
+ * on.
  */
 export async function signInAsAdministrator(browser: Browser, name: string, email: string) {
   await createTestAdministrator(name, email);

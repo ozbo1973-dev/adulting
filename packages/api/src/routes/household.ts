@@ -22,7 +22,6 @@ import { refuseWith, type Refusal } from "./refusal";
 /** A Partner's answer to an Owner-only act, and an Owner's who handed over or left while it was on its way. */
 const ownerOnly: Refusal = { status: 403, message: "Only the Household's Owner can do that." };
 
-/** How each failure of inviting, resending or cancelling is answered. */
 function inviteRefusalFor(failure: InviteFailure): Refusal {
   switch (failure.error) {
     case "owner_only":
@@ -40,7 +39,6 @@ function inviteRefusalFor(failure: InviteFailure): Refusal {
   }
 }
 
-/** How each failure of accepting an invite is answered. */
 function acceptRefusalFor(failure: InviteAcceptFailure): Refusal {
   switch (failure.error) {
     case "invite_unusable":
@@ -56,7 +54,6 @@ function acceptRefusalFor(failure: InviteAcceptFailure): Refusal {
   }
 }
 
-/** How each failure of leaving is answered. */
 function leaveRefusalFor(failure: LeaveFailure): Refusal {
   switch (failure.error) {
     case "not_found":
@@ -66,7 +63,6 @@ function leaveRefusalFor(failure: LeaveFailure): Refusal {
   }
 }
 
-/** How each failure of removing a Partner or handing over to one is answered. */
 function partnerRefusalFor(failure: RemoveFailure | HandOverFailure): Refusal {
   switch (failure.error) {
     case "owner_only":
@@ -81,7 +77,6 @@ const partnerFailureResponse = refuseWith(partnerRefusalFor);
 const leaveFailureResponse = refuseWith(leaveRefusalFor);
 const acceptFailureResponse = refuseWith(acceptRefusalFor);
 
-/** The signed-in user's Household: who's in it, its invites, and accepting an invite to another. */
 export function householdRoutes(deps: AppDeps) {
   const { getDb, getAppMailer } = deps;
   return new Hono<SessionEnv>()

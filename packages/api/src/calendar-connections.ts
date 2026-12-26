@@ -11,7 +11,7 @@ import { outlookCalendarAccess } from "./outlook-calendar";
 // Connecting calendars, on whichever provider: which accounts are connected for them, their owned calendars, and
 // the user's default calendar.
 
-/** Which providers' calendars are switched on. Off, a provider's calendar scopes are refused and its accounts ignored. */
+/** Switched off, a provider's calendar scopes are refused and its accounts ignored. */
 export type CalendarSwitches = { googleCalendarEnabled: boolean; outlookCalendarEnabled: boolean };
 
 const calendarAccess: Record<CalendarProviderId, CalendarAccess> = {
@@ -21,12 +21,10 @@ const calendarAccess: Record<CalendarProviderId, CalendarAccess> = {
 
 const isCalendarProvider = (providerId: string): providerId is CalendarProviderId => Object.hasOwn(calendarAccess, providerId);
 
-/** The providers whose calendars are switched on. */
 export function enabledCalendarProviders({ googleCalendarEnabled, outlookCalendarEnabled }: CalendarSwitches) {
   return [...(googleCalendarEnabled ? ["google" as const] : []), ...(outlookCalendarEnabled ? ["microsoft" as const] : [])];
 }
 
-/** The calendar switches in the app's dependencies; each is off unless given. */
 export function calendarSwitchesOf(deps: { isGoogleCalendarEnabled?: () => boolean; isOutlookCalendarEnabled?: () => boolean }) {
   return {
     googleCalendarEnabled: deps.isGoogleCalendarEnabled?.() ?? false,
@@ -74,7 +72,7 @@ export function checkCalendarLinkRequest<T extends LinkSocialBody>(body: T, swit
 }
 
 export type CalendarConnection = {
-  /** The Better Auth account id of the Connected Account. */
+  /** Better Auth's account id. */
   accountId: string;
   provider: CalendarProviderId;
   email: string | null;
@@ -102,10 +100,6 @@ async function calendarProviderAccounts(db: Database, userId: string, switches: 
   return accounts.map((account) => ({ ...account, provider: account.providerId as CalendarProviderId }));
 }
 
-/**
- * The user's accounts connected for calendars on providers switched on, each with its owned calendars, and their
- * default calendar.
- */
 export async function listCalendarConnections(
   db: Database,
   auth: Auth,

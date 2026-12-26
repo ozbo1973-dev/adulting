@@ -7,10 +7,7 @@ export function websiteHost(website: string) {
   return new URL(website).hostname.replace(/^www\./, "");
 }
 
-/**
- * An Account's Website as an external link: its host and an icon, opening in a new tab. Renders nothing
- * without one. The address is always http(s), as the API only stores those.
- */
+/** The address is always http(s), as the API only stores those. */
 export function AccountWebsite({ website }: { website: string | null }) {
   if (!website) return null;
   const host = websiteHost(website);

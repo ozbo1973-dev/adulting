@@ -1,9 +1,6 @@
 export type SearchParams = { [key: string]: string | string[] | undefined };
 
-/**
- * The list filters in the URL, parsed with `schema`. Blank and repeated params are dropped. With no `month` the
- * list shows `thisMonth`; an empty one shows every month.
- */
+/** Repeated params are dropped. With no `month` the list shows `thisMonth`; an empty one shows every month. */
 export function filtersFrom<Result>(
   schema: { safeParse(input: Record<string, string>): Result },
   params: SearchParams,

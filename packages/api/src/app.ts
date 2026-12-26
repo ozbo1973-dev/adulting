@@ -43,7 +43,7 @@ export type AppDeps = {
   getAuth: () => Auth;
   /** QStash's signing keys, which the reminder sweep checks its requests against; without them it can't be triggered. */
   getQStashSigningKeys?: () => QStashSigningKeys | undefined;
-  /** What the reminder sweep emails Reminders with; without it, as without the signing keys, it can't be triggered. */
+  /** Without it, as without the signing keys, the reminder sweep can't be triggered. */
   getReminderMailer?: () => ReminderMailer;
   /** What Household invites, and word of a Partner's removal, are emailed with. */
   getAppMailer: () => AppMailer;

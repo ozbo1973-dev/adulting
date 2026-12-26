@@ -195,7 +195,6 @@ describe("retries", () => {
       { method: "POST", status: 409 },
       { method: "PUT", status: 200 },
     ]);
-    // One event, with the one id every write used.
     expect(google.events()).toHaveLength(1);
     expect(new Set(google.eventRequests.map(({ eventId }) => eventId)).size).toBe(1);
   });

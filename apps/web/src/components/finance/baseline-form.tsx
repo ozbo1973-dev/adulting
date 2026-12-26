@@ -6,6 +6,7 @@ import { baselineInputSchema } from "@adulting/validation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormMessage } from "@/components/forms/form-message";
+import { useConfirm } from "@/components/forms/use-confirm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -25,11 +26,7 @@ import {
 } from "./baseline-grid";
 import { removeAllConfirmation } from "./baseline-text";
 
-/**
- * The Baseline run as a grid: Income, Expenses, then each Account's Dec 31 balance down the side, and a column per
- * year, oldest on the left. Years are added and the oldest removed here; nothing changes until Save Baseline saves
- * the whole run.
- */
+/** Years are added and the oldest removed here; nothing changes until Save Baseline saves the whole run. */
 export function BaselineForm({
   run,
   accounts,
@@ -45,12 +42,13 @@ export function BaselineForm({
   const [years, setYears] = useState(() => gridYears(run));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ message: string; cell?: GridCell }>();
+  const { ask, dialog } = useConfirm();
   const older = olderYear(years, newestAllowed);
   const newer = newerYear(years, newestAllowed);
   // The label column, a column per year, and the "+ YYYY" columns shown.
   const columns = 1 + years.length + (older ? 1 : 0) + (newer ? 1 : 0);
 
-  /** Changes the run as typed, clearing the last refusal: it was about what was there before. */
+  /** Clears the last refusal: it was about what was there before. */
   function change(next: GridYear[]) {
     setYears(next);
     setError(undefined);
@@ -60,7 +58,6 @@ export function BaselineForm({
     change(years.map((column) => (column.year === year ? edit(column) : column)));
   }
 
-  /** Sends `call`, refreshing the page when it succeeds and showing what was refused when it doesn't. */
   async function send(call: () => Promise<Response>) {
     setPending(true);
     setError(undefined);
@@ -89,7 +86,8 @@ export function BaselineForm({
   }
 
   async function removeAll() {
-    if (!confirm(removeAllConfirmation(run))) return;
+    const message = removeAllConfirmation(run);
+    if (!(await ask({ title: "Remove all years?", message, confirmLabel: "Remove", destructive: true }))) return;
     if (await send(() => getApiClient().api.v1.baseline.$delete())) setYears([]);
   }
 
@@ -125,6 +123,7 @@ export function BaselineForm({
 
   return (
     <Card>
+      {dialog}
       {years.length === 0 && run.length === 0 ? (
         <CardContent>
           <Button type="button" variant="outline" onClick={() => older && change(withYear(years, older))}>

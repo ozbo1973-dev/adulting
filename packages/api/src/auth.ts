@@ -27,9 +27,9 @@ export type AuthConfig = {
   runInBackground?: (promise: Promise<unknown>) => void;
   /** Sign in with Google / Microsoft; a provider is offered only when its OAuth client is configured. */
   socialProviders?: Partial<Record<SocialProvider, OAuthClient>>;
-  /** Whether Google Calendar is switched on; off, `link-social` refuses its scopes. */
+  /** Off, `link-social` refuses Google Calendar's scopes. */
   googleCalendarEnabled?: boolean;
-  /** Whether Outlook calendars are switched on; off, `link-social` refuses their scopes. */
+  /** Off, `link-social` refuses the Outlook calendar scopes. */
   outlookCalendarEnabled?: boolean;
   /**
    * How passwords are hashed and checked; Better Auth's scrypt when left out, as everywhere but tests.

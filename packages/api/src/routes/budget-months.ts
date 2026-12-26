@@ -14,7 +14,7 @@ const monthParamSchema = z.object({ month: monthSchema });
 
 const plannedCategoryParamSchema = z.object({ month: monthSchema, categoryId: z.uuid() });
 
-/** The Household's Budget Months, by "YYYY-MM"; another Household's answer 404, as if they didn't exist. */
+/** Budget Months are addressed by "YYYY-MM"; another Household's answer 404, as if they didn't exist. */
 export function budgetMonthsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {

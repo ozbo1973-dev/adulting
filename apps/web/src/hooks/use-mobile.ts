@@ -9,7 +9,7 @@ function subscribe(onChange: () => void) {
   return () => mql.removeEventListener("change", onChange);
 }
 
-/** Whether the viewport is phone-sized. False on the server, where there's no viewport. */
+/** False on the server, where there's no viewport. */
 export function useIsMobile() {
   return React.useSyncExternalStore(
     subscribe,

@@ -7,10 +7,7 @@ import { accountsWhere, type BudgetFailure } from "./budget";
 import { findMonth } from "./budget-months";
 import { monthRange } from "./list-filters";
 
-/**
- * One of the Household's Budget Months summed up by `monthlySummary`, for their whole Budget or, given a
- * `collectionId`, one Collection's cash Accounts. A Collection that isn't theirs has no Accounts in view.
- */
+/** A Collection that isn't the Household's has no Accounts in view, so its summary is empty rather than not found. */
 export async function getMonthlySummary(
   db: Database,
   householdId: string,

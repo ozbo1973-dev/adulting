@@ -8,8 +8,8 @@ import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { getApiClient } from "@/lib/api-client";
 
 /**
- * Reset 2FA, for another Administrator who has lost their authenticator app: after confirming, they're signed out and
- * set up TOTP again at their next sign-in. The Administrators page leaves it off the signed-in Administrator's own row.
+ * For another Administrator who has lost their authenticator app; the Administrators page leaves it off the signed-in
+ * Administrator's own row.
  */
 export function ResetTwoFactor({ administratorId, name }: { administratorId: string; name: string }) {
   const [open, setOpen] = useState(false);
@@ -35,7 +35,7 @@ export function ResetTwoFactor({ administratorId, name }: { administratorId: str
           Reset 2FA
         </Button>
       </DialogTrigger>
-      <ConfirmContent title={title} confirmLabel="Reset 2FA" error={error} pending={pending} onConfirm={reset}>
+      <ConfirmContent title={title} confirmLabel="Reset 2FA" destructive error={error} pending={pending} onConfirm={reset}>
         {name} will be signed out. At their next sign-in, with their password, they&apos;ll set up an authenticator app
         again. Do this only once you&apos;re sure it&apos;s them asking.
       </ConfirmContent>

@@ -18,7 +18,6 @@ import type { SessionEnv } from "../middleware/require-session";
 import { calendarProvidersOf } from "./calendar-providers";
 import { refuseWith, type Refusal } from "./refusal";
 
-/** How each failure of a change to an Appointment is answered. */
 function refusalFor(failure: AppointmentFailure): Refusal {
   switch (failure.error) {
     case "not_found":
@@ -34,12 +33,11 @@ function refusalFor(failure: AppointmentFailure): Refusal {
   }
 }
 
-/** The response for a change to an Appointment that didn't happen. */
 const appointmentFailureResponse = refuseWith(refusalFor);
 
 /**
- * The signed-in user's Appointments; another Household's answer 404, as if they didn't exist. While connected calendars
- * are switched on, each is kept in step with its event on the calendar it's added to.
+ * Another Household's Appointments answer 404, as if they didn't exist. While connected calendars are switched on,
+ * each Appointment is kept in step with its event on the calendar it's added to.
  */
 export function appointmentsRoutes(deps: AppDeps) {
   const { getDb } = deps;

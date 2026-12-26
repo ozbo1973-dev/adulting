@@ -24,7 +24,6 @@ import { scheduleSends } from "./reminder-schedule";
 import type { ReminderSource } from "./reminder-source";
 import type { Writer } from "./writer";
 
-/** A Due Date as its Reminders need it: its schedule, what they say, and what their status needs. */
 type DueDateForReminders = TrackedRemindedDueDate & {
   createdAt: Date;
   title: string;
@@ -32,7 +31,6 @@ type DueDateForReminders = TrackedRemindedDueDate & {
   accountName: string | null;
 };
 
-/** The Due Dates matching `where`, with what their Reminders need, the dates marked paid among it. */
 async function remindedDueDates(db: Writer, where: SQL | undefined): Promise<DueDateForReminders[]> {
   const rows = await db
     .select({
@@ -77,8 +75,8 @@ function dueDateReminderText(dueDate: DueDateForReminders, deliveryKey: string):
 }
 
 /**
- * Due Dates, as a Reminder Source. Each keeps one send ahead before its dates, one after for its Overdue Reminders,
- * and one on them for its Autopay Reminders: sending one schedules the next occurrence's.
+ * Each Due Date keeps one send ahead before its dates, one after for its Overdue Reminders, and one on them for its
+ * Autopay Reminders: sending one schedules the next occurrence's.
  */
 export const dueDateReminderSource: ReminderSource = {
   column: "dueDateId",

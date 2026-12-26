@@ -13,13 +13,12 @@ import type { Writer } from "./writer";
 
 const invite = schema.householdInvite;
 
-/** How long an invite's link works, from when it's sent. */
 const INVITE_LIFETIME_MS = 7 * 86_400_000;
 
 export type HouseholdPerson = { userId: string; name: string; email: string; role: schema.HouseholdRole };
 export type PendingInvite = { id: string; email: string; expiresAt: Date };
 
-/** The Household's Settings section: who's in it, and who's been invited. */
+/** The Household's Settings section. */
 export type HouseholdDetails = { role: schema.HouseholdRole; members: HouseholdPerson[]; invites: PendingInvite[] };
 
 export type InviteFailure =
@@ -30,7 +29,6 @@ export type InviteFailure =
   | { error: "administrator_email" }
   | { error: "email_failed" };
 
-/** An invite whose link still works: neither accepted nor cancelled, and not past its expiry. */
 export const isPending = () => and(isNull(invite.acceptedAt), isNull(invite.cancelledAt), gt(invite.expiresAt, new Date()));
 
 function newToken() {
@@ -38,7 +36,7 @@ function newToken() {
   return { token, tokenHash: hashOfInviteToken(token), expiresAt: new Date(Date.now() + INVITE_LIFETIME_MS) };
 }
 
-/** Everyone in the Household, the Owner first and then by name, and its pending invites. */
+/** Members come Owner first, then by name. */
 export async function getHouseholdDetails(db: Database, { householdId, role }: Caller): Promise<HouseholdDetails> {
   const [members, invites] = await Promise.all([
     db
@@ -78,7 +76,6 @@ async function sendInvite(mail: AppMailer, to: string, inviterName: string, toke
   }
 }
 
-/** Invites `email` to the Household and emails them its link. */
 export async function inviteToHousehold(
   db: Database,
   caller: Caller,
@@ -117,7 +114,7 @@ export async function inviteToHousehold(
   return (await sendInvite(mail, result.email, inviterName, token)) ?? result;
 }
 
-/** Sends a new link for a pending invite, restarting its 7 days; the old link stops working. */
+/** The old link stops working. */
 export async function resendInvite(db: Database, caller: Caller, id: string, mail: AppMailer): Promise<PendingInvite | InviteFailure> {
   const { token, tokenHash, expiresAt } = newToken();
   const result = await db.transaction(async (tx): Promise<PendingInvite | InviteFailure> => {
@@ -133,7 +130,6 @@ export async function resendInvite(db: Database, caller: Caller, id: string, mai
   return (await sendInvite(mail, result.email, caller.name, token)) ?? result;
 }
 
-/** Cancels a pending invite, after which its link no longer works. */
 export async function cancelInvite(db: Database, caller: Caller, id: string): Promise<{ cancelled: true } | InviteFailure> {
   return db.transaction(async (tx): Promise<{ cancelled: true } | InviteFailure> => {
     if (!(await lockAsOwner(tx, caller))) return { error: "owner_only" };
@@ -158,10 +154,9 @@ export type InviteAcceptFailure =
   | { error: "has_partners" }
   | { error: "confirmation_required"; warning: Exclude<JoinWarning, null> };
 
-/** The person opening an invite. */
 export type Invitee = { id: string; email: string; emailVerified: boolean };
 
-/** What the invite page shows. `sign_in` is for someone not signed in, who then signs in or up with `email`. */
+/** `sign_in` is for someone not signed in, who then signs in or up with `email`. */
 export type InviteView =
   | { status: "unusable" }
   | { status: "sign_in"; email: string; ownerName: string }
@@ -203,7 +198,6 @@ async function assess(
   return { warning: (await hasRecords(db, own.id)) ? "delete_records" : null };
 }
 
-/** What the invite page shows for `token`, to the signed-in `invitee` or to someone signed out. */
 export async function describeInvite(db: Database, token: string, invitee: Invitee | undefined): Promise<InviteView> {
   const [row] = await db.select().from(invite).where(eq(invite.tokenHash, hashOfInviteToken(token)));
   if (!row || !isUsable(row)) return { status: "unusable" };
@@ -230,9 +224,8 @@ export async function describeInvite(db: Database, token: string, invitee: Invit
 }
 
 /**
- * Accepts an invite for `user`, moving them into its Household after checking the link and, if they'd lose anything,
- * that they've confirmed. Their own Household and records are deleted if they're its only person. Either way the
- * Calendar Events of the Appointments they no longer have are then deleted from their calendars.
+ * Their own Household and records are deleted if they're its only person. Either way the Calendar Events of the
+ * Appointments they no longer have are then deleted from their calendars.
  */
 export async function acceptInvite(
   db: Database,

@@ -7,7 +7,6 @@ import type { Writer } from "./writer";
 
 const delivery = schema.reminderDelivery;
 
-/** One person a Household's Reminders go to, on their own settings. */
 export type ReminderRecipient = {
   userId: string;
   /**
@@ -19,7 +18,6 @@ export type ReminderRecipient = {
   preferences: EffectivePreferencesToday;
 };
 
-/** Everyone in the Household, each with the settings their Reminders go by. */
 export async function reminderRecipients(db: Writer, householdId: string): Promise<ReminderRecipient[]> {
   const members = await db
     .select({ userId: schema.householdMember.userId, joinedAt: schema.householdMember.joinedAt })
@@ -34,15 +32,13 @@ export async function reminderRecipients(db: Writer, householdId: string): Promi
   );
 }
 
-/** Identifies a send to one person: at most one per record, occasion and person. */
+/** At most one send per record, occasion and person. */
 export function recipientKey(userId: string, deliveryKey: string) {
   return `${userId}/${deliveryKey}`;
 }
 
-/** A send of one of the plan's records already in the schedule, sent or not. */
 export type ScheduledSend = { id: string; userId: string; deliveryKey: string; sendAt: Date; sentAt: Date | null };
 
-/** What a source's sends for one person are worked out at. */
 export type SendContext = {
   now: Date;
   /**
@@ -56,10 +52,8 @@ export type SendContext = {
 
 /** How to work out again the sends of some records of one Reminder Source, for everyone in their Household. */
 export type SendPlan<R extends { id: string; createdAt: Date }> = {
-  /** The send's column naming the record it's for. */
   column: ReminderSource["column"];
   records: R[];
-  /** The sends `record` makes for `person` now. */
   sendsFor: (record: R, person: ReminderRecipient, context: SendContext) => ReminderSend[];
   /** Whether a send already due is scheduled, for the next sweep to catch up on, or left out as its time has passed. */
   catchesUp: boolean;
@@ -86,7 +80,6 @@ function dueAfterFor({ joinedAt }: ReminderRecipient, record: { createdAt: Date 
   return joinedAt !== null && record.createdAt <= joinedAt ? joinedAt : undefined;
 }
 
-/** The keys of the sends already made or due for someone when this person joined. */
 function dueBeforeTheyJoined({ joinedAt }: ReminderRecipient, rows: ScheduledSend[]) {
   return new Set(joinedAt === null ? [] : rows.filter((row) => row.sendAt <= joinedAt).map((row) => row.deliveryKey));
 }

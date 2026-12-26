@@ -10,7 +10,6 @@ async function setup() {
     return (await base.signIn(email)).cookie;
   }
 
-  /** Signs up and verifies a user in Denver, returning their session cookie. */
   async function signUp(name: string, email: string) {
     const { cookie } = await base.signUp(name, email);
     await send(app, "PATCH", "/api/v1/preferences", cookie, { timeZone: "America/Denver" });
@@ -40,7 +39,6 @@ async function get(app: App, cookie: string, path: string) {
   return (await send(app, "GET", path, cookie)).json();
 }
 
-/** A user with a checking Account, returning their session cookie and the Account. */
 async function withAccount(app: App, signUp: (name: string, email: string) => Promise<string>, email: string) {
   const cookie = await signUp("Avery", email);
   const collection = await created(send(app, "POST", "/api/v1/collections", cookie, { name: "Personal" }));
@@ -492,7 +490,6 @@ describe("Overdue Due Dates", () => {
 });
 
 describe("a Due Date's Category", () => {
-  /** A user with an expense and an income Category, returning their session cookie and the Categories. */
   async function withCategories(app: App, signUp: (name: string, email: string) => Promise<string>, email: string) {
     const cookie = await signUp("Avery", email);
     const utilities = await created(send(app, "POST", "/api/v1/categories", cookie, { name: "Utilities", type: "expense" }));
@@ -604,7 +601,6 @@ describe("a Due Date's Category", () => {
 });
 
 describe("a paid date's Transaction", () => {
-  /** A user with checking, a card and a Housing Category, and Rent due monthly on the 15th from checking. */
   async function withRent(app: App, signUp: (name: string, email: string) => Promise<string>, email: string) {
     const { cookie, collection, checking } = await withAccount(app, signUp, email);
     const card = await created(

@@ -44,7 +44,6 @@ async function withVehicle() {
 
 type Item = { id: string; lastDoneDate: string | null; nextDue: { date: string | null; mileage: number | null } | null };
 
-/** The user's item `id` as listed. */
 async function item(app: App, cookie: string, id: string) {
   const items = (await get(app, cookie, "/api/v1/maintenance-items")) as Item[];
   return items.find((each) => each.id === id);

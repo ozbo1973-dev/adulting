@@ -8,7 +8,7 @@ import type { SessionEnv } from "../middleware/require-session";
 import { createTransfer, deleteTransfer, listTransfers, updateTransfer } from "../transfers";
 import { failureResponse } from "./budget-failure";
 
-/** The Household's Transfers; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Transfers answer 404, as if they didn't exist. */
 export function transfersRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", queryParams(transferFilterSchema), async (c) => {

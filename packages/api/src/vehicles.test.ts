@@ -37,7 +37,6 @@ async function get(app: App, cookie: string, path: string) {
   return (await send(app, "GET", path, cookie)).json();
 }
 
-/** A Vehicle with no details given. */
 const bare = {
   year: null,
   make: null,

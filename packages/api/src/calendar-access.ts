@@ -3,7 +3,6 @@ import type { Auth } from "./auth";
 
 export type OwnedCalendar = { id: string; name: string; primary: boolean };
 
-/** How one provider's calendars are connected and listed. */
 export type CalendarAccess = {
   /** Shown in the error when its calendars are asked for while switched off, e.g. "Google Calendar". */
   name: string;
@@ -11,11 +10,11 @@ export type CalendarAccess = {
   disabledCode: string;
   /** Authorization URL parameters "Connect calendar" adds to the provider's sign-in ones. */
   authorizationParams: Record<string, string>;
-  /** The calendar scopes the account wasn't granted, from its stored (comma-joined) scopes. */
+  /** `stored` is the Connected Account's scopes, comma-joined. */
   missingScopes(stored: string | null): CalendarScope[];
-  /** Whether the account was connected for calendars: granted calendar access beyond what sign-in gives. */
+  /** Whether the Connected Account was connected for calendars: granted calendar access beyond what sign-in gives. */
   connected(stored: string | null): boolean;
-  /** The calendars the account owns, the default first; null when the provider won't answer for it. */
+  /** The calendars the Connected Account owns, the default first; null when the provider won't answer for it. */
   ownedCalendars(auth: Auth, userId: string, account: { id: string; email: string | null }): Promise<OwnedCalendar[] | null>;
 };
 

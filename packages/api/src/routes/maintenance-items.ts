@@ -17,7 +17,7 @@ import {
 import type { SessionEnv } from "../middleware/require-session";
 import { vehicleFailureResponse } from "./vehicle-failure";
 
-/** The signed-in user's Maintenance Items; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Maintenance Items answer 404, as if they didn't exist. */
 export function maintenanceItemsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", queryParams(maintenanceItemFilterSchema), async (c) => {

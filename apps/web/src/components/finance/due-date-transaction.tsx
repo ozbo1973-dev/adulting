@@ -11,13 +11,11 @@ import { DueDatePaidButton } from "./due-date-paid-button";
 import { transactionFields } from "./finance-text";
 import { TransactionFields } from "./transaction-list";
 
-/** One date of a Due Date, as far as its paid mark and its Transaction go. */
 type PaidDate = Pick<DueDateOnDate, "date" | "paid" | "linkedTransaction" | "prefill">;
 
-/** The Accounts and active Categories a Transaction can be recorded with. */
+/** `categories` are the active ones. */
 type TransactionParts = { collections: Collection[]; categories: Category[] };
 
-/** One date of a Due Date, with what its offered Transaction is prefilled and recorded with. */
 type PaidDateOffer = TransactionParts & {
   dueDateId: string;
   title: string;
@@ -25,10 +23,7 @@ type PaidDateOffer = TransactionParts & {
   today: string;
 };
 
-/**
- * A date's controls: that its Transaction is recorded, or once it's paid without one a button to record it, and its
- * paid button. Marking it paid, or that button, opens the Transaction it offers in a dialog; undoing it closes that.
- */
+/** Marking the date paid opens the Transaction it offers; undoing it closes that. */
 export function PaidDateActions({ dueDateId, paidDate, ...offer }: PaidDateOffer) {
   const [offering, setOffering] = useState(false);
   const { date, paid, linkedTransaction } = paidDate;
@@ -66,9 +61,8 @@ export function PaidDateActions({ dueDateId, paidDate, ...offer }: PaidDateOffer
 }
 
 /**
- * The Transaction a paid date offers, prefilled from its Due Date, every field editable. Saving records it, linked to
- * the date. Closing it any other way (Skip, Esc, an outside click) skips it: nothing is recorded and the date stays
- * paid (ADR 0005).
+ * Closing it any way but saving (Skip, Esc, an outside click) skips the Transaction: nothing is recorded and the date
+ * stays paid (ADR 0005).
  */
 function PaidDateTransactionDialog({
   dueDateId,

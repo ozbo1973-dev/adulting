@@ -25,7 +25,6 @@ async function household({ partnerConnected = false } = {}) {
   const google = fakeGoogle();
   google.willGrant(GOOGLE_CALENDAR_SCOPES);
 
-  /** Connects the person's Google Calendar, returning the account's id. */
   async function connect(cookie: string, calendar: typeof averysCalendar) {
     google.hasCalendars([calendar]);
     await connectCalendar(app, cookie);

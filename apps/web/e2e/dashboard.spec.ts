@@ -1,15 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actUntil, clickUntil, TRY_TIMEOUT } from "./retry";
+import { actUntil, clickUntil, confirmDelete, TRY_TIMEOUT } from "./retry";
 
-// The dashboard's actions, each sending its request through Next to the API. Starts signed in as the demo user (see
-// sign-in.setup.ts), whom the seed gives an Overdue Water bill, a Due Soon card payment and insurance premium, a Work
-// truck with Overdue items and mileage last read 47 days ago, an archived Old Corolla, upcoming and cancelled
-// Appointments, and an unread Reminder for an eye exam.
+// Starts signed in as the demo user (see sign-in.setup.ts), whom the seed gives an Overdue Water bill, a Due Soon card
+// payment and insurance premium, a Work truck with Overdue items and mileage last read 47 days ago, an archived Old
+// Corolla, upcoming and cancelled Appointments, and an unread Reminder for an eye exam.
 let broken: string[];
 
 test.beforeEach(async ({ page }) => {
-  // Accepts the confirmation a delete asks for.
-  page.on("dialog", (dialog) => void dialog.accept());
   // A 405 (a method Next doesn't route) or 5xx is a wiring fault, never an answer the UI expects.
   broken = [];
   page.on("response", (response) => {
@@ -24,13 +21,12 @@ test.afterEach(() => {
   expect(broken, "API requests that failed").toEqual([]);
 });
 
-/** Opens the dashboard; `pnpm dev` compiles it on its first visit, which can outlast the default wait. */
+/** `pnpm dev` compiles the dashboard on its first visit, which can outlast the default wait. */
 async function openDashboard(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("region", { name: "Budget" })).toBeVisible({ timeout: 20_000 });
 }
 
-/** Where the dashboard card named `name` sits on the page. */
 async function boxOf(page: Page, name: string) {
   const box = await page.getByRole("region", { name, exact: true }).boundingBox();
   if (!box) throw new Error(`No ${name} card on the dashboard`);
@@ -122,12 +118,10 @@ test("on a wide screen, sets the finance cards in a row above two columns: Due d
   const vehicles = await boxOf(page, "Vehicles");
   const appointments = await boxOf(page, "Upcoming appointments");
   const reminders = await boxOf(page, "Unread reminders");
-  // The finance cards in a row across the top.
   expect(netWorth.y).toBe(budget.y);
   expect(netWorth.x).toBeGreaterThan(budget.x + budget.width - 1);
   expect(investments.y).toBe(budget.y);
   expect(investments.x).toBeGreaterThan(netWorth.x + netWorth.width - 1);
-  // Below them, Due dates over Vehicles on the left, and Upcoming appointments over Unread reminders on the right.
   expect(dueDates.y).toBeGreaterThanOrEqual(budget.y + budget.height);
   expect(appointments.y).toBe(dueDates.y);
   expect(appointments.x).toBeGreaterThan(dueDates.x + dueDates.width - 1);
@@ -169,7 +163,6 @@ test("makes each whole finance card one link: Budget to this month's Budget Mont
   await netWorth.getByRole("figure").click({ force: true });
   await expect(page).toHaveURL(/\/finance\/net-worth$/, { timeout: 20_000 });
 
-  // And here on its headline figure.
   await openDashboard(page);
   await investments.getByText("Investments total").click({ force: true });
   await expect(page).toHaveURL(/\/finance\/investments$/, { timeout: 20_000 });
@@ -224,11 +217,13 @@ test("updates stale mileage from the dashboard prompt", async ({ page }) => {
   // Put the seeded stale mileage back, for the flows after this one.
   await page.getByRole("link", { name: "Work truck" }).click();
   await expect(page.getByRole("heading", { name: "Work truck", level: 1 })).toBeVisible({ timeout: 20_000 });
-  await page
-    .getByRole("table", { name: "Mileage readings" })
-    .getByRole("row")
-    .filter({ hasText: "122,950 mi" })
-    .getByRole("button", { name: "Delete" })
-    .click();
+  await confirmDelete(
+    page,
+    page
+      .getByRole("table", { name: "Mileage readings" })
+      .getByRole("row")
+      .filter({ hasText: "122,950 mi" })
+      .getByRole("button", { name: "Delete" }),
+  );
   await expect(page.getByRole("region", { name: /Mileage last updated \d+ days ago/ })).toBeVisible();
 });

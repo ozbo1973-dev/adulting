@@ -1,8 +1,7 @@
-// The Transaction offered when a date of a Due Date is marked paid (ADR 0005): what its form is prefilled with.
+// The Transaction offered when a date of a Due Date is marked paid (ADR 0005).
 
 import { accountKind, type AccountType } from "./account-types";
 
-/** What a Due Date's offered Transaction is prefilled from: its title, amount, Autopay, Account and Category. */
 export type DueDatePrefillSource = {
   title: string;
   amountCents: number | null;
@@ -12,10 +11,7 @@ export type DueDatePrefillSource = {
   category: { id: string; archived: boolean } | null;
 };
 
-/**
- * The form of a Transaction offered for a paid date, as prefilled. Each blank (null) is the user's to fill in before
- * saving; all of it can be changed.
- */
+/** Each blank (null) is the user's to fill in before saving; all of it can be changed. */
 export type TransactionPrefill = {
   date: string;
   amountCents: number | null;
@@ -28,10 +24,8 @@ export type TransactionPrefill = {
 };
 
 /**
- * The Transaction offered for `date` of a Due Date, on `today`: described by its title, at its amount (blank without
- * one), and dated today, or `date` itself with Autopay, as it was paid then. Its Category unless that's archived or
- * unset. Its Account by kind: a cash Account is the one paid from; a liability is the one paid, paid from
- * `paidFromAccountId` (the cash Account of its latest linked Transaction, if any); any other, or none, prefills neither.
+ * Dated `date` itself with Autopay, as it was paid then. `paidFromAccountId` is the cash Account of the Due Date's
+ * latest linked Transaction, if any.
  */
 export function dueDateTransactionPrefill(
   dueDate: DueDatePrefillSource,
@@ -47,7 +41,6 @@ export function dueDateTransactionPrefill(
   };
 }
 
-/** The Accounts a Due Date's offered Transaction is prefilled with, by the kind of the Due Date's `account`. */
 function accountsFor(
   account: DueDatePrefillSource["account"],
   paidFromAccountId: string | null,

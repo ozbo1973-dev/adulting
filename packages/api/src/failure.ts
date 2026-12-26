@@ -1,6 +1,5 @@
 // Helpers for the failures a change answers instead of its result, e.g. a BudgetFailure or VehicleFailure.
 
-/** Whether `result` is the failure among what a change can answer, such as a BudgetFailure or VehicleFailure. */
 export function isFailure<R extends object>(result: R): result is Extract<R, { error: string }> {
   return "error" in result;
 }

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The public pages, as a visitor who isn't signed in sees them. Signed in, `/` is the dashboard (dashboard.spec.ts).
+// Signed out. Signed in, `/` is the dashboard (dashboard.spec.ts).
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test("the homepage describes Adulting and links to sign in, sign up and the privacy policy", async ({ page }) => {
@@ -60,7 +60,6 @@ test("the Adulting heading on every auth page links back to the homepage", async
   await expect(page.getByRole("heading", { name: "Adulting", level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
 
-  // Keyboard: the heading's link is the first stop in the tab order, and Enter follows it.
   await page.goto("/sign-in");
   await expect(homeLink(page)).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("Tab");

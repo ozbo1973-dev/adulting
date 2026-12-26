@@ -1,23 +1,17 @@
-// When an Appointment's Reminders are sent, and what they say.
-
 import { appointmentWhen } from "./appointment-ics";
 import { counted } from "./counted";
 
 const MINUTE = 60_000;
 
-/** When an Appointment's Reminders are sent until the user chooses their own: 1 day and 2 hours before it starts. */
 export const DEFAULT_APPOINTMENT_REMINDER_MINUTES: readonly number[] = [24 * 60, 2 * 60];
 
-/** Whether Appointment Reminders are emailed until the user chooses: they are. */
 export const DEFAULT_APPOINTMENT_REMINDER_EMAILS = true;
 
-/** The offsets the app offers to choose from, in minutes before an Appointment starts, longest first. */
+/** In minutes before an Appointment starts, longest first. */
 export const APPOINTMENT_REMINDER_CHOICES: readonly number[] = [7 * 24 * 60, 2 * 24 * 60, 24 * 60, 2 * 60, 60, 30, 15, 0];
 
-/** The longest an Appointment's Reminder can be sent before it starts, in minutes: 4 weeks. */
 export const APPOINTMENT_REMINDER_MAX_MINUTES = 4 * 7 * 24 * 60;
 
-/** What an Appointment's Reminders are worked out from. */
 export type RemindedAppointment = {
   id: string;
   startsAt: Date;
@@ -25,13 +19,13 @@ export type RemindedAppointment = {
   reminderMinutes: number[];
 };
 
-/** One intended send of a Reminder: when it's due, and the key that makes it one send however often it's saved. */
+/** `deliveryKey` makes it one send however often its record is saved. */
 export type ReminderSend = { deliveryKey: string; sendAt: Date };
 
 /**
- * Each Reminder an Appointment sends, one per offset. The key names the Appointment, the instant it starts and the
- * offset, so saving it unchanged keys the same sends, and moving it keys new ones: a Reminder sent for the old time
- * is sent again for the new. Migration 0016 writes the same keys for Appointments made before Reminders.
+ * The key names the Appointment, the instant it starts and the offset, so saving it unchanged keys the same sends,
+ * and moving it keys new ones: a Reminder sent for the old time is sent again for the new. Migration 0016 writes the
+ * same keys for Appointments made before Reminders.
  */
 export function appointmentReminderSends({ id, startsAt, reminderMinutes }: RemindedAppointment): ReminderSend[] {
   return reminderMinutes.map((minutes) => ({
@@ -40,7 +34,7 @@ export function appointmentReminderSends({ id, startsAt, reminderMinutes }: Remi
   }));
 }
 
-/** Units an offset is named in, largest first. */
+/** Largest first, so an offset is named in the largest unit that's whole. */
 const OFFSET_UNITS = [
   { minutes: 7 * 24 * 60, name: "week" },
   { minutes: 24 * 60, name: "day" },
@@ -56,7 +50,6 @@ export function reminderOffsetLabel(minutes: number) {
   return `${counted(count, unit.name)} before`;
 }
 
-/** What a Reminder says in the app. */
 export type ReminderText = { title: string; body: string };
 
 /**

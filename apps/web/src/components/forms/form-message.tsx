@@ -1,7 +1,6 @@
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** A form's error (announced at once) or its status, e.g. "Saved." */
 export function FormMessage({ tone, children }: { tone: "error" | "info"; children: React.ReactNode }) {
   return (
     <p

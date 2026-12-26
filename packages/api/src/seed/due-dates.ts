@@ -9,12 +9,10 @@ import { daysBefore } from "./dates";
 import type { SeedPart } from ".";
 
 /**
- * The demo user's Due Dates: monthly bills, yearly premiums and taxes, and a one-off payment. The card payment and the
- * water bill have expense Categories, the rest none. The card payment and the insurance premium fall due within their
- * Reminder's 4 and 3 days, so they're Due Soon and the seed's sweep reminds of them.
- * The water bill has a date passed unpaid, so it's Overdue and the sweep sends its Overdue Reminder; the streaming
- * subscription is on Autopay, so it has none, and is reminded on its next date to mark it paid instead.
- * The card payment's date four weeks ago is marked paid, with the Transaction it offered saved and linked to it.
+ * The card payment and the insurance premium fall due within their Reminder's 4 and 3 days, so they're Due Soon and
+ * the seed's sweep reminds of them. The water bill has a date passed unpaid, so it's Overdue and the sweep sends its
+ * Overdue Reminder; the streaming subscription is on Autopay, so it has none, and is reminded on its next date to mark
+ * it paid instead.
  */
 export const seedDueDates: SeedPart = async ({ db, householdId, caller, today, thisMonth }) => {
   const accounts = (await getBudget(db, householdId)).collections.flatMap((collection) => collection.accounts);

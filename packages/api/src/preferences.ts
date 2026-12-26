@@ -20,7 +20,6 @@ export async function getPreferences(db: Database, userId: string): Promise<Pref
 /** The preferences that say when date-based Reminders, of Maintenance Items and Due Dates, are sent. */
 const REMINDER_TIMING: (keyof Preferences)[] = ["timeZone", "dueSoonDays", "reminderSendTime"];
 
-/** `update` split into what's saved on the Household, its settings, and what's saved for the user. */
 function splitSettingsFromPersonal(update: PreferencesUpdate) {
   const isSetting = (key: string) => (HOUSEHOLD_SETTINGS as readonly string[]).includes(key);
   const entries = Object.entries(update);
@@ -31,8 +30,7 @@ function splitSettingsFromPersonal(update: PreferencesUpdate) {
 }
 
 /**
- * Saves the preferences in `update`, each where it belongs, leaving the rest as they were, and returns them all. A
- * change to when date-based Reminders are sent works out every Maintenance Item's and Due Date's again, and one to
+ * A change to when date-based Reminders are sent works out every Maintenance Item's and Due Date's again, and one to
  * the user's Appointment lead time every Appointment's they didn't set the Reminders of.
  */
 export async function updatePreferences(db: Database, userId: string, update: PreferencesUpdate): Promise<Preferences> {

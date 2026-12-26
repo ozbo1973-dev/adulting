@@ -12,14 +12,13 @@ import type { Writer } from "./writer";
 /** The `admin` plugin's role for an Administrator (ADR 0007). Everyone else's is "user", or null from before the plugin. */
 export const ADMINISTRATOR_ROLE = "admin";
 
-/** Whether `user` is an Administrator: someone who runs Adulting itself, and isn't in any Household. */
 export function isAdministrator(user: { id: string; role?: unknown }) {
   return user.role === ADMINISTRATOR_ROLE;
 }
 
 /**
- * Who already has `email`, in any case: an Administrator, a user, or nobody (null). Users and Administrators are rows of
- * the one `user` table, so an email is never both, and an Administrator's is never any user's.
+ * `email` matches in any case. Users and Administrators are rows of the one `user` table, so an email is never both, and
+ * an Administrator's is never any user's.
  */
 export async function whoseEmail(db: Writer, email: string): Promise<"administrator" | "user" | null> {
   const [row] = await db
@@ -30,7 +29,7 @@ export async function whoseEmail(db: Writer, email: string): Promise<"administra
   return row.role === ADMINISTRATOR_ROLE ? "administrator" : "user";
 }
 
-/** Whether an OAuth sign-in, sign-up or link is for an Administrator: the user it's onto (`id`), else whoever has `email`. */
+/** For an OAuth sign-in, sign-up or link: `id` is the user it's onto, if any. */
 export async function isForAdministrator(db: Writer, user: { id?: string; email?: string | null }) {
   if (user.id) {
     const [row] = await db.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, user.id));
@@ -48,8 +47,8 @@ export const administratorInputSchema = z.object({
 export type AdministratorInput = z.input<typeof administratorInputSchema>;
 
 /**
- * Creates an Administrator who signs in with `email` and `password`, their email taken as verified. For the developer
- * script that makes the first one. Created with the role from the start, so the sign-up hook never gives them a Household.
+ * For the developer script that makes the first one. Created with the role from the start, so the sign-up hook never
+ * gives them a Household.
  */
 export async function createAdministrator(auth: Auth, input: AdministratorInput) {
   const { name, email, password } = administratorInputSchema.parse(input);
@@ -70,10 +69,9 @@ export async function createAdministrator(auth: Auth, input: AdministratorInput)
   return user;
 }
 
-/** An Administrator as the Administrators page lists them. Until they've set up TOTP they can't use the admin area. */
+/** Until they've set up TOTP they can't use the admin area. */
 export type ListedAdministrator = { id: string; name: string; email: string; addedAt: Date; twoFactorEnabled: boolean };
 
-/** Every Administrator, by name. */
 export async function listAdministrators(db: Database): Promise<ListedAdministrator[]> {
   const rows = await db
     .select({
@@ -89,20 +87,14 @@ export async function listAdministrators(db: Database): Promise<ListedAdministra
   return rows.map((row) => ({ ...row, twoFactorEnabled: row.twoFactorEnabled ?? false }));
 }
 
-/** How long a new Administrator's set-password link works. */
 const SET_PASSWORD_LINK_LIFETIME_MS = 7 * 86_400_000;
 
-/**
- * Why Remove Administrator was refused: they're not an Administrator, their email wasn't typed exactly to confirm it,
- * or they're the only one left.
- */
 export type RemoveAdministratorFailure = { error: "not_found" } | { error: "email_mismatch" } | { error: "last_administrator" };
 
 /**
- * Remove Administrator: `by` removes the Administrator `administratorId`, once `email` is exactly theirs, and records
- * it in the Action log. Their account is deleted, so their sessions end and they can't sign in. The last Administrator
- * is never removed: every Administrator's row is locked before they're counted, so of two removals made at once, the
- * second counts after the first has removed someone.
+ * Their account is deleted, so their sessions end and they can't sign in. The last Administrator is never removed:
+ * every Administrator's row is locked before they're counted, so of two removals made at once, the second counts after
+ * the first has removed someone.
  */
 export async function removeAdministrator(
   db: Database,
@@ -133,10 +125,7 @@ export async function removeAdministrator(
 
 export type AddAdministratorFailure ={ error: "user_email" } | { error: "administrator_email" } | { error: "email_failed" };
 
-/**
- * Add Administrator: `by` makes `input.email` an Administrator, records it in the Action log, and emails them a link to
- * set a password. They set up TOTP at their first sign-in. Refused for an email that's any user's or Administrator's.
- */
+/** They set up TOTP at their first sign-in. */
 export async function addAdministrator(
   db: Database,
   auth: Auth,
@@ -175,8 +164,8 @@ async function emailTakenFailure(db: Writer, email: string): Promise<AddAdminist
 }
 
 /**
- * Emails a link to choose a password. It's Better Auth's own reset-password link, which makes the sign-in password of a
- * user who has none, but lasts longer than a reset's and says what it's for.
+ * Better Auth's own reset-password link, which makes the sign-in password of a user who has none, but lasts longer than
+ * a reset's and says what it's for.
  */
 async function sendSetPasswordEmail(auth: Auth, mail: AppMailer, userId: string, email: string) {
   const token = randomBytes(24).toString("base64url");

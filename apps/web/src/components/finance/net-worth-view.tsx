@@ -20,7 +20,6 @@ import { AccountWebsite } from "./account-website";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { withCollection } from "./collection-href";
 
-/** The net worth page for the end of `month`, for the whole Budget or, given `collectionId`, one Collection. */
 export function netWorthHref(month: string, collectionId?: string) {
   return withCollection(`/finance/net-worth?month=${month}`, collectionId);
 }
@@ -32,7 +31,6 @@ function tone(kind: AccountKind, changeCents: number) {
   return better ? "text-success" : "text-destructive";
 }
 
-/** A change in a balance of `kind`, coloured as good or bad news. */
 export function Change({ kind, changeCents }: { kind: AccountKind; changeCents: number }) {
   return <span className={cn("text-xs tabular-nums", tone(kind, changeCents))}>{changeLabel(kind, changeCents)}</span>;
 }
@@ -49,7 +47,7 @@ function Total({ label, cents, kind, changeCents }: { label: string; cents: numb
   );
 }
 
-/** Each Account's Website by its id; an Account without one maps to null or isn't there. */
+/** By Account id; an Account without a Website maps to null or isn't there. */
 type AccountWebsites = ReadonlyMap<string, string | null>;
 
 function AccountRow({ line, website }: { line: NetWorthLine; website: string | null }) {
@@ -136,11 +134,7 @@ function Breakdown({
   );
 }
 
-/**
- * Assets, debt and estimated net worth at the end of `month`, each Account's balance, and how each moved
- * since the end of the month before; debt going down reads as paid down. Accounts with no balance yet are
- * named, with a prompt to add one. Each Account's Website, from `websites`, is beside its name, to read its balance off.
- */
+/** Each Account's Website is beside its name, to read its balance off. */
 export function NetWorthView({
   month,
   collectionId,

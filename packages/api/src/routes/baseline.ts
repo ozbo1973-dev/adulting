@@ -8,7 +8,7 @@ import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { failureResponse } from "./budget-failure";
 
-/** The Household's Baselines: read as a run of years, oldest first; saved as a whole run, answered the same way; and removed. */
+/** Baselines are read oldest first. */
 export function baselineRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {

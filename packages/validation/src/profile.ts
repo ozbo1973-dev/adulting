@@ -12,12 +12,12 @@ export const nameSchema = z
   .min(1, "Enter your name")
   .max(NAME_MAX_LENGTH, `Use at most ${NAME_MAX_LENGTH} characters`);
 
-/** Fields of the signed-in user's profile that they can change; email changes are not offered yet. */
+/** Email changes are not offered yet. */
 export const profileUpdateSchema = z.strictObject({ name: nameSchema });
 
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
 
-/** Canonical IANA name for a time zone Intl knows, or undefined. Accepts any casing ("america/denver"). */
+/** Accepts any casing ("america/denver") and gives back the canonical IANA name. */
 function canonicalTimeZone(value: string) {
   try {
     return new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone;
@@ -37,12 +37,13 @@ const timeZoneSchema = z.string().transform((value, ctx) => {
 
 /**
  * Each preference and the values it takes. A new preference is a new key here, a new column on
- * `user_preferences`, and a new key on `EffectivePreferences` with its default in `withDefaults`
- * (@adulting/shared); the `satisfies` below fails to compile until the two lists match.
+ * `user_preferences` (or `household`, for a Household setting), and a new key on
+ * `EffectivePreferences` with its default in `withDefaults` (@adulting/shared); the `satisfies`
+ * below fails to compile until the two lists match.
  */
 const preferenceSchemas = {
   timeZone: timeZoneSchema,
-  /** Whether the user dismissed Year Totals' prompt to add a Baseline. */
+  /** Whether anyone in the Household dismissed Year Totals' prompt to add a Baseline. */
   baselinePromptDismissed: z.boolean(),
   /** How many days before its due date a Maintenance Item is Due Soon; DEFAULT_DUE_SOON_WINDOW's until set. */
   dueSoonDays: z.int("Enter the due-soon days in whole days").min(1, "Enter at least 1 day").max(365, "Enter at most 365 days"),
@@ -63,13 +64,10 @@ const preferenceSchemas = {
   dueDateReminderEmails: z.boolean(),
 } satisfies { [K in keyof EffectivePreferences]: z.ZodType<EffectivePreferences[K]> };
 
-/**
- * Every preference, as the API returns it. Null means the user hasn't set it; the time zone is set from
- * the browser's on the user's first visit.
- */
+/** Null means the user hasn't set it; the time zone is set from the browser's on the user's first visit. */
 export type Preferences = { [K in keyof typeof preferenceSchemas]: z.output<(typeof preferenceSchemas)[K]> | null };
 
-/** A partial update: only the preferences sent change. A preference can be changed but not unset. */
+/** A preference can be changed but not unset. */
 export const preferencesUpdateSchema = z.strictObject(preferenceSchemas).partial();
 
 export type PreferencesUpdate = z.infer<typeof preferencesUpdateSchema>;

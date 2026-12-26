@@ -16,7 +16,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-/** A page in the sidebar. */
 export type NavItem = { label: string; href: string; icon: LucideIcon };
 
 /** A Finance page. `group: "setup"` marks set-once configuration, which the sidebar groups under Setup. */

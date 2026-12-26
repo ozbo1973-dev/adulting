@@ -9,11 +9,7 @@ const config = {
   actualCents: { label: "Actual", color: "var(--chart-1)" },
 } satisfies ChartConfig;
 
-/**
- * This Budget Month's income and expense as bars, planned beside actual. Screen readers get `budgetPlanText` in
- * place of the bars. It takes no clicks or hover, so a click on it follows the Budget card's link; there's no
- * tooltip for that reason.
- */
+/** The chart takes no clicks or hover, so a click on it follows the Budget card's link; hence no tooltip. */
 export function BudgetChart({ plan }: { plan: BudgetPlan }) {
   const data = [
     { type: "Income", ...plan.income },

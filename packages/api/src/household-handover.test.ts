@@ -30,7 +30,6 @@ async function setup() {
     return base.signUp(name, email);
   }
 
-  /** Invites `email`, answering the invite link's token. */
   async function invite(owner: Person, email: string) {
     expect((await request("POST", "/api/v1/household/invites", owner.cookie, { email })).status).toBe(201);
     return linkIn(outbox.at(-1)).split("/invite/")[1]!;
@@ -55,7 +54,6 @@ async function household() {
   return { ...context, avery, blake, carol, householdId };
 }
 
-/** Avery as the request found her: her Household's Owner. */
 const averyAsOwner = (avery: Person, householdId: string): Caller => ({ userId: avery.id, householdId, role: "owner", name: "Avery" });
 
 /** Emailing that goes nowhere, for what's called directly. */

@@ -2,7 +2,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Field } from "./field";
 
-/** The `for` of each label and the `id` of each control in `html`, in order. */
 function wiring(html: string) {
   return {
     labels: [...html.matchAll(/<label[^>]* for="([^"]+)"/g)].map((match) => match[1]),

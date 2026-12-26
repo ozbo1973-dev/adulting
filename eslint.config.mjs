@@ -38,6 +38,12 @@ export default defineConfig([
   {
     files: ["apps/web/src/**/*.{ts,tsx}"],
     rules: {
+      // The browser's popup looks out of place beside the app's own dialogs.
+      "no-restricted-globals": ["error", { name: "confirm", message: "Use useConfirm (components/forms/use-confirm.tsx)." }],
+      "no-restricted-properties": [
+        "error",
+        { object: "window", property: "confirm", message: "Use useConfirm (components/forms/use-confirm.tsx)." },
+      ],
       "no-restricted-syntax": [
         "error",
         { selector: `Literal[value=${rawColour}]`, message: rawColourMessage },

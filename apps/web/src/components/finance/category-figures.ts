@@ -1,9 +1,8 @@
-// How Categories and their planned and actual amounts read, on server and client.
+// Used on server and client.
 import { formatCents, type CategoryType } from "@adulting/shared";
 
 export const categoryTypeHeadings: Record<CategoryType, string> = { income: "Income", expense: "Expenses" };
 
-/** How far actual is from planned, in words: more income or spending than planned, or less. */
 export function differenceText(type: CategoryType, differenceCents: number) {
   if (differenceCents === 0) return "On plan";
   const amount = formatCents(Math.abs(differenceCents));

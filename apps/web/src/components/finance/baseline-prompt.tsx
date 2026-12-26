@@ -8,10 +8,7 @@ import { getApiClient } from "@/lib/api-client";
 import { useApiAction } from "@/components/forms/use-api-action";
 import type { BaselinePromptText } from "./baseline-text";
 
-/**
- * Year Totals' prompt to add a Baseline, or the year missing before the Budget (`baselinePrompt`), shown until the user
- * dismisses it; the one dismissal, a preference, hides either.
- */
+/** Shown until the user dismisses it; the one dismissal, a preference, hides either prompt `baselinePrompt` gives. */
 export function BaselinePrompt({ text }: { text: BaselinePromptText }) {
   const { run, error, pending } = useApiAction();
 

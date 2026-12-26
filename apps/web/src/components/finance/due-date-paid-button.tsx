@@ -3,14 +3,13 @@
 import { formatCalendarDate, formatCents } from "@adulting/shared";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
+import { useConfirm } from "@/components/forms/use-confirm";
 import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
 /**
- * Marks one date of a Due Date paid, or undoes that once it is, then tells `onChange` which it did, so marking it can
- * offer its Transaction. It records none itself. Undoing a date with a linked Transaction (its amount
- * `linkedAmountCents`) deletes that too, so it asks first, naming it; one without asks nothing. Its accessible name
- * names the date, e.g. "Mark Oct 22, 2026 paid", as a Due Date's dates can be listed together.
+ * Records no Transaction itself: `onChange` lets the caller offer one. Undoing a date deletes its linked Transaction
+ * too, hence the question first. Its accessible name names the date, as a Due Date's dates can be listed together.
  */
 export function DueDatePaidButton({
   dueDateId,
@@ -26,6 +25,7 @@ export function DueDatePaidButton({
   onChange?: (paid: boolean) => void;
 }) {
   const { run, error, pending } = useApiAction();
+  const { ask, dialog } = useConfirm();
   const when = formatCalendarDate(date);
   const param = { id: dueDateId, date };
 
@@ -33,9 +33,12 @@ export function DueDatePaidButton({
     if (
       paid &&
       linkedAmountCents !== null &&
-      !confirm(
-        `Undo ${when} paid? This also deletes the ${formatCents(linkedAmountCents)} transaction recorded for it.`,
-      )
+      !(await ask({
+        title: "Undo paid?",
+        message: `Undo ${when} paid? This also deletes the ${formatCents(linkedAmountCents)} transaction recorded for it.`,
+        confirmLabel: "Undo paid",
+        destructive: true,
+      }))
     ) {
       return;
     }
@@ -50,6 +53,7 @@ export function DueDatePaidButton({
 
   return (
     <span className="inline-flex flex-col items-end gap-1">
+      {dialog}
       <Button
         type="button"
         variant={paid ? "ghost" : "outline"}
