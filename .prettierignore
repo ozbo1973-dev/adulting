@@ -5,3 +5,4 @@ packages/database/migrations/
 **/test-results/
 coverage/
 .claude/
+.agents/

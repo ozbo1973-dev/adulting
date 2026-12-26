@@ -75,6 +75,8 @@ Reminders are sent by a sweep that QStash calls every 15 minutes, so they can ar
 | `pnpm db:migrate`        | Apply migrations to `DATABASE_URL_UNPOOLED`, else `DATABASE_URL`                                         |
 | `pnpm db:seed`           | Reset the dev demo user and its demo data (see below)                                                    |
 | `pnpm reminders:sweep`   | Run the reminder sweep once against `DATABASE_URL`, sending the Reminders that are due and emailing them |
+| `pnpm format`            | Format the repo with Prettier                                                                            |
+| `pnpm format:check`      | Check formatting without writing; CI runs this                                                           |
 
 ## Demo data
 
