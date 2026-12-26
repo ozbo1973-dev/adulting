@@ -31,13 +31,11 @@ async function setup() {
   const invite = (cookie: string, email: string) => request("POST", "/api/v1/household/invites", cookie, { email });
   const householdSeenBy = async (cookie: string) => (await (await request("GET", "/api/v1/household", cookie)).json()) as HouseholdBody;
 
-  /** The token of the latest link emailed. */
   const latestToken = () => linkIn(outbox.at(-1)).split("/invite/")[1]!;
 
   const accept = (cookie: string, token: string, confirmed = false) =>
     request("POST", "/api/v1/household/invites/accept", cookie, { token, confirmed });
 
-  /** Invites `person` from the Owner `owner`, returning the invite's token. */
   async function invited(owner: { cookie: string }, email: string) {
     expect((await invite(owner.cookie, email)).status).toBe(201);
     return latestToken();

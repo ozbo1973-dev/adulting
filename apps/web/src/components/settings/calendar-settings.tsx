@@ -22,7 +22,6 @@ const scopeAbilities: Record<CalendarScope, string> = {
   offline_access: "keep your calendar up to date while you're away",
 };
 
-/** Each provider's name, and what its calendars are called. */
 const providerWords: Record<CalendarProviderId, { company: string; calendar: string }> = {
   google: { company: "Google", calendar: "Google Calendar" },
   microsoft: { company: "Microsoft", calendar: "Outlook calendar" },
@@ -33,10 +32,7 @@ const accountName = (account: CalendarConnection) => account.email ?? `${provide
 /** "Google Calendar or Outlook calendar", for the providers switched on. */
 const calendarNames = (providers: CalendarProviderId[]) => providers.map((provider) => providerWords[provider].calendar).join(" or ");
 
-/**
- * Calendar connections and the default calendar, on the providers switched on. Connecting sends the user to the
- * provider for its calendar scopes; it sends them back to /settings?calendar=connected.
- */
+/** After connecting, the provider sends the user back to /settings?calendar=connected. */
 export function CalendarSettings({
   connections,
   providers,

@@ -57,10 +57,7 @@ test("shows the API's message when it refuses a preferences update", async ({ pa
   await expect(page.getByText("Preferences saved.")).toBeHidden();
 });
 
-/**
- * The Calendars section of Settings, and its Connect button for `provider`; null when that provider's calendars are
- * switched off, after checking Settings says calendars are coming soon if every provider's are.
- */
+/** Null when `provider`'s calendars are switched off. */
 async function calendarConnect(page: Page, provider: "Google Calendar" | "Outlook calendar") {
   await page.goto("/settings");
   const calendars = page.getByRole("region", { name: "Calendars" });

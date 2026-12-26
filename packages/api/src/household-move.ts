@@ -15,16 +15,14 @@ const event = schema.calendarEvent;
 /** One table's part in a copy, worked out from the schema so that a new table of records is included unlisted. */
 type CopyStep = {
   table: PgTable;
-  /** Which of its rows are the Household's. */
   rowsOf: (householdId: string) => SQL;
-  /** The property holding the row's own id, undefined with a composite key. */
+  /** Undefined with a composite key. */
   idKey: string | undefined;
   householdKey: string | undefined;
   /** Properties that reference another copied row, and so take the copy's id. */
   referenceKeys: string[];
   /** Properties that reference a person: in the copy, whatever someone did is the leaver's, as they're its only person. */
   personKeys: string[];
-  /** The tables this one's references need copied first. */
   dependsOn: PgTable[];
   seq: PgColumn | undefined;
   /** Properties the database fills in, which an insert can't set: creation order, numbered afresh in the order copied. */
@@ -55,7 +53,7 @@ function stepFor(table: PgTable): CopyStep {
   };
 }
 
-/** Puts steps in an order where each table's references are copied before it; a cycle would need deferred links. */
+/** A cycle would need deferred links. */
 function inDependencyOrder(steps: CopyStep[]): CopyStep[] {
   const ordered: CopyStep[] = [];
   const remaining = [...steps];
@@ -73,10 +71,8 @@ const COPY_STEPS = inDependencyOrder(copiedTables.map(stepFor));
 const COPY_BATCH_SIZE = 500;
 
 /**
- * Starts a new Household from a copy of `sourceId`'s settings and records in `tx`, each row with a new id and each
- * reference between them onto the copy, keeping their dates and creation order. A reference to anyone becomes one to
- * `userId`, as the copy has only them: an Appointment's lead times, whoever set them, are theirs in the copy, so it
- * keeps them. Answers the new Household and the copy of each row by original id.
+ * A reference to anyone becomes one to `userId`, as the copy has only them: an Appointment's lead times, whoever set
+ * them, are theirs in the copy, so it keeps them. `copies` maps each original row's id to its copy's.
  */
 async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
   const [source] = await tx.select().from(schema.household).where(eq(schema.household.id, sourceId));
@@ -118,7 +114,6 @@ async function copyHousehold(tx: Writer, sourceId: string, userId: string) {
 /** A person in a Household, whether or not they are who is asking. */
 type Membership = { userId: string; householdId: string };
 
-/** Takes the person out of a Household's Reminders: those they've had of it, and its sends still to come. */
 async function withdrawRemindersOf(tx: Writer, { userId, householdId }: Membership) {
   await tx.delete(schema.reminder).where(and(eq(schema.reminder.userId, userId), eq(schema.reminder.householdId, householdId)));
   await tx
@@ -126,7 +121,6 @@ async function withdrawRemindersOf(tx: Writer, { userId, householdId }: Membersh
     .where(and(eq(schema.reminderDelivery.userId, userId), eq(schema.reminderDelivery.householdId, householdId)));
 }
 
-/** Matches the person's Calendar Events of a Household's Appointments. */
 function isTheirEventOf({ userId, householdId }: Membership) {
   return and(eq(event.userId, userId), inArray(event.appointmentId, idsInHousehold(schema.appointment.id, schema.appointment.householdId, householdId)))!;
 }
@@ -134,12 +128,7 @@ function isTheirEventOf({ userId, householdId }: Membership) {
 /** Where a move takes someone: into another Household as a Partner, or into a copy of their own as its Owner. */
 export type MoveTo = { join: string } | "own copy";
 
-/**
- * Moves `userId` out of `from`, the Household they're in, locked and checked by the caller, in `tx`. Their Reminders
- * of it go either way. Joining another, they're a Partner of it, and their Calendar Events of the old one's
- * Appointments are deleted from their calendar; if they were its Owner, it's deleted. Into their own copy, they're its
- * Owner, and their Calendar Events move to their copies of those Appointments. Answers the Household they're now in.
- */
+/** `from` is locked and checked by the caller. Answers the Household they're now in. */
 export async function moveMember(tx: Writer, userId: string, from: CallersHousehold, to: MoveTo): Promise<string> {
   const leaving = { userId, householdId: from.id };
   await withdrawRemindersOf(tx, leaving);

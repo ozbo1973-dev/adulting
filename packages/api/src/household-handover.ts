@@ -5,9 +5,9 @@ import { lockForOwnerAndPartner, type Caller, type PartnerActFailure } from "./h
 export type HandOverFailure = PartnerActFailure;
 
 /**
- * The Owner makes a Partner of their Household its Owner, becoming a Partner themselves, in one step. The Household
- * is locked and both roles checked again first, so of two handovers made at once only the first is made: the second
- * finds its caller no longer the Owner. Nothing else changes: invites, records and everyone's Reminders stay as they are.
+ * The Household is locked and both roles checked again first, so of two handovers made at once only the first is
+ * made: the second finds its caller no longer the Owner. Nothing else changes: invites, records and everyone's
+ * Reminders stay as they are.
  */
 export async function handOver(db: Database, owner: Caller, partnerId: string): Promise<{ handedOver: true } | HandOverFailure> {
   return db.transaction(async (tx): Promise<{ handedOver: true } | HandOverFailure> => {

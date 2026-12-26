@@ -51,7 +51,7 @@ async function setup() {
     return row!.id;
   }
 
-  /** Moves the Partner into the Owner's Household now, as joining will (#133). */
+  /** As joining will (#133). */
   async function joinHousehold(partnerEmail: string, ownerEmail: string) {
     const household = (await householdOf(db, await userIdOf(ownerEmail)))!;
     const joinedAt = new Date();

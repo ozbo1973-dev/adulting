@@ -6,7 +6,6 @@ async function setup() {
   const base = await testApp();
   const { app, db } = base;
 
-  /** Signs up and verifies a user, returning their session cookie. */
   async function signUp(name: string, email: string) {
     return (await base.signUp(name, email)).cookie;
   }

@@ -8,20 +8,15 @@ import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
-/** The secret an authenticator app is given, in groups of four to make typing it in easier. */
+/** In groups of four to make typing it in easier. */
 function setupKeyIn(totpURI: string) {
   const secret = new URL(totpURI).searchParams.get("secret") ?? "";
   return secret.match(/.{1,4}/g)?.join(" ") ?? secret;
 }
 
-/** Shown when starting setup fails, or starts something other than TOTP. */
 const startFailedMessage = "Couldn't start setting up your authenticator app. Try again.";
 
-/**
- * An Administrator's TOTP setup: their password gets a secret for their authenticator app, shown as a QR code with its
- * setup key and link as fallbacks, and a code from the app confirms it. Confirming signs them in afresh, with TOTP on,
- * so the admin area opens.
- */
+/** Confirming signs them in afresh, with TOTP on, so the admin area opens. */
 export function TotpSetupForm() {
   const [totpURI, setTotpURI] = useState<string>();
   const { run, pending, error, setError } = useAuthAction();

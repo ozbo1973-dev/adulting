@@ -8,7 +8,7 @@ import { origin, testApp } from "./test-helpers";
 async function setup() {
   const { app, db, signUp, signIn, request } = await testApp();
 
-  /** Moves `partnerId` into the Owner's Household as a Partner, as joining will (#133). */
+  /** As joining will (#133). */
   async function joinHousehold(partnerId: string, ownerId: string) {
     const household = (await householdOf(db, ownerId))!;
     await db
@@ -17,7 +17,6 @@ async function setup() {
       .where(eq(schema.householdMember.userId, partnerId));
   }
 
-  /** The pending sends of a Due Date: whom each is for, and when it's sent. */
   function sendsOf(dueDateId: string) {
     return db
       .select({ userId: schema.reminderDelivery.userId, sendAt: schema.reminderDelivery.sendAt })
