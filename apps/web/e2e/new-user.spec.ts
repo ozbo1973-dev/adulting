@@ -4,7 +4,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { actUntil, clickUntil, openDialog, submitUntilSent, TRY_TIMEOUT } from "./retry";
 import { bringAppointmentRemindersDue, runReminderSweep, verificationLink } from "./server";
 
-// The journeys of someone new to Adulting, in order: signing up, setting up their finances, and getting Reminders.
 // Each run signs up a new user. Its reminder sweeps send the demo user's Reminders due too, so playwright.config.ts
 // runs this spec after all the others.
 test.describe.configure({ mode: "serial" });
@@ -37,7 +36,7 @@ function denverDate(days = 0) {
   return new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Denver" });
 }
 
-/** Saves the new user's Baselines through the API, for years the grid doesn't offer: this one and later. */
+/** Through the API, for years the grid doesn't offer: this one and later. */
 async function saveBaselines(page: Page, years: number[]) {
   const res = await page.request.put("/api/v1/baseline", {
     data: { years: years.map((year) => ({ year: String(year), incomeCents: 0, expenseCents: 0, balances: [] })) },
@@ -46,7 +45,7 @@ async function saveBaselines(page: Page, years: number[]) {
   expect(res.ok()).toBe(true);
 }
 
-/** Signs in on the sign-in page; a click before hydration does nothing, so it's tried until `done` passes. */
+/** A click before hydration does nothing, so it's tried until `done` passes. */
 async function signIn(page: Page, done: () => Promise<void>) {
   await page.goto("/sign-in");
   const button = page.getByRole("button", { name: "Sign in" });
@@ -80,12 +79,10 @@ test.describe("signed out", () => {
     );
     await expect(page.getByText(`We sent a verification link to ${email}`)).toBeVisible();
 
-    // Not until the address is verified.
     await signIn(page, () =>
       expect(page.getByText("Verify your email before signing in.")).toBeVisible({ timeout: TRY_TIMEOUT }),
     );
 
-    // The emailed link verifies the address and signs the new user in.
     await page.goto(await verificationLink(email));
     await expect(page.getByText(`Welcome, ${name}`)).toBeVisible({ timeout: 20_000 });
     const budget = page.getByRole("region", { name: "Budget" });
@@ -94,8 +91,7 @@ test.describe("signed out", () => {
     await expect(netWorth).toContainText("No accounts yet.");
     // With no Budget Month to open, the whole Budget card goes to where the first one is started.
     await expect(budget.getByRole("link", { name: "View budget" })).toHaveAttribute("href", "/finance/budget");
-    // With no accounts, the whole Net Worth card still goes to the Net Worth page; its empty state links to where
-    // they're added.
+    // With no accounts, the whole Net Worth card still goes to the Net Worth page.
     await expect(netWorth.getByRole("link", { name: "View net worth" })).toHaveAttribute("href", "/finance/net-worth");
     await expect(netWorth.getByRole("link", { name: "Add your accounts" })).toHaveAttribute("href", "/finance/accounts");
     // The empty states' own links sit above their cards', and still go where they go.
@@ -172,7 +168,6 @@ test.describe("signed in", () => {
     await collection.getByRole("button", { name: "Add", exact: true }).click();
     await expect(collection.getByRole("listitem").filter({ hasText: "Joint Checking" })).toBeVisible();
 
-    // The summary asks for a snapshot, and links to where it's entered.
     await page.goto("/finance/budget");
     await expect(summary).toContainText("Add a balance snapshot to see this month's starting and ending balances.");
     await page.getByRole("link", { name: "Add a snapshot for Joint Checking" }).click();

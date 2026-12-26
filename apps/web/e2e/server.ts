@@ -7,8 +7,7 @@ import { closeDb, createDb, type Database } from "@adulting/database";
 import { createEmailVerificationToken } from "better-auth/api";
 import postgres from "postgres";
 
-// What a journey needs from the server's side: its database, its auth secret and its reminder sweep. The single .env
-// lives at the repo root, as for the app; variables already set, as in CI, win.
+// The single .env lives at the repo root, as for the app; variables already set, as in CI, win.
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 if (existsSync(`${root}/.env`)) process.loadEnvFile(`${root}/.env`);
 
@@ -19,8 +18,8 @@ function env(name: string) {
 }
 
 /**
- * The link the verification email sends `email`. Without a Resend key the app only prints its emails, so the test
- * signs the same token Better Auth does instead of reading one.
+ * Without a Resend key the app only prints its emails, so the test signs the same token Better Auth does instead of
+ * reading one.
  */
 export async function verificationLink(email: string, callbackURL = "/") {
   const token = await createEmailVerificationToken(env("BETTER_AUTH_SECRET"), email);
@@ -28,8 +27,8 @@ export async function verificationLink(email: string, callbackURL = "/") {
 }
 
 /**
- * A working link for the pending invite to `email`. Only an invite's hash is kept and the app only prints its emails,
- * so the test gives the invite a token of its own.
+ * Only an invite's hash is kept and the app only prints its emails, so the test gives the pending invite a token of
+ * its own.
  */
 export async function inviteLink(email: string) {
   const token = newInviteToken();
@@ -45,10 +44,7 @@ export async function inviteLink(email: string) {
   return `/invite/${token}`;
 }
 
-/**
- * Brings the pending Reminders of the user's Appointment titled `title` forward to now, as though their time had
- * come, so a sweep sends them without the test waiting for it.
- */
+/** Moving the pending Reminders' send time to now lets a sweep send them without the test waiting for it. */
 export async function bringAppointmentRemindersDue(email: string, title: string) {
   const sql = postgres(env("DATABASE_URL"), { onnotice: () => {} });
   try {
@@ -66,10 +62,8 @@ export async function bringAppointmentRemindersDue(email: string, title: string)
   }
 }
 
-/** The password every throwaway user and Administrator made here signs in with. */
 export const TEST_PASSWORD = "correct horse battery staple";
 
-/** Better Auth on the test's database, for what a journey sets up without the pages; closed once `work` is done. */
 async function withAuth<T>(work: (auth: Auth, db: Database) => Promise<T>) {
   const db = createDb(env("DATABASE_URL"));
   try {
@@ -80,7 +74,7 @@ async function withAuth<T>(work: (auth: Auth, db: Database) => Promise<T>) {
   }
 }
 
-/** Signs up a throwaway user with a verified email, in a Household of their own as its Owner, as sign-up from the page does. */
+/** As with sign-up from the page, the user gets a Household of their own, as its Owner. */
 export async function createUser(name: string, email: string) {
   await withAuth(async (auth) => {
     await auth.api.signUpEmail({ body: { name, email, password: TEST_PASSWORD } });
@@ -115,7 +109,7 @@ export async function joinHousehold(ownerEmail: string, partnerEmail: string) {
   }
 }
 
-/** Creates an Administrator as the developer script does (`pnpm admin:create`), without TOTP until they set it up. */
+/** As with the developer script (`pnpm admin:create`), the Administrator has no TOTP until they set it up. */
 export async function createTestAdministrator(name: string, email: string) {
   await withAuth((auth) => createAdministrator(auth, { name, email, password: TEST_PASSWORD }));
 }

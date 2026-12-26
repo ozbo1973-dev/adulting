@@ -18,26 +18,18 @@ import type { Writer } from "./writer";
 
 export type StartSupportAccessSessionFailure = { error: "not_found" } | { error: "support_access_off" };
 
-/** Who an Administrator is viewing Adulting as. */
 export type ViewedUser = { id: string; name: string };
 
-/** The result of starting or ending a session: the cookies to answer with (`Set-Cookie`), and its body. */
+/** `headers` are the cookies to answer with (`Set-Cookie`). */
 export type SessionSwitch<T> = { headers: Headers; body: T };
 
-/**
- * A signed-in session as Support Access reads it: whose it is, and the Administrator using it (`impersonatedBy`) when
- * it's a Support Access session.
- */
+/** `impersonatedBy` is the Administrator using it, set only on a Support Access session. */
 export type SupportAccessSession = {
   user: { id: string; email: string };
   session: { token: string; impersonatedBy?: string | null };
 };
 
-/**
- * Starts `by` using Adulting as `userId`, if that user's Support Access is on. `headers` are the Administrator's
- * request's (their session cookie). The session lasts until the Support Access ends, and starting is recorded. The
- * user is told, by email and with a banner on their next page load.
- */
+/** `headers` are the Administrator's request's (their session cookie). */
 export async function startSupportAccessSession(
   db: Database,
   auth: Auth,
@@ -66,10 +58,7 @@ export async function startSupportAccessSession(
   return { headers: started.headers, body: { user: { id: user.id, name: user.name } } };
 }
 
-/**
- * Ends `viewing` if it's a Support Access session whose Support Access is no longer on, whatever its session row says,
- * and answers whether it did. A user's own session is never ended here.
- */
+/** Whatever its session row's expiry says, a Support Access session ends once the user's Support Access is off. */
 export async function endIfSupportAccessOver(db: Writer, viewing: SupportAccessSession, now = new Date()): Promise<boolean> {
   if (!viewing.session.impersonatedBy) return false;
   if ((await getSupportAccess(db, viewing.user.id, now)).endsAt) return false;
@@ -78,8 +67,8 @@ export async function endIfSupportAccessOver(db: Writer, viewing: SupportAccessS
 }
 
 /**
- * Ends the Support Access session `viewing` (End in its banner), handing the Administrator back their own session:
- * `headers` are the request's, carrying the cookie the plugin kept it in. The plugin's delete records the ending.
+ * Behind the End button in its banner. `headers` are the request's, carrying the cookie the plugin kept the Administrator's own session
+ * in. The plugin's delete records the ending.
  */
 export async function endSupportAccessSession(
   auth: Auth,

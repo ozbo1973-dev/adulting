@@ -33,13 +33,11 @@ const DASHBOARD_LIST_MAX = 5;
 /** The statuses the dashboard calls out, in the order it lists them: Overdue first. */
 const CALLED_OUT = ["overdue", "due_soon"] as const satisfies readonly DueStatus[];
 
-/** A Maintenance Item the dashboard calls out: one Due Soon or Overdue. */
 export type DashboardItem = { id: string; name: string; status: (typeof CALLED_OUT)[number]; nextDue: NextDue | null };
 
-/** One type of Category's planned and actual totals for a Budget Month, in cents. */
+/** Totals over every Category of one type, income or expense, for a Budget Month. */
 export type PlannedAgainstActual = { plannedCents: number; actualCents: number };
 
-/** A Budget Month's income and expense, each planned against actual. */
 export type BudgetPlan = { income: PlannedAgainstActual; expense: PlannedAgainstActual };
 
 /** An active Vehicle with Maintenance Items Due Soon or Overdue, the Overdue first. */
@@ -48,19 +46,16 @@ export type DashboardVehicle = { id: string; name: string; items: DashboardItem[
 /** An active Vehicle whose latest reading is stale, `days` old. */
 export type StaleMileage = { vehicleId: string; name: string; latestMileage: DatedMileage; days: number };
 
-/**
- * The signed-in landing page: what needs the user's attention across their finances, Due Dates, Vehicles and
- * Appointments.
- */
+/** The signed-in landing page. */
 export type Dashboard = {
   /** The user's calendar date ("YYYY-MM-DD"), in their time zone (UTC until they save one). */
   today: string;
-  /** The user's time zone (UTC until they save one). */
+  /** UTC until the user saves one. */
   timeZone: string;
   finance: {
     /** This month ("YYYY-MM"). */
     month: string;
-    /** Whether the user has any Accounts; a fresh account has none, and so no finances to show. */
+    /** A fresh account has no Accounts, and so no finances to show. */
     hasAccounts: boolean;
     /**
      * This Budget Month's income, expenses and savings, and its `plan`: income and expense planned (every
@@ -92,13 +87,12 @@ export type Dashboard = {
     investmentsSeries: MonthEndPoint[];
   };
   dueDates: {
-    /** Whether the user has any Due Dates. */
     hasDueDates: boolean;
     /** Those Overdue or Due Soon today, the Overdue first, each earliest date first; all of them. */
     due: DashboardDueDate[];
   };
   vehicles: {
-    /** Whether the user has any active Vehicles. Archived ones are left off the dashboard. */
+    /** Active Vehicles only: archived ones are left off the dashboard. */
     hasVehicles: boolean;
     due: DashboardVehicle[];
     staleMileage: StaleMileage[];

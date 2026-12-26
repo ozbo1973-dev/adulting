@@ -4,7 +4,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Wordmark } from "@/components/wordmark";
 import { requireAdministrator } from "@/server/session";
 
-/** The admin area's shell: every page under /admin is for Administrators only, who have no Household and no AppShell. */
+/** Administrators have no Household, so no AppShell. */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user } = await requireAdministrator();
   return (

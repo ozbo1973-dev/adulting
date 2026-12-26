@@ -5,7 +5,6 @@ import { InvestmentsView } from "@/components/finance/investments-view";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
-/** The user's Investment, Retirement and Insurance Accounts, with their latest balances as of today. */
 export default async function InvestmentsPage() {
   const { user, caller } = await requireSession();
   const db = getDb();

@@ -7,12 +7,11 @@ import { cn } from "@/lib/utils";
 import { BaselineMark, BaselineNote } from "./baseline-mark";
 import { withCollection } from "./collection-href";
 
-/** A Budget Month's page, for the whole Budget or, given `collectionId`, one Collection. */
 export function budgetMonthHref(month: string, collectionId?: string) {
   return withCollection(`/finance/budget/${month}`, collectionId);
 }
 
-/** An amount that may not be known yet: without a starting balance there is no ending balance either. */
+/** Null when not known yet: without a starting balance there is no ending balance either. */
 function known(cents: number | null) {
   return cents === null ? "—" : formatCents(cents);
 }
@@ -26,10 +25,6 @@ function Figure({ label, value, strong, tone }: { label: string; value: string; 
   );
 }
 
-/**
- * The month's starting balance across the cash Accounts in view, what came in and went out, and the
- * ending balance that leaves. Accounts with no snapshot yet are named, with a prompt to add one.
- */
 export function MonthSummary({ month, summary }: { month: string; summary: MonthlySummary }) {
   const first = formatCalendarDate(`${month}-01`);
   const missing = summary.accounts.filter((account) => account.startingCents === null);

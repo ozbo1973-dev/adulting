@@ -8,10 +8,8 @@ import { Button } from "@/components/ui/button";
 import { getApiClient } from "@/lib/api-client";
 
 /**
- * Marks one date of a Due Date paid, or undoes that once it is, then tells `onChange` which it did, so marking it can
- * offer its Transaction. It records none itself. Undoing a date with a linked Transaction (its amount
- * `linkedAmountCents`) deletes that too, so it asks first, naming it; one without asks nothing. Its accessible name
- * names the date, e.g. "Mark Oct 22, 2026 paid", as a Due Date's dates can be listed together.
+ * Records no Transaction itself: `onChange` lets the caller offer one. Undoing a date deletes its linked Transaction
+ * too, hence the question first. Its accessible name names the date, as a Due Date's dates can be listed together.
  */
 export function DueDatePaidButton({
   dueDateId,

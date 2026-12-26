@@ -8,7 +8,7 @@ import type { SessionEnv } from "../middleware/require-session";
 import { createServiceRecord, deleteServiceRecord, listServiceRecords, updateServiceRecord } from "../service-records";
 import { vehicleFailureResponse } from "./vehicle-failure";
 
-/** The signed-in user's Service Records; another Household's answer 404, as if they didn't exist. */
+/** Another Household's Service Records answer 404, as if they didn't exist. */
 export function serviceRecordsRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", queryParams(serviceRecordFilterSchema), async (c) => {

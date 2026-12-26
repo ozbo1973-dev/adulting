@@ -7,21 +7,20 @@ import { lockForPartner } from "./households";
 import { isId } from "./id-param";
 import type { Writer } from "./writer";
 
-/** Someone in a Household, as the admin area shows them; `joinedAt` is when they came into this Household. */
+/** `joinedAt` is when they came into this Household. */
 export type ManagedPerson = { id: string; name: string; email: string; role: schema.HouseholdRole; joinedAt: Date };
 
-/** A Household as the admin area's Household page shows it. */
 export type ManagedHousehold = {
   id: string;
   /** A Household has no name of its own, so it's known by its Owner's; null if it has no Owner. */
   ownerName: string | null;
-  /** What the admin area calls it (`householdName`), which Delete Household is confirmed by typing. */
+  /** `householdName`, which Delete Household is confirmed by typing. */
   name: string;
-  /** Its people, the Owner first (`peopleOf`). */
+  /** The Owner first (`peopleOf`). */
   people: ManagedPerson[];
 };
 
-/** The Household `householdId` and its people, or undefined if there's none. Our own query, not the `admin` plugin's (ADR 0007). */
+/** Our own query, not the `admin` plugin's (ADR 0007). */
 export async function getManagedHousehold(db: Database, householdId: string): Promise<ManagedHousehold | undefined> {
   if (!isId(householdId)) return undefined;
   const [found] = await db.select({ id: schema.household.id }).from(schema.household).where(eq(schema.household.id, householdId));
@@ -32,8 +31,8 @@ export async function getManagedHousehold(db: Database, householdId: string): Pr
 }
 
 /**
- * The people in the Household, the Owner first, then by name and email. Each came into it when their membership says
- * (`joined_at`), or, for whoever started it, which it leaves null, when it was started.
+ * The Owner first, then by name and email. Each came into it when their membership says (`joined_at`), or, for whoever
+ * started it, which it leaves null, when it was started.
  */
 export async function peopleOf(db: Writer, householdId: string): Promise<ManagedPerson[]> {
   const { household, householdMember, user } = schema;
@@ -57,14 +56,13 @@ export function householdName(ownerName: string | null) {
   return ownerName ? `${ownerName}'s Household` : "Household with no Owner";
 }
 
-/** Why Make Owner was refused: that's no Partner of the Household, or their email wasn't typed exactly to confirm it. */
 export type MakeOwnerFailure = { error: "not_found" } | { error: "email_mismatch" };
 
 /**
- * An Administrator makes a Partner of the Household its Owner, for an Owner who is gone; the previous Owner stays as a
- * Partner. It needs no consent, but is confirmed by typing the Partner's email. As with the Owner's own handover, the
- * Household is locked and the Partner's role checked again first, so two changes at once can't leave two Owners.
- * Nothing else changes: invites, records and everyone's Reminders stay as they are.
+ * For an Owner who is gone; the previous Owner stays as a Partner. It needs no consent, but is confirmed by typing the
+ * Partner's email. As with the Owner's own handover, the Household is locked and the Partner's role checked again first,
+ * so two changes at once can't leave two Owners. Nothing else changes: invites, records and everyone's Reminders stay as
+ * they are.
  */
 export async function makeOwner(
   db: Database,
@@ -87,10 +85,7 @@ export async function makeOwner(
   return { madeOwner: true };
 }
 
-/**
- * Makes the Partner `userId` the Household's Owner in `tx`, and its Owner, if it has one, a Partner, answering who that
- * was. `people` are the Household's (`peopleOf`), read after the caller locked it, and `userId` is one of its Partners.
- */
+/** `people` are the Household's (`peopleOf`), read after the caller locked it, and `userId` is one of its Partners. */
 export async function handOwnershipTo(tx: Writer, people: ManagedPerson[], userId: string) {
   const { householdMember } = schema;
   const previous = people.find((person) => person.role === "owner");
@@ -103,7 +98,7 @@ export async function handOwnershipTo(tx: Writer, people: ManagedPerson[], userI
 /** Who to tell about a change of Owner: the new Owner, and the previous one if they're still around to be told. */
 export type MadeOwner = { owner: { name: string; email: string }; previousOwnerEmail: string | undefined };
 
-/** Tells the new Owner, and the previous one if there was one. A failure is logged, as the change is made either way. */
+/** A failure is logged, as the change is made either way. */
 export async function sendMadeOwnerEmails(mail: AppMailer, { owner, previousOwnerEmail }: MadeOwner) {
   const emails = [
     {

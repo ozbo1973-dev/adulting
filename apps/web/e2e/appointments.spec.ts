@@ -21,7 +21,7 @@ test.afterEach(() => {
   expect(broken, "API requests that failed").toEqual([]);
 });
 
-/** Opens the Appointments page; `pnpm dev` compiles it on its first visit, which can outlast the default wait. */
+/** `pnpm dev` compiles the page on its first visit, which can outlast the default wait. */
 async function openAppointments(page: import("@playwright/test").Page) {
   await page.goto("/appointments");
   await expect(page.getByRole("heading", { name: "Appointments", level: 1 })).toBeVisible({ timeout: 20_000 });
@@ -59,7 +59,6 @@ test("adds an appointment for a maintenance item, edits it, cancels and restores
   await form.getByLabel("2 hours before", { exact: true }).uncheck();
   await form.getByLabel("1 week before", { exact: true }).check();
   await form.getByRole("button", { name: "Add appointment" }).click();
-  // A successful add closes the dialog.
   await expect(form).toHaveCount(0);
   await expect(row).toBeVisible();
   await expect(row).toContainText("Sat, Mar 14, 2099, 2:45 PM");
@@ -120,7 +119,6 @@ test("offers no calendar without a connected one, and routes a calendar retry", 
   );
   await expect(form.getByLabel("Title", { exact: true })).toBeVisible();
   await expect(form.getByLabel("Add to calendar", { exact: true })).toHaveCount(0);
-  // Cancel closes it without adding anything.
   await form.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(form).toHaveCount(0);
 

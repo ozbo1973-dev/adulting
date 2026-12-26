@@ -1,9 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openDialog } from "./retry";
 
-// The dashboard, and the Vehicles, Appointments, Reminders and Settings pages on a small phone, as the demo user (see sign-in.setup.ts):
-// nothing is wider than the screen, so the page never scrolls sideways; a wide table scrolls inside its card,
-// and a dialog fills the screen and scrolls inside.
+// Signed in as the demo user (see sign-in.setup.ts). Nothing is wider than the screen, so the page never scrolls
+// sideways; a wide table scrolls inside its card, and a dialog fills the screen and scrolls inside.
 test.use({ viewport: { width: 375, height: 812 } });
 
 /** How far the page is wider than the screen, in CSS pixels; 0 when nothing overflows. */
@@ -34,7 +33,6 @@ test("the dashboard stacks its cards in one column, in reading order, that fits 
   await page.goto("/");
   await expectNoOverflow(page, "the dashboard");
 
-  // One column: every card starts at the same left edge as the one before, and below it.
   let previous: { x: number; y: number; height: number } | null = null;
   for (const name of [
     "Budget",
@@ -54,7 +52,6 @@ test("the dashboard stacks its cards in one column, in reading order, that fits 
     previous = box;
   }
 
-  // The Net Worth line chart fits inside its card.
   const netWorth = page.getByRole("region", { name: "Net Worth", exact: true });
   const card = await netWorth.boundingBox();
   const chart = await netWorth.getByRole("figure").boundingBox();

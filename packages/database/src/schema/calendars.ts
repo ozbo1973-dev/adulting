@@ -11,11 +11,10 @@ export const defaultCalendar = pgTable(
     userId: text("user_id")
       .primaryKey()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** The Connected Account (Better Auth account id) the calendar belongs to. */
     accountId: text("account_id")
       .notNull()
       .references(() => authAccount.id, { onDelete: "cascade" }),
-    /** The provider's calendar id, e.g. Google's "primary" calendar's address. */
+    /** E.g. Google's "primary" calendar's address. */
     calendarId: text("calendar_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -42,11 +41,9 @@ export const calendarEvent = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     appointmentId: uuid("appointment_id").notNull(),
-    /** The Connected Account (Better Auth account id) the calendar belongs to. */
     accountId: text("account_id")
       .notNull()
       .references(() => authAccount.id, { onDelete: "cascade" }),
-    /** The provider's calendar id. */
     calendarId: text("calendar_id").notNull(),
     /**
      * The idempotency key every write of the event is sent with, so repeating one adds no second event: Google's

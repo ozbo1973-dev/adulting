@@ -7,9 +7,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 /**
- * The filters of a list whose filters live in the URL, as the Transactions' and Transfers' do: a month (blank for
- * every month) and a search of descriptions, then the list's own `children`, each a `Field` named as its filter's
- * param. Filter submits them to `action`, the list's page; "This month" goes back to it unfiltered.
+ * For a list whose filters live in the URL, as the Transactions' and Transfers' do. `children` are the list's own
+ * filters, each a `Field` named as its filter's param. `action` is the list's page.
  */
 export function ListFilters({
   action,
@@ -17,7 +16,7 @@ export function ListFilters({
   children,
 }: {
   action: string;
-  /** Every filter in the URL: the form remounts when any of them changes, to show them. */
+  /** Every filter in the URL. */
   filters: { month?: string; q?: string };
   children: ReactNode;
 }) {

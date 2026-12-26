@@ -5,7 +5,7 @@ import { cookiesFrom, post, testApp } from "./test-helpers";
 
 type T = Awaited<ReturnType<typeof testApp>>;
 
-/** An Administrator who has set up TOTP, now signed out. Returns their secret. */
+/** An Administrator who has set up TOTP, now signed out. */
 async function administratorWithTotp(t: T) {
   await createAdministrator(t.auth, testAdministrator);
   const { secret } = await setUpTotp(t, cookiesFrom(await signInWithPassword(t)));

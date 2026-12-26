@@ -10,7 +10,6 @@ test.describe.configure({ timeout: 120_000 });
 
 const stamp = Date.now();
 
-/** The user's Settings, at the Support Access section. */
 async function supportAccessSettings(page: Page) {
   await page.goto("/settings");
   const section = page.getByRole("region", { name: "Support Access" });
@@ -18,7 +17,6 @@ async function supportAccessSettings(page: Page) {
   return section;
 }
 
-/** Switches Support Access on from Settings, until it says it's on. */
 async function switchOn(page: Page) {
   const section = await supportAccessSettings(page);
   await clickUntil(section.getByRole("button", { name: "Switch on for 24 hours" }), () =>

@@ -4,7 +4,7 @@ import { accountKind, type AccountKind, type AccountType } from "./account-types
 import { balanceAsOf, type DatedBalance } from "./balance-as-of";
 import { formatCents } from "./money";
 
-/** An Account in view, with its Balance Snapshots in any order. */
+/** `snapshots` come in any order. */
 export type NetWorthAccount = { id: string; name: string; type: AccountType; snapshots: readonly DatedBalance[] };
 
 export type NetWorthLine = {
@@ -23,7 +23,6 @@ export type NetWorthLine = {
    * recorded during the period, its first; null with no balance.
    */
   sinceDate: string | null;
-  /** Whether the snapshot it moved from is a Baseline balance. */
   sinceBaseline: boolean;
 };
 
@@ -31,15 +30,13 @@ export type NetWorthLine = {
 export type NetWorthChange = { assetsCents: number; debtCents: number; netWorthCents: number };
 
 export type NetWorth = {
-  /** Cash and other assets. */
+  /** Cash and other assets: every Account that isn't a liability. */
   assetsCents: number;
   /** Liabilities, as amounts owed. */
   debtCents: number;
-  /** Assets minus debt. */
   netWorthCents: number;
   /** Each Account in view, in the order given. */
   accounts: NetWorthLine[];
-  /** The sum of the Accounts' changes. */
   change: NetWorthChange;
 };
 
@@ -47,7 +44,6 @@ function sum(cents: number[]) {
   return cents.reduce((total, each) => total + each, 0);
 }
 
-/** The earliest snapshot dated after `date`, or undefined if there is none. */
 function firstAfter<T extends DatedBalance>(snapshots: readonly T[], date: string): T | undefined {
   let first: T | undefined;
   for (const snapshot of snapshots) {
@@ -108,7 +104,6 @@ export function netWorth({
   };
 }
 
-/** A change in a balance of `kind`, or a total of them, for people; a liability going down is debt "paid down". */
 export function changeLabel(kind: AccountKind, changeCents: number) {
   if (changeCents === 0) return "No change";
   const amount = formatCents(Math.abs(changeCents));

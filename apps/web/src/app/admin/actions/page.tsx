@@ -8,7 +8,6 @@ import { requireAdministrator } from "@/server/session";
 // An Administrator has no time zone preference of their own, so times are shown in UTC.
 const dateTimeFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
-/** What each kind of action reads as in the log. A new kind of action adds its wording here. */
 const ACTION_NAMES: Record<AdministratorActionKind, string> = {
   added_administrator: "Added an Administrator",
   started_support_access: "Started using Support Access",
@@ -20,7 +19,6 @@ const ACTION_NAMES: Record<AdministratorActionKind, string> = {
   reset_two_factor: "Reset an Administrator's 2FA",
 };
 
-/** Everything Administrators have done, newest first. */
 export default async function AdminActionLogPage() {
   await requireAdministrator();
   const actions = await listActions(getDb());

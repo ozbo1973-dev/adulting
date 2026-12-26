@@ -2,7 +2,6 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { actUntil, confirmDialog, TRY_TIMEOUT } from "./retry";
 import { inviteLink, verificationLink } from "./server";
 
-// The Owner inviting someone from Settings, then the invitee signing up from the link and joining as a Partner.
 // Starts signed in as the demo user (see sign-in.setup.ts), the Owner of their Household; the global setup reseeds them.
 
 // Two browsers, a sign-up and many first-time page compiles under `pnpm dev`: longer than the default 30s.
@@ -14,7 +13,7 @@ const cancelledEmail = `cancelled-${stamp}@adulting.local`;
 const removedEmail = `removed-${stamp}@adulting.local`;
 const handedOverEmail = `new-owner-${stamp}@adulting.local`;
 
-/** Invites `email` until it's listed; a click lost to hydration or a refresh is tried again, and a repeat is refused. */
+/** A click lost to hydration or a refresh is tried again, and a repeat is refused. */
 async function invite(page: Page, email: string) {
   await expect(async () => {
     await page.getByLabel("Invite someone by email").fill(email);
@@ -24,7 +23,7 @@ async function invite(page: Page, email: string) {
   }).toPass();
 }
 
-/** Signs up from an invite's link in a signed-out browser of their own, and joins; the caller closes its context. */
+/** The caller closes the returned context. */
 async function signUpAndJoin(browser: Browser, email: string) {
   const link = await inviteLink(email);
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -45,7 +44,6 @@ async function signUpAndJoin(browser: Browser, email: string) {
     () => expect(invitee.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: TRY_TIMEOUT }),
   );
 
-  // The verification link leads back to the invite, and signs them in.
   await invitee.goto(await verificationLink(email, link));
   await expect(invitee.getByRole("heading", { name: /^Join .+'s Household$/ })).toBeVisible({ timeout: 20_000 });
   const join = invitee.getByRole("button", { name: "Join Household" });
@@ -151,7 +149,6 @@ test("the Owner makes a Partner the Owner, who hands it back", async ({ page, br
     await expect(page.getByLabel("Invite someone by email")).toHaveCount(0);
     await expect(page.getByLabel("Days before the due date")).not.toBeEditable();
 
-    // The new Owner has the controls, and hands the Household back.
     await invitee.goto("/settings");
     const theirs = invitee.getByRole("region", { name: "Household" });
     await expect(invitee.getByLabel("Invite someone by email")).toBeVisible({ timeout: 20_000 });

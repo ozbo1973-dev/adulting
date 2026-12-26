@@ -10,7 +10,7 @@ import { requireAdministrator } from "@/server/session";
 // An Administrator has no time zone preference of their own, so dates are shown in UTC.
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
-/** Every Administrator, with Add Administrator and Remove. There's always one: whoever is looking. */
+/** There's always one Administrator: whoever is looking. */
 export default async function AdminAdministratorsPage() {
   const session = await requireAdministrator();
   const administrators = await listAdministrators(getDb());

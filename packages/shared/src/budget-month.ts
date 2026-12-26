@@ -6,12 +6,11 @@ export function monthOf(date: string) {
   return date.slice(0, 7);
 }
 
-/** The month it is at `instant` in `timeZone`, the user's. */
+/** `timeZone` is the user's. */
 export function monthIn(timeZone: string, instant: Date = new Date()) {
   return monthOf(calendarDateIn(timeZone, instant));
 }
 
-/** The month `count` months after `month` (before it, if negative). */
 export function addMonths(month: string, count: number) {
   const [year, monthNumber] = month.split("-").map(Number) as [number, number];
   const index = year * 12 + (monthNumber - 1) + count;

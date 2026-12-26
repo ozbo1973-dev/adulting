@@ -30,10 +30,9 @@ export async function deleteHouseholdAndRecords(tx: Writer, householdId: string)
   await tx.delete(schema.household).where(eq(schema.household.id, householdId));
 }
 
-/** Who to tell that an Administrator deleted their account, and whether their Household went with it. */
 export type DeletedAccount = { email: string; householdDeleted: boolean };
 
-/** Emails each person that an Administrator deleted their account. A failure is logged, as the delete is made either way. */
+/** A failure is logged, as the delete is made either way. */
 export async function sendDeletedAccountEmails(mail: AppMailer, accounts: DeletedAccount[]) {
   const emails = accounts.map(({ email, householdDeleted }) => ({
     to: email,
@@ -46,21 +45,13 @@ ${householdDeleted ? "Your Household and all its records were deleted with it." 
   await sendNotices(mail, emails, "about a deleted account");
 }
 
-/**
- * Why Delete user was refused: they're not in that Household, their email wasn't typed exactly to confirm it, or
- * they're its Owner and the Partner chosen to take over from them isn't one of its Partners.
- */
 export type DeleteUserFailure = { error: "not_found" } | { error: "email_mismatch" } | { error: "new_owner_not_a_partner" };
 
-/** What a Delete user did, for its emails: whose account went, and who was made Owner in their place, if anyone. */
 type UserDeletion = { account: DeletedAccount; newOwner?: { name: string; email: string } };
 
 /**
- * An Administrator deletes someone in the Household, confirmed by typing their email. A Partner is just removed, and
- * the Household and its records carry on. An Owner with Partners hands the Household to the Partner `newOwnerId`, or
- * by default the one who joined it first, and it carries on with them as Owner. An Owner with no Partners goes along
- * with their Household and its records. The Household is locked and its people checked again first, so someone
- * joining meanwhile isn't deleted with it, and the new Owner is still a Partner when made Owner.
+ * The Household is locked and its people checked again first, so someone joining meanwhile isn't deleted with it, and
+ * the new Owner is still a Partner when made Owner.
  */
 export async function deleteUser(
   db: Database,
@@ -103,13 +94,11 @@ function successorAmong(people: ManagedPerson[], chosenId: string | undefined) {
   return [...partners].sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || a.email.localeCompare(b.email))[0];
 }
 
-/** Why Delete Household was refused: there's no such Household, or its name wasn't typed exactly to confirm it. */
 export type DeleteHouseholdFailure = { error: "not_found" } | { error: "name_mismatch" };
 
 /**
- * An Administrator deletes the Household, every record in it and every user in it, confirmed by typing its name
- * (`householdName`). The Household is locked and its people read under the lock, so whoever is in it at the moment
- * of the delete goes with it, and each of them is emailed once it's made.
+ * The Household is locked and its people read under the lock, so whoever is in it at the moment of the delete goes
+ * with it.
  */
 export async function deleteHousehold(
   db: Database,

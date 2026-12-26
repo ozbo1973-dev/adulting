@@ -65,7 +65,7 @@ async function ownedCalendars(auth: Auth, userId: string, account: { id: string;
   );
 }
 
-/** Outlook's calendar connection: one consent for calendar access, letting the user pick which account. */
+/** One consent for calendar access, letting the user pick which account. */
 export const outlookCalendarAccess: CalendarAccess = {
   name: "Outlook calendar",
   disabledCode: "OUTLOOK_CALENDAR_DISABLED",
@@ -91,7 +91,7 @@ function wallClockIn(timeZone: string, instant: Date) {
   return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}:${part("second")}`;
 }
 
-/** An Appointment's event as Graph takes it, its times on the wall clock of the Appointment's (IANA) time zone. */
+/** Graph takes the times on the wall clock of the Appointment's (IANA) time zone. */
 function outlookEvent(body: CalendarEventBody) {
   const time = (instant: Date) => ({ dateTime: wallClockIn(body.timeZone, instant), timeZone: body.timeZone });
   return {
@@ -106,7 +106,7 @@ function outlookEvent(body: CalendarEventBody) {
 const calendarEventsUrl = (calendarId: string) => `${GRAPH}/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events`;
 const eventUrl = (eventId: string) => `${GRAPH}/v1.0/me/events/${encodeURIComponent(eventId)}`;
 
-/** What Graph's answer to an events request means for the write: 401 is its tokens refused. */
+/** 401 is the account's tokens refused. */
 function outcomeOf(res: Response | CalendarWriteOutcome): CalendarWriteOutcome {
   if (typeof res === "string") return res;
   if (res.ok) return "done";
@@ -114,13 +114,11 @@ function outcomeOf(res: Response | CalendarWriteOutcome): CalendarWriteOutcome {
 }
 
 /**
- * Outlook, through Microsoft Graph, as a calendar provider. Graph picks an event's id, so an event is added with the
- * idempotency key as its `transactionId`: a retry after a lost answer gets back the event the first try added rather
- * than a second one. Once added, the event is updated and deleted by Graph's id. Tokens Better Auth can't get
- * (refused at refresh) ask for a reconnect.
+ * Graph picks an event's id, so an event is added with the idempotency key as its `transactionId`: a retry after a
+ * lost answer gets back the event the first try added rather than a second one. Once added, the event is updated and
+ * deleted by Graph's id. Tokens Better Auth can't get (refused at refresh) ask for a reconnect.
  */
 export function outlookCalendarProvider(auth: Auth): CalendarProvider {
-  /** Sends an events request for `target`; Graph's answer, or why there wasn't one. */
   async function send(target: CalendarEventTarget, method: string, url: string, body?: unknown) {
     let accessToken: string;
     try {

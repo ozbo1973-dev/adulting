@@ -12,24 +12,21 @@ function span(run: Run) {
   return first === last ? `${last}` : `${first}–${last}`;
 }
 
-/** "Your Baselines cover 2023–2025." or, for one year, "Your Baseline covers 2025." */
 export function baselineCovers(run: Run) {
   return run.length > 1 ? `Your Baselines cover ${span(run)}.` : `Your Baseline covers ${span(run)}.`;
 }
 
-/** The link to the Baseline page once there is one. */
 export function editBaselineLabel(run: Run) {
   return run.length > 1 ? "Edit your Baselines" : "Edit your Baseline";
 }
 
-/** The question asked before "Remove all years". */
 export function removeAllConfirmation(run: Run) {
   return run.length > 1
     ? `Remove your Baselines for ${span(run)} and their Dec 31 balances?`
     : `Remove your ${span(run)} Baseline and its Dec 31 balances?`;
 }
 
-/** The question asked before starting `month` ("YYYY-MM") when that removes the Baselines for `years`, oldest first. */
+/** `month` is "YYYY-MM"; `years` come oldest first. */
 export function dropBaselinesConfirmation(month: string, years: readonly string[]) {
   const named = years.length > 1 ? `${years.slice(0, -1).join(", ")} and ${years.at(-1)}` : `${years[0]}`;
   const removed =
@@ -39,7 +36,6 @@ export function dropBaselinesConfirmation(month: string, years: readonly string[
   return { title: `Start your budget in ${formatMonth(month)}?`, body: `Your budget will cover ${named}, so ${removed}` };
 }
 
-/** What Year Totals' Baseline prompt says, and its button. */
 export type BaselinePromptText = { title: string; body: string; action: string };
 
 /**

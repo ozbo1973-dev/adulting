@@ -14,9 +14,7 @@ export type ListedUser = {
   email: string;
   /** Their Household, and what the admin area calls it (`householdName`); null for a user not in one. */
   household: { id: string; name: string } | null;
-  /** Their role in that Household; null when there's none. */
   role: schema.HouseholdRole | null;
-  /** When they signed up. */
   joinedAt: Date;
   /** Null if they never have. */
   lastSignedInAt: Date | null;

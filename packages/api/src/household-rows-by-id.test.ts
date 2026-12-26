@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { householdRowsById } from "./household-rows-by-id";
 import type { Writer } from "./writer";
 
-/** Two Households, each with a Budget and one Collection named for it. */
 async function setup() {
   const db = await createTestDb();
   async function householdWithCollection(name: string) {

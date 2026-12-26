@@ -7,7 +7,6 @@ import type { Writer } from "./writer";
 
 const event = schema.calendarEvent;
 
-/** What an Appointment's calendar event says. */
 export type CalendarEventBody = {
   summary: string;
   description: string | null;
@@ -18,10 +17,7 @@ export type CalendarEventBody = {
   timeZone: string;
 };
 
-/**
- * Where an event is: a user's calendar on one of their Connected Accounts. `idempotencyKey` is sent with every write
- * of it; `providerEventId` is the provider's id for it, null until it's added.
- */
+/** `idempotencyKey` is sent with every write of the event; `providerEventId` is null until it's added. */
 export type CalendarEventTarget = {
   userId: string;
   accountId: string;
@@ -49,7 +45,7 @@ export type CalendarProvider = {
   deleteEvent(target: CalendarEventTarget): Promise<CalendarWriteOutcome>;
 };
 
-/** The providers calendar events can be written to, by Better Auth provider id, e.g. `{ google }`. */
+/** Keyed by Better Auth provider id, e.g. `{ google }`. */
 export type CalendarProviders = Partial<Record<string, CalendarProvider>>;
 
 /**
@@ -75,7 +71,6 @@ export const appointmentCalendarColumns = {
 export const wantedEventOf = (appointmentId: typeof schema.appointment.id) =>
   and(eq(event.appointmentId, appointmentId), eq(event.wanted, true));
 
-/** Joins an event row to the person whose calendar it's on. */
 export const eventOwnerOf = eq(schema.user.id, event.userId);
 
 /** An Appointment's calendar as `callerId` sees it, from `appointmentCalendarColumns`; `ownerName` comes with a row. */
@@ -102,7 +97,6 @@ export async function isConnectedCalendar(db: Writer, providers: CalendarProvide
   return account !== undefined && providers[account.providerId]?.canWrite(account) === true;
 }
 
-/** The calendar an Appointment is to be on and whose it is, or undefined when it's on none. */
 export async function wantedCalendarOf(db: Writer, appointmentId: string) {
   const [row] = await db
     .select({ userId: event.userId, accountId: event.accountId, calendarId: event.calendarId })

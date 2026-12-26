@@ -24,7 +24,6 @@ export type GoogleEvent = {
   end?: { dateTime: string; timeZone?: string };
 };
 
-/** A Calendar API events request the fake answered. */
 export type EventRequest = { method: string; calendarId: string; eventId: string; status: number; token: string };
 
 type Failure = number | "unreachable" | "lost";
@@ -163,7 +162,7 @@ export function fakeGoogle() {
     failNextEventRequests(...next: Failure[]) {
       failures.push(...next);
     },
-    /** The event `eventId` on `calendarId` as Google has it, cancelled once deleted; undefined if never added. */
+    /** Cancelled once deleted; undefined if never added. */
     event(calendarId: string, eventId: string) {
       return events.get(`${calendarId}/${eventId}`);
     },
@@ -185,7 +184,6 @@ export function startCalendarConnect(app: App, session: string, scopes: readonly
   );
 }
 
-/** Runs the whole connect: start, consent at Google, and come back to the callback. */
 export async function connectCalendar(app: App, session: string) {
   const start = await startCalendarConnect(app, session);
   const { url } = (await start.json()) as { url: string };

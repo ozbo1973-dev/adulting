@@ -42,7 +42,6 @@ async function withVehicle() {
   return { app, signUp, cookie, vehicleId: civic.id };
 }
 
-/** An item as listed, with nothing given beyond what each test spreads over it. */
 const blank = {
   intervalMonths: null,
   intervalMiles: null,

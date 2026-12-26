@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DUE_SOON_WINDOW, completeMaintenance, dueStatus, nextDue, type MaintenanceSchedule } from "./maintenance";
 
-/** An item repeating from completion, never done, with nothing set by hand. */
 const fromCompletion: MaintenanceSchedule = {
   repeat: "from_completion",
   intervalMonths: null,

@@ -73,7 +73,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A registration renewal falling due on 2026-12-10: Due Soon from 2026-11-10, Overdue from 2026-12-11. */
+/** A registration Maintenance Item falling due on 2026-12-10: Due Soon from 2026-11-10, Overdue from 2026-12-11. */
 const registration = { name: "Registration", repeat: "fixed_date", intervalMonths: 12, dueDate: "2026-12-10" };
 
 /** An oil change last done at 40,000 miles on 2026-06-01: due on 2026-12-01 or at 45,000 miles. */

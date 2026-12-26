@@ -8,10 +8,9 @@ export const SERVICE_RECORD_SHOP_MAX_LENGTH = 100;
 
 export const SERVICE_RECORD_NOTES_MAX_LENGTH = 1_000;
 
-/** The largest cost taken, in cents: a million dollars. */
 const COST_MAX_CENTS = 100_000_000;
 
-/** The most Maintenance Items one record completes: more than any Vehicle keeps up with. */
+/** More than any Vehicle keeps up with. */
 const COMPLETED_ITEMS_MAX = 100;
 
 export const serviceRecordCreateSchema = z.strictObject({
@@ -50,7 +49,6 @@ export const serviceRecordUpdateSchema = serviceRecordCreateSchema
 
 export type ServiceRecordUpdate = z.infer<typeof serviceRecordUpdateSchema>;
 
-/** Which Service Records to list: every one of the user's, or one Vehicle's. */
 export const serviceRecordFilterSchema = z.object({ vehicleId: z.uuid().optional() });
 
 export type ServiceRecordFilter = z.infer<typeof serviceRecordFilterSchema>;

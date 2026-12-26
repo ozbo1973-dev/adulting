@@ -15,7 +15,6 @@ const oilChange: IcsAppointment = {
 
 const downloadedAt = new Date("2026-10-21T18:04:05Z");
 
-/** The lines of an `.ics` file, which ends every line with CRLF. */
 function linesOf(ics: string) {
   expect(ics.endsWith("\r\n")).toBe(true);
   return ics.slice(0, -2).split("\r\n");

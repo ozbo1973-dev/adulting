@@ -5,7 +5,7 @@ import { jsonBody } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
 import { dismissSupportAccessNotice, supportAccessNoticeFor } from "../support-access-notice";
 
-/** The signed-in user's "your Support Access was used" banner. Dismissing it is refused during Support Access. */
+/** Dismissing the banner is refused during Support Access. */
 export function supportAccessNoticeRoutes({ getDb }: AppDeps) {
   return new Hono<SessionEnv>()
     .get("/", async (c) => {

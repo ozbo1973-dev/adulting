@@ -30,7 +30,6 @@ import type { Writer } from "./writer";
 import { isId } from "./id-param";
 import { scheduleAppointmentReminders } from "./appointment-reminders";
 
-/** A Vehicle or Maintenance Item an Appointment is for, by name. */
 type NamedLink = { id: string; name: string };
 
 /**
@@ -48,18 +47,16 @@ export type Appointment = {
   location: string | null;
   notes: string | null;
   cancelled: boolean;
-  /** Whether the user has marked it done, having attended it. */
   done: boolean;
   /** When its Reminders are sent, in minutes before it starts, longest first; empty for none. */
   reminderMinutes: number[];
   /** Set whenever `maintenanceItem` is: an Appointment for an item is for its Vehicle too. */
   vehicle: NamedLink | null;
   maintenanceItem: NamedLink | null;
-  /** The connected calendar it's added to as an event, how that stands and whose it is; null when it's on none. */
   calendar: AppointmentCalendar | null;
 };
 
-/** Why a change to an Appointment didn't happen. Another Household's are "not found", as if they didn't exist. */
+/** Another Household's Appointments are "not found", as if they didn't exist. */
 export type AppointmentFailure =
   | { error: "not_found" }
   | { error: "link_not_found" }
@@ -96,7 +93,6 @@ function ownAppointment(householdId: string, id: string) {
   return and(eq(schema.appointment.id, id), eq(schema.appointment.householdId, householdId));
 }
 
-/** The Household's Appointments matching `where`, in `order` (the first `limit` of them, given one), with what each is linked to. */
 async function appointmentsWhere(
   db: Database,
   { householdId, userId }: Caller,
@@ -163,14 +159,13 @@ export function listNextAppointments(db: Database, caller: Caller, limit: number
   );
 }
 
-/** One of the Household's Appointments, or undefined if it has no such Appointment. */
 export async function getAppointment(db: Database, caller: Caller, id: string): Promise<Appointment | undefined> {
   if (!isId(id)) return undefined;
   const [appointment] = await appointmentsWhere(db, caller, eq(schema.appointment.id, id));
   return appointment;
 }
 
-/** What an Appointment is for, as stored: a Vehicle, an item with its Vehicle, or neither. */
+/** A Vehicle, an item with its Vehicle, or neither. */
 type AppointmentLinks = { vehicleId: string | null; maintenanceItemId: string | null };
 
 /**
@@ -233,7 +228,7 @@ async function checkedCalendarChange(
   return (await checkedCalendar(tx, providers, userId, calendar)) ?? { calendar };
 }
 
-/** What an Appointment's calendar event says: the same as its `.ics` file. */
+/** Says the same as the Appointment's `.ics` file. */
 function eventBodyOf(appointment: Appointment): CalendarEventBody {
   const start = new Date(appointment.startsAt);
   return {
@@ -292,10 +287,9 @@ export async function createAppointment(
 }
 
 /**
- * Saves the changes in `update` to one of the Household's Appointments; it keeps its time zone. `cancelled` cancels
- * or restores it, and `done` marks it done or not. Linking an item links its Vehicle too, and an item can't stay
- * linked to another Vehicle. Its Reminders are scheduled again for what it is now, and its calendar event is
- * updated, or deleted while it's cancelled; `calendar` moves it to another calendar, or with null takes it off.
+ * The Appointment keeps its time zone. Linking an item links its Vehicle too, and an item can't stay linked to another
+ * Vehicle. Its Reminders are scheduled again for what it is now, and its Calendar Event is updated, or deleted while
+ * it's cancelled; `calendar` moves it to another calendar, or with null takes it off.
  */
 export async function updateAppointment(
   db: Database,
@@ -403,7 +397,6 @@ export async function retryAppointmentCalendar(
   return (await syncAndGet(db, providers, caller, id)) ?? { error: "not_found" };
 }
 
-/** One of the Household's Appointments as an `.ics` file made now, or undefined if it has no such Appointment. */
 export async function appointmentCalendarFile(
   db: Database,
   caller: Caller,
