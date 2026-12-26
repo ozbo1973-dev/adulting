@@ -6,13 +6,11 @@ import { MILEAGE_MAX } from "./mileage";
 
 export const VEHICLE_NAME_MAX_LENGTH = 100;
 
-/** The oldest model year a Vehicle takes; the newest is next year's, as models go on sale early. */
+/** The newest model year taken is next year's, as models go on sale early. */
 const VEHICLE_YEAR_MIN = 1886;
 
-/** The largest purchase price taken, in cents: a hundred million dollars. */
 const PURCHASE_PRICE_MAX_CENTS = 10_000_000_000;
 
-/** An optional text detail: blank is the same as none, and none is null. */
 export function detailSchema(max: number, tooLong: string) {
   return z
     .string()
@@ -23,7 +21,6 @@ export function detailSchema(max: number, tooLong: string) {
     .optional();
 }
 
-/** A Vehicle's own details. */
 const vehicleDetailsSchema = z.strictObject({
   name: z
     .string("Enter a vehicle name")
@@ -49,7 +46,7 @@ const vehicleDetailsSchema = z.strictObject({
     .optional(),
 });
 
-/** A new Vehicle, with the Maintenance Items ticked from the suggested starting list, if any. */
+/** `maintenanceItems` are those ticked from the suggested starting list. */
 export const vehicleCreateSchema = vehicleDetailsSchema.extend({
   maintenanceItems: z
     .array(startingItemSchema)

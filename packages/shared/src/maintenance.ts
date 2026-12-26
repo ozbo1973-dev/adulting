@@ -1,19 +1,17 @@
-// The due rules for Maintenance Items: when each is next due, and whether it's Due Soon or Overdue.
 import { daysBetween } from "./calendar-date";
 import type { DueStatus } from "./due-status";
 import type { DatedMileage } from "./mileage";
 
-/** How a Maintenance Item repeats: from when it was last completed, on a fixed date, or not at all. */
 export const MAINTENANCE_REPEATS = ["from_completion", "fixed_date", "one_time"] as const;
 
 export type MaintenanceRepeat = (typeof MAINTENANCE_REPEATS)[number];
 
-/** What a Maintenance Item's due point is worked out from. Dates are "YYYY-MM-DD". */
+/** Dates are "YYYY-MM-DD". */
 export type MaintenanceSchedule = {
   repeat: MaintenanceRepeat;
   intervalMonths: number | null;
   intervalMiles: number | null;
-  /** When it was last completed; for a one-time item, when it was done. */
+  /** For a one-time item, when it was done. */
   lastDoneDate: string | null;
   lastDoneMileage: number | null;
   /**
@@ -24,10 +22,10 @@ export type MaintenanceSchedule = {
   dueMileage: number | null;
 };
 
-/** When a Maintenance Item is next due, by date, mileage or both; `overridden` when set directly over the calculation. */
+/** `overridden` when set directly over the calculation. */
 export type NextDue = { date: string | null; mileage: number | null; overridden: boolean };
 
-/** The calendar date `count` months after `date`, on the month's last day when it's shorter (Jan 31 → Feb 28). */
+/** On the month's last day when it's shorter (Jan 31 → Feb 28). */
 export function addMonthsToDate(date: string, count: number) {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
   const index = year * 12 + (month - 1) + count;
@@ -38,7 +36,7 @@ export function addMonthsToDate(date: string, count: number) {
   return `${targetYear}-${String(targetMonth).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
 }
 
-/** When `schedule` is next due; undefined once a one-time item is done. */
+/** Undefined once a one-time item is done. */
 export function nextDue(schedule: MaintenanceSchedule): NextDue | undefined {
   const { repeat, intervalMonths, intervalMiles, lastDoneDate, lastDoneMileage, dueDate, dueMileage } = schedule;
   switch (repeat) {
@@ -60,12 +58,11 @@ export function nextDue(schedule: MaintenanceSchedule): NextDue | undefined {
 }
 
 /**
- * What completing an item on `done` (a Service Record's date and mileage) changes in its schedule: repeating from
- * completion, it's next due from then and a due point set directly is cleared; on a fixed date, the date it falls
- * due moves on by its interval, however early or late it was done; a one-time item is done. Undefined when `done`
- * is earlier than the item's last completion, as when logging old history, which changes nothing; on a fixed date,
- * also when it's no later than the last (the date has moved on for that day) or a whole interval or more before
- * the date it falls due (the completion that set that date, or an earlier one).
+ * `done` is a Service Record's date and mileage. On a fixed date, the date it falls due moves on by its interval,
+ * however early or late it was done. Undefined when `done` is earlier than the item's last completion, as when
+ * logging old history, which changes nothing; on a fixed date, also when it's no later than the last (the date has
+ * moved on for that day) or a whole interval or more before the date it falls due (the completion that set that
+ * date, or an earlier one).
  */
 export function completeMaintenance(schedule: MaintenanceSchedule, done: DatedMileage): Partial<MaintenanceSchedule> | undefined {
   const { repeat, intervalMonths, lastDoneDate, dueDate } = schedule;
@@ -85,14 +82,14 @@ export function completeMaintenance(schedule: MaintenanceSchedule, done: DatedMi
   }
 }
 
-/** How close to its due point a Maintenance Item may get before it's Due Soon, unless the user sets their own. */
+/** Used unless the user sets their own. */
 export const DEFAULT_DUE_SOON_WINDOW = { days: 30, miles: 500 };
 
 export type DueSoonWindow = typeof DEFAULT_DUE_SOON_WINDOW;
 
 /**
- * Where an item `next` due stands on `today` (its Vehicle's latest `mileage`, or null with no reading). Mileage
- * goes by the latest reading alone, with no projection, so without a reading only the date counts.
+ * Mileage goes by the Vehicle's latest reading alone, with no projection, so without a reading only the date
+ * counts.
  */
 export function dueStatus(
   next: NextDue | undefined,

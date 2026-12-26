@@ -9,11 +9,10 @@ import { daysBefore } from "./dates";
 type SeededVehicle = {
   details: VehicleCreate;
   archived: boolean;
-  /** Each reading as how many days before the seed runs, and the odometer then. */
   readings: [daysAgo: number, mileage: number][];
-  /** Its Maintenance Items, with each date as how many days before the seed runs (negative for after). */
+  /** Each date as days before the seed runs; negative for after. */
   items: SeededItem[];
-  /** Its Service Records, oldest first, each completing the items it names. */
+  /** Oldest first, each completing the items it names. */
   records: SeededRecord[];
 };
 

@@ -14,7 +14,6 @@ import { Label } from "@/components/ui/label";
 import { getApiClient } from "@/lib/api-client";
 import { startingItems, suggestionField, vehicleCreateNamingItems, vehicleFields } from "./vehicle-text";
 
-/** The name, identifying details and purchase information of a Vehicle form. */
 function VehicleInputs({ vehicle }: { vehicle?: Vehicle }) {
   const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
     <Field label={label}>
@@ -46,10 +45,6 @@ function VehicleInputs({ vehicle }: { vehicle?: Vehicle }) {
   );
 }
 
-/**
- * The suggested starting list of Maintenance Items, each at a typical interval the user can change; only the
- * ticked ones are added. One on a fixed date asks for the date it next falls due.
- */
 function StartingList() {
   const id = (index: number, field: string) => `new-vehicle-${suggestionField(index, field)}`;
   const intervalInput = (index: number, field: string, label: string, defaultValue: number | null) => (
@@ -103,10 +98,7 @@ function StartingList() {
   );
 }
 
-/**
- * A button that opens the add-Vehicle dialog: its details and the starting list's ticked Maintenance Items. Only
- * its name is needed.
- */
+/** Only the Vehicle's name is needed. */
 export function NewVehicleDialog() {
   return (
     <FormDialog
@@ -126,7 +118,6 @@ export function NewVehicleDialog() {
   );
 }
 
-/** A Vehicle's details, with an Edit that opens them in a dialog. */
 export function VehicleDetails({ vehicle, children }: { vehicle: Vehicle; children: React.ReactNode }) {
   const param = { id: vehicle.id };
 
@@ -159,7 +150,6 @@ export function VehicleDetails({ vehicle, children }: { vehicle: Vehicle; childr
   );
 }
 
-/** Archives a Vehicle, or brings an archived one back. */
 export function ArchiveButton({ vehicle }: { vehicle: Pick<Vehicle, "id" | "name" | "archived"> }) {
   const { run, error, pending } = useApiAction();
   const archive = !vehicle.archived;
