@@ -2,7 +2,7 @@
 // month's Transactions in it (ADR 0001: cash basis, so only cash moving in or out counts).
 import { CATEGORY_TYPES, type CategoryType } from "./category-types";
 
-/** A Category; an archived one takes nothing new but still shows in history, marked (ADR 0004). */
+/** An archived Category takes nothing new but still shows in history, marked (ADR 0004). */
 type CategoryLike = { id: string; name: string; type: CategoryType; archived: boolean };
 
 export type PlanLine = CategoryLike & { plannedCents: number };

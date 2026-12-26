@@ -16,7 +16,7 @@ export function ListFilters({
   children,
 }: {
   action: string;
-  /** Every filter in the URL: the form remounts when any of them changes, to show them. */
+  /** Every filter in the URL. */
   filters: { month?: string; q?: string };
   children: ReactNode;
 }) {
