@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Writer } from "./writer";
 
 /**
- * Each admin act adds its own kind here, and the admin area's wording for it
+ * Each Administrator act adds its own kind here, and the admin area's wording for it
  * (`apps/web/src/app/admin/actions/page.tsx`).
  */
 const ADMINISTRATOR_ACTION_KINDS = [
@@ -26,7 +26,7 @@ const actionKind = z.enum(ADMINISTRATOR_ACTION_KINDS);
 /** The signed-in user of an admin route. */
 export type ActingAdministrator = { id: string; email: string };
 
-/** `label` is how the log names it: an email, or a Household's description. */
+/** `label` is how the log names the subject: an email, or a Household's description. */
 export type ActionSubject = { label: string; id?: string };
 
 export type LoggedAction = {

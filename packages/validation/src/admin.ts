@@ -48,7 +48,7 @@ export const administratorRemoveSchema = z.strictObject({
 
 export type AdministratorRemove = z.infer<typeof administratorRemoveSchema>;
 
-/** The name as the Administrator typed it to confirm; the API checks it matches exactly. */
+/** The API checks `name` matches exactly. */
 export const administratorDeleteHouseholdSchema = z.strictObject({
   name: z.string().trim(),
 });

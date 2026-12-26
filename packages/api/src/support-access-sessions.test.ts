@@ -16,7 +16,7 @@ function startViewing(t: TestApp, administratorCookie: string, userId: string) {
   return t.request("POST", `/api/v1/admin/users/${userId}/support-access-session`, administratorCookie, {});
 }
 
-/** As a browser that dropped Better Auth's "don't remember me" cookie sends it. */
+/** The cookie header a browser sends after dropping Better Auth's "don't remember me" cookie. */
 function withoutDontRememberCookie(cookie: string) {
   return cookie
     .split("; ")

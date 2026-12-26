@@ -49,7 +49,7 @@ export async function resetAdministratorTwoFactorByEmail(db: Database, email: st
 }
 
 /**
- * Their next sign-in is by password alone, after which the admin area sends them to set TOTP up again. (No
+ * An Administrator's next sign-in is by password alone, after which the admin area sends them to set TOTP up again. (No
  * trusted-device rows exist to clear: sign-in never trusts one.)
  */
 async function clearTwoFactor(tx: Writer, userId: string) {
