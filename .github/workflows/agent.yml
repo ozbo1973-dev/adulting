@@ -17,8 +17,12 @@ name: Agent
 # - Merging an `agent/<issue#>` PR closes the issue, which GitHub's `Closes #n` only does for PRs
 #   into the default branch.
 #
-# Labels on a PR show a run's state (the agent-pr-state action sets them), for runs started on a
-# PR by `agent:review`, `agent:fix` or `@claude`:
+# Labels show a run's state (the agent-pr-state action sets them), on its PR for implement →
+# review → fix and for runs started on a PR by `agent:review`, `agent:fix` or `@claude`:
+# - Implement: the issue gets `agent:running`, and loses `human:review` and `agent:error`, while
+#   implement works. Claude opens the PR as a draft, and the PR takes the state over. Ending with
+#   no PR gives the issue `agent:error` and a comment saying whether Claude stopped on purpose
+#   (ambiguous or blocked) or the job failed. A skip because a PR is already open changes no labels.
 # - Start: the PR becomes a draft, so nobody can merge it mid-run, admins included, and gets
 #   `agent:running`; `human:review` and `agent:error` from an earlier run come off.
 # - End: the finish job looks at the whole run once and removes `agent:running`, `agent:review`
@@ -116,6 +120,14 @@ jobs:
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
+      # The issue shows the run until the PR exists and takes the state over. A skip above changes
+      # no labels.
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
+        if: steps.prior.outputs.skip != 'true'
+        with:
+          number: ${{ env.ISSUE }}
+          state: running
+
       # A ticket whose parent issue is a `parent-spec` builds on that spec's integration branch,
       # `spec/<parent#>`, created from the agent base branch on its first ticket. Any other issue
       # builds on the agent base branch itself.
@@ -175,7 +187,7 @@ jobs:
             - Skip the skill's code-review step and the fixes it leads to: once the PR is open, the review job runs `/code-review` in a fresh session and the fix job applies its findings.
             - Local Postgres is already running (DATABASE_URL is set), so `pnpm test:e2e` works; skip `pnpm db:up`.
             - If the ticket is ambiguous or you are blocked, comment on issue #${{ env.ISSUE }} explaining why with `gh issue comment`, and stop without committing.
-            - When all checks pass and the work is committed: `git push -u origin ${{ steps.branch.outputs.name }}`, then `gh pr create --base ${{ steps.base.outputs.name }} --head ${{ steps.branch.outputs.name }}` with a title and a body that says `Closes #${{ env.ISSUE }}`. List work you found and left for a later issue under `## Deferred` in the body.
+            - When all checks pass and the work is committed: `git push -u origin ${{ steps.branch.outputs.name }}`, then `gh pr create --draft --base ${{ steps.base.outputs.name }} --head ${{ steps.branch.outputs.name }}` with a title and a body that says `Closes #${{ env.ISSUE }}`. List work you found and left for a later issue under `## Deferred` in the body.
           claude_args: |
             --model claude-opus-5-5
             --permission-mode acceptEdits
@@ -186,18 +198,28 @@ jobs:
         with:
           execution-file: ${{ steps.claude.outputs.execution_file }}
 
+      # Also after a failed Claude step, which may have opened the PR first: the finish job then
+      # settles that PR as failed.
       - name: Find the PR Claude opened
-        if: steps.prior.outputs.skip != 'true'
+        if: always() && steps.prior.outputs.skip != 'true' && steps.branch.outputs.name != ''
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           number=$(gh pr list --head "${{ steps.branch.outputs.name }}" --base "${{ steps.base.outputs.name }}" --json number --jq '.[0].number // empty')
           if [ -z "$number" ]; then
-            echo "::error::No PR from ${{ steps.branch.outputs.name }} to ${{ steps.base.outputs.name }}; see the issue for a comment from Claude."
+            echo "::error::No PR from ${{ steps.branch.outputs.name }} to ${{ steps.base.outputs.name }}; see the issue for a comment from Claude, or the Claude step's log if it failed."
             exit 1
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # Claude opens the PR as a draft; this locks it even if Claude didn't, until finish settles
+      # the whole implement → review → fix chain.
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
+        if: steps.prior.outputs.skip != 'true'
+        with:
+          number: ${{ steps.pr.outputs.number }}
+          state: running
 
       # A label added with GITHUB_TOKEN starts no new workflow run, so this only shows the state;
       # the review job below runs because it `needs` this one.
@@ -207,12 +229,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh pr edit "${{ steps.pr.outputs.number }}" --add-label agent:review
 
-      # Whatever happened, so adding the label again is one click and starts a new run.
-      - name: Remove the implement label
+      # No PR to carry the run's state, so the issue ends with `agent:error`. A Claude step that
+      # succeeded without a PR stopped on purpose, as the prompt asks when the ticket is ambiguous
+      # or it is blocked; anything else is a crash. A Claude that forgot the PR reads as a stop
+      # too, which is why the text points at the run when Claude left no comment.
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
+        if: always() && steps.prior.outputs.skip != 'true' && steps.pr.outputs.number == ''
+        with:
+          number: ${{ env.ISSUE }}
+          state: failed
+          job: implement
+          failure-text: >-
+            ${{ steps.claude.outcome == 'success' && 'Claude stopped on purpose without opening a PR, as it does when the ticket is ambiguous or it is blocked; its comment above should say why. Clarify the issue, then add `agent:implement` again. If there is no comment, see the run:' || '' }}
+
+      # Whatever happened, so adding the label again is one click and starts a new run. With a PR,
+      # its labels show the run from here on, so the issue's `agent:running` comes off too.
+      - name: Take the run's labels off the issue
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue edit "$ISSUE" --repo "${{ github.repository }}" --remove-label agent:implement
+          PR: ${{ steps.pr.outputs.number }}
+        run: |
+          labels=agent:implement
+          if [ -n "$PR" ]; then labels="$labels,agent:running"; fi
+          gh issue edit "$ISSUE" --repo "${{ github.repository }}" --remove-label "$labels"
 
   # The review half of /implement, in a fresh session: /code-review posts its report, and when the
   # report has findings the fix job below applies them, as Sandcastle's reviewer does locally.
@@ -241,7 +281,8 @@ jobs:
     env:
       PR: ${{ needs.implement.outputs.pr || github.event.pull_request.number }}
     steps:
-      # Runs started on a PR lock it as a draft until the finish job settles it.
+      # Runs started on a PR lock it as a draft until the finish job settles it; in the implement
+      # chain, implement has already locked it.
       - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
         if: github.event_name != 'issues'
         with:
@@ -493,33 +534,40 @@ jobs:
         with:
           execution-file: ${{ steps.claude.outputs.execution_file }}
 
-  # Settles a run started on a PR once, after every job in it, so review can't mark the PR ready
-  # just before fix starts. It shares review/fix/claude's concurrency group, so a run queued behind
-  # this one starts after it; overlapping runs on one PR can still race (GOTCHAS.md).
+  # Settles a run's PR once, after every job in it, so review can't mark the PR ready just before
+  # fix starts: a run started on a PR, or implement → review → fix once implement has found its PR.
+  # (Implement ending with no PR settles the issue itself.) It shares review/fix/claude's
+  # concurrency group, so a run queued behind this one starts after it; overlapping runs on one PR
+  # can still race (GOTCHAS.md).
   finish:
-    needs: [review, fix, claude]
+    needs: [implement, review, fix, claude]
     if: >-
-      always() && github.event_name != 'issues' &&
-      (needs.review.result != 'skipped' || needs.fix.result != 'skipped' || needs.claude.result != 'skipped')
+      always() && (
+        needs.implement.outputs.pr != '' ||
+        (github.event_name != 'issues' &&
+          (needs.review.result != 'skipped' || needs.fix.result != 'skipped' || needs.claude.result != 'skipped'))
+      )
     runs-on: ubuntu-latest
     concurrency:
-      group: agent-pr-${{ github.event.pull_request.number || github.event.issue.number }}
+      group: agent-pr-${{ needs.implement.outputs.pr || github.event.pull_request.number || github.event.issue.number }}
     permissions:
       issues: write
       pull-requests: write
     steps:
       # Failure is any result other than success, except fix skipped after a review with 0 findings.
-      # A job skipped by its own `if` (claude on a label, review on `agent:fix`) wasn't part of the run.
+      # A job skipped by its own `if` (implement or claude on a PR label, review on `agent:fix`)
+      # wasn't part of the run.
       - name: Work out how the run ended
         id: result
         env:
+          IMPLEMENT: ${{ needs.implement.result }}
           REVIEW: ${{ needs.review.result }}
           FINDINGS: ${{ needs.review.outputs.findings }}
           FIX: ${{ needs.fix.result }}
           CLAUDE: ${{ needs.claude.result }}
         run: |
           failed=""
-          for job in review:$REVIEW fix:$FIX claude:$CLAUDE; do
+          for job in implement:$IMPLEMENT review:$REVIEW fix:$FIX claude:$CLAUDE; do
             case "${job#*:}" in
               success | skipped) ;;
               *) failed="${job%%:*}"; break ;;
@@ -529,7 +577,7 @@ jobs:
           if [ -z "$failed" ] && [ "$REVIEW" = success ] && [ "$FIX" = skipped ] && [ "$FINDINGS" != 0 ]; then
             failed=fix
           fi
-          echo "review=$REVIEW findings=${FINDINGS:-none} fix=$FIX claude=$CLAUDE failed=${failed:-none}"
+          echo "implement=$IMPLEMENT review=$REVIEW findings=${FINDINGS:-none} fix=$FIX claude=$CLAUDE failed=${failed:-none}"
           if [ -n "$failed" ]; then
             echo "state=failed" >> "$GITHUB_OUTPUT"
           else
@@ -539,7 +587,7 @@ jobs:
 
       - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
         with:
-          number: ${{ github.event.pull_request.number || github.event.issue.number }}
+          number: ${{ needs.implement.outputs.pr || github.event.pull_request.number || github.event.issue.number }}
           state: ${{ steps.result.outputs.state }}
           job: ${{ steps.result.outputs.job }}
 

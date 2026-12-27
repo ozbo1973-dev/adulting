@@ -3,9 +3,9 @@ description: >-
   Sets an issue's or PR's agent run state with labels, and a PR's draft lock.
   `running`: a PR becomes a draft; `agent:running` is added; `human:review` and `agent:error` come
   off. `succeeded`: `human:review` is added and a PR is marked ready. `failed`: `agent:error` is
-  added, a PR stays a draft, and a comment names the failed job and links the run. Both end
-  states remove `agent:running`, `agent:review` and `agent:fix`. `closed`: `human:review` and
-  `agent:error` come off a merged or closed PR.
+  added, a PR stays a draft, and a comment names the failed job, or says `failure-text` in its
+  place, and links the run. Both end states remove `agent:running`, `agent:review` and
+  `agent:fix`. `closed`: `human:review` and `agent:error` come off a merged or closed PR.
   The workflow uses this from `@main`, not `./`, because the finish job checks nothing out and the
   other jobs check out PR branches, which may predate it.
 
@@ -18,6 +18,10 @@ inputs:
     required: true
   job:
     description: The failed job's name, for the `failed` comment.
+    required: false
+    default: ""
+  failure-text:
+    description: For `failed`, the comment's text in place of naming the failed job; the run's link follows it.
     required: false
     default: ""
   token:
@@ -34,6 +38,7 @@ runs:
         NUMBER: ${{ inputs.number }}
         STATE: ${{ inputs.state }}
         JOB: ${{ inputs.job }}
+        FAILURE_TEXT: ${{ inputs.failure-text }}
       run: |
         set -euo pipefail
         if ! [[ "$NUMBER" =~ ^[0-9]+$ ]]; then
@@ -74,7 +79,7 @@ runs:
             add agent:error
             run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             gh api -X POST "$api/comments" --silent \
-              -f body="The agent run failed in the \`${JOB:-unknown}\` job: $run"
+              -f body="${FAILURE_TEXT:-The agent run failed in the \`${JOB:-unknown}\` job:} $run"
             ;;
           closed)
             remove human:review agent:error

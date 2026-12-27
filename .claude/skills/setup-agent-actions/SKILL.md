@@ -134,10 +134,11 @@ Ask the user to open a small, clearly specified issue and add `agent:implement` 
 
 Done when all of these hold:
 
-- the implement job opened a PR into `develop`
+- while implement ran, the issue had `agent:running` (`gh issue view <n> --json labels`), and the implement job opened a draft PR into `develop`
+- during review and fix the PR stayed a draft with `agent:running`, and at the end it was ready with `human:review` and no `agent:running`, `agent:review` or `agent:fix`, and the issue had no `agent:running`
 - the review job posted a comment starting with `<!-- agent:code-review -->`
 - the fix job either ran, or was skipped because the report's findings line said 0
-- adding `agent:review` to that PR again makes it a draft with `agent:running` while the review runs (`gh pr view <n> --json isDraft,labels`), and the finish job leaves it ready with `human:review` and no `agent:running`, `agent:review` or `agent:fix`
+- adding `agent:review` to that PR again makes it a draft with `agent:running` while the review runs (`gh pr view <n> --json isDraft,labels`), and the finish job leaves it ready as the first run did
 - each job summary's agent report lists the `implement` slash command or the `code-review` command, and `tdd` under Skills where behaviour changed
 - the agent report lists no permission denials, or you have explained each one
 
