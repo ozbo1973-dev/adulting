@@ -21,6 +21,23 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
    - **By hand:** `git switch agent/<n>`, then commit and push.
 5. **Merge into `develop`.** The `close-ticket` job closes the issue.
 
+## What the labels on a PR mean
+
+Runs started on a PR (`agent:review`, `agent:fix` or an `@claude` comment) show their state with labels:
+
+| Label           | Meaning                                                                | The PR is |
+| --------------- | ---------------------------------------------------------------------- | --------- |
+| `agent:running` | A run is working on the PR. Leave it alone.                            | a draft   |
+| `human:review`  | The run succeeded, including a review with 0 findings. It's your turn. | ready     |
+| `agent:error`   | The run failed. Its comment names the job and links the run.           | a draft   |
+
+- **When a run starts,** the PR becomes a draft, so nobody can merge it mid-run, the admin included. It gets `agent:running`, and any `human:review` or `agent:error` from an earlier run comes off.
+- **When the run ends,** the `finish` job removes `agent:running`, `agent:review` and `agent:fix`, then adds `human:review` or `agent:error`. A failed step, a timeout, a cancelled run, or a review that posted nothing all count as failures.
+- **After `agent:error`,** read the linked run, then add the label again or comment `@claude …`. Marking the PR ready by hand lets you merge it as it is.
+- **Merging or closing the PR** removes `human:review` and `agent:error`.
+
+Filter for PRs waiting on you with `label:human:review`.
+
 ## A spec (a `parent-spec` issue with sub-issues)
 
 1. **Work out the ticket order** from the dependencies between tickets.

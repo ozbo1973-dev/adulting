@@ -12,11 +12,12 @@ Sets up, on a GitHub repo, the agent workflow `ozbo1973-dev/adulting` runs:
 - merging closes the ticket
 - `main` is reached only by a PR from `develop`
 
-The **reference implementation** is four files in that repo:
+The **reference implementation** is five files in that repo:
 
 - `.github/workflows/agent.yml`
 - `.github/actions/agent-setup/action.yml`
 - `.github/actions/agent-report/action.yml`
+- `.github/actions/agent-pr-state/action.yml`, which sets a PR's run state: labels and the draft lock
 - `docs/agents/agent-actions.md`, the user guide: running a single issue or a spec, releasing, syncing `develop`, and re-labelling
 
 Copy and adapt them; don't rewrite them from memory. In that repo, read them from disk. Elsewhere, fetch each with `gh api repos/ozbo1973-dev/adulting/contents/<path> --jq .content | base64 -d`.
@@ -38,14 +39,14 @@ Done when you can name each of these:
 
 ## 2. Adapt the files
 
-On a branch from `origin/main`, copy the four files and change only what the survey says differs:
+On a branch from `origin/main`, copy the five files and change only what the survey says differs:
 
 - **agent-setup:** runtime, package manager, install command, and the e2e browser install.
 - **agent.yml:**
   - the workflow `env` block and each job's `services`, copied from CI
   - the check commands in the fix prompt and in the `@claude` job's `--append-system-prompt`
   - `Bash(pnpm:*)` in each `--allowedTools`
-  - the `owner/repo` in `uses: …/agent-report@main`
+  - the `owner/repo` in `uses: …/agent-report@main` and `uses: …/agent-pr-state@main`
   - `--model`: the latest Opus
   - the header comment's pointer to the user guide, if the guide's path changes
 - **The user guide:**
@@ -76,6 +77,9 @@ gh label create agent:implement --color 1d76db --description "Claude implements 
 gh label create agent:review    --color 5319e7 --description "Claude reviews this PR, then fixes its findings" --force -R $R
 gh label create agent:fix       --color d93f0b --description "Claude applies this PR's latest review" --force -R $R
 gh label create parent-spec     --description "A spec whose sub-issues are its tickets" --force -R $R
+gh label create agent:running   --color fbca04 --description "An agent run is in progress; leave this alone" --force -R $R
+gh label create human:review    --color 0e8a16 --description "The agent run succeeded; the maintainer's turn" --force -R $R
+gh label create agent:error     --color b60205 --description "The agent run failed; see the linked run" --force -R $R
 
 # develop, only if it doesn't exist
 gh api repos/$R/git/refs -f ref=refs/heads/develop -f sha="$(gh api repos/$R/branches/main --jq .commit.sha)"
@@ -133,6 +137,7 @@ Done when all of these hold:
 - the implement job opened a PR into `develop`
 - the review job posted a comment starting with `<!-- agent:code-review -->`
 - the fix job either ran, or was skipped because the report's findings line said 0
+- adding `agent:review` to that PR again makes it a draft with `agent:running` while the review runs (`gh pr view <n> --json isDraft,labels`), and the finish job leaves it ready with `human:review` and no `agent:running`, `agent:review` or `agent:fix`
 - each job summary's agent report lists the `implement` slash command or the `code-review` command, and `tdd` under Skills where behaviour changed
 - the agent report lists no permission denials, or you have explained each one
 
