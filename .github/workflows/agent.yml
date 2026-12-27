@@ -17,6 +17,17 @@ name: Agent
 # - Merging an `agent/<issue#>` PR closes the issue, which GitHub's `Closes #n` only does for PRs
 #   into the default branch.
 #
+# Labels on a PR show a run's state (the agent-pr-state action sets them), for runs started on a
+# PR by `agent:review`, `agent:fix` or `@claude`:
+# - Start: the PR becomes a draft, so nobody can merge it mid-run, admins included, and gets
+#   `agent:running`; `human:review` and `agent:error` from an earlier run come off.
+# - End: the finish job looks at the whole run once and removes `agent:running`, `agent:review`
+#   and `agent:fix`. On success (a review with 0 findings, which skips fix, included) it adds
+#   `human:review` and marks the PR ready. On failure (a failed step, a timeout, a cancel, or no
+#   review posted) it adds `agent:error`, leaves the PR a draft, and comments with the job's name
+#   and a link to the run.
+# - Merging or closing the PR removes `human:review` and `agent:error`.
+#
 # Only users with write access start a run: claude-code-action checks the label's or comment's
 # sender, and the comment job also checks the commenter before it installs anything. Only PRs from
 # this repository's own branches are worked on. Prompts pass issue and PR numbers, never titles or
@@ -230,6 +241,13 @@ jobs:
     env:
       PR: ${{ needs.implement.outputs.pr || github.event.pull_request.number }}
     steps:
+      # Runs started on a PR lock it as a draft until the finish job settles it.
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
+        if: github.event_name != 'issues'
+        with:
+          number: ${{ env.PR }}
+          state: running
+
       - name: Find the PR's branches
         id: refs
         env:
@@ -333,6 +351,12 @@ jobs:
       PR: ${{ needs.review.outputs.pr || github.event.pull_request.number }}
       REPORT: ${{ needs.review.outputs.report }}
     steps:
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
+        if: github.event_name != 'issues'
+        with:
+          number: ${{ env.PR }}
+          state: running
+
       - name: Find the PR's branch and review report
         id: refs
         env:
@@ -387,12 +411,6 @@ jobs:
         with:
           execution-file: ${{ steps.claude.outputs.execution_file }}
 
-      - name: Remove the fix label
-        if: always() && github.event.label.name == 'agent:fix'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh pr edit "$PR" --repo "${{ github.repository }}" --remove-label agent:fix
-
   # `@claude ...` in a comment on a PR: claude-code-action's interactive mode, which reads the
   # comment, works on the PR's branch and replies in a progress comment. Comments on issues, rather
   # than PRs, are ignored: issue work starts from `agent:implement`.
@@ -445,6 +463,11 @@ jobs:
           fi
           echo "head=$head" >> "$GITHUB_OUTPUT"
 
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
+        with:
+          number: ${{ env.PR }}
+          state: running
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.refs.outputs.head }}
@@ -469,6 +492,71 @@ jobs:
         if: always()
         with:
           execution-file: ${{ steps.claude.outputs.execution_file }}
+
+  # Settles a run started on a PR once, after every job in it, so review can't mark the PR ready
+  # just before fix starts. It shares review/fix/claude's concurrency group, so a run queued behind
+  # this one starts after it; overlapping runs on one PR can still race (GOTCHAS.md).
+  finish:
+    needs: [review, fix, claude]
+    if: >-
+      always() && github.event_name != 'issues' &&
+      (needs.review.result != 'skipped' || needs.fix.result != 'skipped' || needs.claude.result != 'skipped')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: agent-pr-${{ github.event.pull_request.number || github.event.issue.number }}
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      # Failure is any result other than success, except fix skipped after a review with 0 findings.
+      # A job skipped by its own `if` (claude on a label, review on `agent:fix`) wasn't part of the run.
+      - name: Work out how the run ended
+        id: result
+        env:
+          REVIEW: ${{ needs.review.result }}
+          FINDINGS: ${{ needs.review.outputs.findings }}
+          FIX: ${{ needs.fix.result }}
+          CLAUDE: ${{ needs.claude.result }}
+        run: |
+          failed=""
+          for job in review:$REVIEW fix:$FIX claude:$CLAUDE; do
+            case "${job#*:}" in
+              success | skipped) ;;
+              *) failed="${job%%:*}"; break ;;
+            esac
+          done
+          # A review that found something but whose fix never ran (e.g. the run was cancelled).
+          if [ -z "$failed" ] && [ "$REVIEW" = success ] && [ "$FIX" = skipped ] && [ "$FINDINGS" != 0 ]; then
+            failed=fix
+          fi
+          echo "review=$REVIEW findings=${FINDINGS:-none} fix=$FIX claude=$CLAUDE failed=${failed:-none}"
+          if [ -n "$failed" ]; then
+            echo "state=failed" >> "$GITHUB_OUTPUT"
+          else
+            echo "state=succeeded" >> "$GITHUB_OUTPUT"
+          fi
+          echo "job=$failed" >> "$GITHUB_OUTPUT"
+
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
+        with:
+          number: ${{ github.event.pull_request.number || github.event.issue.number }}
+          state: ${{ steps.result.outputs.state }}
+          job: ${{ steps.result.outputs.job }}
+
+  # A merged or closed PR isn't waiting on anyone, so it drops out of the label filters.
+  clear-pr-state:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'closed' &&
+      (contains(github.event.pull_request.labels.*.name, 'human:review') ||
+        contains(github.event.pull_request.labels.*.name, 'agent:error'))
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
+        with:
+          number: ${{ github.event.pull_request.number }}
+          state: closed
 
   # Closing the ticket unblocks the tickets it blocks, so they can be labelled next.
   close-ticket:
