@@ -17,9 +17,16 @@ export type PlannedCategory = Category & { plannedCents: number };
 /**
  * `month` is "YYYY-MM", and `categories` come oldest first. Its actuals are what each Category's Transactions dated in
  * the month add up to, planned or not, in the whole Budget or the Collection viewed; compare them with `planVsActual`
- * from @adulting/shared.
+ * from @adulting/shared. Its `transactionCount` is how many of the whole Household's Transactions are dated in the
+ * month, whichever Collection is viewed: while there are any, the month can't be removed.
  */
-export type BudgetMonth = { id: string; month: string; categories: PlannedCategory[]; actuals: ActualLine[] };
+export type BudgetMonth = {
+  id: string;
+  month: string;
+  categories: PlannedCategory[];
+  actuals: ActualLine[];
+  transactionCount: number;
+};
 
 export type BudgetMonthSummary = { id: string; month: string };
 
@@ -47,6 +54,22 @@ function plannedCategories(db: Database, budgetMonthId: string, categoryId?: str
     .orderBy(asc(schema.category.seq));
 }
 
+/** In every Collection, whichever one is viewed. */
+async function countTransactionsIn(db: Writer, householdId: string, month: string) {
+  const { from, until } = monthRange(month);
+  const [{ transactions } = { transactions: 0 }] = await db
+    .select({ transactions: count() })
+    .from(schema.transaction)
+    .where(
+      and(
+        eq(schema.transaction.householdId, householdId),
+        gte(schema.transaction.date, from),
+        lt(schema.transaction.date, until),
+      ),
+    );
+  return transactions;
+}
+
 async function withPlan(
   db: Database,
   householdId: string,
@@ -57,6 +80,7 @@ async function withPlan(
     ...row,
     categories: await plannedCategories(db, row.id),
     actuals: await actualsForMonth(db, householdId, row.month, view),
+    transactionCount: await countTransactionsIn(db, householdId, row.month),
   };
 }
 
@@ -204,17 +228,7 @@ export async function removeBudgetMonth(
   return db.transaction(async (tx): Promise<{ deleted: true } | BudgetFailure> => {
     const budgetMonth = await findMonth(tx, householdId, month);
     if (!budgetMonth) return { error: "not_found" };
-    const { from, until } = monthRange(month);
-    const [{ transactions } = { transactions: 0 }] = await tx
-      .select({ transactions: count() })
-      .from(schema.transaction)
-      .where(
-        and(
-          eq(schema.transaction.householdId, householdId),
-          gte(schema.transaction.date, from),
-          lt(schema.transaction.date, until),
-        ),
-      );
+    const transactions = await countTransactionsIn(tx, householdId, month);
     if (transactions > 0) return { error: "month_has_transactions", transactions };
     // Its plan lines go with it, through budget_month_category_month_fk's cascade.
     await tx.delete(schema.budgetMonth).where(eq(schema.budgetMonth.id, budgetMonth.id));

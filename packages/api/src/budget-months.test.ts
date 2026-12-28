@@ -72,6 +72,7 @@ describe("the first Budget Month", () => {
         { id: groceries.id, name: "Groceries", type: "expense", archived: false, plannedCents: 0 },
       ],
       actuals: [],
+      transactionCount: 0,
     });
     expect(planned.status).toBe(200);
     expect(await planned.json()).toEqual({
@@ -109,6 +110,7 @@ describe("a new Budget Month", () => {
         { id: rent.id, name: "Rent", type: "expense", archived: false, plannedCents: 185_000 },
       ],
       actuals: [],
+      transactionCount: 0,
     });
   });
 
@@ -162,6 +164,7 @@ describe("editing a Budget Month", () => {
         { id: gifts.id, name: "Gifts", type: "expense", archived: false, plannedCents: 5_000 },
       ],
       actuals: [],
+      transactionCount: 0,
     });
     expect(await monthOf(app, cookie, "2026-09")).toEqual(september);
     expect(await monthOf(app, cookie, "2026-10")).toEqual(october);
@@ -485,7 +488,7 @@ describe("removing a Budget Month", () => {
     return months.map(({ month }) => month);
   }
 
-  /** A Collection with a checking Account, and a way to record an expense in it. */
+  /** A Collection with a checking Account: a way to record an expense in it, which also carries the `collectionId`. */
   async function withAccount(app: App, cookie: string, collectionName: string) {
     const collection = (await (
       await send(app, "POST", "/api/v1/collections", cookie, { name: collectionName })
@@ -497,7 +500,7 @@ describe("removing a Budget Month", () => {
         collectionId: collection.id,
       })
     ).json()) as Created;
-    return (date: string, categoryId: string) =>
+    const spend = (date: string, categoryId: string) =>
       send(app, "POST", "/api/v1/transactions", cookie, {
         date,
         amountCents: 1_000,
@@ -505,7 +508,33 @@ describe("removing a Budget Month", () => {
         categoryId,
         accountId: account.id,
       });
+    return Object.assign(spend, { collectionId: collection.id });
   }
+
+  it("tells the month's page how many of the Household's Transactions are dated in it, in every Collection view", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, rent, groceries } = await withCategories("Avery", "avery@example.com", context);
+    const spendPersonal = await withAccount(app, cookie, "Personal");
+    const spendBusiness = await withAccount(app, cookie, "Business");
+    const spendSavings = await withAccount(app, cookie, "Savings");
+    await startMonth(app, cookie, "2026-10");
+    await startMonth(app, cookie, "2026-11");
+    await spendPersonal("2026-10-01", rent.id);
+    await spendBusiness("2026-10-31", groceries.id);
+    await spendBusiness("2026-11-01", groceries.id);
+
+    const whole = await monthOf(app, cookie, "2026-10");
+    const personal = await monthOf(app, cookie, `2026-10?collectionId=${spendPersonal.collectionId}`);
+    // Savings' own accounts have no Transactions in the month.
+    const savings = await monthOf(app, cookie, `2026-10?collectionId=${spendSavings.collectionId}`);
+    const november = await monthOf(app, cookie, "2026-11");
+
+    expect(whole).toMatchObject({ transactionCount: 2 });
+    expect(personal).toMatchObject({ transactionCount: 2, actuals: [{ categoryId: rent.id, actualCents: 1_000 }] });
+    expect(savings).toMatchObject({ transactionCount: 2, actuals: [] });
+    expect(november).toMatchObject({ transactionCount: 1 });
+  });
 
   it("deletes the month and its plan, leaving every other month's plan, even one copied from it", async () => {
     const context = await setup();

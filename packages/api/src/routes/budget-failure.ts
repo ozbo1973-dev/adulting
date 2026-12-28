@@ -1,4 +1,4 @@
-import { counted } from "@adulting/shared";
+import { counted, monthHasTransactionsReason } from "@adulting/shared";
 import type { BudgetFailure } from "../budget";
 import type { CategoryUse } from "../categories";
 import { refuseWith, type Refusal } from "./refusal";
@@ -28,7 +28,7 @@ function refusalFor(failure: BudgetFailure): Refusal {
     case "month_has_transactions":
       return {
         status: 409,
-        message: `Has ${counted(failure.transactions, "transaction")} dated in it. Move or delete them to remove this month.`,
+        message: monthHasTransactionsReason(failure.transactions),
         details: { transactions: failure.transactions },
       };
     case "not_cash_account":

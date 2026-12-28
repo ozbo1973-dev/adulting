@@ -1,7 +1,7 @@
 "use client";
 
-import { formatMonth } from "@adulting/shared";
-import { useState } from "react";
+import { formatMonth, monthHasTransactionsReason } from "@adulting/shared";
+import { useId, useState } from "react";
 import { ConfirmContent } from "@/components/forms/confirm-content";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
@@ -10,10 +10,12 @@ import { getApiClient } from "@/lib/api-client";
 
 /**
  * Removes the whole month, whichever Collection is viewed, then goes to the Budget page, which picks another month or
- * shows setup. The API refuses a month with Transactions dated in it, and the dialog shows why.
+ * shows setup. While `transactionCount` of the Household's Transactions are dated in the month, it's disabled and says
+ * why. That's only a hint: the API still refuses such a month, and the dialog shows why.
  */
-export function RemoveMonth({ month }: { month: string }) {
+export function RemoveMonth({ month, transactionCount }: { month: string; transactionCount: number }) {
   const [open, setOpen] = useState(false);
+  const reasonId = useId();
   const { run, error, setError, pending } = useApiAction();
   const title = `Remove ${formatMonth(month)}`;
 
@@ -27,6 +29,18 @@ export function RemoveMonth({ month }: { month: string }) {
       navigateTo: () => "/finance/budget",
     });
   }
+
+  if (transactionCount > 0)
+    return (
+      <div className="flex max-w-xs flex-col items-end gap-1 text-right">
+        <Button type="button" variant="outline" size="sm" disabled aria-describedby={reasonId}>
+          Remove month
+        </Button>
+        <p id={reasonId} className="text-xs text-muted-foreground">
+          {monthHasTransactionsReason(transactionCount)}
+        </p>
+      </div>
+    );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

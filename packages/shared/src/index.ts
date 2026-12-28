@@ -40,7 +40,16 @@ export {
   newestBaseline,
   previousYear,
 } from "./baseline";
-export { addMonths, formatMonth, formatShortMonth, lastDayOf, monthIn, monthOf, yearLabel } from "./budget-month";
+export {
+  addMonths,
+  formatMonth,
+  formatShortMonth,
+  lastDayOf,
+  monthHasTransactionsReason,
+  monthIn,
+  monthOf,
+  yearLabel,
+} from "./budget-month";
 export { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { formatInstantIn } from "./instant";
 export { CATEGORY_TYPES, byStanding, type CategoryType } from "./category-types";

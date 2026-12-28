@@ -46,7 +46,10 @@ export default async function BudgetMonthPage({
 
   return (
     <PageContent width="wide">
-      <PageHeader title={formatMonth(budgetMonth.month)} actions={<RemoveMonth month={budgetMonth.month} />} />
+      <PageHeader
+        title={formatMonth(budgetMonth.month)}
+        actions={<RemoveMonth month={budgetMonth.month} transactionCount={budgetMonth.transactionCount} />}
+      />
       <p className="text-sm text-muted-foreground">
         This month&rsquo;s plan is its own: changing it leaves every other month as it is. Viewing one collection
         narrows the summary and actual amounts to its accounts; planned amounts are for the whole budget.
