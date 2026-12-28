@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/app-shell/page-header";
 import { BudgetMonthPlan } from "@/components/finance/budget-month-plan";
 import { CollectionPicker } from "@/components/finance/collection-picker";
 import { MonthSummary } from "@/components/finance/month-summary";
+import { RemoveMonth } from "@/components/finance/remove-month";
 import { getDb } from "@/server/db";
 import { requireSession } from "@/server/session";
 
@@ -45,7 +46,7 @@ export default async function BudgetMonthPage({
 
   return (
     <PageContent width="wide">
-      <PageHeader title={formatMonth(budgetMonth.month)} />
+      <PageHeader title={formatMonth(budgetMonth.month)} actions={<RemoveMonth month={budgetMonth.month} />} />
       <p className="text-sm text-muted-foreground">
         This month&rsquo;s plan is its own: changing it leaves every other month as it is. Viewing one collection
         narrows the summary and actual amounts to its accounts; planned amounts are for the whole budget.

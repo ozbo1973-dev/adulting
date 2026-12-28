@@ -25,6 +25,7 @@ export type BudgetFailure =
   | { error: "negative_amount_owed" }
   | { error: "category_not_found" }
   | { error: "month_taken" }
+  | { error: "month_has_transactions"; transactions: number }
   | { error: "not_cash_account" }
   | { error: "not_liability_account" }
   | { error: "payment_not_expense" }

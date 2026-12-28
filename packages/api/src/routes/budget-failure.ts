@@ -25,6 +25,12 @@ function refusalFor(failure: BudgetFailure): Refusal {
       return { status: 400, message: "Enter what's owed on a liability as a positive amount." };
     case "month_taken":
       return { status: 409, message: "That month's budget has already been started." };
+    case "month_has_transactions":
+      return {
+        status: 409,
+        message: `Has ${counted(failure.transactions, "transaction")} dated in it. Move or delete them to remove this month.`,
+        details: { transactions: failure.transactions },
+      };
     case "not_cash_account":
       return { status: 400, message: "Record transactions in a cash account: checking, savings or cash." };
     case "not_liability_account":

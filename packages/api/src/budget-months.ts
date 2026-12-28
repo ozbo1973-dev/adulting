@@ -1,13 +1,14 @@
 import { schema, type Database } from "@adulting/database";
 import type { ActualLine } from "@adulting/shared";
 import type { BudgetMonthCreate, BudgetMonthView, PlannedAmount } from "@adulting/validation";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, lt } from "drizzle-orm";
 import { dropReachedBaselines } from "./baseline-run";
 import { budgetIdFor, unlessTaken, type BudgetFailure } from "./budget";
 import { isFailure } from "./failure";
 import { categoryColumns, type Category } from "./categories";
 import { householdRowsById } from "./household-rows-by-id";
 import { lockHousehold } from "./households";
+import { monthRange } from "./list-filters";
 import { actualsForMonth } from "./transactions";
 import type { Writer } from "./writer";
 
@@ -188,4 +189,35 @@ export async function unplanCategory(
     )
     .returning({ categoryId: schema.budgetMonthCategory.categoryId });
   return deleted.length > 0 ? { deleted: true } : { error: "category_not_found" };
+}
+
+/**
+ * Removes a month started by mistake, with its own plan lines. It's refused while any of the Household's Transactions
+ * is dated in it, in whichever Collection. Transactions aren't linked to a month, so none are touched, and every other
+ * month keeps its own plan.
+ */
+export async function removeBudgetMonth(
+  db: Database,
+  householdId: string,
+  month: string,
+): Promise<{ deleted: true } | BudgetFailure> {
+  return db.transaction(async (tx): Promise<{ deleted: true } | BudgetFailure> => {
+    const budgetMonth = await findMonth(tx, householdId, month);
+    if (!budgetMonth) return { error: "not_found" };
+    const { from, until } = monthRange(month);
+    const [{ transactions } = { transactions: 0 }] = await tx
+      .select({ transactions: count() })
+      .from(schema.transaction)
+      .where(
+        and(
+          eq(schema.transaction.householdId, householdId),
+          gte(schema.transaction.date, from),
+          lt(schema.transaction.date, until),
+        ),
+      );
+    if (transactions > 0) return { error: "month_has_transactions", transactions };
+    // Its plan lines go with it, through budget_month_category_month_fk's cascade.
+    await tx.delete(schema.budgetMonth).where(eq(schema.budgetMonth.id, budgetMonth.id));
+    return { deleted: true };
+  });
 }
