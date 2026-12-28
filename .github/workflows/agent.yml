@@ -5,7 +5,7 @@ name: Agent
 #
 # - `agent:implement` on an issue: implements it on `agent/<issue#>` and opens a PR against its
 #   base branch, never `main`: `spec/<parent#>` when the issue is a ticket of a `parent-spec`, else
-#   the agent base branch. The review job then runs on that PR.
+#   the agent base branch, with a `/pr` body. The review job then runs on that PR.
 # - `agent:review` on a PR: posts a `/code-review` report on it; when the report has findings, the
 #   fix job then applies them and pushes, each in a fresh session. Together they are /implement's
 #   code-review step, and Sandcastle's reviewer locally.
@@ -187,10 +187,12 @@ jobs:
             - Skip the skill's code-review step and the fixes it leads to: once the PR is open, the review job runs `/code-review` in a fresh session and the fix job applies its findings.
             - Local Postgres is already running (DATABASE_URL is set), so `pnpm test:e2e` works; skip `pnpm db:up`.
             - If the ticket is ambiguous or you are blocked, comment on issue #${{ env.ISSUE }} explaining why with `gh issue comment`, and stop without committing.
-            - When all checks pass and the work is committed: `git push -u origin ${{ steps.branch.outputs.name }}`, then `gh pr create --draft --base ${{ steps.base.outputs.name }} --head ${{ steps.branch.outputs.name }}` with a title and a body that says `Closes #${{ env.ISSUE }}`. List work you found and left for a later issue under `## Deferred` in the body.
+            - When all checks pass and the work is committed, write the PR body by calling the Skill tool with "pr". No screenshots can be taken here, so the Evidence is test output: name each test, by its `it(...)` title, that failed before your change and passes after it. When no test covers the change (docs or config only), say so and what you checked instead. After the template, add a line `Closes #${{ env.ISSUE }}`, then a `## Deferred` section listing work you found and left for a later issue ("None." when there is none). Write the body with the Write tool to `${{ runner.temp }}/pr-body.md`, outside the repo so it is never committed.
+            - Then `git push -u origin ${{ steps.branch.outputs.name }}`, and `gh pr create --draft --base ${{ steps.base.outputs.name }} --head ${{ steps.branch.outputs.name }} --title '<title>' --body-file ${{ runner.temp }}/pr-body.md`.
           claude_args: |
             --model claude-opus-5-5
             --permission-mode acceptEdits
+            --add-dir ${{ runner.temp }}
             --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*)"
 
       - uses: ozbo1973-dev/adulting/.github/actions/agent-report@main
@@ -440,7 +442,7 @@ jobs:
             - For a fix that changes behaviour, call the Skill tool with "tdd": the finding is the agreed seam.
             - Then run the implement skill's final checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm test:e2e` when a page changed. Local Postgres is already running (DATABASE_URL is set); skip `pnpm db:up`. Fix any failures.
             - Commit to `${{ steps.refs.outputs.head }}` and `git push origin ${{ steps.refs.outputs.head }}`. Never create another branch, never force-push, and never commit to or push `main`.
-            - Finally comment on PR #${{ env.PR }} with `gh pr comment`: each finding, and whether you fixed it or why not.
+            - Finally comment on PR #${{ env.PR }} with `gh pr comment`: each finding, and whether you fixed it or why not. Leave the PR's title and body as they are; the comment records what you changed.
           claude_args: |
             --model claude-opus-5-5
             --permission-mode acceptEdits
@@ -527,7 +529,7 @@ jobs:
             --model claude-opus-5-5
             --permission-mode acceptEdits
             --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
-            --append-system-prompt "You are on PR #${{ env.PR }}'s branch ${{ steps.refs.outputs.head }}. Commit and push only to it; never create another branch, and never commit to or push main. When the PR's code-review report is mentioned, it is the latest comment in gh pr view ${{ env.PR }} --comments that starts with <!-- agent:code-review -->, with numbered Standards and Spec findings. For a change in behaviour, call the Skill tool with tdd. Before you push, run pnpm typecheck, pnpm lint and pnpm test, and pnpm test:e2e when a page changed; local Postgres is already running (DATABASE_URL is set), so skip pnpm db:up."
+            --append-system-prompt "You are on PR #${{ env.PR }}'s branch ${{ steps.refs.outputs.head }}. Commit and push only to it; never create another branch, and never commit to or push main. When the PR's code-review report is mentioned, it is the latest comment in gh pr view ${{ env.PR }} --comments that starts with <!-- agent:code-review -->, with numbered Standards and Spec findings. For a change in behaviour, call the Skill tool with tdd. Before you push, run pnpm typecheck, pnpm lint and pnpm test, and pnpm test:e2e when a page changed; local Postgres is already running (DATABASE_URL is set), so skip pnpm db:up. Leave the PR's title and body as they are; your reply comment records what you changed."
 
       - uses: ozbo1973-dev/adulting/.github/actions/agent-report@main
         if: always()

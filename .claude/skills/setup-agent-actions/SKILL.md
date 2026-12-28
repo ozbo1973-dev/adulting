@@ -135,6 +135,7 @@ Ask the user to open a small, clearly specified issue and add `agent:implement` 
 Done when all of these hold:
 
 - while implement ran, the issue had `agent:running` (`gh issue view <n> --json labels`), and the implement job opened a draft PR into `develop`
+- that PR's body has Summary, Evidence naming tests by their `it(...)` titles, Merge Danger, `Closes #<n>` and `## Deferred`, and merging it closes the issue
 - during review and fix the PR stayed a draft with `agent:running`, and at the end it was ready with `human:review` and no `agent:running`, `agent:review` or `agent:fix`, and the issue had no `agent:running`
 - the review job posted a comment starting with `<!-- agent:code-review -->`
 - the fix job either ran, or was skipped because the report's findings line said 0
