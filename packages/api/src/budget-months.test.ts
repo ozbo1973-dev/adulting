@@ -72,6 +72,7 @@ describe("the first Budget Month", () => {
         { id: groceries.id, name: "Groceries", type: "expense", archived: false, plannedCents: 0 },
       ],
       actuals: [],
+      transactionCount: 0,
     });
     expect(planned.status).toBe(200);
     expect(await planned.json()).toEqual({
@@ -109,6 +110,7 @@ describe("a new Budget Month", () => {
         { id: rent.id, name: "Rent", type: "expense", archived: false, plannedCents: 185_000 },
       ],
       actuals: [],
+      transactionCount: 0,
     });
   });
 
@@ -162,6 +164,7 @@ describe("editing a Budget Month", () => {
         { id: gifts.id, name: "Gifts", type: "expense", archived: false, plannedCents: 5_000 },
       ],
       actuals: [],
+      transactionCount: 0,
     });
     expect(await monthOf(app, cookie, "2026-09")).toEqual(september);
     expect(await monthOf(app, cookie, "2026-10")).toEqual(october);
@@ -472,5 +475,197 @@ describe("an archived Category", () => {
     expect(await changed.json()).toMatchObject({ id: groceries.id, plannedCents: 40_000 });
     expect(unplanned.status).toBe(204);
     expect(await monthOf(app, cookie, "2026-09")).toMatchObject({ categories: [{}, {}] });
+  });
+});
+
+describe("removing a Budget Month", () => {
+  function remove(app: App, cookie: string, month: string) {
+    return send(app, "DELETE", `/api/v1/budget-months/${month}`, cookie);
+  }
+
+  async function monthsOf(app: App, cookie: string) {
+    const months = (await (await send(app, "GET", "/api/v1/budget-months", cookie)).json()) as { month: string }[];
+    return months.map(({ month }) => month);
+  }
+
+  /** A Collection with a checking Account: a way to record an expense in it, which also carries the `collectionId`. */
+  async function withAccount(app: App, cookie: string, collectionName: string) {
+    const collection = (await (
+      await send(app, "POST", "/api/v1/collections", cookie, { name: collectionName })
+    ).json()) as Created;
+    const account = (await (
+      await send(app, "POST", "/api/v1/accounts", cookie, {
+        name: `${collectionName} checking`,
+        type: "checking",
+        collectionId: collection.id,
+      })
+    ).json()) as Created;
+    const spend = (date: string, categoryId: string) =>
+      send(app, "POST", "/api/v1/transactions", cookie, {
+        date,
+        amountCents: 1_000,
+        description: "x",
+        categoryId,
+        accountId: account.id,
+      });
+    return Object.assign(spend, { collectionId: collection.id });
+  }
+
+  it("tells the month's page how many of the Household's Transactions are dated in it, in every Collection view", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, rent, groceries } = await withCategories("Avery", "avery@example.com", context);
+    const spendPersonal = await withAccount(app, cookie, "Personal");
+    const spendBusiness = await withAccount(app, cookie, "Business");
+    const spendSavings = await withAccount(app, cookie, "Savings");
+    await startMonth(app, cookie, "2026-10");
+    await startMonth(app, cookie, "2026-11");
+    await spendPersonal("2026-10-01", rent.id);
+    await spendBusiness("2026-10-31", groceries.id);
+    await spendBusiness("2026-11-01", groceries.id);
+
+    const whole = await monthOf(app, cookie, "2026-10");
+    const personal = await monthOf(app, cookie, `2026-10?collectionId=${spendPersonal.collectionId}`);
+    // Savings' own accounts have no Transactions in the month.
+    const savings = await monthOf(app, cookie, `2026-10?collectionId=${spendSavings.collectionId}`);
+    const november = await monthOf(app, cookie, "2026-11");
+
+    expect(whole).toMatchObject({ transactionCount: 2 });
+    expect(personal).toMatchObject({ transactionCount: 2, actuals: [{ categoryId: rent.id, actualCents: 1_000 }] });
+    expect(savings).toMatchObject({ transactionCount: 2, actuals: [] });
+    expect(november).toMatchObject({ transactionCount: 1 });
+  });
+
+  it("deletes the month and its plan, leaving every other month's plan, even one copied from it", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, rent, groceries } = await withCategories("Avery", "avery@example.com", context);
+    await startMonth(app, cookie, "2026-08");
+    await plan(app, cookie, "2026-08", rent.id, 180_000);
+    await startMonth(app, cookie, "2026-09");
+    await plan(app, cookie, "2026-09", groceries.id, 60_000);
+    await startMonth(app, cookie, "2026-10");
+    const august = await monthOf(app, cookie, "2026-08");
+    const october = await monthOf(app, cookie, "2026-10");
+
+    const removed = await remove(app, cookie, "2026-09");
+
+    expect(removed.status).toBe(204);
+    expect(await monthsOf(app, cookie)).toEqual(["2026-08", "2026-10"]);
+    expect((await send(app, "GET", "/api/v1/budget-months/2026-09", cookie)).status).toBe(404);
+    expect(await monthOf(app, cookie, "2026-08")).toEqual(august);
+    expect(await monthOf(app, cookie, "2026-10")).toEqual(october);
+    expect(october).toMatchObject({ categories: [{}, { plannedCents: 180_000 }, { plannedCents: 60_000 }] });
+  });
+
+  it("is refused with the count of Transactions dated in it, in every Collection, and nothing changes", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, rent, groceries } = await withCategories("Avery", "avery@example.com", context);
+    const spendPersonal = await withAccount(app, cookie, "Personal");
+    const spendBusiness = await withAccount(app, cookie, "Business");
+    await startMonth(app, cookie, "2026-10");
+    await plan(app, cookie, "2026-10", rent.id, 180_000);
+    await spendPersonal("2026-10-01", rent.id);
+    await spendBusiness("2026-10-31", groceries.id);
+    const october = await monthOf(app, cookie, "2026-10");
+
+    const refused = await remove(app, cookie, "2026-10");
+
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: "month_has_transactions",
+      message: "Has 2 transactions dated in it. Move or delete them to remove this month.",
+      transactions: 2,
+    });
+    expect(await monthOf(app, cookie, "2026-10")).toEqual(october);
+  });
+
+  it("is refused for one Transaction in a Collection other than the first", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, groceries } = await withCategories("Avery", "avery@example.com", context);
+    await withAccount(app, cookie, "Personal");
+    const spendBusiness = await withAccount(app, cookie, "Business");
+    await startMonth(app, cookie, "2026-10");
+    await spendBusiness("2026-10-15", groceries.id);
+
+    const refused = await remove(app, cookie, "2026-10");
+
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: "month_has_transactions",
+      message: "Has 1 transaction dated in it. Move or delete them to remove this month.",
+      transactions: 1,
+    });
+  });
+
+  it("isn't blocked by Transactions dated in the neighbouring months", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, groceries } = await withCategories("Avery", "avery@example.com", context);
+    const spend = await withAccount(app, cookie, "Personal");
+    await startMonth(app, cookie, "2026-10");
+    await spend("2026-09-30", groceries.id);
+    await spend("2026-11-01", groceries.id);
+
+    const removed = await remove(app, cookie, "2026-10");
+
+    expect(removed.status).toBe(204);
+    expect(await monthsOf(app, cookie)).toEqual([]);
+  });
+
+  it("is not found for a month that wasn't started, or is another user's", async () => {
+    const context = await setup();
+    const { app } = context;
+    const avery = await withCategories("Avery", "avery@example.com", context);
+    const blake = await withCategories("Blake", "blake@example.com", context);
+    await startMonth(app, avery.cookie, "2026-10");
+
+    const unstarted = await remove(app, avery.cookie, "2026-11");
+    const averys = await remove(app, blake.cookie, "2026-10");
+    const signedOut = await remove(app, "", "2026-10");
+
+    expect([unstarted.status, averys.status, signedOut.status]).toEqual([404, 404, 401]);
+    expect(await unstarted.json()).toEqual({ error: "not_found" });
+    expect(await averys.json()).toEqual({ error: "not_found" });
+    expect(await monthsOf(app, avery.cookie)).toEqual(["2026-10"]);
+  });
+
+  it("leaves no plan behind: the next first month plans every active Category at zero", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, salary, rent, groceries } = await withCategories("Avery", "avery@example.com", context);
+    await startMonth(app, cookie, "2026-08");
+    await plan(app, cookie, "2026-08", rent.id, 180_000);
+    await send(app, "DELETE", `/api/v1/budget-months/2026-08/categories/${groceries.id}`, cookie);
+    await remove(app, cookie, "2026-08");
+
+    const started = await startMonth(app, cookie, "2026-09");
+
+    expect(await started.json()).toMatchObject({
+      categories: [
+        { id: salary.id, plannedCents: 0 },
+        { id: rent.id, plannedCents: 0 },
+        { id: groceries.id, plannedCents: 0 },
+      ],
+    });
+  });
+
+  it("lets a Category planned only in that month be deleted", async () => {
+    const context = await setup();
+    const { app } = context;
+    const { cookie, rent } = await withCategories("Avery", "avery@example.com", context);
+    await startMonth(app, cookie, "2026-08");
+    await plan(app, cookie, "2026-08", rent.id, 180_000);
+    await startMonth(app, cookie, "2026-09");
+    await plan(app, cookie, "2026-09", rent.id, 0);
+    const refused = await send(app, "DELETE", `/api/v1/categories/${rent.id}`, cookie);
+
+    await remove(app, cookie, "2026-08");
+    const deleted = await send(app, "DELETE", `/api/v1/categories/${rent.id}`, cookie);
+
+    expect(refused.status).toBe(409);
+    expect(deleted.status).toBe(204);
   });
 });

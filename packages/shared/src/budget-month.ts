@@ -1,5 +1,6 @@
 // A Budget Month is named by its calendar month, "YYYY-MM", which sorts as a string.
 import { calendarDateIn } from "./calendar-date";
+import { counted } from "./counted";
 
 /** The month a calendar date ("YYYY-MM-DD") falls in. */
 export function monthOf(date: string) {
@@ -29,6 +30,14 @@ const monthFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "
 /** A month for people, e.g. "2026-10" → "October 2026". */
 export function formatMonth(month: string) {
   return monthFormat.format(new Date(`${month}-01T00:00:00Z`));
+}
+
+/**
+ * Why a Budget Month can't be removed while `transactions` of the Household's Transactions are dated in it, and what
+ * to do: the API's refusal and the page's disabled Remove month say it alike.
+ */
+export function monthHasTransactionsReason(transactions: number) {
+  return `Has ${counted(transactions, "transaction")} dated in it. Move or delete them to remove this month.`;
 }
 
 const shortMonth = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short" });

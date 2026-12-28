@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, formatMonth, formatShortMonth, lastDayOf, monthIn, monthOf } from "./budget-month";
+import {
+  addMonths,
+  formatMonth,
+  formatShortMonth,
+  lastDayOf,
+  monthHasTransactionsReason,
+  monthIn,
+  monthOf,
+} from "./budget-month";
 
 describe("budget months", () => {
   it("is the month a calendar date falls in", () => {
@@ -34,5 +42,14 @@ describe("budget months", () => {
   it("shows a month's short name", () => {
     expect(formatShortMonth("2026-10")).toBe("Oct");
     expect(formatShortMonth("2026-01")).toBe("Jan");
+  });
+
+  it("says why a month with Transactions dated in it can't be removed, and what to do", () => {
+    expect(monthHasTransactionsReason(1)).toBe(
+      "Has 1 transaction dated in it. Move or delete them to remove this month.",
+    );
+    expect(monthHasTransactionsReason(12)).toBe(
+      "Has 12 transactions dated in it. Move or delete them to remove this month.",
+    );
   });
 });
