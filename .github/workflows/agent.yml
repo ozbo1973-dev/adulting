@@ -31,7 +31,9 @@ name: Agent
 #   the reply "A run is already working on this PR: <link>. If no run is in progress, remove
 #   `agent:running` and try again." and the run stops the same way; the run already working
 #   settles the PR. Any other PR is locked (Start below) before review, fix or claude begins.
-#   The implement chain skips the gate; implement locks the PR it opens.
+#   A gate that can't read the PR comments "The agent run failed in the `gate` job: <run link>"
+#   and changes no labels or draft state, since nothing was locked. The implement chain skips the
+#   gate; implement locks the PR it opens.
 # - Start: the PR becomes a draft, so nobody can merge it mid-run, admins included, and gets
 #   `agent:running`; `human:review` and `agent:error` from an earlier run come off.
 # - End: the finish job looks at the whole run once and removes `agent:running`, `agent:review`
@@ -373,6 +375,19 @@ jobs:
         with:
           number: ${{ env.PR }}
           state: running
+
+      # The check failed before saying go (e.g. `gh pr view` couldn't read the PR), so finish is
+      # skipped and nothing else would answer. Nothing was locked, so no labels or draft state
+      # change. A failure after go (the lock) is finish's to report.
+      - name: Report a check that failed
+        if: failure() && steps.check.outputs.go != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          run="$GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
+          gh pr comment "$PR" --repo "$REPO" --body "The agent run failed in the \`gate\` job: $run" \
+            || echo "::warning::Couldn't comment on PR #$PR about the failed gate."
 
   # The review half of /implement, in a fresh session: /code-review posts its report, and when the
   # report has findings the fix job below applies them, as Sandcastle's reviewer does locally.
