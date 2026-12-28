@@ -935,3 +935,35 @@ test("archives a category, leaves it out of a new month, names the later months 
   await archivedList.getByRole("listitem").filter({ hasText: "Fuel" }).getByRole("button", { name: "Restore" }).click();
   await expect(archivedList).not.toContainText("Fuel");
 });
+
+// After the flow above, which started next month: this starts the month after the latest, and removes it again.
+test("refuses to remove a month with transactions, and removes an empty one back to the Budget page", async ({
+  page,
+}) => {
+  const monthSelect = page.getByLabel("Month");
+
+  // This month has the seed's Transactions dated in it.
+  await page.goto("/finance/budget");
+  const thisMonth = (await page.getByRole("heading", { level: 1 }).textContent())!;
+  const refusing = await openDialog(page, page.getByRole("button", { name: "Remove month" }), `Remove ${thisMonth}`);
+  await expect(refusing).toContainText(`${thisMonth}'s planned amounts will be deleted`);
+  await expect(refusing).toContainText("No transactions are affected.");
+  await expect(refusing).toContainText("Some categories may become deletable again.");
+  await refusing.getByRole("button", { name: "Remove month", exact: true }).click();
+  await expect(refusing).toContainText(
+    /Has \d+ transactions? dated in it\. Move or delete them to remove this month\./,
+  );
+  await refusing.getByRole("button", { name: "Cancel" }).click();
+  await expect(refusing).toBeHidden();
+
+  const start = page.getByRole("button", { name: /^Start / });
+  const emptyMonth = (await start.textContent())!.replace("Start ", "");
+  await clickUntil(page.getByRole("button", { name: `Start ${emptyMonth}` }), () =>
+    expect(monthSelect.locator("option:checked")).toHaveText(emptyMonth, { timeout: TRY_TIMEOUT }),
+  );
+
+  await confirmDialog(page, page.getByRole("button", { name: "Remove month" }), `Remove ${emptyMonth}`, "Remove month");
+  // The Budget page sends the user on to this month.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(thisMonth);
+  await expect(monthSelect.locator("option", { hasText: emptyMonth })).toHaveCount(0);
+});
