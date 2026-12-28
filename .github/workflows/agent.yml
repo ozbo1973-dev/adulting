@@ -317,8 +317,10 @@ jobs:
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # contents: write is for the lock's `gh pr ready --undo`, as in finish.
     permissions:
       actions: read
+      contents: write
       issues: write
       pull-requests: write
     outputs:
@@ -659,7 +661,10 @@ jobs:
     runs-on: ubuntu-latest
     concurrency:
       group: agent-pr-${{ needs.implement.outputs.pr || needs.gate.outputs.pr }}
+    # contents: write is for `gh pr ready` (and `--undo`): GitHub's draft mutations refuse the job
+    # token without it, even with pull-requests: write.
     permissions:
+      contents: write
       issues: write
       pull-requests: write
     steps:
