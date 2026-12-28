@@ -1,0 +1,9 @@
+# actionlint configuration: https://github.com/rhysd/actionlint/blob/main/docs/config.md
+paths:
+  .github/workflows/agent.yml:
+    ignore:
+      # `restrict_untrusted_prs` is a real input of anthropics/claude-code-action@v1 (its
+      # action.yml, default "true"), but actionlint's bundled metadata for the action predates it.
+      # The review, fix and claude jobs set it to "false" so Claude can run commands on PRs a bot
+      # opened. Remove this once actionlint knows the input.
+      - 'input "restrict_untrusted_prs" is not defined in action "anthropics/claude-code-action@v1"'
