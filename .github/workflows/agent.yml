@@ -23,6 +23,12 @@ name: Agent
 #   implement works. Claude opens the PR as a draft, and the PR takes the state over. Ending with
 #   no PR gives the issue `agent:error` and a comment saying whether Claude stopped on purpose
 #   (ambiguous or blocked) or the job failed. A skip because a PR is already open changes no labels.
+# - Gate: every run started on a PR first passes the gate job. A fork PR gets the reply "Agent
+#   runs only work on this repository's branches." (only on a PR comment: a label or a review
+#   comment on a fork PR gets a read-only token, so the reply fails there) and nothing else
+#   happens: no lock, no labels, no failure comment. Any other PR is locked (Start below) before
+#   review, fix or claude begins.
+#   The implement chain skips the gate; implement locks the PR it opens.
 # - Start: the PR becomes a draft, so nobody can merge it mid-run, admins included, and gets
 #   `agent:running`; `human:review` and `agent:error` from an earlier run come off.
 # - End: the finish job looks at the whole run once and removes `agent:running`, `agent:review`
@@ -33,8 +39,9 @@ name: Agent
 # - Merging or closing the PR removes `human:review` and `agent:error`.
 #
 # Only users with write access start a run: claude-code-action checks the label's or comment's
-# sender, and the comment job also checks the commenter before it installs anything. Only PRs from
-# this repository's own branches are worked on. Prompts pass issue and PR numbers, never titles or
+# sender, and the gate also checks a commenter before anything runs. Only PRs from this
+# repository's own branches are worked on: the gate refuses fork PRs, and the claude job checks
+# again before it checks out a PR's code. Prompts pass issue and PR numbers, never titles or
 # bodies, which anyone can write.
 #
 # PR labels run this file from the PR's merge ref, which GitHub doesn't rebuild when the base
@@ -256,21 +263,84 @@ jobs:
           if [ -n "$PR" ]; then labels="$labels,agent:running"; fi
           gh issue edit "$ISSUE" --repo "${{ github.repository }}" --remove-label "$labels"
 
+  # The first job of every run started on a PR (`agent:review`, `agent:fix`, `@claude`), with their
+  # trigger conditions. A fork PR gets a reply and `go=false`, so nothing else runs and its draft
+  # state and labels stay as they are. Any other PR is locked as `running` and gets `go=true`,
+  # then review, fix or claude start and finish settles it. No concurrency group, so it never
+  # queues behind or cancels the PR's other jobs; a second run's gate can lock a PR that the run
+  # in progress then settles (GOTCHAS.md). The implement chain skips it: implement locks the PR it
+  # opens. Jobs after it test both `needs.gate.result == 'success'` and `go == 'true'`.
+  # Only claude re-checks for a fork: label and review-comment events on a fork PR run the fork's
+  # copy of this file with no secrets, so a check there protects nothing, but a PR comment runs
+  # `main`'s copy with them.
+  gate:
+    if: >-
+      (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
+        (github.event.label.name == 'agent:review' || github.event.label.name == 'agent:fix')) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+        contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review_comment' &&
+        contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+      pr: ${{ steps.check.outputs.pr }}
+      head: ${{ steps.check.outputs.head }}
+    env:
+      PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+    steps:
+      # `go=true` is written before the lock, so a lock that fails still reaches finish, which then
+      # reports the gate as the failed job.
+      - name: Check the PR comes from this repository
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          read -r head repo < <(gh pr view "$PR" --repo "$REPO" \
+            --json headRefName,headRepository,headRepositoryOwner \
+            --jq '"\(.headRefName) \(.headRepositoryOwner.login)/\(.headRepository.name)"')
+          if [ "$repo" != "$REPO" ]; then
+            echo "::notice::PR #$PR comes from $repo, not this repository; no agent run."
+            # A label or review comment on a fork PR gets a read-only token, so the reply fails
+            # there; the run still stops.
+            gh pr comment "$PR" --repo "$REPO" --body "Agent runs only work on this repository's branches." \
+              || echo "::warning::Couldn't reply on PR #$PR; its token is read-only."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "go=true"
+            echo "pr=$PR"
+            echo "head=$head"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
+        if: steps.check.outputs.go == 'true'
+        with:
+          number: ${{ env.PR }}
+          state: running
+
   # The review half of /implement, in a fresh session: /code-review posts its report, and when the
   # report has findings the fix job below applies them, as Sandcastle's reviewer does locally.
   review:
-    needs: implement
+    needs: [implement, gate]
     if: >-
       always() && (
         (github.event_name == 'issues' && needs.implement.result == 'success' && needs.implement.outputs.pr != '') ||
-        (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
-          github.event.label.name == 'agent:review' &&
-          github.event.pull_request.head.repo.full_name == github.repository)
+        (github.event_name == 'pull_request' && github.event.label.name == 'agent:review' &&
+          needs.gate.result == 'success' && needs.gate.outputs.go == 'true')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
-      group: agent-pr-${{ needs.implement.outputs.pr || github.event.pull_request.number }}
+      group: agent-pr-${{ needs.implement.outputs.pr || needs.gate.outputs.pr }}
     permissions:
       contents: read
       issues: read
@@ -281,16 +351,8 @@ jobs:
       report: ${{ steps.posted.outputs.id }}
       findings: ${{ steps.posted.outputs.findings }}
     env:
-      PR: ${{ needs.implement.outputs.pr || github.event.pull_request.number }}
+      PR: ${{ needs.implement.outputs.pr || needs.gate.outputs.pr }}
     steps:
-      # Runs started on a PR lock it as a draft until the finish job settles it; in the implement
-      # chain, implement has already locked it.
-      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
-        if: github.event_name != 'issues'
-        with:
-          number: ${{ env.PR }}
-          state: running
-
       - name: Find the PR's branches
         id: refs
         env:
@@ -314,7 +376,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Agent PRs are authored by the Claude app, whose write access the action can't confirm,
-          # so on a PR event it denies commands and the review posts nothing. This job
+          # so on a PR event it denies commands and the review posts nothing. The gate job
           # already refuses fork PRs.
           restrict_untrusted_prs: "false"
           prompt: |
@@ -360,18 +422,17 @@ jobs:
   # Applies a review report: automatically after a review with findings, or on `agent:fix` to
   # apply the PR's latest report again.
   fix:
-    needs: review
+    needs: [gate, review]
     if: >-
       always() && (
         (needs.review.result == 'success' && needs.review.outputs.findings != '0') ||
-        (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
-          github.event.label.name == 'agent:fix' &&
-          github.event.pull_request.head.repo.full_name == github.repository)
+        (github.event_name == 'pull_request' && github.event.label.name == 'agent:fix' &&
+          needs.gate.result == 'success' && needs.gate.outputs.go == 'true')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
-      group: agent-pr-${{ needs.review.outputs.pr || github.event.pull_request.number }}
+      group: agent-pr-${{ needs.review.outputs.pr || needs.gate.outputs.pr }}
     permissions:
       contents: write
       issues: read
@@ -391,15 +452,9 @@ jobs:
           --health-timeout 5s
           --health-retries 15
     env:
-      PR: ${{ needs.review.outputs.pr || github.event.pull_request.number }}
+      PR: ${{ needs.review.outputs.pr || needs.gate.outputs.pr }}
       REPORT: ${{ needs.review.outputs.report }}
     steps:
-      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
-        if: github.event_name != 'issues'
-        with:
-          number: ${{ env.PR }}
-          state: running
-
       - name: Find the PR's branch and review report
         id: refs
         env:
@@ -431,7 +486,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Agent PRs are authored by the Claude app, whose write access the action can't confirm,
-          # so by default it denies pnpm and git. This job already refuses fork PRs.
+          # so by default it denies pnpm and git. The gate job already refuses fork PRs.
           restrict_untrusted_prs: "false"
           prompt: |
             You are running unattended in GitHub Actions on ${{ github.repository }}, on PR #${{ env.PR }}'s branch `${{ steps.refs.outputs.head }}`, which is checked out; no one can answer questions.
@@ -458,17 +513,13 @@ jobs:
   # comment, works on the PR's branch and replies in a progress comment. Comments on issues, rather
   # than PRs, are ignored: issue work starts from `agent:implement`.
   claude:
+    needs: gate
     if: >-
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
-        contains(github.event.comment.body, '@claude') &&
-        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
-      (github.event_name == 'pull_request_review_comment' &&
-        contains(github.event.comment.body, '@claude') &&
-        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+      github.event_name != 'pull_request' && needs.gate.result == 'success' && needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
-      group: agent-pr-${{ github.event.issue.number || github.event.pull_request.number }}
+      group: agent-pr-${{ needs.gate.outputs.pr }}
     permissions:
       contents: write
       issues: write
@@ -488,32 +539,28 @@ jobs:
           --health-timeout 5s
           --health-retries 15
     env:
-      PR: ${{ github.event.issue.number || github.event.pull_request.number }}
+      PR: ${{ needs.gate.outputs.pr }}
+      HEAD: ${{ needs.gate.outputs.head }}
     steps:
       # The comment event runs on the default branch, so check out the PR's own branch, and only
-      # one from this repository: a fork's code must not be installed on a runner holding secrets.
-      - name: Find the PR's branch
-        id: refs
+      # one from this repository: a fork's code must never be installed on a runner holding the
+      # Claude token. The gate job normally refuses fork PRs first; this check is the backstop in
+      # case a later edit lets one past it.
+      - name: Check the PR is from this repository
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          read -r head repo < <(gh pr view "$PR" --repo "${{ github.repository }}" \
-            --json headRefName,headRepository,headRepositoryOwner \
-            --jq '"\(.headRefName) \(.headRepositoryOwner.login)/\(.headRepository.name)"')
+          repo=$(gh pr view "$PR" --repo "${{ github.repository }}" \
+            --json headRepository,headRepositoryOwner \
+            --jq '"\(.headRepositoryOwner.login)/\(.headRepository.name)"')
           if [ "$repo" != "${{ github.repository }}" ]; then
             echo "::error::PR #$PR comes from $repo, not this repository; @claude only works on this repository's branches."
             exit 1
           fi
-          echo "head=$head" >> "$GITHUB_OUTPUT"
-
-      - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
-        with:
-          number: ${{ env.PR }}
-          state: running
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.refs.outputs.head }}
+          ref: ${{ env.HEAD }}
           fetch-depth: 0
 
       - uses: ./.github/actions/agent-setup
@@ -523,13 +570,14 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Agent PRs are authored by the Claude app, whose write access the action can't confirm,
-          # so by default it denies pnpm and git. Fork PRs and non-collaborators are refused above.
+          # so by default it denies pnpm and git. The gate refuses non-collaborators, and fork PRs
+          # are refused there and above.
           restrict_untrusted_prs: "false"
           claude_args: |
             --model claude-opus-5-5
             --permission-mode acceptEdits
             --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
-            --append-system-prompt "You are on PR #${{ env.PR }}'s branch ${{ steps.refs.outputs.head }}. Commit and push only to it; never create another branch, and never commit to or push main. When the PR's code-review report is mentioned, it is the latest comment in gh pr view ${{ env.PR }} --comments that starts with <!-- agent:code-review -->, with numbered Standards and Spec findings. For a change in behaviour, call the Skill tool with tdd. Before you push, run pnpm typecheck, pnpm lint and pnpm test, and pnpm test:e2e when a page changed; local Postgres is already running (DATABASE_URL is set), so skip pnpm db:up. Leave the PR's title and body as they are; your reply comment records what you changed."
+            --append-system-prompt "You are on PR #${{ env.PR }}'s branch ${{ env.HEAD }}. Commit and push only to it; never create another branch, and never commit to or push main. When the PR's code-review report is mentioned, it is the latest comment in gh pr view ${{ env.PR }} --comments that starts with <!-- agent:code-review -->, with numbered Standards and Spec findings. For a change in behaviour, call the Skill tool with tdd. Before you push, run pnpm typecheck, pnpm lint and pnpm test, and pnpm test:e2e when a page changed; local Postgres is already running (DATABASE_URL is set), so skip pnpm db:up. Leave the PR's title and body as they are; your reply comment records what you changed."
 
       - uses: ozbo1973-dev/adulting/.github/actions/agent-report@main
         if: always()
@@ -537,39 +585,37 @@ jobs:
           execution-file: ${{ steps.claude.outputs.execution_file }}
 
   # Settles a run's PR once, after every job in it, so review can't mark the PR ready just before
-  # fix starts: a run started on a PR, or implement → review → fix once implement has found its PR.
-  # (Implement ending with no PR settles the issue itself.) It shares review/fix/claude's
-  # concurrency group, so a run queued behind this one starts after it; overlapping runs on one PR
-  # can still race (GOTCHAS.md).
+  # fix starts: a run started on a PR once the gate said go, or implement → review → fix once
+  # implement has found its PR. (Implement ending with no PR settles the issue itself, and a fork PR
+  # the gate refused isn't touched.) It shares review/fix/claude's concurrency group, so a run
+  # queued behind this one starts after it; overlapping runs on one PR can still race (GOTCHAS.md).
   finish:
-    needs: [implement, review, fix, claude]
+    needs: [implement, gate, review, fix, claude]
     if: >-
-      always() && (
-        needs.implement.outputs.pr != '' ||
-        (github.event_name != 'issues' &&
-          (needs.review.result != 'skipped' || needs.fix.result != 'skipped' || needs.claude.result != 'skipped'))
-      )
+      always() && (needs.implement.outputs.pr != '' || needs.gate.outputs.go == 'true')
     runs-on: ubuntu-latest
     concurrency:
-      group: agent-pr-${{ needs.implement.outputs.pr || github.event.pull_request.number || github.event.issue.number }}
+      group: agent-pr-${{ needs.implement.outputs.pr || needs.gate.outputs.pr }}
     permissions:
       issues: write
       pull-requests: write
     steps:
       # Failure is any result other than success, except fix skipped after a review with 0 findings.
-      # A job skipped by its own `if` (implement or claude on a PR label, review on `agent:fix`)
-      # wasn't part of the run.
+      # A job skipped by its own `if` (implement or claude on a PR label, review on `agent:fix`,
+      # the gate in the implement chain) wasn't part of the run. A gate that failed after saying go
+      # (its lock step) is the failed job.
       - name: Work out how the run ended
         id: result
         env:
           IMPLEMENT: ${{ needs.implement.result }}
+          GATE: ${{ needs.gate.result }}
           REVIEW: ${{ needs.review.result }}
           FINDINGS: ${{ needs.review.outputs.findings }}
           FIX: ${{ needs.fix.result }}
           CLAUDE: ${{ needs.claude.result }}
         run: |
           failed=""
-          for job in implement:$IMPLEMENT review:$REVIEW fix:$FIX claude:$CLAUDE; do
+          for job in implement:$IMPLEMENT gate:$GATE review:$REVIEW fix:$FIX claude:$CLAUDE; do
             case "${job#*:}" in
               success | skipped) ;;
               *) failed="${job%%:*}"; break ;;
@@ -579,7 +625,7 @@ jobs:
           if [ -z "$failed" ] && [ "$REVIEW" = success ] && [ "$FIX" = skipped ] && [ "$FINDINGS" != 0 ]; then
             failed=fix
           fi
-          echo "implement=$IMPLEMENT review=$REVIEW findings=${FINDINGS:-none} fix=$FIX claude=$CLAUDE failed=${failed:-none}"
+          echo "implement=$IMPLEMENT gate=$GATE review=$REVIEW findings=${FINDINGS:-none} fix=$FIX claude=$CLAUDE failed=${failed:-none}"
           if [ -n "$failed" ]; then
             echo "state=failed" >> "$GITHUB_OUTPUT"
           else
@@ -589,7 +635,7 @@ jobs:
 
       - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
         with:
-          number: ${{ needs.implement.outputs.pr || github.event.pull_request.number || github.event.issue.number }}
+          number: ${{ needs.implement.outputs.pr || needs.gate.outputs.pr }}
           state: ${{ steps.result.outputs.state }}
           job: ${{ steps.result.outputs.job }}
 
