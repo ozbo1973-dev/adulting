@@ -24,8 +24,10 @@ name: Agent
 #   no PR gives the issue `agent:error` and a comment saying whether Claude stopped on purpose
 #   (ambiguous or blocked) or the job failed. A skip because a PR is already open changes no labels.
 # - Gate: every run started on a PR first passes the gate job. A fork PR gets the reply "Agent
-#   runs only work on this repository's branches." (a label's read-only token on a fork PR can
-#   stop the reply) and nothing else happens: no lock, no labels, no failure comment. Any other PR is locked (Start below) before review, fix or claude begins.
+#   runs only work on this repository's branches." (only on a PR comment: a label or a review
+#   comment on a fork PR gets a read-only token, so the reply fails there) and nothing else
+#   happens: no lock, no labels, no failure comment. Any other PR is locked (Start below) before
+#   review, fix or claude begins.
 #   The implement chain skips the gate; implement locks the PR it opens.
 # - Start: the PR becomes a draft, so nobody can merge it mid-run, admins included, and gets
 #   `agent:running`; `human:review` and `agent:error` from an earlier run come off.
@@ -268,8 +270,9 @@ jobs:
   # queues behind or cancels the PR's other jobs; a second run's gate can lock a PR that the run
   # in progress then settles (GOTCHAS.md). The implement chain skips it: implement locks the PR it
   # opens. Jobs after it test both `needs.gate.result == 'success'` and `go == 'true'`.
-  # Only claude re-checks for a fork: label events on a fork PR get no secrets, but comment events
-  # run from `main` with them.
+  # Only claude re-checks for a fork: label and review-comment events on a fork PR run the fork's
+  # copy of this file with no secrets, so a check there protects nothing, but a PR comment runs
+  # `main`'s copy with them.
   gate:
     if: >-
       (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
@@ -305,8 +308,8 @@ jobs:
             --jq '"\(.headRefName) \(.headRepositoryOwner.login)/\(.headRepository.name)"')
           if [ "$repo" != "$REPO" ]; then
             echo "::notice::PR #$PR comes from $repo, not this repository; no agent run."
-            # A label on a fork PR gets a read-only token, so the reply can fail there; the run
-            # still stops.
+            # A label or review comment on a fork PR gets a read-only token, so the reply fails
+            # there; the run still stops.
             gh pr comment "$PR" --repo "$REPO" --body "Agent runs only work on this repository's branches." \
               || echo "::warning::Couldn't reply on PR #$PR; its token is read-only."
             echo "go=false" >> "$GITHUB_OUTPUT"

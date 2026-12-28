@@ -20,7 +20,8 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
   Cause: `Closes #n` only works for PRs into the default branch.
   Guard: the `close-ticket` job.
 
-- **Comment events always run the workflow from `main`, with secrets.**
+- **PR comments (`issue_comment`) always run the workflow from `main`, with secrets.**
+  Inline review comments (`pull_request_review_comment`) don't: like labels, on a fork PR they run the fork's copy of the workflow with a read-only token and no secrets.
   Guard: the `gate` job runs only for a collaborator's comment and refuses a PR from a fork, before any other job starts; the `@claude` job checks the PR's repo again before it installs anything.
 
 ## claude-code-action
