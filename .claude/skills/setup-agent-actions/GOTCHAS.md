@@ -21,13 +21,13 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
   Guard: the `close-ticket` job.
 
 - **Comment events always run the workflow from `main`, with secrets.**
-  Guard: the `@claude` job checks that the commenter is a collaborator and that the PR comes from this repo, before it installs anything.
+  Guard: the `gate` job runs only for a collaborator's comment and refuses a PR from a fork, before any other job starts; the `@claude` job checks the PR's repo again before it installs anything.
 
 ## claude-code-action
 
 - **`pnpm` and `git` are denied with "not confirmed to have write access".**
   Cause: agent PRs are authored by the Claude app, and the action can't confirm its access.
-  Guard: `restrict_untrusted_prs: "false"` on every PR job. The fork checks are what keep this safe.
+  Guard: `restrict_untrusted_prs: "false"` on every PR job. The fork checks (the `gate` job, and the `@claude` job's backstop) are what keep this safe.
 
 - **The job is green but posted nothing.**
   Cause: Claude can finish "successfully" without doing the last step.
@@ -80,6 +80,10 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
 - **A PR stays a draft with `agent:running` after two runs on it overlapped.**
   Cause: a concurrency group holds one pending job, and a newer pending job cancels the older one. A second run's queued job can cancel the first run's pending `finish`, or the reverse.
   Fix: let the runs end, then add `agent:review` or comment `@claude` once more; that run's `finish` settles the PR. Start one run per PR at a time.
+
+- **A PR is ready with `human:review` while a second run is still working on it.**
+  Cause: the `gate` job has no concurrency group, so a second run locks the PR at once, while the first run is still going. The first run's `finish` then marks the PR ready, and nothing in the second run locks it again until that run's `finish`.
+  Fix: wait for the second run's `finish` before merging. Start one run per PR at a time.
 
 - **A plain comment cancels a queued agent run.**
   Cause: workflow-level concurrency.

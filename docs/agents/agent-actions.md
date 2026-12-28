@@ -32,6 +32,7 @@ Runs started by `agent:implement` on an issue, `agent:review` or `agent:fix` on 
 | `human:review`  | The run succeeded, including a review with 0 findings. It's your turn. | ready     |
 | `agent:error`   | The run failed. Its comment names the job and links the run.           | a draft   |
 
+- **Before a run starts,** a `gate` job checks the PR. A PR from a fork gets the reply "Agent runs only work on this repository's branches." (only for `@claude`: a label on a fork PR gets a read-only token, so there the reply is a warning in the run's log) and the run stops there: its draft state and labels stay as they are, and no failure comment is posted. Every other PR is locked as below. Runs from `agent:implement` skip the gate, since implement opens and locks the PR itself.
 - **When a run starts,** the PR becomes a draft (implement opens it as one), so nobody can merge it mid-run, the admin included. It gets `agent:running`, and any `human:review` or `agent:error` from an earlier run comes off.
 - **When the run ends,** the `finish` job removes `agent:running`, `agent:review` and `agent:fix`, then adds `human:review` or `agent:error`. A failed step, a timeout, a cancelled run, or a review that posted nothing all count as failures.
 - **After `agent:error`,** read the linked run, then add the label again or comment `@claude …`. Marking the PR ready by hand lets you merge it as it is.
