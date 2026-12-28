@@ -1,0 +1,92 @@
+name: Agent PR state
+description: >-
+  Sets an issue's or PR's agent run state with labels, and a PR's draft lock.
+  `running`: a PR becomes a draft; `agent:running` is added; `human:review` and `agent:error` come
+  off. `succeeded`: `human:review` is added and a PR is marked ready. `failed`: `agent:error` is
+  added, a PR stays a draft, and a comment names the failed job, or says `failure-text` in its
+  place, and links the run. Both end states remove `agent:running`, `agent:review` and
+  `agent:fix`. `closed`: `human:review` and `agent:error` come off a merged or closed PR.
+  The workflow uses this from `@main`, not `./`, because the finish job checks nothing out and the
+  other jobs check out PR branches, which may predate it.
+
+inputs:
+  number:
+    description: The issue or PR number.
+    required: true
+  state:
+    description: "`running`, `succeeded`, `failed` or `closed`."
+    required: true
+  job:
+    description: The failed job's name, for the `failed` comment.
+    required: false
+    default: ""
+  failure-text:
+    description: For `failed`, the comment's text in place of naming the failed job; the run's link follows it.
+    required: false
+    default: ""
+  token:
+    description: "Token with `issues: write` or `pull-requests: write`."
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        NUMBER: ${{ inputs.number }}
+        STATE: ${{ inputs.state }}
+        JOB: ${{ inputs.job }}
+        FAILURE_TEXT: ${{ inputs.failure-text }}
+      run: |
+        set -euo pipefail
+        if ! [[ "$NUMBER" =~ ^[0-9]+$ ]]; then
+          echo "::error::agent-pr-state needs an issue or PR number, got '$NUMBER'."
+          exit 1
+        fi
+        api="repos/$GITHUB_REPOSITORY/issues/$NUMBER"
+        # Only remove labels the item has: removing a missing one is a 404, which `gh api` prints.
+        labels=$(gh api "$api/labels" --jq '.[].name')
+        add() { gh api -X POST "$api/labels" -f "labels[]=$1" --silent; }
+        remove() {
+          for name in "$@"; do
+            if grep -qxF "$name" <<<"$labels"; then
+              gh api -X DELETE "$api/labels/$name" --silent
+            fi
+          done
+        }
+        draft=""
+        if [ "$STATE" != closed ] && [ "$(gh api "$api" --jq 'has("pull_request")')" = "true" ]; then
+          draft=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+        fi
+
+        case "$STATE" in
+          running)
+            # Lock first: a draft can't be merged, admins included.
+            if [ "$draft" = "false" ]; then gh pr ready --undo "$NUMBER" --repo "$GITHUB_REPOSITORY"; fi
+            remove human:review agent:error
+            add agent:running
+            ;;
+          succeeded)
+            remove agent:running agent:review agent:fix agent:error
+            add human:review
+            if [ "$draft" = "true" ]; then gh pr ready "$NUMBER" --repo "$GITHUB_REPOSITORY"; fi
+            ;;
+          failed)
+            if [ "$draft" = "false" ]; then gh pr ready --undo "$NUMBER" --repo "$GITHUB_REPOSITORY"; fi
+            remove agent:running agent:review agent:fix human:review
+            add agent:error
+            run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            gh api -X POST "$api/comments" --silent \
+              -f body="${FAILURE_TEXT:-The agent run failed in the \`${JOB:-unknown}\` job:} $run"
+            ;;
+          closed)
+            remove human:review agent:error
+            ;;
+          *)
+            echo "::error::Unknown agent-pr-state state '$STATE'; use running, succeeded, failed or closed."
+            exit 1
+            ;;
+        esac
+        echo "#$NUMBER is now $STATE."
