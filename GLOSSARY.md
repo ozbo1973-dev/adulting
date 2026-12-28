@@ -32,6 +32,10 @@ _Avoid_: Impersonation consent, sharing, delegation
 The record of everything Administrators have done: who did it, what, to whom, and when. Entries are never changed, and still read the same once whoever they name is gone.
 _Avoid_: Audit trail, history, activity feed
 
+**Feedback**:
+A message a user sends from inside Adulting to the people who run it: a bug, an idea, or something else. Only Administrators see it, and it is never made public as written; it is kept after its sender is gone. An Administrator using Support Access can't send it as the user.
+_Avoid_: Ticket, issue, report, support request
+
 ### Finance
 
 **Baseline**:
