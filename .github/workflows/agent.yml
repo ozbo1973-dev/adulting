@@ -21,8 +21,9 @@ name: Agent
 # review → fix and for runs started on a PR by `agent:review`, `agent:fix` or `@claude`:
 # - Implement: the issue gets `agent:running`, and loses `human:review` and `agent:error`, while
 #   implement works. Claude opens the PR as a draft, and the PR takes the state over. Ending with
-#   no PR gives the issue `agent:error` and a comment saying whether Claude stopped on purpose
-#   (ambiguous or blocked) or the job failed. A skip because a PR is already open changes no labels.
+#   no PR gives the issue `agent:error` and a comment: Claude stopped on purpose (it commented on
+#   the issue during this job, ambiguous or blocked), Claude finished without saying why (no such
+#   comment), or the job failed. A skip because a PR is already open changes no labels.
 # - Gate: every run started on a PR first passes the gate job. A fork PR gets the reply "Agent
 #   runs only work on this repository's branches." (only on a PR comment: a label or a review
 #   comment on a fork PR gets a read-only token, so the reply fails there) and nothing else
@@ -102,6 +103,12 @@ jobs:
     env:
       ISSUE: ${{ github.event.issue.number }}
     steps:
+      # Comments Claude left on the issue before this time belong to earlier runs. Only one left
+      # after it explains this run's stop without a PR.
+      - name: Note when the job started
+        id: start
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       # Re-adding the label to an issue that already has agent work. An open PR is kept: the run
       # stops and points at it, since agent:fix or @claude change a PR without starting over.
       # A leftover agent/<issue#> with no open PR (a failed run, or a closed PR) is moved to
@@ -240,10 +247,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh pr edit "${{ steps.pr.outputs.number }}" --add-label agent:review
 
-      # No PR to carry the run's state, so the issue ends with `agent:error`. A Claude step that
-      # succeeded without a PR stopped on purpose, as the prompt asks when the ticket is ambiguous
-      # or it is blocked; anything else is a crash. A Claude that forgot the PR reads as a stop
-      # too, which is why the text points at the run when Claude left no comment.
+      # A Claude step that succeeded without a PR either stopped on purpose, commenting on the
+      # issue as the prompt asks when the ticket is ambiguous or it is blocked, or finished without
+      # saying why. Only `claude[bot]` comments created since the job started count: the job's own
+      # "Starting again" comment isn't Claude's, and the API's `since` filters on the update time,
+      # so an edited older comment needs the creation time checked too. A failed lookup fails the
+      # step, so the issue gets the plain failure text, not a wrong "without saying why".
+      - name: Check whether Claude explained its stop
+        if: always() && steps.prior.outputs.skip != 'true' && steps.pr.outputs.number == '' && steps.claude.outcome == 'success'
+        id: explained
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          STARTED: ${{ steps.start.outputs.at }}
+        run: |
+          set -o pipefail
+          count=$(gh api --paginate "repos/$REPO/issues/$ISSUE/comments?since=$STARTED&per_page=100" \
+            --jq ".[] | select(.user.login == \"claude[bot]\" and .created_at >= \"$STARTED\") | .id" | wc -l)
+          echo "Claude left $count comment(s) on #$ISSUE since $STARTED."
+          if [ "$count" -gt 0 ]; then echo "commented=true" >> "$GITHUB_OUTPUT"; else echo "commented=false" >> "$GITHUB_OUTPUT"; fi
+
+      # No PR to carry the run's state, so the issue ends with `agent:error`. The comment says
+      # whether Claude explained its stop, or, when the Claude step or the lookup failed, names
+      # the failed job; the run's link follows each.
       - uses: ozbo1973-dev/adulting/.github/actions/agent-pr-state@main
         if: always() && steps.prior.outputs.skip != 'true' && steps.pr.outputs.number == ''
         with:
@@ -251,7 +277,7 @@ jobs:
           state: failed
           job: implement
           failure-text: >-
-            ${{ steps.claude.outcome == 'success' && 'Claude stopped on purpose without opening a PR, as it does when the ticket is ambiguous or it is blocked; its comment above should say why. Clarify the issue, then add `agent:implement` again. If there is no comment, see the run:' || '' }}
+            ${{ steps.explained.outcome == 'success' && (steps.explained.outputs.commented == 'true' && 'Claude stopped on purpose without opening a PR; its comment above says why. Clarify the issue, then add `agent:implement` again.' || 'Claude finished without opening a PR or saying why. See the run:') || '' }}
 
       # Whatever happened, so adding the label again is one click and starts a new run. With a PR,
       # its labels show the run from here on, so the issue's `agent:running` comes off too.
