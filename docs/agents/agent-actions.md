@@ -12,7 +12,12 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
    - **finish:** settles the PR once, after the whole chain. On success, a review with 0 findings included, the PR is marked ready with only `human:review`. On failure it stays a draft with `agent:error`, as in [What the labels on a PR mean](#what-the-labels-on-a-pr-mean).
    - At the end of every run, `agent:implement` is removed from the issue.
 
-   If the issue is unclear, or the agent gets blocked, it comments on the issue and stops without opening a PR. The issue then gets `agent:error` and a comment saying the agent stopped on purpose. If the job fails before opening a PR, the issue also gets `agent:error`, with a comment linking the failed run. Either way, add `agent:implement` again once it's fixed.
+   If implement ends without a PR, the issue gets `agent:error` and one of these comments, each with a link to the run:
+   - **"Claude stopped on purpose without opening a PR; its comment above says why. Clarify the issue, then add `agent:implement` again."** The issue was unclear, or the agent got blocked, and it commented on the issue during this run. Comments from earlier runs don't count.
+   - **"Claude finished without opening a PR or saying why. See the run:"** The agent finished without a PR and left no comment during this run. Read the run's log.
+   - **"The agent run failed in the `implement` job:"** The job failed before opening a PR, or couldn't check the issue's comments.
+
+   Whichever it is, add `agent:implement` again once it's fixed.
 
 3. **Wait for `human:review` on the PR, then check it.** Read the review and the fix summary, and make sure CI (`check`, `e2e`) is green. Each job's summary page has an **agent report**: the skills, subagents and tools it used, and any tool calls that were denied.
 4. **Adjust it if you need to:**
@@ -32,8 +37,10 @@ Runs started by `agent:implement` on an issue, `agent:review` or `agent:fix` on 
 | `human:review`  | The run succeeded, including a review with 0 findings. It's your turn. | ready     |
 | `agent:error`   | The run failed. Its comment names the job and links the run.           | a draft   |
 
+- **Before a run starts,** a `gate` job checks the PR. A PR from a fork gets the reply "Agent runs only work on this repository's branches." (only for `@claude` in a PR comment: a label or an inline review comment on a fork PR gets a read-only token, so there the reply is a warning in the run's log) and the run stops there: its draft state and labels stay as they are, and no failure comment is posted. A PR that already has `agent:running` gets the reply "A run is already working on this PR: <link>. If no run is in progress, remove `agent:running` and try again." and the run stops the same way: the run already working keeps its lock and settles the PR as normal. Every other PR is locked as below. Runs from `agent:implement` skip the gate, since implement opens and locks the PR itself.
 - **When a run starts,** the PR becomes a draft (implement opens it as one), so nobody can merge it mid-run, the admin included. It gets `agent:running`, and any `human:review` or `agent:error` from an earlier run comes off.
 - **When the run ends,** the `finish` job removes `agent:running`, `agent:review` and `agent:fix`, then adds `human:review` or `agent:error`. A failed step, a timeout, a cancelled run, or a review that posted nothing all count as failures.
+- **If `agent:running` is stuck,** a run died before its `finish` and every new run is refused. Open the linked runs; if none is in progress, remove `agent:running` from the PR by hand, then add the label again or comment `@claude …`.
 - **After `agent:error`,** read the linked run, then add the label again or comment `@claude …`. Marking the PR ready by hand lets you merge it as it is.
 - **Merging or closing the PR** removes `human:review` and `agent:error`.
 
