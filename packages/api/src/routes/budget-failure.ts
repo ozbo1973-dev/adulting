@@ -1,4 +1,4 @@
-import { counted } from "@adulting/shared";
+import { counted, monthHasTransactionsReason } from "@adulting/shared";
 import type { BudgetFailure } from "../budget";
 import type { CategoryUse } from "../categories";
 import { refuseWith, type Refusal } from "./refusal";
@@ -25,6 +25,12 @@ function refusalFor(failure: BudgetFailure): Refusal {
       return { status: 400, message: "Enter what's owed on a liability as a positive amount." };
     case "month_taken":
       return { status: 409, message: "That month's budget has already been started." };
+    case "month_has_transactions":
+      return {
+        status: 409,
+        message: monthHasTransactionsReason(failure.transactions),
+        details: { transactions: failure.transactions },
+      };
     case "not_cash_account":
       return { status: 400, message: "Record transactions in a cash account: checking, savings or cash." };
     case "not_liability_account":

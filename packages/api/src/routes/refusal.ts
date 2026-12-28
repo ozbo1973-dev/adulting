@@ -7,7 +7,7 @@ import type { Context } from "hono";
 export type Refusal = {
   status: 400 | 403 | 404 | 409 | 410 | 502;
   message?: string;
-  details?: Record<string, string | string[]>;
+  details?: Record<string, string | string[] | number>;
 };
 
 /**

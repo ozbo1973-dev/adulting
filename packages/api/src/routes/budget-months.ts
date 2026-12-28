@@ -3,7 +3,14 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app";
 import { isFailure } from "../failure";
-import { createBudgetMonth, getBudgetMonth, listBudgetMonths, planCategory, unplanCategory } from "../budget-months";
+import {
+  createBudgetMonth,
+  getBudgetMonth,
+  listBudgetMonths,
+  planCategory,
+  removeBudgetMonth,
+  unplanCategory,
+} from "../budget-months";
 import { routeParams } from "../id-param";
 import { jsonBody, queryParams } from "../contract-params";
 import type { SessionEnv } from "../middleware/require-session";
@@ -34,6 +41,11 @@ export function budgetMonthsRoutes({ getDb }: AppDeps) {
       );
       if (!month) return c.json({ error: "not_found" } as const, 404);
       return c.json(month, 200);
+    })
+    .delete("/:month", routeParams(monthParamSchema), async (c) => {
+      const result = await removeBudgetMonth(getDb(), c.get("caller").householdId, c.req.valid("param").month);
+      if (isFailure(result)) return failureResponse(c, result);
+      return c.body(null, 204);
     })
     .get("/:month/summary", routeParams(monthParamSchema), queryParams(budgetMonthViewSchema), async (c) => {
       const result = await getMonthlySummary(
