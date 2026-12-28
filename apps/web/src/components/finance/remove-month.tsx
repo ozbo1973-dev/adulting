@@ -1,7 +1,7 @@
 "use client";
 
 import { formatMonth, monthHasTransactionsReason } from "@adulting/shared";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ConfirmContent } from "@/components/forms/confirm-content";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { getApiClient } from "@/lib/api-client";
  */
 export function RemoveMonth({ month, transactionCount }: { month: string; transactionCount: number }) {
   const [open, setOpen] = useState(false);
+  const reasonId = useId();
   const { run, error, setError, pending } = useApiAction();
   const title = `Remove ${formatMonth(month)}`;
 
@@ -32,10 +33,10 @@ export function RemoveMonth({ month, transactionCount }: { month: string; transa
   if (transactionCount > 0)
     return (
       <div className="flex max-w-xs flex-col items-end gap-1 text-right">
-        <Button type="button" variant="outline" size="sm" disabled aria-describedby="remove-month-reason">
+        <Button type="button" variant="outline" size="sm" disabled aria-describedby={reasonId}>
           Remove month
         </Button>
-        <p id="remove-month-reason" className="text-xs text-muted-foreground">
+        <p id={reasonId} className="text-xs text-muted-foreground">
           {monthHasTransactionsReason(transactionCount)}
         </p>
       </div>

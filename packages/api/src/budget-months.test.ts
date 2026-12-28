@@ -488,7 +488,7 @@ describe("removing a Budget Month", () => {
     return months.map(({ month }) => month);
   }
 
-  /** A Collection with a checking Account, and a way to record an expense in it. */
+  /** A Collection with a checking Account: a way to record an expense in it, which also carries the `collectionId`. */
   async function withAccount(app: App, cookie: string, collectionName: string) {
     const collection = (await (
       await send(app, "POST", "/api/v1/collections", cookie, { name: collectionName })
