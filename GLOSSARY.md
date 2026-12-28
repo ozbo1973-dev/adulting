@@ -63,7 +63,7 @@ What the Household's Accounts are worth less what they owe, as of a date, from e
 _Avoid_: Balance, total, wealth
 
 **Budget Month**:
-One calendar month of the budget, holding its own copy of categories and planned amounts; a new month starts as a copy of the latest one.
+One calendar month of the budget, holding its own copy of categories and planned amounts; a new month starts as a copy of the latest one. A month with no Transactions dated in it can be removed, taking only its own planned amounts with it.
 _Avoid_: Period, cycle
 
 **Category**:
