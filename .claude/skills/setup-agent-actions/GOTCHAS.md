@@ -72,7 +72,11 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
 
 - **An issue keeps `agent:running` after implement ended with no PR.**
   Cause: `finish` only settles a PR, so with no PR nothing settles the issue. With a PR, the issue's `agent:running` comes off and the PR's labels show the run.
-  Guard: an `always()` step sets the issue to `failed` when no PR was found. Its comment says Claude stopped on purpose when the Claude step succeeded, and that the job failed otherwise. The "PR already open" skip sets nothing, so it changes no labels.
+  Guard: an `always()` step sets the issue to `failed` when no PR was found. Its comment says whether Claude explained its stop when the Claude step succeeded, and that the job failed otherwise. The "PR already open" skip sets nothing, so it changes no labels.
+
+- **Implement ends with no PR and the issue says Claude stopped on purpose, but Claude never said why in this run.**
+  Cause: a successful Claude step without a PR only means Claude stopped; a `claude[bot]` comment from an earlier run still sits on the issue.
+  Guard: the job notes its start time first, and only `claude[bot]` comments created since then count as the explanation. With none, the comment says Claude finished without saying why. A failed lookup (`pipefail`) gives the plain failure text.
 
 - **A PR is marked ready between review and fix, or shows `human:review` after a run that failed.**
   Cause: each job settling the PR itself sees only its own result.

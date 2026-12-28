@@ -12,7 +12,12 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
    - **finish:** settles the PR once, after the whole chain. On success, a review with 0 findings included, the PR is marked ready with only `human:review`. On failure it stays a draft with `agent:error`, as in [What the labels on a PR mean](#what-the-labels-on-a-pr-mean).
    - At the end of every run, `agent:implement` is removed from the issue.
 
-   If the issue is unclear, or the agent gets blocked, it comments on the issue and stops without opening a PR. The issue then gets `agent:error` and a comment saying the agent stopped on purpose. If the job fails before opening a PR, the issue also gets `agent:error`, with a comment linking the failed run. Either way, add `agent:implement` again once it's fixed.
+   If implement ends without a PR, the issue gets `agent:error` and one of these comments, each with a link to the run:
+   - **"Claude stopped on purpose without opening a PR; its comment above says why. Clarify the issue, then add `agent:implement` again."** The issue was unclear, or the agent got blocked, and it commented on the issue during this run. Comments from earlier runs don't count.
+   - **"Claude finished without opening a PR or saying why. See the run:"** The agent finished without a PR and left no comment during this run. Read the run's log.
+   - **"The agent run failed in the `implement` job:"** The job failed before opening a PR, or couldn't check the issue's comments.
+
+   Whichever it is, add `agent:implement` again once it's fixed.
 
 3. **Wait for `human:review` on the PR, then check it.** Read the review and the fix summary, and make sure CI (`check`, `e2e`) is green. Each job's summary page has an **agent report**: the skills, subagents and tools it used, and any tool calls that were denied.
 4. **Adjust it if you need to:**
