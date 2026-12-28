@@ -26,8 +26,10 @@ name: Agent
 # - Gate: every run started on a PR first passes the gate job. A fork PR gets the reply "Agent
 #   runs only work on this repository's branches." (only on a PR comment: a label or a review
 #   comment on a fork PR gets a read-only token, so the reply fails there) and nothing else
-#   happens: no lock, no labels, no failure comment. Any other PR is locked (Start below) before
-#   review, fix or claude begins.
+#   happens: no lock, no labels, no failure comment. A PR that already has `agent:running` gets
+#   the reply "A run is already working on this PR: <link>. If no run is in progress, remove
+#   `agent:running` and try again." and the run stops the same way; the run already working
+#   settles the PR. Any other PR is locked (Start below) before review, fix or claude begins.
 #   The implement chain skips the gate; implement locks the PR it opens.
 # - Start: the PR becomes a draft, so nobody can merge it mid-run, admins included, and gets
 #   `agent:running`; `human:review` and `agent:error` from an earlier run come off.
@@ -264,12 +266,14 @@ jobs:
           gh issue edit "$ISSUE" --repo "${{ github.repository }}" --remove-label "$labels"
 
   # The first job of every run started on a PR (`agent:review`, `agent:fix`, `@claude`), with their
-  # trigger conditions. A fork PR gets a reply and `go=false`, so nothing else runs and its draft
-  # state and labels stay as they are. Any other PR is locked as `running` and gets `go=true`,
-  # then review, fix or claude start and finish settles it. No concurrency group, so it never
-  # queues behind or cancels the PR's other jobs; a second run's gate can lock a PR that the run
-  # in progress then settles (GOTCHAS.md). The implement chain skips it: implement locks the PR it
-  # opens. Jobs after it test both `needs.gate.result == 'success'` and `go == 'true'`.
+  # trigger conditions. A fork PR, or a PR that already has `agent:running` (another run is working
+  # on it), gets a reply and `go=false`, so nothing else runs and its draft state and labels stay as
+  # they are; the run already working settles it. Any other PR is locked as `running` and gets
+  # `go=true`, then review, fix or claude start and finish settles it. No concurrency group, so it
+  # never queues behind or cancels the PR's other jobs. An `agent:running` left by a run that died
+  # without settling is removed by hand (GOTCHAS.md); nothing checks the Actions API for it.
+  # The implement chain skips it: implement locks the PR it opens. Jobs after it test both
+  # `needs.gate.result == 'success'` and `go == 'true'`.
   # Only claude re-checks for a fork: label and review-comment events on a fork PR run the fork's
   # copy of this file with no secrets, so a check there protects nothing, but a PR comment runs
   # `main`'s copy with them.
@@ -286,6 +290,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       issues: write
       pull-requests: write
     outputs:
@@ -297,21 +302,37 @@ jobs:
     steps:
       # `go=true` is written before the lock, so a lock that fails still reaches finish, which then
       # reports the gate as the failed job.
-      - name: Check the PR comes from this repository
+      - name: Check the PR comes from this repository and no run is working on it
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          read -r head repo < <(gh pr view "$PR" --repo "$REPO" \
-            --json headRefName,headRepository,headRepositoryOwner \
-            --jq '"\(.headRefName) \(.headRepositoryOwner.login)/\(.headRepository.name)"')
+          read -r head repo running < <(gh pr view "$PR" --repo "$REPO" \
+            --json headRefName,headRepository,headRepositoryOwner,labels \
+            --jq '"\(.headRefName) \(.headRepositoryOwner.login)/\(.headRepository.name) \(any(.labels[]; .name == "agent:running"))"')
           if [ "$repo" != "$REPO" ]; then
             echo "::notice::PR #$PR comes from $repo, not this repository; no agent run."
             # A label or review comment on a fork PR gets a read-only token, so the reply fails
             # there; the run still stops.
             gh pr comment "$PR" --repo "$REPO" --body "Agent runs only work on this repository's branches." \
               || echo "::warning::Couldn't reply on PR #$PR; its token is read-only."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$running" = "true" ]; then
+            # Link the oldest in-progress run on the PR's branch (label and review-comment runs),
+            # which is the one holding the lock, not a newer refused one. Runs from a PR comment or
+            # an issue run on `main`, so otherwise link every in-progress agent run.
+            link=$(gh run list --repo "$REPO" --workflow agent.yml --limit 30 \
+              --json databaseId,url,status,headBranch \
+              | jq -r --arg head "$head" --argjson self "$GITHUB_RUN_ID" \
+                '[.[] | select(.status == "in_progress" and .databaseId != $self and .headBranch == $head)][-1].url // empty' \
+              || true)
+            link=${link:-$GITHUB_SERVER_URL/$REPO/actions/workflows/agent.yml?query=is%3Ain_progress}
+            echo "::notice::PR #$PR already has agent:running; no agent run."
+            gh pr comment "$PR" --repo "$REPO" --body "A run is already working on this PR: $link. If no run is in progress, remove \`agent:running\` and try again." \
+              || echo "::warning::Couldn't reply on PR #$PR."
             echo "go=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -586,9 +607,10 @@ jobs:
 
   # Settles a run's PR once, after every job in it, so review can't mark the PR ready just before
   # fix starts: a run started on a PR once the gate said go, or implement → review → fix once
-  # implement has found its PR. (Implement ending with no PR settles the issue itself, and a fork PR
+  # implement has found its PR. (Implement ending with no PR settles the issue itself, and a PR
   # the gate refused isn't touched.) It shares review/fix/claude's concurrency group, so a run
-  # queued behind this one starts after it; overlapping runs on one PR can still race (GOTCHAS.md).
+  # queued behind this one starts after it. The gate refuses a run while another has the PR
+  # (`agent:running`), except two started at almost the same moment (GOTCHAS.md).
   finish:
     needs: [implement, gate, review, fix, claude]
     if: >-

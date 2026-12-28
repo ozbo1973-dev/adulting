@@ -78,13 +78,11 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
   Cause: each job settling the PR itself sees only its own result.
   Guard: one `finish` job settles the run from every job's result. Failure is any result other than `success`, except fix skipped after a review with 0 findings. It shares the `agent-pr-<n>` concurrency group, so a run queued behind it starts after it.
 
-- **A PR stays a draft with `agent:running` after two runs on it overlapped.**
-  Cause: a concurrency group holds one pending job, and a newer pending job cancels the older one. A second run's queued job can cancel the first run's pending `finish`, or the reverse.
-  Fix: let the runs end, then add `agent:review` or comment `@claude` once more; that run's `finish` settles the PR. Start one run per PR at a time.
-
-- **A PR is ready with `human:review` while a second run is still working on it.**
-  Cause: the `gate` job has no concurrency group, so a second run locks the PR at once, while the first run is still going. The first run's `finish` then marks the PR ready, and nothing in the second run locks it again until that run's `finish`.
-  Fix: wait for the second run's `finish` before merging. Start one run per PR at a time.
+- **A stuck `agent:running` refuses new runs; remove it by hand, then start the run again.**
+  Symptom: every new run on the PR gets the gate's "A run is already working on this PR" reply.
+  Cause: a run died without its `finish` (a runner lost mid-run, or `finish` itself failing), so its `agent:running` stayed on. Nothing checks the Actions API to clear it.
+  Guard: the `gate` job refuses a run on a PR that already has `agent:running` and changes nothing else, so the run working settles the PR. The label check and the lock are separate steps, so two runs started at almost the same moment can both pass; start one run per PR at a time.
+  Fix: check the linked runs. If none is in progress, remove `agent:running` from the PR, then add the label or comment `@claude` again.
 
 - **A plain comment cancels a queued agent run.**
   Cause: workflow-level concurrency.
