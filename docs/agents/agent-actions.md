@@ -6,9 +6,9 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
 
 1. **Check the issue is ready.** It needs a clear description and acceptance criteria. If it's a sub-issue of a `parent-spec`, follow the spec steps below instead.
 2. **Add `agent:implement` to the issue.** These jobs then run one after another without you:
-   - **implement:** the issue gets `agent:running` and loses any `human:review` or `agent:error`. The job creates `agent/<n>` from `develop` and runs `/implement`, which explores the code and builds with `tdd`. It runs the full checks, then opens a draft PR into `develop` with `Closes #<n>`. The PR gets `agent:running` and `agent:review`, and the issue loses `agent:running`.
+   - **implement:** the issue gets `agent:running` and loses any `human:review` or `agent:error`. The job creates `agent/<n>` from `develop` and runs `/implement`, which explores the code and builds with `tdd`. It runs the full checks, then opens a draft PR into `develop`. It writes the PR body with the `/pr` skill: a Summary, Evidence naming each test (by its `it(...)` title) that failed before the change and passes after, since CI can't take screenshots, and Merge Danger. After those come `Closes #<n>` and a `## Deferred` section listing work left for a later issue. The PR gets `agent:running` and `agent:review`, and the issue loses `agent:running`.
    - **review:** runs `/code-review` in a fresh session and posts a report with numbered Standards and Spec findings.
-   - **fix:** runs only if the report has findings. It applies them, using `tdd` for behaviour changes, runs the checks, pushes, and comments on each finding. It's skipped when the report counts 0 findings.
+   - **fix:** runs only if the report has findings. It applies them, using `tdd` for behaviour changes, runs the checks, pushes, and comments on each finding, leaving the PR body as implement wrote it. It's skipped when the report counts 0 findings.
    - **finish:** settles the PR once, after the whole chain. On success, a review with 0 findings included, the PR is marked ready with only `human:review`. On failure it stays a draft with `agent:error`, as in [What the labels on a PR mean](#what-the-labels-on-a-pr-mean).
    - At the end of every run, `agent:implement` is removed from the issue.
 
@@ -16,7 +16,7 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
 
 3. **Wait for `human:review` on the PR, then check it.** Read the review and the fix summary, and make sure CI (`check`, `e2e`) is green. Each job's summary page has an **agent report**: the skills, subagents and tools it used, and any tool calls that were denied.
 4. **Adjust it if you need to:**
-   - **A targeted change:** comment `@claude …` on the PR, for example `@claude revert the fix for Standards 2, it was right before`.
+   - **A targeted change:** comment `@claude …` on the PR, for example `@claude revert the fix for Standards 2, it was right before`. It replies in a comment and leaves the PR body alone.
    - **A fresh review of the fixed code:** remove `agent:review` from the PR and add it again. It reviews the code, then fixes anything new it finds.
    - **Apply the latest report again:** add `agent:fix`.
    - **By hand:** `git switch agent/<n>`, then commit and push.
