@@ -6,26 +6,44 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
 
 1. **Check the issue is ready.** It needs a clear description and acceptance criteria. If it's a sub-issue of a `parent-spec`, follow the spec steps below instead.
 2. **Add `agent:implement` to the issue.** These jobs then run one after another without you:
-   - **implement:** creates `agent/<n>` from `develop` and runs `/implement`, which explores the code and builds with `tdd`. It runs the full checks, then opens a PR into `develop` with `Closes #<n>`.
+   - **implement:** the issue gets `agent:running` and loses any `human:review` or `agent:error`. The job creates `agent/<n>` from `develop` and runs `/implement`, which explores the code and builds with `tdd`. It runs the full checks, then opens a draft PR into `develop`. It writes the PR body with the `/pr` skill: a Summary, Evidence naming each test (by its `it(...)` title) that failed before the change and passes after, since CI can't take screenshots, and Merge Danger. After those come `Closes #<n>` and a `## Deferred` section listing work left for a later issue. The PR gets `agent:running` and `agent:review`, and the issue loses `agent:running`.
    - **review:** runs `/code-review` in a fresh session and posts a report with numbered Standards and Spec findings.
-   - **fix:** runs only if the report has findings. It applies them, using `tdd` for behaviour changes, runs the checks, pushes, and comments on each finding. It's skipped when the report counts 0 findings.
+   - **fix:** runs only if the report has findings. It applies them, using `tdd` for behaviour changes, runs the checks, pushes, and comments on each finding, leaving the PR body as implement wrote it. It's skipped when the report counts 0 findings.
+   - **finish:** settles the PR once, after the whole chain. On success, a review with 0 findings included, the PR is marked ready with only `human:review`. On failure it stays a draft with `agent:error`, as in [What the labels on a PR mean](#what-the-labels-on-a-pr-mean).
    - At the end of every run, `agent:implement` is removed from the issue.
 
-   If the issue is unclear, or the agent gets blocked, it comments on the issue and stops without opening a PR.
+   If the issue is unclear, or the agent gets blocked, it comments on the issue and stops without opening a PR. The issue then gets `agent:error` and a comment saying the agent stopped on purpose. If the job fails before opening a PR, the issue also gets `agent:error`, with a comment linking the failed run. Either way, add `agent:implement` again once it's fixed.
 
-3. **Check the PR.** Read the review and the fix summary, and make sure CI (`check`, `e2e`) is green. Each job's summary page has an **agent report**: the skills, subagents and tools it used, and any tool calls that were denied.
+3. **Wait for `human:review` on the PR, then check it.** Read the review and the fix summary, and make sure CI (`check`, `e2e`) is green. Each job's summary page has an **agent report**: the skills, subagents and tools it used, and any tool calls that were denied.
 4. **Adjust it if you need to:**
-   - **A targeted change:** comment `@claude …` on the PR, for example `@claude revert the fix for Standards 2, it was right before`.
+   - **A targeted change:** comment `@claude …` on the PR, for example `@claude revert the fix for Standards 2, it was right before`. It replies in a comment and leaves the PR body alone.
    - **A fresh review of the fixed code:** remove `agent:review` from the PR and add it again. It reviews the code, then fixes anything new it finds.
    - **Apply the latest report again:** add `agent:fix`.
    - **By hand:** `git switch agent/<n>`, then commit and push.
 5. **Merge into `develop`.** The `close-ticket` job closes the issue.
 
+## What the labels on a PR mean
+
+Runs started by `agent:implement` on an issue, `agent:review` or `agent:fix` on a PR, or an `@claude` comment show their state with labels on the PR:
+
+| Label           | Meaning                                                                | The PR is |
+| --------------- | ---------------------------------------------------------------------- | --------- |
+| `agent:running` | A run is working on the PR. Leave it alone.                            | a draft   |
+| `human:review`  | The run succeeded, including a review with 0 findings. It's your turn. | ready     |
+| `agent:error`   | The run failed. Its comment names the job and links the run.           | a draft   |
+
+- **When a run starts,** the PR becomes a draft (implement opens it as one), so nobody can merge it mid-run, the admin included. It gets `agent:running`, and any `human:review` or `agent:error` from an earlier run comes off.
+- **When the run ends,** the `finish` job removes `agent:running`, `agent:review` and `agent:fix`, then adds `human:review` or `agent:error`. A failed step, a timeout, a cancelled run, or a review that posted nothing all count as failures.
+- **After `agent:error`,** read the linked run, then add the label again or comment `@claude …`. Marking the PR ready by hand lets you merge it as it is.
+- **Merging or closing the PR** removes `human:review` and `agent:error`.
+
+Filter for PRs waiting on you with `label:human:review`.
+
 ## A spec (a `parent-spec` issue with sub-issues)
 
 1. **Work out the ticket order** from the dependencies between tickets.
-2. **Add `agent:implement` to the first ticket.** On the first ticket, the job creates `spec/<parent>` from `develop`. The ticket's PR goes into `spec/<parent>`, and review and fix run on it automatically.
-3. **Check the PR and merge it into `spec/<parent>`**, as in steps 3–5 above. `close-ticket` closes the ticket.
+2. **Add `agent:implement` to the first ticket.** On the first ticket, the job creates `spec/<parent>` from `develop`. The ticket shows `agent:running` while implement works. Its PR opens as a draft into `spec/<parent>`, and review and fix run on it automatically. The labels change as for one issue.
+3. **Once the PR has `human:review`, check it and merge it into `spec/<parent>`**, as in steps 3–5 above. A ticket or PR with `agent:error` needs you first. `close-ticket` closes the ticket.
 4. **Label the next ticket once the tickets it depends on have merged**, so it builds on their code. Tickets that don't depend on each other can be labelled at the same time.
 5. **Open a PR from `spec/<parent>` into `develop`** once every ticket has merged. Collect each ticket PR's `## Deferred` section into one `needs-triage` issue, and link it from the spec PR. To review the whole spec, add `agent:review`. It reviews the spec, then fixes what it finds.
 6. **Merge into `develop`, then close the parent spec issue by hand.**
@@ -45,5 +63,5 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
 
 ## Adding `agent:implement` again
 
-- **The PR is still open:** nothing is redone. The issue gets a comment linking the PR. Use `@claude` or `agent:fix` instead, or close the PR to start over.
+- **The PR is still open:** nothing is redone and no labels change. The issue gets a comment linking the PR. Use `@claude` or `agent:fix` instead, or close the PR to start over.
 - **The last run failed, or its PR was closed:** the old branch is kept as `agent-old/<n>-<run id>`, and the job starts fresh. Delete `agent-old/*` branches whenever you like.

@@ -14,7 +14,7 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
 
 - **A label or push made by a job starts nothing.**
   Cause: events created with `GITHUB_TOKEN` don't trigger workflows.
-  Guard: implement → review → fix are chained with `needs`. The `agent:review` label that the implement job adds only shows the PR's state.
+  Guard: implement → review → fix are chained with `needs`, and `finish` needs all of them. The labels jobs add (`agent:running`, `agent:review`, `human:review`, `agent:error`) and the draft lock only show state.
 
 - **Merging an agent PR leaves its issue open.**
   Cause: `Closes #n` only works for PRs into the default branch.
@@ -64,6 +64,22 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
 
 - **The label stays on after a failed run.**
   Guard: an `always()` step removes `agent:implement`, so adding it again is one click.
+
+- **A PR keeps `agent:running`, `agent:review` or `agent:fix` after its run failed or was cancelled.**
+  Cause: a failed job skips its later steps, so a job can't reliably clean up after itself.
+  Guard: the `finish` job runs with `always()` after implement, review, fix and claude, a cancelled run included, and removes those labels whatever the result. A failure leaves the PR a draft on purpose, with `agent:error`. "Find the PR Claude opened" also runs after a failed Claude step, so a PR opened before a crash is settled too.
+
+- **An issue keeps `agent:running` after implement ended with no PR.**
+  Cause: `finish` only settles a PR, so with no PR nothing settles the issue. With a PR, the issue's `agent:running` comes off and the PR's labels show the run.
+  Guard: an `always()` step sets the issue to `failed` when no PR was found. Its comment says Claude stopped on purpose when the Claude step succeeded, and that the job failed otherwise. The "PR already open" skip sets nothing, so it changes no labels.
+
+- **A PR is marked ready between review and fix, or shows `human:review` after a run that failed.**
+  Cause: each job settling the PR itself sees only its own result.
+  Guard: one `finish` job settles the run from every job's result. Failure is any result other than `success`, except fix skipped after a review with 0 findings. It shares the `agent-pr-<n>` concurrency group, so a run queued behind it starts after it.
+
+- **A PR stays a draft with `agent:running` after two runs on it overlapped.**
+  Cause: a concurrency group holds one pending job, and a newer pending job cancels the older one. A second run's queued job can cancel the first run's pending `finish`, or the reverse.
+  Fix: let the runs end, then add `agent:review` or comment `@claude` once more; that run's `finish` settles the PR. Start one run per PR at a time.
 
 - **A plain comment cancels a queued agent run.**
   Cause: workflow-level concurrency.
