@@ -22,7 +22,7 @@ import { getApiClient } from "@/lib/api-client";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { transferFields } from "./finance-text";
 import { ListFilters } from "./list-filters";
-import { AccountOptions, CollectionOptions, accountName, collectionName } from "./transaction-list";
+import { AccountOptions, CollectionOptions, accountById, collectionById } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
 type Collections = { collections: Collection[] };
@@ -36,8 +36,8 @@ export function TransferFilters({
   collections,
 }: Collections & { filters: TransferFilter; thisMonth: string }) {
   const labels = [
-    accountName(collections, filters.accountId),
-    collectionName(collections, filters.collectionId),
+    accountById(collections, filters.accountId)?.name,
+    collectionById(collections, filters.collectionId)?.name,
   ].filter((label) => label !== undefined);
 
   return (
@@ -180,10 +180,9 @@ function NewTransferDialog({ collections, today }: Collections & { today: string
 function TransferRow({ transfer, collections, today }: Collections & { transfer: Transfer; today: string }) {
   const { run, error, pending } = useApiAction();
   const param = { id: transfer.id };
-  const accounts = collections.flatMap((collection) => collection.accounts);
   const describe = (accountId: string) => {
-    const account = accounts.find((candidate) => candidate.id === accountId);
-    const collection = collections.find((candidate) => candidate.id === account?.collectionId);
+    const account = accountById(collections, accountId);
+    const collection = collectionById(collections, account?.collectionId);
     return collection ? `${account?.name} (${collection.name})` : account?.name;
   };
   const between = `${describe(transfer.fromAccountId)} → ${describe(transfer.toAccountId)}`;

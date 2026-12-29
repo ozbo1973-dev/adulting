@@ -60,12 +60,21 @@ export function AccountOptions({
   });
 }
 
-export function accountName(collections: Collection[], id: string | undefined) {
-  return collections.flatMap((collection) => collection.accounts).find((account) => account.id === id)?.name;
+export function accountById(collections: Collection[], id: string | null | undefined) {
+  return collections.flatMap((collection) => collection.accounts).find((account) => account.id === id);
 }
 
-export function collectionName(collections: Collection[], id: string | undefined) {
-  return collections.find((collection) => collection.id === id)?.name;
+export function collectionById(collections: Collection[], id: string | undefined) {
+  return collections.find((collection) => collection.id === id);
+}
+
+function categoryById(categories: Category[], id: string | undefined) {
+  return categories.find((category) => category.id === id);
+}
+
+/** A Category's name as plain text, marked when it's archived, for a select option or a filter chip. */
+function categoryLabel(category: Category) {
+  return category.archived ? `${category.name} (archived)` : category.name;
 }
 
 export function CollectionOptions({ collections }: { collections: Collection[] }) {
@@ -93,7 +102,7 @@ function CategoryOptions({ categories }: { categories: Category[] }) {
         <optgroup label="Archived">
           {archived.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name} (archived)
+              {categoryLabel(category)}
             </option>
           ))}
         </optgroup>
@@ -110,10 +119,11 @@ export function TransactionFilters({
   collections,
   categories,
 }: BudgetParts & { filters: TransactionFilter; thisMonth: string }) {
+  const category = categoryById(categories, filters.categoryId);
   const labels = [
-    categories.find((category) => category.id === filters.categoryId)?.name,
-    accountName(collections, filters.accountId),
-    collectionName(collections, filters.collectionId),
+    category && categoryLabel(category),
+    accountById(collections, filters.accountId)?.name,
+    collectionById(collections, filters.collectionId)?.name,
   ].filter((label) => label !== undefined);
 
   return (
@@ -311,11 +321,10 @@ function TransactionRow({
 }: BudgetParts & { transaction: Transaction; today: string }) {
   const { run, error, pending } = useApiAction();
   const param = { id: transaction.id };
-  const accounts = collections.flatMap((collection) => collection.accounts);
-  const account = accounts.find((candidate) => candidate.id === transaction.accountId);
-  const collection = collections.find((candidate) => candidate.id === account?.collectionId);
-  const paid = accounts.find((candidate) => candidate.id === transaction.liabilityAccountId);
-  const category = categories.find((candidate) => candidate.id === transaction.categoryId);
+  const account = accountById(collections, transaction.accountId);
+  const collection = collectionById(collections, account?.collectionId);
+  const paid = accountById(collections, transaction.liabilityAccountId);
+  const category = categoryById(categories, transaction.categoryId);
   const sign = category?.type === "income" ? "+" : "−";
 
   return (
