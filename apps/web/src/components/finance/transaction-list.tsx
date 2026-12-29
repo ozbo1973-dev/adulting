@@ -96,9 +96,14 @@ function CategoryOptions({ categories }: { categories: Category[] }) {
 
 const isLiability = (account: Account) => accountKind(account.type) === "liability";
 
-export function TransactionFilters({ filters, collections, categories }: BudgetParts & { filters: TransactionFilter }) {
+export function TransactionFilters({
+  filters,
+  thisMonth,
+  collections,
+  categories,
+}: BudgetParts & { filters: TransactionFilter; thisMonth: string }) {
   return (
-    <ListFilters action="/finance/transactions" filters={filters}>
+    <ListFilters action="/finance/transactions" filters={filters} thisMonth={thisMonth}>
       <Field label="Category">
         <NativeSelect name="categoryId" defaultValue={filters.categoryId ?? ""}>
           <option value="">All categories</option>

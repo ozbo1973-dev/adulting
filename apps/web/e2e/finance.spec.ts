@@ -287,11 +287,14 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$15.00");
 
+  await expect(page.getByRole("link", { name: "Clear filters" })).toHaveCount(0);
   await openFilters(page);
   await page.getByLabel("Search descriptions").fill("e2e coffee");
   await applyFilters(page);
   await expect(page).toHaveURL(/q=e2e\+coffee/);
   await expect(page.getByLabel("Search descriptions")).toBeHidden();
+  await expect(page.getByText("“e2e coffee”", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Clear filters" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "1 transaction" })).toBeVisible();
 
   await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
@@ -319,11 +322,14 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$300.00");
 
+  await expect(page.getByRole("link", { name: "Clear filters" })).toHaveCount(0);
   await openFilters(page);
   await page.getByLabel("Search descriptions").fill("e2e rainy");
   await applyFilters(page);
   await expect(page).toHaveURL(/q=e2e\+rainy/);
   await expect(page.getByLabel("Search descriptions")).toBeHidden();
+  await expect(page.getByText("“e2e rainy”", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Clear filters" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "1 transfer" })).toBeVisible();
 
   await confirmDelete(page, row.getByRole("button", { name: "Delete" }));

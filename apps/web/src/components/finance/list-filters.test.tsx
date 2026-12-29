@@ -5,9 +5,9 @@ import { ListFilters } from "./list-filters";
 
 afterEach(cleanup);
 
-function renderFilters() {
+function renderFilters(filters: Record<string, string | undefined> = { month: "2026-12", q: "rent" }) {
   render(
-    <ListFilters action="/finance/transactions" filters={{ month: "2026-12", q: "rent" }}>
+    <ListFilters action="/finance/transactions" filters={filters} thisMonth="2026-12">
       <label>
         Category
         <select name="categoryId" />
@@ -45,5 +45,49 @@ describe("ListFilters", () => {
     await pressFilters();
     expect(screen.getByRole("button", { name: "Filters" }).getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByLabelText("Search descriptions")).toBeNull();
+  });
+
+  it("names the month in a chip", () => {
+    renderFilters({ month: "2026-12" });
+
+    expect(screen.getByText("December 2026")).toBeTruthy();
+  });
+
+  it("shows All months in the month chip when the month is cleared", () => {
+    renderFilters({});
+
+    expect(screen.getByText("All months")).toBeTruthy();
+  });
+
+  it("shows a search as a quoted chip after the month", () => {
+    renderFilters({ month: "2026-11", q: "rent" });
+
+    const month = screen.getByText("November 2026");
+    const search = screen.getByText("“rent”");
+    expect(month.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no search chip without a search", () => {
+    renderFilters({ month: "2026-12" });
+
+    expect(screen.queryByText(/“/)).toBeNull();
+  });
+
+  it("shows only the month chip, and no Clear filters, at the default", () => {
+    renderFilters({ month: "2026-12" });
+
+    expect(screen.getByText("December 2026")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Clear filters" })).toBeNull();
+  });
+
+  it.each([
+    ["another month", { month: "2026-11" }],
+    ["every month", {}],
+    ["a search", { month: "2026-12", q: "rent" }],
+    ["another filter", { month: "2026-12", categoryId: "4b6c1f0e-8a52-4f8e-9a51-3f0c2d7e9b10" }],
+  ])("offers Clear filters, linking to the page with no params, for %s", (_, filters) => {
+    renderFilters(filters);
+
+    expect(screen.getByRole("link", { name: "Clear filters" }).getAttribute("href")).toBe("/finance/transactions");
   });
 });

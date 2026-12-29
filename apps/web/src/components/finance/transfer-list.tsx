@@ -30,9 +30,13 @@ type Collections = { collections: Collection[] };
 const isCash = (account: Account) => isCashAccount(account.type);
 const anyAccount = () => true;
 
-export function TransferFilters({ filters, collections }: Collections & { filters: TransferFilter }) {
+export function TransferFilters({
+  filters,
+  thisMonth,
+  collections,
+}: Collections & { filters: TransferFilter; thisMonth: string }) {
   return (
-    <ListFilters action="/finance/transfers" filters={filters}>
+    <ListFilters action="/finance/transfers" filters={filters} thisMonth={thisMonth}>
       <Field label="Account (from or to)">
         <NativeSelect name="accountId" defaultValue={filters.accountId ?? ""}>
           <option value="">All accounts</option>
