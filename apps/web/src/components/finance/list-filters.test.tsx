@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 function renderFilters(filters: Record<string, string | undefined> = { month: "2026-12", q: "rent" }) {
   render(
-    <ListFilters action="/finance/transactions" filters={filters} thisMonth="2026-12">
+    <ListFilters action="/finance/transactions" filters={filters} thisMonth="2026-12" labels={[]}>
       <label>
         Category
         <select name="categoryId" />

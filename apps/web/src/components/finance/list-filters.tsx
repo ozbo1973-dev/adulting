@@ -22,7 +22,7 @@ export function ListFilters({
   action,
   filters,
   thisMonth,
-  labels = [],
+  labels,
   children,
 }: {
   action: string;
@@ -31,7 +31,7 @@ export function ListFilters({
   /** The user's current month, "YYYY-MM": the filters are at their default when it's the only one set. */
   thisMonth: string;
   /** The names of the page's own filters that are set, in the same order as their fields. */
-  labels?: string[];
+  labels: string[];
   children: ReactNode;
 }) {
   const chips = [filters.month ? formatMonth(filters.month) : "All months"];

@@ -22,7 +22,7 @@ import { getApiClient } from "@/lib/api-client";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { transferFields } from "./finance-text";
 import { ListFilters } from "./list-filters";
-import { AccountOptions, CollectionOptions, accountName } from "./transaction-list";
+import { AccountOptions, CollectionOptions, accountName, collectionName } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
 type Collections = { collections: Collection[] };
@@ -37,7 +37,7 @@ export function TransferFilters({
 }: Collections & { filters: TransferFilter; thisMonth: string }) {
   const labels = [
     accountName(collections, filters.accountId),
-    collections.find((collection) => collection.id === filters.collectionId)?.name,
+    collectionName(collections, filters.collectionId),
   ].filter((label) => label !== undefined);
 
   return (

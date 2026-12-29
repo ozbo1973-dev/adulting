@@ -60,9 +60,12 @@ export function AccountOptions({
   });
 }
 
-/** The name of the Account with `id`, if it's one of the Collections' Accounts. */
 export function accountName(collections: Collection[], id: string | undefined) {
   return collections.flatMap((collection) => collection.accounts).find((account) => account.id === id)?.name;
+}
+
+export function collectionName(collections: Collection[], id: string | undefined) {
+  return collections.find((collection) => collection.id === id)?.name;
 }
 
 export function CollectionOptions({ collections }: { collections: Collection[] }) {
@@ -110,7 +113,7 @@ export function TransactionFilters({
   const labels = [
     categories.find((category) => category.id === filters.categoryId)?.name,
     accountName(collections, filters.accountId),
-    collections.find((collection) => collection.id === filters.collectionId)?.name,
+    collectionName(collections, filters.collectionId),
   ].filter((label) => label !== undefined);
 
   return (
