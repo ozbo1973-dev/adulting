@@ -60,6 +60,23 @@ export function AccountOptions({
   });
 }
 
+export function accountById(collections: Collection[], id: string | null | undefined) {
+  return collections.flatMap((collection) => collection.accounts).find((account) => account.id === id);
+}
+
+export function collectionById(collections: Collection[], id: string | undefined) {
+  return collections.find((collection) => collection.id === id);
+}
+
+function categoryById(categories: Category[], id: string | undefined) {
+  return categories.find((category) => category.id === id);
+}
+
+/** A Category's name as plain text, marked when it's archived, for a select option or a filter chip. */
+function categoryLabel(category: Category) {
+  return category.archived ? `${category.name} (archived)` : category.name;
+}
+
 export function CollectionOptions({ collections }: { collections: Collection[] }) {
   return collections.map((collection) => (
     <option key={collection.id} value={collection.id}>
@@ -85,7 +102,7 @@ function CategoryOptions({ categories }: { categories: Category[] }) {
         <optgroup label="Archived">
           {archived.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name} (archived)
+              {categoryLabel(category)}
             </option>
           ))}
         </optgroup>
@@ -96,9 +113,21 @@ function CategoryOptions({ categories }: { categories: Category[] }) {
 
 const isLiability = (account: Account) => accountKind(account.type) === "liability";
 
-export function TransactionFilters({ filters, collections, categories }: BudgetParts & { filters: TransactionFilter }) {
+export function TransactionFilters({
+  filters,
+  thisMonth,
+  collections,
+  categories,
+}: BudgetParts & { filters: TransactionFilter; thisMonth: string }) {
+  const category = categoryById(categories, filters.categoryId);
+  const labels = [
+    category && categoryLabel(category),
+    accountById(collections, filters.accountId)?.name,
+    collectionById(collections, filters.collectionId)?.name,
+  ].filter((label) => label !== undefined);
+
   return (
-    <ListFilters action="/finance/transactions" filters={filters}>
+    <ListFilters action="/finance/transactions" filters={filters} thisMonth={thisMonth} labels={labels}>
       <Field label="Category">
         <NativeSelect name="categoryId" defaultValue={filters.categoryId ?? ""}>
           <option value="">All categories</option>
@@ -292,11 +321,10 @@ function TransactionRow({
 }: BudgetParts & { transaction: Transaction; today: string }) {
   const { run, error, pending } = useApiAction();
   const param = { id: transaction.id };
-  const accounts = collections.flatMap((collection) => collection.accounts);
-  const account = accounts.find((candidate) => candidate.id === transaction.accountId);
-  const collection = collections.find((candidate) => candidate.id === account?.collectionId);
-  const paid = accounts.find((candidate) => candidate.id === transaction.liabilityAccountId);
-  const category = categories.find((candidate) => candidate.id === transaction.categoryId);
+  const account = accountById(collections, transaction.accountId);
+  const collection = collectionById(collections, account?.collectionId);
+  const paid = accountById(collections, transaction.liabilityAccountId);
+  const category = categoryById(categories, transaction.categoryId);
   const sign = category?.type === "income" ? "+" : "−";
 
   return (
