@@ -60,6 +60,14 @@ export function AccountOptions({
   });
 }
 
+export function accountName(collections: Collection[], id: string | undefined) {
+  return collections.flatMap((collection) => collection.accounts).find((account) => account.id === id)?.name;
+}
+
+export function collectionName(collections: Collection[], id: string | undefined) {
+  return collections.find((collection) => collection.id === id)?.name;
+}
+
 export function CollectionOptions({ collections }: { collections: Collection[] }) {
   return collections.map((collection) => (
     <option key={collection.id} value={collection.id}>
@@ -102,8 +110,14 @@ export function TransactionFilters({
   collections,
   categories,
 }: BudgetParts & { filters: TransactionFilter; thisMonth: string }) {
+  const labels = [
+    categories.find((category) => category.id === filters.categoryId)?.name,
+    accountName(collections, filters.accountId),
+    collectionName(collections, filters.collectionId),
+  ].filter((label) => label !== undefined);
+
   return (
-    <ListFilters action="/finance/transactions" filters={filters} thisMonth={thisMonth}>
+    <ListFilters action="/finance/transactions" filters={filters} thisMonth={thisMonth} labels={labels}>
       <Field label="Category">
         <NativeSelect name="categoryId" defaultValue={filters.categoryId ?? ""}>
           <option value="">All categories</option>

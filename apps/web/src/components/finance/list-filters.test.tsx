@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 function renderFilters(filters: Record<string, string | undefined> = { month: "2026-12", q: "rent" }) {
   render(
-    <ListFilters action="/finance/transactions" filters={filters} thisMonth="2026-12">
+    <ListFilters action="/finance/transactions" filters={filters} thisMonth="2026-12" labels={[]}>
       <label>
         Category
         <select name="categoryId" />
@@ -65,6 +65,24 @@ describe("ListFilters", () => {
     const month = screen.getByText("November 2026");
     const search = screen.getByText("“rent”");
     expect(month.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the labels passed in by the page as chips after the month and search, in order", () => {
+    render(
+      <ListFilters
+        action="/finance/transactions"
+        filters={{ month: "2026-12", q: "rent", categoryId: "c", accountId: "a" }}
+        thisMonth="2026-12"
+        labels={["Groceries", "Checking"]}
+      >
+        <span />
+      </ListFilters>,
+    );
+
+    const chips = ["December 2026", "“rent”", "Groceries", "Checking"].map((text) => screen.getByText(text));
+    for (const [index, chip] of chips.slice(1).entries()) {
+      expect(chips[index]!.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it("shows no search chip without a search", () => {
