@@ -33,6 +33,24 @@ async function setBaselines(page: Page, years: string[]) {
   expect(res.ok()).toBe(true);
 }
 
+/**
+ * Opens a list's Filters panel. A click before hydration does nothing, so it's tried again, but only while the panel
+ * is closed: another click once it's open would close it.
+ */
+async function openFilters(page: Page) {
+  const button = page.getByRole("button", { name: "Filters", exact: true });
+  await expect(async () => {
+    if ((await button.getAttribute("aria-expanded")) !== "true") await button.click({ timeout: TRY_TIMEOUT });
+    await expect(button).toHaveAttribute("aria-expanded", "true", { timeout: TRY_TIMEOUT });
+  }).toPass();
+}
+
+/** Submits the open Filters panel, which closes once the list shows the new filters. */
+async function applyFilters(page: Page) {
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("aria-expanded", "false");
+}
+
 /** The Year selector's years, Baselines first, each a link but the one in view. */
 function yearItems(page: Page) {
   return page.getByRole("navigation", { name: "Year" }).locator("a, [aria-current=page]");
@@ -269,9 +287,11 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$15.00");
 
+  await openFilters(page);
   await page.getByLabel("Search descriptions").fill("e2e coffee");
-  await page.getByRole("button", { name: "Filter" }).click();
+  await applyFilters(page);
   await expect(page).toHaveURL(/q=e2e\+coffee/);
+  await expect(page.getByLabel("Search descriptions")).toBeHidden();
   await expect(page.getByRole("heading", { name: "1 transaction" })).toBeVisible();
 
   await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
@@ -299,9 +319,11 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await expect(edit).toHaveCount(0);
   await expect(row).toContainText("$300.00");
 
+  await openFilters(page);
   await page.getByLabel("Search descriptions").fill("e2e rainy");
-  await page.getByRole("button", { name: "Filter" }).click();
+  await applyFilters(page);
   await expect(page).toHaveURL(/q=e2e\+rainy/);
+  await expect(page.getByLabel("Search descriptions")).toBeHidden();
   await expect(page.getByRole("heading", { name: "1 transfer" })).toBeVisible();
 
   await confirmDelete(page, row.getByRole("button", { name: "Delete" }));
@@ -836,8 +858,9 @@ test("marks the archived category in past months, its transactions and year tota
 
   // Still offered by the filter, marked, to find its Transactions.
   await page.goto("/finance/transactions?month=");
+  await openFilters(page);
   await page.getByLabel("Category", { exact: true }).selectOption({ label: `${archived} (archived)` });
-  await page.getByRole("button", { name: "Filter" }).click();
+  await applyFilters(page);
   await expect(page).toHaveURL(/categoryId=/);
   const used = page.getByRole("row").filter({ hasText: "The Atlantic" });
   await expect(used.first()).toBeVisible();
