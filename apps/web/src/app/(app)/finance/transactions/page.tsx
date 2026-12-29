@@ -13,7 +13,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const { user, caller } = await requireSession();
   const db = getDb();
   const { today } = await effectivePreferences(db, user.id);
-  const filters = filtersFrom(transactionFilterSchema, await searchParams, monthOf(today));
+  const thisMonth = monthOf(today);
+  const filters = filtersFrom(transactionFilterSchema, await searchParams, thisMonth);
   if (!filters.success) notFound();
   const [transactions, budget, categories] = await Promise.all([
     listTransactions(db, caller.householdId, filters.data),
@@ -28,7 +29,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         Record money as it comes into or goes out of a checking, savings or cash account. Paying a card or loan is an
         expense; card purchases themselves aren&rsquo;t recorded.
       </p>
-      <TransactionFilters filters={filters.data} collections={budget.collections} categories={categories} />
+      <TransactionFilters
+        filters={filters.data}
+        thisMonth={thisMonth}
+        collections={budget.collections}
+        categories={categories}
+      />
       <TransactionList
         transactions={transactions}
         collections={budget.collections}
