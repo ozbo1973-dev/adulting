@@ -13,7 +13,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const { user, caller } = await requireSession();
   const db = getDb();
   const { today } = await effectivePreferences(db, user.id);
-  const filters = filtersFrom(transferFilterSchema, await searchParams, monthOf(today));
+  const thisMonth = monthOf(today);
+  const filters = filtersFrom(transferFilterSchema, await searchParams, thisMonth);
   if (!filters.success) notFound();
   const [transfers, budget] = await Promise.all([
     listTransfers(db, caller.householdId, filters.data),
@@ -27,7 +28,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
         Record money moved from a checking, savings or cash account to another of your accounts, such as savings, a loan
         or an investment. Transfers are never income or expenses, and balances still come from the balances you enter.
       </p>
-      <TransferFilters filters={filters.data} collections={budget.collections} />
+      <TransferFilters filters={filters.data} thisMonth={thisMonth} collections={budget.collections} />
       <TransferList transfers={transfers} collections={budget.collections} today={today} />
     </PageContent>
   );

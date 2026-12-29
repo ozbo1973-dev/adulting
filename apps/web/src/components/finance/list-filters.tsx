@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import Form from "next/form";
 import Link from "next/link";
+import { formatMonth } from "@adulting/shared";
 import { Funnel } from "lucide-react";
 import { Field } from "@/components/forms/field";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -12,28 +14,48 @@ import { Input } from "@/components/ui/input";
  * For a list whose filters live in the URL, as the Transactions' and Transfers' do. `children` are the list's own
  * filters, each a `Field` named as its filter's param. `action` is the list's page.
  *
- * The filters sit behind a **Filters** button, closed on every load. Whether they're open isn't kept anywhere.
+ * The filters sit behind a **Filters** button, closed on every load. Whether they're open isn't kept anywhere. Chips
+ * beside the button show the month and any search; **Clear filters** shows when they aren't at their default.
  */
 export function ListFilters({
   action,
   filters,
+  thisMonth,
   children,
 }: {
   action: string;
-  /** Every filter in the URL. */
-  filters: { month?: string; q?: string };
+  /** Every filter in the URL. No `month` means every month. */
+  filters: { month?: string; q?: string } & Record<string, string | undefined>;
+  /** The user's current month, "YYYY-MM": the filters are at their default when it's the only one set. */
+  thisMonth: string;
   children: ReactNode;
 }) {
+  const chips = [filters.month ? formatMonth(filters.month) : "All months"];
+  if (filters.q) chips.push(`“${filters.q}”`);
+  const atDefault =
+    filters.month === thisMonth && Object.entries(filters).every(([name, value]) => name === "month" || !value);
+
   // Remounted per filter set, so the panel closes after Filter and the fields show the filters in the URL.
   return (
     <Collapsible key={JSON.stringify(filters)} className="flex flex-col gap-3">
-      <div>
+      <div className="flex flex-wrap items-center gap-2">
         <CollapsibleTrigger asChild>
           <Button type="button" variant="outline">
             <Funnel aria-hidden />
             Filters
           </Button>
         </CollapsibleTrigger>
+        {chips.map((chip) => (
+          // The text wraps inside the chip, so a long search can be read in full on a narrow screen.
+          <Badge key={chip} variant="secondary" className="max-w-full font-normal whitespace-normal">
+            <span className="min-w-0 wrap-anywhere">{chip}</span>
+          </Badge>
+        ))}
+        {!atDefault && (
+          <Link href={action} className="text-sm underline-offset-4 hover:underline">
+            Clear filters
+          </Link>
+        )}
       </div>
       <CollapsibleContent>
         <Card>
@@ -48,13 +70,10 @@ export function ListFilters({
                 </Field>
                 {children}
               </div>
-              <div className="flex items-center gap-3">
+              <div>
                 <Button type="submit" variant="outline">
                   Filter
                 </Button>
-                <Link href={action} className="text-sm underline-offset-4 hover:underline">
-                  This month
-                </Link>
               </div>
             </Form>
           </CardContent>
