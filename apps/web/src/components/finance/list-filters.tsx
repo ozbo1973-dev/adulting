@@ -46,8 +46,9 @@ export function ListFilters({
           </Button>
         </CollapsibleTrigger>
         {chips.map((chip) => (
-          <Badge key={chip} variant="secondary" className="max-w-full font-normal">
-            <span className="truncate">{chip}</span>
+          // The text wraps inside the chip, so a long search can be read in full on a narrow screen.
+          <Badge key={chip} variant="secondary" className="max-w-full font-normal whitespace-normal">
+            <span className="min-w-0 wrap-anywhere">{chip}</span>
           </Badge>
         ))}
         {!atDefault && (
