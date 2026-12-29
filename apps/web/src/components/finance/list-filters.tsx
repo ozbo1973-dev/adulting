@@ -15,12 +15,14 @@ import { Input } from "@/components/ui/input";
  * filters, each a `Field` named as its filter's param. `action` is the list's page.
  *
  * The filters sit behind a **Filters** button, closed on every load. Whether they're open isn't kept anywhere. Chips
- * beside the button show the month and any search; **Clear filters** shows when they aren't at their default.
+ * beside the button show the month, any search, then the `labels` the page passes in for its own filters;
+ * **Clear filters** shows when they aren't at their default.
  */
 export function ListFilters({
   action,
   filters,
   thisMonth,
+  labels = [],
   children,
 }: {
   action: string;
@@ -28,10 +30,13 @@ export function ListFilters({
   filters: { month?: string; q?: string } & Record<string, string | undefined>;
   /** The user's current month, "YYYY-MM": the filters are at their default when it's the only one set. */
   thisMonth: string;
+  /** The names of the page's own filters that are set, in the same order as their fields. */
+  labels?: string[];
   children: ReactNode;
 }) {
   const chips = [filters.month ? formatMonth(filters.month) : "All months"];
   if (filters.q) chips.push(`“${filters.q}”`);
+  chips.push(...labels);
   const atDefault =
     filters.month === thisMonth && Object.entries(filters).every(([name, value]) => name === "month" || !value);
 
@@ -45,9 +50,10 @@ export function ListFilters({
             Filters
           </Button>
         </CollapsibleTrigger>
-        {chips.map((chip) => (
-          // The text wraps inside the chip, so a long search can be read in full on a narrow screen.
-          <Badge key={chip} variant="secondary" className="max-w-full font-normal whitespace-normal">
+        {chips.map((chip, index) => (
+          // The text wraps inside the chip, so a long search can be read in full on a narrow screen. Keyed by place,
+          // since two filters can share a name.
+          <Badge key={index} variant="secondary" className="max-w-full font-normal whitespace-normal">
             <span className="min-w-0 wrap-anywhere">{chip}</span>
           </Badge>
         ))}

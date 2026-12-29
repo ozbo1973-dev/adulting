@@ -22,7 +22,7 @@ import { getApiClient } from "@/lib/api-client";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { transferFields } from "./finance-text";
 import { ListFilters } from "./list-filters";
-import { AccountOptions, CollectionOptions } from "./transaction-list";
+import { AccountOptions, CollectionOptions, accountName } from "./transaction-list";
 import { useApiAction } from "@/components/forms/use-api-action";
 
 type Collections = { collections: Collection[] };
@@ -35,8 +35,13 @@ export function TransferFilters({
   thisMonth,
   collections,
 }: Collections & { filters: TransferFilter; thisMonth: string }) {
+  const labels = [
+    accountName(collections, filters.accountId),
+    collections.find((collection) => collection.id === filters.collectionId)?.name,
+  ].filter((label) => label !== undefined);
+
   return (
-    <ListFilters action="/finance/transfers" filters={filters} thisMonth={thisMonth}>
+    <ListFilters action="/finance/transfers" filters={filters} thisMonth={thisMonth} labels={labels}>
       <Field label="Account (from or to)">
         <NativeSelect name="accountId" defaultValue={filters.accountId ?? ""}>
           <option value="">All accounts</option>

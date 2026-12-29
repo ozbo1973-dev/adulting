@@ -51,6 +51,11 @@ async function applyFilters(page: Page) {
   await expect(page.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("aria-expanded", "false");
 }
 
+/** The row beside the Filters button: its chips and Clear filters. A chip's name can also be in the list below. */
+function filterChips(page: Page) {
+  return page.getByRole("button", { name: "Filters", exact: true }).locator("..");
+}
+
 /** The Year selector's years, Baselines first, each a link but the one in view. */
 function yearItems(page: Page) {
   return page.getByRole("navigation", { name: "Year" }).locator("a, [aria-current=page]");
@@ -290,10 +295,12 @@ test("records, edits, finds and deletes a transaction", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Clear filters" })).toHaveCount(0);
   await openFilters(page);
   await page.getByLabel("Search descriptions").fill("e2e coffee");
+  await page.getByLabel("Category", { exact: true }).selectOption({ label: "Dining out" });
   await applyFilters(page);
   await expect(page).toHaveURL(/q=e2e\+coffee/);
   await expect(page.getByLabel("Search descriptions")).toBeHidden();
-  await expect(page.getByText("“e2e coffee”", { exact: true })).toBeVisible();
+  await expect(filterChips(page).getByText("“e2e coffee”", { exact: true })).toBeVisible();
+  await expect(filterChips(page).getByText("Dining out", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Clear filters" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "1 transaction" })).toBeVisible();
 
@@ -325,10 +332,12 @@ test("records, edits, finds and deletes a transfer", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Clear filters" })).toHaveCount(0);
   await openFilters(page);
   await page.getByLabel("Search descriptions").fill("e2e rainy");
+  await page.getByLabel("Account (from or to)").selectOption({ label: "Ally Savings" });
   await applyFilters(page);
   await expect(page).toHaveURL(/q=e2e\+rainy/);
   await expect(page.getByLabel("Search descriptions")).toBeHidden();
-  await expect(page.getByText("“e2e rainy”", { exact: true })).toBeVisible();
+  await expect(filterChips(page).getByText("“e2e rainy”", { exact: true })).toBeVisible();
+  await expect(filterChips(page).getByText("Ally Savings", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Clear filters" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "1 transfer" })).toBeVisible();
 
