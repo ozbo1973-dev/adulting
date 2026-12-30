@@ -63,7 +63,8 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - The full diff command and commit list.
 - The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
+- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words, not counting the comment audit."
+- The **comment audit**, when a standards source has a rule about comments: "List every comment the diff adds or rewords, doc comments and tests included, and give each a verdict against that rule, sentence by sentence: keep, trim or delete. A comment that earns its place with one sentence can still need the others trimmed. The audit is done when every such comment has a verdict. Report the trims and deletes, each with its file, line and what should remain, as one finding; then give the count: 'Comments: N checked, N to trim, N to delete.'"
 
 **Spec sub-agent prompt** should include:
 
@@ -76,6 +77,8 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 ### 5. Aggregate
 
 Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+
+End each finding with a **change mark**: `Change: yes` when you would change the code for it now, or `Change: no` when it is optional, a note, or left to another ticket. Whoever applies the review acts on the yeses only, so settle every "optional" one way or the other. Keep the Standards report's comment count line.
 
 End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
