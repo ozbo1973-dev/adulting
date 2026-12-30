@@ -1,8 +1,5 @@
 import { z } from "zod";
-
-/** Blank values in .env (`RESEND_API_KEY=`) count as unset. */
-const optional = <T extends z.ZodType>(schema: T) =>
-  z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+import { blankAsUnset, optional } from "./optional";
 
 const databaseEnvSchema = z.object({
   DATABASE_URL: z.url({
@@ -46,10 +43,7 @@ const emailFromWithKey: [
 export const sweepEnvSchema = databaseEnvSchema
   .extend({
     ...emailEnv,
-    BETTER_AUTH_URL: z.preprocess(
-      (value) => (value === "" ? undefined : value),
-      httpUrl.default("http://localhost:3000"),
-    ),
+    BETTER_AUTH_URL: z.preprocess(blankAsUnset, httpUrl.default("http://localhost:3000")),
   })
   .refine(...emailFromWithKey);
 
