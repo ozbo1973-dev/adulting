@@ -70,6 +70,41 @@ test("a user sends Feedback with the sidebar collapsed", async ({ browser }) => 
   }
 });
 
+test("a user who has sent a lot of Feedback is told when they can send more, and keeps what they wrote", async ({
+  browser,
+}) => {
+  const page = await freshUser(browser, "Tatum");
+  try {
+    // The 5 a day allows, through the API.
+    for (let i = 1; i <= 5; i++) {
+      const res = await page.request.post("/api/v1/feedback", {
+        data: { kind: "idea", message: `Idea ${i}`, page: "/" },
+        headers: { origin: "http://localhost:3000" },
+      });
+      expect(res.status()).toBe(201);
+    }
+    await page.goto("/vehicles");
+    await expect(page.getByRole("heading", { name: "Vehicles", level: 1 })).toBeVisible({ timeout: 20_000 });
+    const nav = page.getByRole("navigation", { name: "Main" });
+
+    const dialog = await openDialog(page, nav.getByRole("button", { name: "Send feedback" }), "Send feedback");
+    await dialog.getByLabel("Kind").selectOption("Bug");
+    await dialog.getByLabel("Message").fill("One more thing.");
+    await submitUntilSent(page, "POST", "/api/v1/feedback", () =>
+      dialog.getByRole("button", { name: "Send" }).click({ timeout: TRY_TIMEOUT }),
+    );
+
+    await expect(
+      dialog.getByText(/^You've sent a lot of feedback recently\. You can send more in 2[34] hours\.$/),
+    ).toBeVisible();
+    await expect(dialog.getByLabel("Message")).toHaveValue("One more thing.");
+    await expect(dialog.getByLabel("Kind")).toHaveValue("bug");
+    await expect(page.getByRole("status").filter({ hasText: "Thanks, your feedback was sent." })).toHaveCount(0);
+  } finally {
+    await page.context().close();
+  }
+});
+
 test("a user on a phone sends Feedback from the drawer, which closes for the dialog", async ({ browser }) => {
   const page = await freshUser(browser, "Sky");
   try {
