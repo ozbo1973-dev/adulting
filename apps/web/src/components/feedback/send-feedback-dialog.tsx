@@ -1,6 +1,6 @@
 "use client";
 
-import { FEEDBACK_KINDS, type FeedbackKind } from "@adulting/shared";
+import { FEEDBACK_KINDS } from "@adulting/shared";
 import { FEEDBACK_MESSAGE_MAX_LENGTH, feedbackCreateSchema } from "@adulting/validation";
 import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
@@ -10,8 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { getApiClient } from "@/lib/api-client";
-
-const kindLabels: Record<FeedbackKind, string> = { bug: "Bug", idea: "Idea", other: "Other" };
+import { FEEDBACK_KIND_NAMES } from "./feedback-names";
 
 /**
  * Feedback goes to the people who run Adulting with the page it was sent from. Opened by the sidebar, which closes
@@ -47,7 +46,7 @@ export function SendFeedbackDialog({ open, onOpenChange }: { open: boolean; onOp
           </option>
           {FEEDBACK_KINDS.map((kind) => (
             <option key={kind} value={kind}>
-              {kindLabels[kind]}
+              {FEEDBACK_KIND_NAMES[kind]}
             </option>
           ))}
         </NativeSelect>

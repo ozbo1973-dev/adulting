@@ -7,6 +7,7 @@ export {
   type LoggedAction,
 } from "./action-log";
 export { getManagedHousehold, type ManagedHousehold } from "./household-administration";
+export { listFeedback, newFeedbackCount, type ListedFeedback } from "./listed-feedback";
 export { listUsers, type ListedUser } from "./listed-users";
 export { getSupportAccess, type SupportAccess } from "./support-access";
 export { supportAccessNoticeFor, type SupportAccessNotice } from "./support-access-notice";

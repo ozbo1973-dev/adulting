@@ -1,12 +1,16 @@
+import { newFeedbackCount } from "@adulting/api";
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Badge } from "@/components/ui/badge";
 import { Wordmark } from "@/components/wordmark";
+import { getDb } from "@/server/db";
 import { requireAdministrator } from "@/server/session";
 
 /** Administrators have no Household, so no AppShell. */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user } = await requireAdministrator();
+  const newFeedback = await newFeedbackCount(getDb());
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex h-14 items-center justify-between gap-4 border-b px-6">
@@ -23,6 +27,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </Link>
             <Link href="/admin/actions" className="underline-offset-4 hover:underline">
               Action log
+            </Link>
+            <Link href="/admin/feedback" className="flex items-center gap-1.5 underline-offset-4 hover:underline">
+              Feedback
+              {newFeedback > 0 && (
+                <>
+                  <span className="sr-only"> ({newFeedback} new)</span>
+                  <Badge aria-hidden="true">{newFeedback}</Badge>
+                </>
+              )}
             </Link>
           </nav>
         </div>

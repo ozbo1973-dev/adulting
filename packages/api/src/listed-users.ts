@@ -1,9 +1,8 @@
 import { schema, type Database } from "@adulting/database";
 import type { UserListFilter } from "@adulting/validation";
 import { and, asc, eq, ilike, isNull, ne, or } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import { ADMINISTRATOR_ROLE } from "./administrators";
-import { householdName } from "./household-administration";
+import { householdOwnerOf, namedHousehold } from "./household-administration";
 import { containing } from "./list-filters";
 import { endIfStillOn } from "./support-access";
 
@@ -32,15 +31,14 @@ export async function listUsers(
   now = new Date(),
 ): Promise<ListedUser[]> {
   const { user, householdMember } = schema;
-  const owner = alias(householdMember, "owner_member");
-  const ownerUser = alias(user, "owner_user");
+  const owner = householdOwnerOf(db, householdMember.householdId);
   const rows = await db
     .select({
       id: user.id,
       name: user.name,
       email: user.email,
       householdId: householdMember.householdId,
-      ownerName: ownerUser.name,
+      ownerName: owner.ownerName,
       role: householdMember.role,
       joinedAt: user.createdAt,
       lastSignedInAt: user.lastSignedInAt,
@@ -48,8 +46,7 @@ export async function listUsers(
     })
     .from(user)
     .leftJoin(householdMember, eq(householdMember.userId, user.id))
-    .leftJoin(owner, and(eq(owner.householdId, householdMember.householdId), eq(owner.role, "owner")))
-    .leftJoin(ownerUser, eq(ownerUser.id, owner.userId))
+    .leftJoin(...owner.join)
     .where(
       and(
         or(isNull(user.role), ne(user.role, ADMINISTRATOR_ROLE)),
@@ -60,7 +57,7 @@ export async function listUsers(
   return rows.map(({ householdId, ownerName, supportAccessEndsAt, ...row }) => ({
     ...row,
     supportAccessEndsAt: endIfStillOn(supportAccessEndsAt, now),
-    household: householdId ? { id: householdId, name: householdName(ownerName) } : null,
+    household: namedHousehold(householdId, ownerName),
   }));
 }
 
