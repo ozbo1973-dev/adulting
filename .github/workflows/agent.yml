@@ -201,6 +201,7 @@ jobs:
 
             You are running unattended in GitHub Actions on ${{ github.repository }}; no one can answer questions.
             - Do the work in this session. Subagents are fine, several at once included, but run each in the foreground and wait for its result: the job ends when your turn does, and background or forked agents are cut off with it.
+            - Change files with the Edit and Write tools, run package binaries with `pnpm exec`, and run each check as its own command with its output left on the terminal. Shell edits (`python3`, `sed -i`, `cat >`), `npx` and redirects to `/tmp` are denied here.
             - Work on the branch `${{ steps.branch.outputs.name }}`, which is already checked out and starts from `${{ steps.base.outputs.name }}`. Do not create another branch, never force-push, and never commit to or push `main`.
             - Skip the skill's code-review step and the fixes it leads to: once the PR is open, the review job runs `/code-review` in a fresh session and the fix job applies its findings.
             - Local Postgres is already running (DATABASE_URL is set), so `pnpm test:e2e` works; skip `pnpm db:up`.
@@ -451,10 +452,11 @@ jobs:
             - The fixed point is `origin/${{ steps.refs.outputs.base }}`. Find the spec from the `#<n>` references in the commits and the PR (`gh pr view ${{ env.PR }}`); if there is none, skip the Spec axis.
             - Report only: a separate job applies the findings, so leave the files, commits and branch as they are.
             - Number the findings within each axis (Standards 1, 2, …; Spec 1, 2, …) so a reply can name them.
-            - Post the final report as one comment on the PR with `gh pr comment ${{ env.PR }} --body-file <file>`. Its first line must be `<!-- agent:code-review -->`, and its last line `<!-- agent:findings <n> -->`, with <n> the number of findings across both axes that you would change the code for (0 when none).
+            - Write the final report with the Write tool to `${{ runner.temp }}/code-review-report.md`, then post it as one comment on the PR with `gh pr comment ${{ env.PR }} --body-file ${{ runner.temp }}/code-review-report.md`. Shell writes (`cat >`) and redirects to `/tmp` are denied here. Its first line must be `<!-- agent:code-review -->`, and its last line `<!-- agent:findings <n> -->`, with <n> the number of findings across both axes marked `Change: yes` (0 when none).
           claude_args: |
             --model claude-opus-5-5
             --permission-mode acceptEdits
+            --add-dir ${{ runner.temp }}
             --allowedTools "Skill,Agent,Task,Read,Write,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
 
       - uses: ozbo1973-dev/adulting/.github/actions/agent-report@main
@@ -556,12 +558,13 @@ jobs:
             You are running unattended in GitHub Actions on ${{ github.repository }}, on PR #${{ env.PR }}'s branch `${{ steps.refs.outputs.head }}`, which is checked out; no one can answer questions.
 
             This is the step of the implement skill (`.claude/skills/implement/SKILL.md`) that applies the fixes you take from `/code-review`, then runs its final checks. The review report is in `${{ runner.temp }}/code-review.md`.
-            - Fix every finding. A finding that is wrong, or that a documented standard in this repo overrides, you leave unfixed and explain.
+            - Fix every finding marked `Change: yes`, and leave the ones marked `Change: no` as they are. A finding with no mark counts as a yes. One that is wrong, or that a documented standard in this repo overrides, you leave unfixed and explain.
             - Do the work in this session. Subagents are fine, several at once included, but run each in the foreground and wait for its result: the job ends when your turn does, and background or forked agents are cut off with it.
+            - Change files with the Edit and Write tools, run package binaries with `pnpm exec`, and run each check as its own command with its output left on the terminal. Shell edits (`python3`, `sed -i`, `cat >`), `npx` and redirects to `/tmp` are denied here.
             - For a fix that changes behaviour, call the Skill tool with "tdd": the finding is the agreed seam.
             - Then run the implement skill's final checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm test:e2e` when a page changed. Local Postgres is already running (DATABASE_URL is set); skip `pnpm db:up`. Fix any failures.
             - Commit to `${{ steps.refs.outputs.head }}` and `git push origin ${{ steps.refs.outputs.head }}`. Never create another branch, never force-push, and never commit to or push `main`.
-            - Finally comment on PR #${{ env.PR }} with `gh pr comment`: each finding, and whether you fixed it or why not. Leave the PR's title and body as they are; the comment records what you changed.
+            - Finally comment on PR #${{ env.PR }} with `gh pr comment`: each finding marked `Change: yes`, and whether you fixed it or why not. Leave the PR's title and body as they are; the comment records what you changed.
           claude_args: |
             --model claude-opus-5-5
             --permission-mode acceptEdits
@@ -641,7 +644,7 @@ jobs:
             --model claude-opus-5-5
             --permission-mode acceptEdits
             --allowedTools "Skill,Agent,Task,Read,Edit,Write,Glob,Grep,Bash(pnpm:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
-            --append-system-prompt "You are on PR #${{ env.PR }}'s branch ${{ env.HEAD }}. Commit and push only to it; never create another branch, and never commit to or push main. When the PR's code-review report is mentioned, it is the latest comment in gh pr view ${{ env.PR }} --comments that starts with <!-- agent:code-review -->, with numbered Standards and Spec findings. For a change in behaviour, call the Skill tool with tdd. Before you push, run pnpm typecheck, pnpm lint and pnpm test, and pnpm test:e2e when a page changed; local Postgres is already running (DATABASE_URL is set), so skip pnpm db:up. Leave the PR's title and body as they are; your reply comment records what you changed."
+            --append-system-prompt "You are on PR #${{ env.PR }}'s branch ${{ env.HEAD }}. Commit and push only to it; never create another branch, and never commit to or push main. When the PR's code-review report is mentioned, it is the latest comment in gh pr view ${{ env.PR }} --comments that starts with <!-- agent:code-review -->, with numbered Standards and Spec findings. For a change in behaviour, call the Skill tool with tdd. Change files with the Edit and Write tools, run package binaries with pnpm exec, and run each check as its own command with its output left on the terminal. Shell edits (python3, sed -i, cat >), npx and redirects to /tmp are denied here. Before you push, run pnpm typecheck, pnpm lint and pnpm test, and pnpm test:e2e when a page changed; local Postgres is already running (DATABASE_URL is set), so skip pnpm db:up. Leave the PR's title and body as they are; your reply comment records what you changed."
 
       - uses: ozbo1973-dev/adulting/.github/actions/agent-report@main
         if: always()
