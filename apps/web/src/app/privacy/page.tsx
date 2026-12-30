@@ -42,7 +42,8 @@ export default function PrivacyPage() {
           <p>
             We keep your name, email address and a hashed password, or, if you sign in with Google or Microsoft, the
             name and email address that account shares with us. We also keep your preferences, such as your time zone
-            and how you&rsquo;d like to be reminded, and the sessions that keep you signed in.
+            and how you&rsquo;d like to be reminded, and the sessions that keep you signed in. Feedback you send us from
+            Adulting is kept with your account and seen only by the people who run Adulting.
           </p>
         </Section>
 

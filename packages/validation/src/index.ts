@@ -145,3 +145,13 @@ export {
   type DefaultCalendar,
 } from "./calendars";
 export { supportAccessNoticeDismissSchema, type SupportAccessNoticeDismiss } from "./support-access";
+export {
+  FEEDBACK_ISSUE_URL_MESSAGE,
+  FEEDBACK_MESSAGE_MAX_LENGTH,
+  feedbackCreateSchema,
+  feedbackListFilterSchema,
+  feedbackUpdateSchema,
+  type FeedbackCreate,
+  type FeedbackListFilter,
+  type FeedbackUpdate,
+} from "./feedback";

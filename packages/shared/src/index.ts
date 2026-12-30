@@ -54,6 +54,7 @@ export { addDays, calendarDateIn, formatCalendarDate } from "./calendar-date";
 export { formatInstantIn } from "./instant";
 export { CATEGORY_TYPES, byStanding, type CategoryType } from "./category-types";
 export { counted } from "./counted";
+export { FEEDBACK_KINDS, FEEDBACK_STATUSES, type FeedbackKind, type FeedbackStatus } from "./feedback";
 export {
   DEFAULT_DUE_DATE_REMINDER_DAYS,
   DEFAULT_DUE_DATE_REMINDER_EMAILS,
