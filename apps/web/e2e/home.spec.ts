@@ -83,3 +83,14 @@ test("sign in and sign up link to the privacy policy", async ({ page }) => {
     timeout: 20_000,
   });
 });
+
+test("pages and API responses carry the security headers", async ({ request }) => {
+  for (const path of ["/", "/sign-in", "/api/v1/collections"]) {
+    const headers = (await request.get(path)).headers();
+    expect(headers, path).toMatchObject({
+      "content-security-policy": "frame-ancestors 'none'",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
+    });
+  }
+});
