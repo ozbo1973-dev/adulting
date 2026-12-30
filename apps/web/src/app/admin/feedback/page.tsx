@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { FEEDBACK_KIND_NAMES, FEEDBACK_STATUS_NAMES } from "@/components/feedback/feedback-names";
+import { HandleFeedback } from "@/components/feedback/handle-feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -123,6 +124,7 @@ function FeedbackItem({ feedback }: { feedback: ListedFeedback }) {
               </>
             )}
           </dl>
+          <HandleFeedback id={feedback.id} status={feedback.status} issueUrl={feedback.issueUrl} />
         </CardContent>
       </Card>
     </li>
