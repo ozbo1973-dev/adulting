@@ -80,7 +80,7 @@ function NewCollectionForm() {
 }
 
 function CollectionCard({ collection, collections }: { collection: Collection; collections: Collection[] }) {
-  const { run, submit, error, pending } = useApiAction();
+  const { run, submit, error, setError, pending } = useApiAction();
   const [renaming, setRenaming] = useState(false);
   const param = { id: collection.id };
 
@@ -90,6 +90,11 @@ function CollectionCard({ collection, collections }: { collection: Collection; c
       getApiClient().api.v1.collections[":id"].$patch({ param, json }),
     );
     if (saved) setRenaming(false);
+  }
+
+  function cancel() {
+    setRenaming(false);
+    setError(undefined);
   }
 
   return (
@@ -108,7 +113,7 @@ function CollectionCard({ collection, collections }: { collection: Collection; c
               <Button type="submit" disabled={pending}>
                 Save
               </Button>
-              <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>
+              <Button type="button" variant="ghost" onClick={cancel}>
                 Cancel
               </Button>
             </form>
