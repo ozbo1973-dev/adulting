@@ -29,7 +29,7 @@ export async function AppShell({
   return (
     <ToastProvider>
       <SidebarProvider defaultOpen={defaultOpen}>
-        <AppSidebar unreadReminders={unreadReminders} />
+        <AppSidebar unreadReminders={unreadReminders} canSendFeedback={viewingAs === null} />
         <SidebarInset>
           {viewingAs !== null && <ViewingAsBanner name={viewingAs} />}
           {supportAccessNotice && (

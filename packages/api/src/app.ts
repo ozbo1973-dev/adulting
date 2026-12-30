@@ -17,6 +17,7 @@ import { collectionsRoutes } from "./routes/collections";
 import { connectedAccountsRoutes } from "./routes/connected-accounts";
 import { dashboardRoutes } from "./routes/dashboard";
 import { dueDatesRoutes } from "./routes/due-dates";
+import { feedbackRoutes } from "./routes/feedback";
 import { healthRoutes } from "./routes/health";
 import { householdRoutes } from "./routes/household";
 import { investmentsRoutes } from "./routes/investments";
@@ -70,6 +71,7 @@ export function createApp(deps: AppDeps) {
     .route("/support-access", supportAccessRoutes(deps))
     .route("/support-access-session", supportAccessSessionRoutes(deps))
     .route("/support-access-notice", supportAccessNoticeRoutes(deps))
+    .route("/feedback", feedbackRoutes(deps))
     .route("/household", householdRoutes(deps))
     .route("/calendars", calendarsRoutes(deps))
     .route("/budget", budgetRoutes(deps))

@@ -86,6 +86,9 @@ test("an Administrator uses Adulting as a user, can't change who's in their Hous
     await expect(
       page.getByRole("region", { name: "Household" }).getByRole("button", { name: "Leave Household" }),
     ).toHaveCount(0);
+    await expect(
+      page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Send feedback" }),
+    ).toHaveCount(0);
     await expect(banner).toBeVisible();
 
     // End: back to the admin area as themselves.

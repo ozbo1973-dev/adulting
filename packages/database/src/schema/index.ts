@@ -5,6 +5,7 @@ export * from "./auth";
 export * from "./action-log";
 export * from "./appointments";
 export * from "./calendars";
+export * from "./feedback";
 export * from "./finance";
 export * from "./households";
 export * from "./preferences";

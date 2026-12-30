@@ -1,3 +1,4 @@
+import { schema } from "@adulting/database";
 import { describe, expect, it } from "vitest";
 import { signInAsAdministrator } from "./administrator-test-helpers";
 import { cookiesFrom, linkIn, testApp } from "./test-helpers";
@@ -149,6 +150,16 @@ describe("an Administrator using Support Access can't", () => {
     await expectRefused(await t.request("POST", "/api/v1/support-access", asAvery, {}));
     await expectRefused(await t.request("DELETE", "/api/v1/support-access", asAvery));
     expect(await t.get("/api/v1/support-access", avery.cookie)).toEqual(before);
+  });
+
+  it("send Feedback as the user", async () => {
+    const t = await testApp();
+    const { viewing: asAvery } = await viewing(t);
+
+    await expectRefused(
+      await t.request("POST", "/api/v1/feedback", asAvery, { kind: "bug", message: "Not from Avery", page: "/" }),
+    );
+    expect(await t.db.select().from(schema.feedback)).toEqual([]);
   });
 
   it("dodge the refusal with a trailing slash or other case", async () => {
