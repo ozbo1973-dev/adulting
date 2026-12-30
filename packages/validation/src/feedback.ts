@@ -48,7 +48,7 @@ const issueUrlSchema = z
   .transform((value) => value || null)
   .nullable();
 
-/** The contract for PATCH /api/v1/admin/feedback/:id: a new status, a new issue link, or both. */
+/** The contract for PATCH /api/v1/admin/feedback/:id. */
 export const feedbackUpdateSchema = z
   .strictObject({
     status: z.enum(FEEDBACK_STATUSES, "Choose a status").optional(),

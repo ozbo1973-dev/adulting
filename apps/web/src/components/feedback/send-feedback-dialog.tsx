@@ -12,10 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { getApiClient } from "@/lib/api-client";
 import { FEEDBACK_KIND_NAMES } from "./feedback-names";
 
-/**
- * Feedback goes to the people who run Adulting with the page it was sent from. Opened by the sidebar, which closes
- * itself on a phone first, so this lives outside it.
- */
+/** Opened by the sidebar, which closes itself on a phone first, so this lives outside it. */
 export function SendFeedbackDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const pathname = usePathname();
   const toast = useToast();

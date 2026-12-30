@@ -8,7 +8,6 @@ import type { ListedFeedback } from "./listed-feedback";
 
 export type FeedbackHandlingFailure = { error: "not_found" };
 
-/** What an Administrator changes on a piece of Feedback, and which piece it is. */
 export type HandledFeedback = Pick<ListedFeedback, "id" | "status" | "issueUrl">;
 
 /** Its status, in any direction, and its GitHub issue link; each is left alone when the update leaves it out. */

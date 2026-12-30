@@ -4,7 +4,6 @@ import type { FeedbackListFilter } from "@adulting/validation";
 import { and, count, desc, eq } from "drizzle-orm";
 import { householdOwnerOf, namedHousehold } from "./household-administration";
 
-/** Feedback as the admin Feedback page shows it. */
 export type ListedFeedback = {
   id: string;
   kind: FeedbackKind;
@@ -20,7 +19,6 @@ export type ListedFeedback = {
   household: { id: string; name: string } | null;
 };
 
-/** Every piece of Feedback, or those with `status` and `kind`, newest first. */
 export async function listFeedback(db: Database, { status, kind }: FeedbackListFilter = {}): Promise<ListedFeedback[]> {
   const { feedback, user } = schema;
   const owner = householdOwnerOf(db, feedback.householdId);

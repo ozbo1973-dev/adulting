@@ -3,23 +3,13 @@
 import { XIcon } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
-/** How long a toast stays up unless it's hovered, focused or dismissed. */
 export const TOAST_DURATION_MS = 5000;
 
 type Toast = { id: number; message: string };
 
 const ShowToast = createContext<((message: string) => void) | null>(null);
 
-/**
- * A brief message over the page confirming something was done, e.g. "Thanks, your feedback was sent." It's announced
- * politely to screen readers without taking focus, and goes away after `TOAST_DURATION_MS`, or sooner with its Dismiss
- * button or Esc. It waits while hovered or focused. A newer toast replaces the one showing.
- *
- * The AppShell wraps every signed-in page in a `ToastProvider`, so a toast outlives the dialog or row that showed it.
- *
- *   const toast = useToast();
- *   toast("Thanks, your feedback was sent.");
- */
+/** The AppShell's `ToastProvider` wraps every signed-in page, so a toast outlives the dialog or row that showed it. */
 export function useToast() {
   const show = useContext(ShowToast);
   if (!show) throw new Error("useToast must be used inside a ToastProvider");
@@ -30,10 +20,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<Toast>();
   const [held, setHeld] = useState({ hovered: false, focused: false });
   const card = useRef<HTMLDivElement>(null);
-  // Where focus was before it came into the toast, to give it back when the toast goes.
   const focusedBefore = useRef<HTMLElement | null>(null);
 
-  // The toast's going (or being replaced), so if it has focus, give focus back rather than dropping it to <body>.
+  // Otherwise focus inside a toast that's going, or being replaced, drops to <body>.
   const giveBackFocus = useCallback(() => {
     if (card.current?.contains(document.activeElement)) focusedBefore.current?.focus();
     focusedBefore.current = null;

@@ -13,10 +13,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { FEEDBACK_STATUS_NAMES } from "./feedback-names";
 
-/**
- * On each piece of Feedback in the admin area: its status, the GitHub issue written from it, and deleting it. Each
- * change refreshes the page, so the list and the New count on the admin nav follow. The link is only stored and shown.
- */
+/** Each change refreshes the page, so the list and the New count on the admin nav follow. */
 export function HandleFeedback({ id, status, issueUrl }: HandledFeedback) {
   const { run, submit, error, pending } = useApiAction();
   const param = { id };

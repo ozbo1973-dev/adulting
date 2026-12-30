@@ -12,9 +12,8 @@ const FEEDBACK_WINDOW_MS = 24 * 60 * 60 * 1000;
 export type FeedbackSent = { sent: true } | { sent: false; retryAt: Date; retryAfterSeconds: number; message: string };
 
 /**
- * Stored with the Household the sender is in now, which stays its Household if they later leave. Refused, with when
- * to try again, once the sender has sent `FEEDBACK_LIMIT` in the last 24 hours: counted from the Feedback itself, the
- * sender's row locked so two sends at once can't both slip under the limit.
+ * Stored with the Household the sender is in now, which stays its Household if they later leave. The sender's row is
+ * locked so two sends at once can't both slip under the limit.
  */
 export async function sendFeedback(
   db: Database,

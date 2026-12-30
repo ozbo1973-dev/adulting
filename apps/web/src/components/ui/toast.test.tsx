@@ -12,7 +12,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A button that shows a toast, as a page's client code would. */
 function Shower({ message = "Thanks, your feedback was sent." }: { message?: string }) {
   const toast = useToast();
   return (
