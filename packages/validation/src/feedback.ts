@@ -19,10 +19,15 @@ export const feedbackCreateSchema = z.strictObject({
 
 export type FeedbackCreate = z.infer<typeof feedbackCreateSchema>;
 
+/** Left out or empty, as a form's "All" option sends it, it's no filter. */
+function optionalFilter<Values extends readonly [string, ...string[]]>(values: Values) {
+  return z.preprocess((value) => (value === "" ? undefined : value), z.enum(values).optional());
+}
+
 /** Leaving either out lists every status or kind. */
 export const feedbackListFilterSchema = z.object({
-  status: z.enum(FEEDBACK_STATUSES).optional(),
-  kind: z.enum(FEEDBACK_KINDS).optional(),
+  status: optionalFilter(FEEDBACK_STATUSES),
+  kind: optionalFilter(FEEDBACK_KINDS),
 });
 
 export type FeedbackListFilter = z.infer<typeof feedbackListFilterSchema>;

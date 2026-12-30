@@ -1,6 +1,7 @@
 import { schema, type Database } from "@adulting/database";
 import type { AdministratorMakeOwner } from "@adulting/validation";
 import { asc, desc, eq, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { recordAction, type ActingAdministrator } from "./action-log";
 import { sendNotices, type AppMailer } from "./email";
 import { lockForPartner } from "./households";
@@ -59,6 +60,26 @@ export async function peopleOf(db: Writer, householdId: string): Promise<Managed
 /** A Household has no name of its own, so the admin area calls it by its Owner's: "Avery's Household". */
 export function householdName(ownerName: string | null) {
   return ownerName ? `${ownerName}'s Household` : "Household with no Owner";
+}
+
+/**
+ * For a list that names the Household in its `householdId` column: left-join `join` and select `ownerName`, then give
+ * both to `namedHousehold`.
+ */
+export function householdOwnerOf(db: Database, householdId: AnyPgColumn) {
+  const { householdMember, user } = schema;
+  const owners = db
+    .select({ householdId: householdMember.householdId, ownerName: user.name })
+    .from(householdMember)
+    .innerJoin(user, eq(user.id, householdMember.userId))
+    .where(eq(householdMember.role, "owner"))
+    .as("household_owner");
+  return { join: [owners, eq(owners.householdId, householdId)] as const, ownerName: owners.ownerName };
+}
+
+/** A listed Household and what the admin area calls it (`householdName`); null for none. */
+export function namedHousehold(householdId: string | null, ownerName: string | null) {
+  return householdId ? { id: householdId, name: householdName(ownerName) } : null;
 }
 
 export type MakeOwnerFailure = { error: "not_found" } | { error: "email_mismatch" };

@@ -125,6 +125,9 @@ describe("the admin Feedback list", () => {
     expect(await messages("?status=new&kind=bug")).toEqual(["A new bug"]);
     expect(await messages("?status=in_progress")).toEqual([]);
     expect(await messages("?status=closed&kind=idea")).toEqual([]);
+    // An empty one, as a form's "All" option sends, is no filter.
+    expect(await messages("?status=&kind=bug")).toEqual(["A closed bug", "A new bug"]);
+    expect(await messages("?status=new&kind=")).toEqual(["A new idea", "A new bug"]);
   });
 
   it.each([

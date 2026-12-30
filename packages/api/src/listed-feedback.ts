@@ -2,8 +2,7 @@ import { schema, type Database } from "@adulting/database";
 import type { FeedbackKind, FeedbackStatus } from "@adulting/shared";
 import type { FeedbackListFilter } from "@adulting/validation";
 import { and, count, desc, eq } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
-import { householdName } from "./household-administration";
+import { householdOwnerOf, namedHousehold } from "./household-administration";
 
 /** Feedback as the admin Feedback page shows it. */
 export type ListedFeedback = {
@@ -23,9 +22,8 @@ export type ListedFeedback = {
 
 /** Every piece of Feedback, or those with `status` and `kind`, newest first. */
 export async function listFeedback(db: Database, { status, kind }: FeedbackListFilter = {}): Promise<ListedFeedback[]> {
-  const { feedback, user, householdMember } = schema;
-  const owner = alias(householdMember, "owner_member");
-  const ownerUser = alias(user, "owner_user");
+  const { feedback, user } = schema;
+  const owner = householdOwnerOf(db, feedback.householdId);
   const rows = await db
     .select({
       id: feedback.id,
@@ -40,12 +38,11 @@ export async function listFeedback(db: Database, { status, kind }: FeedbackListF
       senderName: user.name,
       senderEmail: user.email,
       householdId: feedback.householdId,
-      ownerName: ownerUser.name,
+      ownerName: owner.ownerName,
     })
     .from(feedback)
     .leftJoin(user, eq(user.id, feedback.senderId))
-    .leftJoin(owner, and(eq(owner.householdId, feedback.householdId), eq(owner.role, "owner")))
-    .leftJoin(ownerUser, eq(ownerUser.id, owner.userId))
+    .leftJoin(...owner.join)
     .where(and(status ? eq(feedback.status, status) : undefined, kind ? eq(feedback.kind, kind) : undefined))
     .orderBy(desc(feedback.seq));
   return rows.map(({ senderId, senderName, senderEmail, householdId, ownerName, ...row }) => ({
@@ -54,7 +51,7 @@ export async function listFeedback(db: Database, { status, kind }: FeedbackListF
       senderId && senderName !== null && senderEmail !== null
         ? { id: senderId, name: senderName, email: senderEmail }
         : null,
-    household: householdId ? { id: householdId, name: householdName(ownerName) } : null,
+    household: namedHousehold(householdId, ownerName),
   }));
 }
 

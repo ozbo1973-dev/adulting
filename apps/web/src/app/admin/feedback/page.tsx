@@ -11,22 +11,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { eachFilterFrom } from "@/lib/url-filters";
 import { getDb } from "@/server/db";
 import { requireAdministrator } from "@/server/session";
 
 // An Administrator has no time zone preference of their own, so times are shown in UTC.
 const dateTimeFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
-/** A query value, or undefined for one left out or chosen as "All", which the form sends empty. */
-function chosen(value: string | string[] | undefined) {
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
-
 export default async function AdminFeedbackPage({ searchParams }: PageProps<"/admin/feedback">) {
   await requireAdministrator();
-  const query = await searchParams;
-  const parsed = feedbackListFilterSchema.safeParse({ status: chosen(query.status), kind: chosen(query.kind) });
-  const filter = parsed.success ? parsed.data : {};
+  // A bad status or kind drops only itself, and its select shows "All".
+  const filter = eachFilterFrom(feedbackListFilterSchema, await searchParams);
   const filtered = Boolean(filter.status || filter.kind);
   const feedback = await listFeedback(getDb(), filter);
 
