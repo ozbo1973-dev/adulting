@@ -104,3 +104,5 @@ Vercel runs `vercel-build` in `apps/web`, which applies pending migrations befor
 ## Theming
 
 All colours, radii and fonts are semantic CSS-variable tokens in `apps/web/src/app/globals.css`, with light and dark token sets. Components use semantic utilities (`bg-primary`, `text-muted-foreground`, `rounded-md`); ESLint rejects raw palette classes, hex codes and colour functions in `apps/web/src`. UI components follow shadcn/ui (`apps/web/components.json`).
+
+Throwaway line to test CI.
