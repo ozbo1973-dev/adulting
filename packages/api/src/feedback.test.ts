@@ -120,6 +120,87 @@ describe("Sending Feedback", () => {
   });
 });
 
+describe("Too much Feedback", () => {
+  const hours = (n: number) => vi.setSystemTime(Date.now() + n * 60 * 60 * 1000);
+
+  /** Five sends an hour apart, the first at noon, past the time `people()` took to sign everyone up. */
+  async function sendFive(send: Awaited<ReturnType<typeof people>>["send"], cookie: string) {
+    vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
+    for (let i = 0; i < 5; i++) {
+      if (i > 0) hours(1);
+      expect((await send(cookie, bug)).status).toBe(201);
+    }
+  }
+
+  it("refuses a 6th send within 24 hours, stores nothing, and says when to try again", async () => {
+    const { send, stored, avery } = await people();
+    await sendFive(send, avery.cookie);
+    // 17:00; the oldest, sent at noon, is 24 hours old at noon tomorrow.
+    hours(1);
+
+    const res = await send(avery.cookie, { ...bug, message: "One more thing." });
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe(String(19 * 60 * 60));
+    expect(await res.json()).toEqual({
+      error: "too_much_feedback",
+      message: "You've sent a lot of feedback recently. You can send more in 19 hours.",
+      retryAt: "2026-10-21T12:00:00.000Z",
+    });
+    expect(await stored()).toHaveLength(5);
+  });
+
+  it("says minutes when the wait is under an hour", async () => {
+    const { send, avery } = await people();
+    await sendFive(send, avery.cookie);
+    vi.setSystemTime(new Date("2026-10-21T11:35:00Z"));
+
+    const res = await send(avery.cookie, bug);
+
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({
+      message: "You've sent a lot of feedback recently. You can send more in 25 minutes.",
+    });
+  });
+
+  it("takes Feedback again once the oldest of the 5 is more than 24 hours old", async () => {
+    const { send, stored, avery } = await people();
+    await sendFive(send, avery.cookie);
+    vi.setSystemTime(new Date("2026-10-21T12:00:00Z"));
+    expect((await send(avery.cookie, bug)).status).toBe(429);
+
+    vi.setSystemTime(new Date("2026-10-21T12:00:01Z"));
+    const res = await send(avery.cookie, bug);
+
+    expect(res.status).toBe(201);
+    expect(await stored()).toHaveLength(6);
+    // The second of the first five, sent at 13:00, is still within 24 hours.
+    expect((await send(avery.cookie, bug)).status).toBe(429);
+  });
+
+  it("doesn't count a refused send", async () => {
+    const { send, avery } = await people();
+    await sendFive(send, avery.cookie);
+    hours(1);
+    expect((await send(avery.cookie, { ...bug, message: "" })).status).toBe(400);
+    expect((await send(avery.cookie, bug)).status).toBe(429);
+
+    vi.setSystemTime(new Date("2026-10-21T12:00:01Z"));
+
+    expect((await send(avery.cookie, bug)).status).toBe(201);
+  });
+
+  it("doesn't limit another user, even one in the same Household", async () => {
+    const { send, stored, avery, blake } = await people();
+    await sendFive(send, avery.cookie);
+
+    const res = await send(blake.cookie, bug);
+
+    expect(res.status).toBe(201);
+    expect(await stored()).toHaveLength(6);
+  });
+});
+
 describe("Feedback once its sender or Household is gone", () => {
   it("is kept with no sender when the sender is deleted", async () => {
     const t = await people();
