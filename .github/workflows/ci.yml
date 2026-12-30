@@ -2,18 +2,39 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Decides whether the PR changes only docs or agent files, so e2e can be skipped without starting its containers.
+  # Not a required check: if it fails, docs_only is empty and e2e runs.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The PR's merge commit and its parents, the first of which is the base to compare with.
+          fetch-depth: 2
+      - id: detect
+        run: node scripts/docs-only.mjs >> "$GITHUB_OUTPUT"
+
+  # Repeats the detection rather than needing `changes`: GitHub reports a skipped job as passed, so if a run cancelled
+  # during `changes` skipped both required checks, the PR could merge untested.
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # If this fails, docs_only is empty and the unit tests run.
+      - id: detect
+        run: node scripts/docs-only.mjs >> "$GITHUB_OUTPUT"
+        continue-on-error: true
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -25,9 +46,13 @@ jobs:
       - run: pnpm lint
       # Database tests run on in-memory PGlite, so no Postgres service is needed.
       - run: pnpm test
+        if: ${{ steps.detect.outputs.docs_only != 'true' }}
 
   # Builds the app and drives its pages in a browser, so a request that never reaches the API fails here.
+  # `!cancelled()` makes it run when `changes` fails; by default it would be skipped, which counts as passed.
   e2e:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     # Chromium and its OS packages come baked into the image, so no apt mirror is needed at runtime.
     # Keep the tag in step with @playwright/test in pnpm-lock.yaml.
