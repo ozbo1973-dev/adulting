@@ -1,7 +1,7 @@
 "use client";
 
 import { XIcon } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 /** How long a toast stays up unless it's hovered, focused or dismissed. */
 export const TOAST_DURATION_MS = 5000;
@@ -29,14 +29,29 @@ export function useToast() {
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<Toast>();
   const [held, setHeld] = useState({ hovered: false, focused: false });
+  const card = useRef<HTMLDivElement>(null);
+  // Where focus was before it came into the toast, to give it back when the toast goes.
+  const focusedBefore = useRef<HTMLElement | null>(null);
 
-  const show = useCallback((message: string) => {
-    setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
+  // The toast's going (or being replaced), so if it has focus, give focus back rather than dropping it to <body>.
+  const giveBackFocus = useCallback(() => {
+    if (card.current?.contains(document.activeElement)) focusedBefore.current?.focus();
+    focusedBefore.current = null;
   }, []);
+  const show = useCallback(
+    (message: string) => {
+      giveBackFocus();
+      setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
+      // The new toast is a new element, which focus isn't in: React may not fire onBlur for the old one as it goes.
+      setHeld((h) => ({ ...h, focused: false }));
+    },
+    [giveBackFocus],
+  );
   const dismiss = useCallback(() => {
+    giveBackFocus();
     setToast(undefined);
     setHeld({ hovered: false, focused: false });
-  }, []);
+  }, [giveBackFocus]);
 
   const paused = held.hovered || held.focused;
   // A new toast, or one let go of, gets the full time again.
@@ -49,20 +64,26 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ShowToast.Provider value={show}>
       {children}
-      {/* Always rendered, so screen readers are listening before a message arrives. Above dialogs (z-50), and
-          clickable while a modal dialog makes the rest of the page inert to the pointer. */}
-      <div
-        role="status"
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex justify-center sm:inset-x-auto sm:right-6 sm:bottom-6"
-      >
+      {/* Above dialogs (z-50), and clickable while a modal dialog makes the rest of the page inert to the pointer. */}
+      <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex justify-center sm:inset-x-auto sm:right-6 sm:bottom-6">
+        {/* What screen readers announce: just the message, not the Dismiss button. Always rendered, so they're
+            listening before a message arrives. A modal dialog's aria-hidden leaves aria-live regions alone. */}
+        <div role="status" aria-live="polite" className="sr-only">
+          {toast?.message}
+        </div>
         {toast && (
           <div
             key={toast.id}
+            ref={card}
             className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border bg-popover p-4 text-sm text-popover-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
             onPointerEnter={() => setHeld((h) => ({ ...h, hovered: true }))}
             onPointerLeave={() => setHeld((h) => ({ ...h, hovered: false }))}
-            onFocus={() => setHeld((h) => ({ ...h, focused: true }))}
+            onFocus={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                focusedBefore.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+              }
+              setHeld((h) => ({ ...h, focused: true }));
+            }}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) setHeld((h) => ({ ...h, focused: false }));
             }}

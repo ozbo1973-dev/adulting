@@ -2,12 +2,14 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Dialog, DialogContent, DialogTitle } from "./dialog";
 import { TOAST_DURATION_MS, ToastProvider, useToast } from "./toast";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 /** A button that shows a toast, as a page's client code would. */
@@ -18,6 +20,11 @@ function Shower({ message = "Thanks, your feedback was sent." }: { message?: str
       Send
     </button>
   );
+}
+
+/** The toast on screen showing `message`, if there is one. (The status region also holds it, for screen readers.) */
+function shown(message: string) {
+  return screen.queryByText(message, { selector: "p" });
 }
 
 function click(name: string) {
@@ -39,7 +46,8 @@ describe("toast", () => {
 
     click("Send");
 
-    expect(region.textContent).toContain("Thanks, your feedback was sent.");
+    // Only the message: the Dismiss button isn't read out as part of it.
+    expect(region.textContent).toBe("Thanks, your feedback was sent.");
   });
 
   it("doesn't move focus", () => {
@@ -65,10 +73,10 @@ describe("toast", () => {
     click("Send");
 
     act(() => vi.advanceTimersByTime(TOAST_DURATION_MS - 1));
-    expect(screen.queryByText("Thanks, your feedback was sent.")).not.toBeNull();
+    expect(shown("Thanks, your feedback was sent.")).not.toBeNull();
 
     act(() => vi.advanceTimersByTime(1));
-    expect(screen.queryByText("Thanks, your feedback was sent.")).toBeNull();
+    expect(shown("Thanks, your feedback was sent.")).toBeNull();
   });
 
   it("is dismissed sooner with its Dismiss button", () => {
@@ -81,7 +89,7 @@ describe("toast", () => {
 
     click("Dismiss");
 
-    expect(screen.queryByText("Thanks, your feedback was sent.")).toBeNull();
+    expect(shown("Thanks, your feedback was sent.")).toBeNull();
   });
 
   it("is dismissed with Esc from its Dismiss button", () => {
@@ -96,7 +104,7 @@ describe("toast", () => {
       fireEvent.keyDown(screen.getByRole("button", { name: "Dismiss" }), { key: "Escape" });
     });
 
-    expect(screen.queryByText("Thanks, your feedback was sent.")).toBeNull();
+    expect(shown("Thanks, your feedback was sent.")).toBeNull();
   });
 
   it("stays up while hovered, then goes away once the pointer leaves", () => {
@@ -106,19 +114,19 @@ describe("toast", () => {
       </ToastProvider>,
     );
     click("Send");
-    const toast = screen.getByText("Thanks, your feedback was sent.");
+    const toast = screen.getByRole("button", { name: "Dismiss" });
 
     act(() => {
       fireEvent.pointerEnter(toast);
     });
     act(() => vi.advanceTimersByTime(TOAST_DURATION_MS * 2));
-    expect(screen.queryByText("Thanks, your feedback was sent.")).not.toBeNull();
+    expect(shown("Thanks, your feedback was sent.")).not.toBeNull();
 
     act(() => {
       fireEvent.pointerLeave(toast);
     });
     act(() => vi.advanceTimersByTime(TOAST_DURATION_MS));
-    expect(screen.queryByText("Thanks, your feedback was sent.")).toBeNull();
+    expect(shown("Thanks, your feedback was sent.")).toBeNull();
   });
 
   it("replaces the toast showing with a newer one, which gets its full time", () => {
@@ -177,6 +185,114 @@ describe("toast", () => {
 
     expect(screen.queryByRole("button", { name: "Send and close" })).toBeNull();
     expect(screen.getByRole("status").textContent).toContain("Sent");
+  });
+
+  it("gives focus back to where it came from when dismissed by keyboard", () => {
+    render(
+      <ToastProvider>
+        <Shower />
+      </ToastProvider>,
+    );
+    const send = screen.getByRole("button", { name: "Send" });
+    send.focus();
+    click("Send");
+    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
+
+    act(() => {
+      fireEvent.keyDown(screen.getByRole("button", { name: "Dismiss" }), { key: "Escape" });
+    });
+
+    expect(document.activeElement).toBe(send);
+  });
+
+  it("times out a newer toast that replaced one whose Dismiss button had focus", () => {
+    function Two() {
+      const toast = useToast();
+      return (
+        <>
+          <button type="button" onClick={() => toast("First")}>
+            First
+          </button>
+          <button type="button" onClick={() => toast("Second")}>
+            Second
+          </button>
+        </>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Two />
+      </ToastProvider>,
+    );
+    click("First");
+    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
+
+    click("Second");
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS));
+
+    expect(shown("Second")).toBeNull();
+  });
+
+  it("is still heard by screen readers while a modal dialog hides the rest of the page", () => {
+    function Page() {
+      const [open, setOpen] = useState(true);
+      const toast = useToast();
+      return (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogTitle>Feedback</DialogTitle>
+            <button type="button" onClick={() => toast("Sent")}>
+              Send
+            </button>
+          </DialogContent>
+        </Dialog>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Page />
+      </ToastProvider>,
+    );
+    click("Send");
+
+    // The dialog sets aria-hidden on the rest of the page, but leaves aria-live regions (and their ancestors) alone.
+    expect(document.querySelector("[aria-hidden=true]")).not.toBeNull();
+    const region = screen.getByRole("status");
+    expect(region.closest("[aria-hidden=true]")).toBeNull();
+    expect(region.textContent).toBe("Sent");
+  });
+
+  it("is announced when shown by a modal dialog as it closes", () => {
+    function Page() {
+      const [open, setOpen] = useState(true);
+      const toast = useToast();
+      return (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogTitle>Feedback</DialogTitle>
+            <button
+              type="button"
+              onClick={() => {
+                toast("Sent");
+                setOpen(false);
+              }}
+            >
+              Send and close
+            </button>
+          </DialogContent>
+        </Dialog>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Page />
+      </ToastProvider>,
+    );
+
+    click("Send and close");
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Sent");
   });
 
   it("can't be shown outside a ToastProvider", () => {
