@@ -1,5 +1,6 @@
 "use client";
 
+import type { HandledFeedback } from "@adulting/api";
 import { FEEDBACK_STATUSES, type FeedbackStatus } from "@adulting/shared";
 import { feedbackUpdateSchema, type FeedbackUpdate } from "@adulting/validation";
 import { DeleteButton } from "@/components/forms/delete-button";
@@ -16,15 +17,7 @@ import { FEEDBACK_STATUS_NAMES } from "./feedback-names";
  * On each piece of Feedback in the admin area: its status, the GitHub issue written from it, and deleting it. Each
  * change refreshes the page, so the list and the New count on the admin nav follow. The link is only stored and shown.
  */
-export function HandleFeedback({
-  id,
-  status,
-  issueUrl,
-}: {
-  id: string;
-  status: FeedbackStatus;
-  issueUrl: string | null;
-}) {
+export function HandleFeedback({ id, status, issueUrl }: HandledFeedback) {
   const { run, submit, error, pending } = useApiAction();
   const param = { id };
 

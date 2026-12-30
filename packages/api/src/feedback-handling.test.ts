@@ -1,3 +1,4 @@
+import { schema } from "@adulting/database";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loggedActions, signInAsAdministrator } from "./administrator-test-helpers";
 import type { ListedFeedback } from "./listed-feedback";
@@ -75,6 +76,27 @@ describe("changing Feedback's status", () => {
     expect(res.status).toBe(400);
     expect((await t.list())[0]!.status).toBe("new");
   });
+
+  it("marks it updated when it changes", async () => {
+    const t = await people();
+    const updatedAt = async () =>
+      (await t.db.select({ updatedAt: schema.feedback.updatedAt }).from(schema.feedback))[0]!.updatedAt;
+    later();
+
+    await t.update({ status: "seen" });
+
+    expect(await updatedAt()).toEqual(new Date(Date.now()));
+  });
+
+  it("refuses an update that changes nothing", async () => {
+    const t = await people();
+
+    const res = await t.update({});
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { issues: { message: string }[] };
+    expect(body.issues[0]!.message).toBe("Change the status or the link");
+  });
 });
 
 describe("linking Feedback to a GitHub issue", () => {
@@ -136,6 +158,7 @@ describe("the admin Feedback handling endpoints", () => {
     expect((await t.update({ status: "seen" }, missing)).status).toBe(404);
     expect((await t.remove(missing)).status).toBe(404);
     expect((await t.update({ status: "seen" }, "not-an-id")).status).toBe(404);
+    expect((await t.remove("not-an-id")).status).toBe(404);
   });
 
   it("refuse a user with 403, and change nothing", async () => {

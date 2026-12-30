@@ -40,9 +40,7 @@ const GITHUB_ORIGIN = "https://github.com";
 
 /** Only stored and shown: nothing in Adulting follows it (ADR 0009). */
 function isGitHubLink(value: string) {
-  if (!URL.canParse(value)) return false;
-  const url = new URL(value);
-  return url.origin === GITHUB_ORIGIN && value.startsWith(`${GITHUB_ORIGIN}/`) && url.pathname !== "/";
+  return value.startsWith(`${GITHUB_ORIGIN}/`) && URL.canParse(value) && new URL(value).pathname !== "/";
 }
 
 /** Empty, or null, removes the link. */
