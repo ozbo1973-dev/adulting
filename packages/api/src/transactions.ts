@@ -4,7 +4,7 @@ import type { BudgetMonthView, TransactionCreate, TransactionFilter, Transaction
 import { and, desc, eq, gte, ilike, inArray, lt, sql, sum } from "drizzle-orm";
 import type { BudgetFailure } from "./budget";
 import { householdRowsById } from "./household-rows-by-id";
-import { containing, monthRange } from "./list-filters";
+import { collectionAccountIds, containing, monthRange } from "./list-filters";
 import type { Writer } from "./writer";
 
 /**
@@ -62,13 +62,6 @@ export function listTransactions(
       ),
     )
     .orderBy(desc(schema.transaction.date), desc(schema.transaction.seq));
-}
-
-function collectionAccountIds(db: Database, householdId: string, collectionId: string) {
-  return db
-    .select({ id: schema.account.id })
-    .from(schema.account)
-    .where(and(eq(schema.account.collectionId, collectionId), eq(schema.account.householdId, householdId)));
 }
 
 /** In cents; Categories with none are left out. Given a `collectionId`, only that Collection's Transactions count. */
