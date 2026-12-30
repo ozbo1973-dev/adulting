@@ -17,12 +17,12 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { useDraftDialog } from "@/components/forms/use-draft-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
+import { TextField } from "@/components/forms/text-field";
 import { ReminderChoices } from "@/components/reminders/reminder-choices";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Badge, type badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
@@ -351,11 +351,6 @@ function AppointmentInputs({
   draft?: AppointmentDraft;
   calendars?: CalendarOptions;
 }) {
-  const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
-    <Field label={label}>
-      <Input name={name} {...props} />
-    </Field>
-  );
   const current =
     draft?.link ??
     linkValue({
@@ -368,19 +363,23 @@ function AppointmentInputs({
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="sm:col-span-2">
-        {field("title", "Title", {
-          defaultValue: appointment?.title ?? draft?.title ?? "",
-          maxLength: APPOINTMENT_TITLE_MAX_LENGTH,
-          placeholder: "e.g. Oil change",
-        })}
+        <TextField
+          name="title"
+          label="Title"
+          defaultValue={appointment?.title ?? draft?.title ?? ""}
+          maxLength={APPOINTMENT_TITLE_MAX_LENGTH}
+          placeholder="e.g. Oil change"
+        />
       </div>
-      {field("date", "Date", { type: "date", defaultValue: appointment?.date ?? draft?.date ?? today })}
-      {field("time", "Time", { type: "time", defaultValue: appointment?.time ?? "" })}
-      {field("location", "Location (optional)", {
-        defaultValue: appointment?.location ?? "",
-        maxLength: APPOINTMENT_LOCATION_MAX_LENGTH,
-        placeholder: "e.g. Main St Auto",
-      })}
+      <TextField name="date" label="Date" type="date" defaultValue={appointment?.date ?? draft?.date ?? today} />
+      <TextField name="time" label="Time" type="time" defaultValue={appointment?.time ?? ""} />
+      <TextField
+        name="location"
+        label="Location (optional)"
+        defaultValue={appointment?.location ?? ""}
+        maxLength={APPOINTMENT_LOCATION_MAX_LENGTH}
+        placeholder="e.g. Main St Auto"
+      />
       <Field label="For (optional)">
         <NativeSelect name="for" defaultValue={current}>
           <option value="">Nothing in particular</option>
@@ -400,10 +399,12 @@ function AppointmentInputs({
         </NativeSelect>
       </Field>
       <div className="sm:col-span-2">
-        {field("notes", "Notes (optional)", {
-          defaultValue: appointment?.notes ?? "",
-          maxLength: APPOINTMENT_NOTES_MAX_LENGTH,
-        })}
+        <TextField
+          name="notes"
+          label="Notes (optional)"
+          defaultValue={appointment?.notes ?? ""}
+          maxLength={APPOINTMENT_NOTES_MAX_LENGTH}
+        />
       </div>
       <div className="sm:col-span-2">
         <ReminderChoices legend="Remind me" selected={reminderMinutes} />

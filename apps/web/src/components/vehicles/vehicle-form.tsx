@@ -3,9 +3,9 @@
 import type { Vehicle } from "@adulting/api";
 import { SUGGESTED_MAINTENANCE_ITEMS, textFromCents, type MaintenanceSuggestion } from "@adulting/shared";
 import { VEHICLE_NAME_MAX_LENGTH, vehicleUpdateSchema } from "@adulting/validation";
-import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
+import { TextField } from "@/components/forms/text-field";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,32 +15,36 @@ import { getApiClient } from "@/lib/api-client";
 import { startingItems, suggestionField, vehicleCreateNamingItems, vehicleFields } from "./vehicle-text";
 
 function VehicleInputs({ vehicle }: { vehicle?: Vehicle }) {
-  const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
-    <Field label={label}>
-      <Input name={name} {...props} />
-    </Field>
-  );
-
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="sm:col-span-2">
-        {field("name", "Name", {
-          defaultValue: vehicle?.name,
-          placeholder: "e.g. Blue Civic",
-          maxLength: VEHICLE_NAME_MAX_LENGTH,
-        })}
+        <TextField
+          name="name"
+          label="Name"
+          defaultValue={vehicle?.name}
+          placeholder="e.g. Blue Civic"
+          maxLength={VEHICLE_NAME_MAX_LENGTH}
+        />
       </div>
-      {field("year", "Year", { defaultValue: vehicle?.year ?? "", inputMode: "numeric", placeholder: "e.g. 2019" })}
-      {field("make", "Make", { defaultValue: vehicle?.make ?? "", placeholder: "e.g. Honda" })}
-      {field("model", "Model", { defaultValue: vehicle?.model ?? "", placeholder: "e.g. Civic" })}
-      {field("licensePlate", "License plate", { defaultValue: vehicle?.licensePlate ?? "" })}
-      {field("vin", "VIN", { defaultValue: vehicle?.vin ?? "", maxLength: 17 })}
-      {field("purchaseDate", "Purchase date", { type: "date", defaultValue: vehicle?.purchaseDate ?? "" })}
-      {field("purchasePrice", "Purchase price", {
-        defaultValue: vehicle?.purchasePriceCents === null || !vehicle ? "" : textFromCents(vehicle.purchasePriceCents),
-        inputMode: "decimal",
-        placeholder: "e.g. 18,500",
-      })}
+      <TextField
+        name="year"
+        label="Year"
+        defaultValue={vehicle?.year ?? ""}
+        inputMode="numeric"
+        placeholder="e.g. 2019"
+      />
+      <TextField name="make" label="Make" defaultValue={vehicle?.make ?? ""} placeholder="e.g. Honda" />
+      <TextField name="model" label="Model" defaultValue={vehicle?.model ?? ""} placeholder="e.g. Civic" />
+      <TextField name="licensePlate" label="License plate" defaultValue={vehicle?.licensePlate ?? ""} />
+      <TextField name="vin" label="VIN" defaultValue={vehicle?.vin ?? ""} maxLength={17} />
+      <TextField name="purchaseDate" label="Purchase date" type="date" defaultValue={vehicle?.purchaseDate ?? ""} />
+      <TextField
+        name="purchasePrice"
+        label="Purchase price"
+        defaultValue={vehicle?.purchasePriceCents === null || !vehicle ? "" : textFromCents(vehicle.purchasePriceCents)}
+        inputMode="decimal"
+        placeholder="e.g. 18,500"
+      />
     </div>
   );
 }
