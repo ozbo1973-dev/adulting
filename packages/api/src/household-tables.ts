@@ -20,15 +20,16 @@ export function householdColumnOf(table: PgTable): PgColumn | undefined {
 }
 
 /**
- * Tables with a Household's id whose rows aren't records of its own: its people, its invites, and the Reminders it
- * has sent and their sends. Every other table with its id holds records, so a new one counts unlisted; the test
- * beside this lists them all, so that adding one is a choice.
+ * Tables with a Household's id whose rows aren't records of its own: its people, its invites, the Reminders it
+ * has sent and their sends, and the Feedback its people have sent. Every other table with its id holds records, so
+ * a new one counts unlisted; the test beside this lists them all, so that adding one is a choice.
  */
 export const NOT_RECORDS: readonly PgTable[] = [
   schema.householdMember,
   schema.householdInvite,
   schema.reminder,
   schema.reminderDelivery,
+  schema.feedback,
 ];
 
 export const recordTables = allTables.flatMap((table) => {

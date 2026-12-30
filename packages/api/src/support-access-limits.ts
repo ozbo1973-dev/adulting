@@ -3,7 +3,8 @@ import type { Auth } from "./auth";
 
 /**
  * Refused during Support Access: changing how the user signs in or who is in their Household, the Support Access
- * itself, and dismissing the banner telling the user it was used. Ending the session
+ * itself, dismissing the banner telling the user it was used, and sending Feedback, which would be recorded as said by
+ * the user. Ending the session
  * (`/api/v1/support-access-session`) isn't one of them.
  */
 const REFUSED: { method: string; path: RegExp }[] = [
@@ -15,6 +16,7 @@ const REFUSED: { method: string; path: RegExp }[] = [
   { method: "POST", path: /^\/api\/v1\/support-access$/ },
   { method: "DELETE", path: /^\/api\/v1\/support-access$/ },
   { method: "POST", path: /^\/api\/v1\/support-access-notice\/dismiss$/ },
+  { method: "POST", path: /^\/api\/v1\/feedback$/ },
   // Better Auth's.
   { method: "POST", path: /^\/api\/auth\/change-password$/ },
   { method: "POST", path: /^\/api\/auth\/change-email$/ },

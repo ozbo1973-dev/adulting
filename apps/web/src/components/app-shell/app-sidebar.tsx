@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronRight, Wrench } from "lucide-react";
+import { ChevronRight, MessageSquare, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useState, type ComponentProps, type MouseEvent } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { SendFeedbackDialog } from "@/components/feedback/send-feedback-dialog";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -39,66 +40,92 @@ import {
 const everydayNav = financeNav.filter((item) => item.group !== "setup");
 const setupNav = financeNav.filter((item) => item.group === "setup");
 
-export function AppSidebar({ unreadReminders }: { unreadReminders: number }) {
+export function AppSidebar({
+  unreadReminders,
+  canSendFeedback,
+}: {
+  unreadReminders: number;
+  /** False while an Administrator is using Support Access, who'd be refused. */
+  canSendFeedback: boolean;
+}) {
   const pathname = usePathname();
   const current = currentNavHref(pathname);
   const { setOpenMobile } = useSidebar();
   const financeLabelId = useId();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // Any link followed closes the mobile drawer; on desktop the drawer isn't open, so this does nothing.
   function closeOnLink(event: MouseEvent<HTMLElement>) {
     if (event.target instanceof Element && event.target.closest("a")) setOpenMobile(false);
   }
 
+  // The drawer closes too, so the dialog opens over the page the Feedback is about.
+  function openFeedback() {
+    setOpenMobile(false);
+    setFeedbackOpen(true);
+  }
+
   return (
-    <Sidebar collapsible="icon">
-      <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col" onClick={closeOnLink}>
-        <SidebarHeader className="overflow-hidden px-4 py-4 text-lg group-data-[collapsible=icon]:px-2.5">
-          <Wordmark href="/" className="whitespace-nowrap" />
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel id={financeLabelId}>Finance</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu aria-labelledby={financeLabelId}>
-                {everydayNav.map((item) => (
-                  <NavLink key={item.href} item={item} current={current} />
-                ))}
-                <SetupGroup pathname={pathname} current={current} />
-                {/* Icon mode has no Setup: its pages show as ordinary links, which are hidden otherwise. */}
-                {setupNav.map((item) => (
-                  <NavLink
-                    key={item.href}
-                    item={item}
-                    current={current}
-                    className="hidden group-data-[collapsible=icon]:block"
-                  />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-          <SidebarGroup>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <NavLink item={vehiclesNav} current={current} />
-                <NavLink item={appointmentsNav} current={current} />
-                <NavLink item={remindersNav} current={current} unread={unreadReminders} />
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-        <SidebarFooter>
-          <SidebarMenu>
-            <NavLink item={settingsNav} current={current} />
-          </SidebarMenu>
-          <div className="flex items-center gap-2 p-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:p-0">
-            <ThemeToggle />
-            <SignOutButton />
-          </div>
-        </SidebarFooter>
-      </nav>
-      <SidebarRail />
-    </Sidebar>
+    <>
+      <Sidebar collapsible="icon">
+        <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col" onClick={closeOnLink}>
+          <SidebarHeader className="overflow-hidden px-4 py-4 text-lg group-data-[collapsible=icon]:px-2.5">
+            <Wordmark href="/" className="whitespace-nowrap" />
+          </SidebarHeader>
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupLabel id={financeLabelId}>Finance</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu aria-labelledby={financeLabelId}>
+                  {everydayNav.map((item) => (
+                    <NavLink key={item.href} item={item} current={current} />
+                  ))}
+                  <SetupGroup pathname={pathname} current={current} />
+                  {/* Icon mode has no Setup: its pages show as ordinary links, which are hidden otherwise. */}
+                  {setupNav.map((item) => (
+                    <NavLink
+                      key={item.href}
+                      item={item}
+                      current={current}
+                      className="hidden group-data-[collapsible=icon]:block"
+                    />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <NavLink item={vehiclesNav} current={current} />
+                  <NavLink item={appointmentsNav} current={current} />
+                  <NavLink item={remindersNav} current={current} unread={unreadReminders} />
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
+          <SidebarFooter>
+            <SidebarMenu>
+              <NavLink item={settingsNav} current={current} />
+              {canSendFeedback && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton tooltip="Send feedback" onClick={openFeedback}>
+                    <MessageSquare aria-hidden="true" />
+                    <span>Send feedback</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+            </SidebarMenu>
+            <div className="flex items-center gap-2 p-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:p-0">
+              <ThemeToggle />
+              <SignOutButton />
+            </div>
+          </SidebarFooter>
+        </nav>
+        <SidebarRail />
+      </Sidebar>
+      {/* Outside the Sidebar, which on a phone is a drawer that unmounts what's in it as it closes. */}
+      {canSendFeedback && <SendFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />}
+    </>
   );
 }
 

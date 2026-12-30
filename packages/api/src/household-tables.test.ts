@@ -27,7 +27,7 @@ const RECORDS = [
   "service_record_item",
   "appointment",
 ].sort();
-const NOT = ["household_member", "household_invite", "reminder", "reminder_delivery"].sort();
+const NOT = ["household_member", "household_invite", "reminder", "reminder_delivery", "feedback"].sort();
 
 describe("the tables with a Household's id", () => {
   it("are each classified as records or not", () => {
