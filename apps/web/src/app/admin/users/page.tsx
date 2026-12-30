@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { eachFilterFrom } from "@/lib/url-filters";
 import { getDb } from "@/server/db";
 import { requireAdministrator } from "@/server/session";
 
@@ -22,9 +23,7 @@ const ROLE_NAMES = { owner: "Owner", partner: "Partner" } as const;
 /** Administrators aren't users, so aren't listed. */
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
   await requireAdministrator();
-  const { search } = await searchParams;
-  const filter = userListFilterSchema.safeParse({ search: typeof search === "string" ? search : undefined });
-  const searched = filter.success ? (filter.data.search ?? "") : "";
+  const searched = eachFilterFrom(userListFilterSchema, await searchParams).search ?? "";
   const users = await listUsers(getDb(), { search: searched });
 
   return (

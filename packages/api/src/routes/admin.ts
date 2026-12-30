@@ -4,12 +4,16 @@ import {
   administratorMakeOwnerSchema,
   administratorAddSchema,
   administratorRemoveSchema,
+  feedbackListFilterSchema,
+  feedbackUpdateSchema,
   userListFilterSchema,
 } from "@adulting/validation";
 import { Hono } from "hono";
 import { listActions } from "../action-log";
 import { deleteHousehold, deleteUser, type DeleteHouseholdFailure, type DeleteUserFailure } from "../account-deletion";
+import { deleteFeedback, updateFeedback } from "../feedback-handling";
 import { getManagedHousehold, makeOwner, type MakeOwnerFailure } from "../household-administration";
+import { listFeedback, newFeedbackCount } from "../listed-feedback";
 import { listUsers } from "../listed-users";
 import { resetTwoFactor, type ResetTwoFactorFailure } from "../administrator-two-factor-reset";
 import {
@@ -209,6 +213,22 @@ export function adminAreaRoutes({ getAuth, getDb, getAppMailer }: AppDeps) {
       })
       .get("/actions", async (c) => {
         return c.json({ actions: await listActions(getDb()) }, 200);
+      })
+      .get("/feedback", queryParams(feedbackListFilterSchema), async (c) => {
+        return c.json({ feedback: await listFeedback(getDb(), c.req.valid("query")) }, 200);
+      })
+      .get("/feedback/new-count", async (c) => {
+        return c.json({ count: await newFeedbackCount(getDb()) }, 200);
+      })
+      .patch("/feedback/:id", idParam(), jsonBody(feedbackUpdateSchema), async (c) => {
+        const result = await updateFeedback(getDb(), c.req.valid("param").id, c.req.valid("json"));
+        if (isFailure(result)) return c.json(result, 404);
+        return c.json(result, 200);
+      })
+      .delete("/feedback/:id", idParam(), async (c) => {
+        const result = await deleteFeedback(getDb(), c.req.valid("param").id);
+        if (isFailure(result)) return c.json(result, 404);
+        return c.body(null, 204);
       })
   );
 }
