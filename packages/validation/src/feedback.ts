@@ -8,13 +8,12 @@ export const FEEDBACK_MESSAGE_MAX_LENGTH = 2_000;
 const PAGE_MAX_LENGTH = 2_048;
 
 export const feedbackCreateSchema = z.strictObject({
-  kind: z.enum(FEEDBACK_KINDS, "Choose bug, idea or other"),
+  kind: z.enum(FEEDBACK_KINDS, "Choose a kind"),
   message: z
     .string("Write your feedback")
     .trim()
     .min(1, "Write your feedback")
     .max(FEEDBACK_MESSAGE_MAX_LENGTH, `Use at most ${FEEDBACK_MESSAGE_MAX_LENGTH} characters`),
-  /** The path of the page it's sent from. */
   page: z.string().startsWith("/").max(PAGE_MAX_LENGTH),
 });
 
