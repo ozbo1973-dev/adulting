@@ -16,7 +16,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 **Implementer subagents** should be run in the background where possible for maximum concurrency.
 
-**CI** runs the full suites (lint, typecheck, unit, e2e) on remote machines for every push to the integration branch once its PR exists. Read it instead of running the full suites locally: after each push, `gh pr checks <pr> --watch` in the background. A red run is a new ticket on the frontier; a cancelled run was superseded by a later push.
+**CI** runs the full suites (lint, typecheck, unit, e2e) on remote machines for every push to the integration branch once its PR exists; a PR that changes only docs or agent files skips unit and e2e. Read it instead of running the full suites locally: after each push, `gh pr checks <pr> --watch` in the background. A red run is a new ticket on the frontier; a cancelled run was superseded by a later push.
 
 ## Steps
 

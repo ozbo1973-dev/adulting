@@ -13,7 +13,7 @@ Your shell starts in the worktree. Run each command there, with paths relative t
 
 - **Unit tests:** `pnpm vitest run <file>` from the worktree root. The root `vitest.config.mts` holds the PGlite database setup, so a run from a package directory has no database.
 - **Lint:** `pnpm lint:changed`, which lints what your branch changed since `main` (pass another base ref to compare with that).
-- **e2e:** needs the local Postgres and `.env`, which a worktree lacks; CI runs it on every push to a PR.
+- **e2e:** needs the local Postgres and `.env`, which a worktree lacks; CI runs it on every push to a PR, unless the PR changes only docs or agent files.
 
 ## Editing files
 
