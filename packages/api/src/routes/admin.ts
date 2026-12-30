@@ -4,12 +4,14 @@ import {
   administratorMakeOwnerSchema,
   administratorAddSchema,
   administratorRemoveSchema,
+  feedbackListFilterSchema,
   userListFilterSchema,
 } from "@adulting/validation";
 import { Hono } from "hono";
 import { listActions } from "../action-log";
 import { deleteHousehold, deleteUser, type DeleteHouseholdFailure, type DeleteUserFailure } from "../account-deletion";
 import { getManagedHousehold, makeOwner, type MakeOwnerFailure } from "../household-administration";
+import { listFeedback, newFeedbackCount } from "../listed-feedback";
 import { listUsers } from "../listed-users";
 import { resetTwoFactor, type ResetTwoFactorFailure } from "../administrator-two-factor-reset";
 import {
@@ -209,6 +211,12 @@ export function adminAreaRoutes({ getAuth, getDb, getAppMailer }: AppDeps) {
       })
       .get("/actions", async (c) => {
         return c.json({ actions: await listActions(getDb()) }, 200);
+      })
+      .get("/feedback", queryParams(feedbackListFilterSchema), async (c) => {
+        return c.json({ feedback: await listFeedback(getDb(), c.req.valid("query")) }, 200);
+      })
+      .get("/feedback/new-count", async (c) => {
+        return c.json({ count: await newFeedbackCount(getDb()) }, 200);
       })
   );
 }
