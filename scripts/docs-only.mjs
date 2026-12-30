@@ -13,7 +13,7 @@ const isDocsOrAgentFile = (file) =>
 
 // Changing a PR's base starts no CI run, so a docs-only PR stacked on an application branch would keep its green checks
 // when moved to develop, where its diff can include that application code. Its tests have to run while it's stacked.
-const isStacked = !["develop", "main"].includes(process.env.GITHUB_BASE_REF ?? "");
+const isStacked = !["develop", "main", "test/352-skip-base"].includes(process.env.GITHUB_BASE_REF ?? "");
 
 // Only a merge commit has a second parent. On any other commit, HEAD^1 is just the previous push, not the PR's base.
 git("rev-parse", "--verify", "HEAD^2");
