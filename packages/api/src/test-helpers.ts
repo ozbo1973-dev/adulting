@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createTestDb } from "@adulting/database/testing";
 import { createApp, type AppDeps } from "./app";
-import { createAuth, type AuthConfig, type PasswordHashing } from "./auth";
+import { createAuth, type Auth, type AuthConfig, type PasswordHashing } from "./auth";
 import type { Email } from "./email";
 
 export const origin = "http://localhost:3000";
@@ -107,4 +107,14 @@ export async function testApp(overrides: { app?: Partial<AppDeps>; auth?: Partia
   }
 
   return { app, auth, db, outbox, mail, signUp, signIn, request, get, joinHousehold };
+}
+
+/** Every endpoint Better Auth and its plugins serve, from Better Auth itself, so an upgrade's new ones are included. */
+export function betterAuthEndpoints(auth: Auth) {
+  return Object.values(auth.api).flatMap((endpoint) => {
+    const { path, options } = endpoint as { path?: string; options: { method: string | string[] } };
+    // One without a path is only for the server to call.
+    if (!path) return [];
+    return [options.method].flat().map((method) => ({ method, path }));
+  });
 }

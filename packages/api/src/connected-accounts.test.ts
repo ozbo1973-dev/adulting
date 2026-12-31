@@ -221,25 +221,34 @@ describe("Sign in with Microsoft", () => {
 
 describe("OAuth tokens", () => {
   it("are encrypted at rest", async () => {
-    const { app, db, providers } = await setup();
+    const { app, auth, db, providers } = await setup();
     providers.willSignInAs("google", googleUser);
 
-    const callback = await signInWith(app, "google");
+    await signInWith(app, "google");
     const [stored] = await db.select().from(schema.authAccount).where(eq(schema.authAccount.providerId, "google"));
-    const usable = await post(
-      app,
-      "/api/auth/get-access-token",
-      { accountId: stored?.id },
-      { cookie: cookiesFrom(callback) },
-    );
+    const usable = await auth.api.getAccessToken({ body: { accountId: stored!.id, userId: stored!.userId } });
 
     expect(stored?.accessToken).not.toContain("google-access-token");
     expect(stored?.refreshToken).not.toContain("google-refresh-token");
     expect(stored?.idToken).not.toContain(base64url(googleUser));
-    expect(await usable.json()).toMatchObject({ accessToken: "google-access-token" });
+    expect(usable).toMatchObject({ accessToken: "google-access-token" });
   });
 
   it("stay readable after a refresh", async () => {
+    const { app, auth, db, providers } = await setup();
+    providers.willSignInAs("google", googleUser);
+    const session = cookiesFrom(await signInWith(app, "google"));
+    const [google] = await db.select().from(schema.authAccount).where(eq(schema.authAccount.providerId, "google"));
+
+    const refresh = await auth.api.refreshToken({ body: { accountId: google!.id, userId: google!.userId } });
+
+    expect(refresh).toMatchObject({ accessToken: "google-refreshed-token" });
+    expect(await connectedAccounts(app, session)).toMatchObject({
+      connectedAccounts: [{ provider: "google", email: "avery@gmail.com" }],
+    });
+  });
+
+  it("are never handed out over HTTP, even to the user they belong to", async () => {
     const { app, providers } = await setup();
     providers.willSignInAs("google", googleUser);
     const session = cookiesFrom(await signInWith(app, "google"));
@@ -247,12 +256,10 @@ describe("OAuth tokens", () => {
       connectedAccounts: [google],
     } = await connectedAccounts(app, session);
 
-    const refresh = await post(app, "/api/auth/refresh-token", { accountId: google!.id }, { cookie: session });
-
-    expect(await refresh.json()).toMatchObject({ accessToken: "google-refreshed-token" });
-    expect(await connectedAccounts(app, session)).toMatchObject({
-      connectedAccounts: [{ provider: "google", email: "avery@gmail.com" }],
-    });
+    for (const path of ["/api/auth/get-access-token", "/api/auth/refresh-token"]) {
+      const res = await post(app, path, { accountId: google!.id }, { cookie: session });
+      expect(res.status, path).toBe(404);
+    }
   });
 });
 

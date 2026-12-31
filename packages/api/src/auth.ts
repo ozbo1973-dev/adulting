@@ -51,27 +51,14 @@ export type OAuthClient = { clientId: string; clientSecret: string };
 export const MICROSOFT_PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 /**
- * The `admin` plugin's HTTP endpoints, each switched off. A ticket that needs one over HTTP guards it, then drops it here.
- * Support Access sessions are started and ended by our own routes (`support-access-sessions.ts`), which call the
- * plugin server-side after our checks, so `impersonate-user` and `stop-impersonating` stay off too.
+ * The `admin` plugin's HTTP endpoints, each switched off. A ticket that needs one over HTTP guards it, then leaves it
+ * out here. Support Access sessions are started and ended by our own routes (`support-access-sessions.ts`), which call
+ * the plugin server-side after our checks, so `impersonate-user` and `stop-impersonating` stay off too.
  */
-const ADMIN_PLUGIN_PATHS = [
-  "set-role",
-  "get-user",
-  "create-user",
-  "update-user",
-  "list-users",
-  "list-user-sessions",
-  "unban-user",
-  "ban-user",
-  "impersonate-user",
-  "stop-impersonating",
-  "revoke-user-session",
-  "revoke-user-sessions",
-  "remove-user",
-  "set-user-password",
-  "has-permission",
-].map((path) => `/admin/${path}`);
+const ADMIN_PLUGIN_PATHS = Object.values(admin().endpoints).map(({ path }) => path);
+
+/** These answer with a Connected Account's tokens as plain text. Only the server uses them, to write to calendars. */
+const PROVIDER_TOKEN_PATHS = ["/get-access-token", "/refresh-token"];
 
 /** The `twoFactor` plugin's endpoints that finish a sign-in with a code, each of which could trust the device. */
 const TWO_FACTOR_VERIFY_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
@@ -221,9 +208,9 @@ export function createAuth({
       // Back to the admin area from a Support Access session that ended without End.
       supportAccessReturn(db),
     ],
-    // None of the plugin's endpoints answers over HTTP: removing a user or setting a role there would skip Households
-    // and the Administrator rules. The server can still call them, as `createAdministrator` does.
-    disabledPaths: ADMIN_PLUGIN_PATHS,
+    // No admin endpoint answers over HTTP: removing a user or setting a role there would skip Households and the
+    // Administrator rules. The server can still call these paths' endpoints, as `createAdministrator` does.
+    disabledPaths: [...ADMIN_PLUGIN_PATHS, ...PROVIDER_TOKEN_PATHS],
     rateLimit: { enabled: true, storage: "database" },
     advanced: {
       // Better Auth awaits emails unless a handler is set, and logs failures itself before handing
