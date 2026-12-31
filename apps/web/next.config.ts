@@ -9,6 +9,18 @@ loadEnvConfig(resolve(process.cwd(), "../.."), process.env.NODE_ENV !== "product
 const nextConfig: NextConfig = {
   transpilePackages: ["@adulting/api", "@adulting/database", "@adulting/shared", "@adulting/validation"],
   serverExternalPackages: ["postgres"],
+  headers: () => [
+    {
+      source: "/:path*",
+      headers: [
+        // Only frames: limiting scripts would need a nonce for Next's inline ones.
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        // Reset-password and invite links carry a token in the URL, which other sites mustn't be sent.
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
+  ],
 };
 
 export default nextConfig;

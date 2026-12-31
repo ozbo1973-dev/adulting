@@ -94,6 +94,14 @@ test("adds, renames and deletes a category", async ({ page }) => {
   const row = page.getByRole("listitem").filter({ hasText: "Pet care" });
   await row.getByRole("button", { name: "Rename" }).click();
   // While renaming, the name is only in the field, so the row is found by its form.
+  await page.getByLabel("Category name").fill("");
+  await formWith(page, "Category name").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Enter a category name")).toBeVisible();
+  await formWith(page, "Category name").getByRole("button", { name: "Cancel" }).click();
+  await expect(row).toBeVisible();
+  await expect(page.getByText("Enter a category name")).toHaveCount(0);
+
+  await row.getByRole("button", { name: "Rename" }).click();
   await page.getByLabel("Category name").fill("Pet supplies");
   await formWith(page, "Category name").getByRole("button", { name: "Save" }).click();
 
@@ -112,6 +120,13 @@ test("adds a category to this month, plans an amount and removes it", async ({ p
   const row = page.getByRole("row").filter({ hasText: "Gym" });
   await row.getByRole("button", { name: "Add to this month" }).click();
   await expect(row.getByRole("button", { name: "Edit" })).toBeVisible();
+
+  await row.getByRole("button", { name: "Edit" }).click();
+  await row.getByLabel("Planned for Gym").fill("-1");
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText("Enter a planned amount of zero or more");
+  await row.getByRole("button", { name: "Cancel" }).click();
+  await expect(row).not.toContainText("Enter a planned amount of zero or more");
 
   await row.getByRole("button", { name: "Edit" }).click();
   await row.getByLabel("Planned for Gym").fill("45.50");
@@ -165,6 +180,14 @@ test("adds a collection with an account, renames the account, then deletes both"
   const renamed = collection.getByRole("listitem").filter({ hasText: "Ally High Yield" });
   await confirmDelete(page, renamed.getByRole("button", { name: "Delete" }));
   await expect(renamed).toHaveCount(0);
+
+  await collection.getByRole("button", { name: "Rename" }).click();
+  await page.getByLabel("Collection name").fill("");
+  await formWith(page, "Collection name").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Enter a collection name")).toBeVisible();
+  await formWith(page, "Collection name").getByRole("button", { name: "Cancel" }).click();
+  await expect(collection).toBeVisible();
+  await expect(page.getByText("Enter a collection name")).toHaveCount(0);
 
   await confirmDelete(page, collection.getByRole("button", { name: "Delete" }));
   await expect(collection).toHaveCount(0);
