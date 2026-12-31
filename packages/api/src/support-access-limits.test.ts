@@ -1,7 +1,7 @@
 import { schema } from "@adulting/database";
 import { describe, expect, it } from "vitest";
 import { signInAsAdministrator } from "./administrator-test-helpers";
-import { cookiesFrom, linkIn, testApp } from "./test-helpers";
+import { betterAuthEndpoints, cookiesFrom, linkIn, testApp } from "./test-helpers";
 
 type TestApp = Awaited<ReturnType<typeof testApp>>;
 
@@ -60,6 +60,24 @@ describe("an Administrator using Support Access can't", () => {
 
     await expectRefused(await t.request("POST", `/api/v1/household/partners/${blake.id}/make-owner`, asAvery));
     expect(await householdPeople(t, avery.cookie)).toEqual(bothStillIn);
+  });
+
+  it("invite a Partner, or resend or cancel an invite", async () => {
+    const t = await testApp();
+    const { avery, viewing: asAvery } = await viewing(t);
+    await t.request("POST", "/api/v1/household/invites", avery.cookie, { email: "cara@example.com" });
+    const invites = async () =>
+      (await t.get<{ invites: { id: string; email: string }[] }>("/api/v1/household", avery.cookie)).invites;
+    const before = await invites();
+    const sent = t.outbox.length;
+    expect(before).toMatchObject([{ email: "cara@example.com" }]);
+    const invite = `/api/v1/household/invites/${before[0]!.id}`;
+
+    await expectRefused(await t.request("POST", "/api/v1/household/invites", asAvery, { email: "dana@example.com" }));
+    await expectRefused(await t.request("POST", `${invite}/resend`, asAvery));
+    await expectRefused(await t.request("DELETE", invite, asAvery));
+    expect(await invites()).toEqual(before);
+    expect(t.outbox).toHaveLength(sent);
   });
 
   it("join another Household, leaving this one", async () => {
@@ -162,6 +180,26 @@ describe("an Administrator using Support Access can't", () => {
     expect(await t.db.select().from(schema.feedback)).toEqual([]);
   });
 
+  it("use any Better Auth endpoint but reading the session, signing out and returning to the admin area", async () => {
+    const t = await testApp();
+    const { viewing: asAvery } = await viewing(t);
+    const allowed = ["/get-session", "/sign-out", "/support-access/return"];
+    const others = betterAuthEndpoints(t.auth).filter(({ path }) => !allowed.includes(path));
+
+    const answered: string[] = [];
+    for (const { method, path } of others) {
+      const url = `/api/auth${path.replace(/:\w+/g, "any")}`;
+      const res = await t.request(method, url, asAvery, method === "GET" ? undefined : {});
+      if (res.status !== 403) answered.push(`${method} ${path}`);
+      else await expectRefused(res);
+    }
+
+    expect(others.length).toBeGreaterThan(30);
+    expect(answered).toEqual([]);
+    const session = await t.request("GET", "/api/auth/get-session", asAvery);
+    expect(await session.json()).toMatchObject({ user: { email: "avery@example.com" } });
+  });
+
   it("dodge the refusal with a trailing slash or other case", async () => {
     const t = await testApp();
     const { viewing: asBlake } = await viewing(t, "blake");
@@ -172,14 +210,11 @@ describe("an Administrator using Support Access can't", () => {
 });
 
 describe("an Administrator using Support Access can otherwise do what the user can", () => {
-  it("changes the user's name, invites a Partner, and ends the session", async () => {
+  it("changes the user's name, and ends the session", async () => {
     const t = await testApp();
     const { viewing: asAvery } = await viewing(t);
 
     expect((await t.request("PATCH", "/api/v1/me", asAvery, { name: "Avery B" })).status).toBe(200);
-    expect((await t.request("POST", "/api/v1/household/invites", asAvery, { email: "cara@example.com" })).status).toBe(
-      201,
-    );
     expect((await t.request("DELETE", "/api/v1/support-access-session", asAvery)).status).toBe(200);
   });
 
