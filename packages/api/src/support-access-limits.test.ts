@@ -1,7 +1,7 @@
 import { schema } from "@adulting/database";
 import { describe, expect, it } from "vitest";
 import { signInAsAdministrator } from "./administrator-test-helpers";
-import { cookiesFrom, linkIn, testApp } from "./test-helpers";
+import { betterAuthEndpoints, cookiesFrom, linkIn, testApp } from "./test-helpers";
 
 type TestApp = Awaited<ReturnType<typeof testApp>>;
 
@@ -160,6 +160,26 @@ describe("an Administrator using Support Access can't", () => {
       await t.request("POST", "/api/v1/feedback", asAvery, { kind: "bug", message: "Not from Avery", page: "/" }),
     );
     expect(await t.db.select().from(schema.feedback)).toEqual([]);
+  });
+
+  it("use any Better Auth endpoint but reading the session, signing out and returning to the admin area", async () => {
+    const t = await testApp();
+    const { viewing: asAvery } = await viewing(t);
+    const allowed = ["/get-session", "/sign-out", "/support-access/return"];
+    const others = betterAuthEndpoints(t.auth).filter(({ path }) => !allowed.includes(path));
+
+    const answered: string[] = [];
+    for (const { method, path } of others) {
+      const url = `/api/auth${path.replace(/:\w+/g, "any")}`;
+      const res = await t.request(method, url, asAvery, method === "GET" ? undefined : {});
+      if (res.status !== 403) answered.push(`${method} ${path}`);
+      else await expectRefused(res);
+    }
+
+    expect(others.length).toBeGreaterThan(30);
+    expect(answered).toEqual([]);
+    const session = await t.request("GET", "/api/auth/get-session", asAvery);
+    expect(await session.json()).toMatchObject({ user: { email: "avery@example.com" } });
   });
 
   it("dodge the refusal with a trailing slash or other case", async () => {
