@@ -82,6 +82,7 @@ test("an Administrator uses Adulting as a user, can't change who's in their Hous
       timeout: 20_000,
     });
     await expect(page.getByRole("region", { name: "Support Access" })).toContainText("Using Support Access, you can't");
+    await expect(page.getByRole("region", { name: "Household" })).toContainText("invite or remove Partners");
     await expect(page.getByRole("region", { name: "Support Access" }).getByRole("button")).toHaveCount(0);
     await expect(
       page.getByRole("region", { name: "Household" }).getByRole("button", { name: "Leave Household" }),

@@ -8,10 +8,9 @@ import { SUPPORT_ACCESS_RETURN_PATH } from "./support-access-return";
  * user. Ending the session (`/api/v1/support-access-session`) isn't one of them.
  */
 const REFUSED: { method: string; path: RegExp }[] = [
-  { method: "POST", path: /^\/api\/v1\/household\/leave$/ },
-  { method: "POST", path: /^\/api\/v1\/household\/invites\/accept$/ },
-  { method: "DELETE", path: /^\/api\/v1\/household\/partners\/[^/]+$/ },
-  { method: "POST", path: /^\/api\/v1\/household\/partners\/[^/]+\/make-owner$/ },
+  // Leaving, invites, Partners and Ownership.
+  { method: "POST", path: /^\/api\/v1\/household\/.+$/ },
+  { method: "DELETE", path: /^\/api\/v1\/household\/.+$/ },
   { method: "POST", path: /^\/api\/v1\/support-access$/ },
   { method: "DELETE", path: /^\/api\/v1\/support-access$/ },
   { method: "POST", path: /^\/api\/v1\/support-access-notice\/dismiss$/ },

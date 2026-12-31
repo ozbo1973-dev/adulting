@@ -13,7 +13,7 @@ import { getApiClient } from "@/lib/api-client";
 
 const roleNames = { owner: "Owner", partner: "Partner" } as const;
 
-/** Without `canChangePeople` (an Administrator using Support Access), there's no leaving, removing or handing over. */
+/** Without `canChangePeople` (an Administrator using Support Access), who is in the Household is only shown. */
 export function HouseholdSettings({
   details,
   timeZone,
@@ -52,16 +52,16 @@ export function HouseholdSettings({
           <h3 className="text-sm font-medium">Pending invites</h3>
           <ul className="flex flex-col gap-2" aria-label="Pending invites">
             {details.invites.map((invite) => (
-              <InviteRow key={invite.id} invite={invite} timeZone={timeZone} canManage={isOwner} />
+              <InviteRow key={invite.id} invite={invite} timeZone={timeZone} canManage={canChangePeople && isOwner} />
             ))}
           </ul>
         </div>
       )}
-      {isOwner && <InviteForm />}
+      {canChangePeople && isOwner && <InviteForm />}
       {canChangePeople ? (
         <LeaveHousehold blockedByPartners={isOwner && hasPartners} />
       ) : (
-        <NotDuringSupportAccess what="leave the Household, remove Partners or hand it over" />
+        <NotDuringSupportAccess what="leave the Household, invite or remove Partners, or hand it over" />
       )}
     </div>
   );
