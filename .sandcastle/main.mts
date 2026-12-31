@@ -16,10 +16,9 @@
 // the simple-loop (no review gate) and the parallel-planner (concurrent
 // execution with a planning phase).
 //
-// Usage:
-//   npx tsx .sandcastle/main.mts
-// Or add to package.json:
-//   "scripts": { "sandcastle": "npx tsx .sandcastle/main.mts" }
+// Usage, from the repo root (Node 24 runs TypeScript itself):
+//   node .sandcastle/main.mts          works through the `ready-for-agent` issues
+//   node .sandcastle/main.mts <issue>  works on that one `ready-for-agent` issue, then stops
 
 import * as sandcastle from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
@@ -28,9 +27,16 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // Configuration
 // ---------------------------------------------------------------------------
 
+// The one issue to work on, or "all" to let the implementer pick from the ready ones.
+const ISSUE = process.argv[2] ?? "all";
+if (ISSUE !== "all" && !/^[1-9][0-9]*$/.test(ISSUE)) {
+  console.error(`Expected an issue number, got "${ISSUE}".`);
+  process.exit(1);
+}
+
 // Maximum number of implement→review cycles to run before stopping.
 // Each cycle works on one issue. Raise this to process more issues per run.
-const MAX_ITERATIONS = 10;
+const MAX_ITERATIONS = ISSUE === "all" ? 10 : 1;
 
 // Hooks run inside the sandbox before the agent starts each iteration.
 // A pnpm workspace: install every package from the lockfile, as CI does.
@@ -81,6 +87,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       maxIterations: 1,
       agent: sandcastle.claudeCode("opus"),
       promptFile: "./.sandcastle/implement-prompt.md",
+      promptArgs: { ISSUE },
     });
 
     if (implement.commits.length === 0) {
