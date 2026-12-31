@@ -13,11 +13,11 @@ import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
+import { TextField } from "@/components/forms/text-field";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
-import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getApiClient } from "@/lib/api-client";
 import { DueStatusBadge } from "@/components/due-status/due-status-badge";
@@ -154,29 +154,37 @@ function NewItemDialog({ vehicleId }: { vehicleId: string }) {
 /** Repeating from completion, a next due date or mileage given is the manual override. */
 function ItemInputs({ item }: { item?: MaintenanceItem }) {
   const [repeat, setRepeat] = useState<MaintenanceRepeat>(item?.repeat ?? "from_completion");
-  const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
-    <Field label={label}>
-      <Input name={name} {...props} />
-    </Field>
+  const months = () => (
+    <TextField
+      name="intervalMonths"
+      label="Every (months)"
+      defaultValue={item?.intervalMonths ?? ""}
+      inputMode="numeric"
+      placeholder="e.g. 6"
+    />
   );
-  const months = () =>
-    field("intervalMonths", "Every (months)", {
-      defaultValue: item?.intervalMonths ?? "",
-      inputMode: "numeric",
-      placeholder: "e.g. 6",
-    });
-  const mileage = (name: "intervalMiles" | "lastDoneMileage" | "dueMileage", label: string, placeholder: string) =>
-    field(name, label, { defaultValue: item?.[name] ?? "", inputMode: "numeric", placeholder });
-  const date = (name: "lastDoneDate" | "dueDate", label: string) =>
-    field(name, label, { type: "date", defaultValue: item?.[name] ?? "" });
+  const mileage = (name: "intervalMiles" | "lastDoneMileage" | "dueMileage", label: string, placeholder: string) => (
+    <TextField
+      name={name}
+      label={label}
+      defaultValue={item?.[name] ?? ""}
+      inputMode="numeric"
+      placeholder={placeholder}
+    />
+  );
+  const date = (name: "lastDoneDate" | "dueDate", label: string) => (
+    <TextField name={name} label={label} type="date" defaultValue={item?.[name] ?? ""} />
+  );
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {field("name", "Item", {
-        defaultValue: item?.name,
-        placeholder: "e.g. Oil change",
-        maxLength: MAINTENANCE_ITEM_NAME_MAX_LENGTH,
-      })}
+      <TextField
+        name="name"
+        label="Item"
+        defaultValue={item?.name}
+        placeholder="e.g. Oil change"
+        maxLength={MAINTENANCE_ITEM_NAME_MAX_LENGTH}
+      />
       <Field label="Repeats">
         <NativeSelect
           name="repeat"

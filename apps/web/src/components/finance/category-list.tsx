@@ -99,7 +99,7 @@ function NewCategoryForm({ type }: { type: CategoryType }) {
 }
 
 function CategoryRow({ category }: { category: ListedCategory }) {
-  const { run, submit, error, pending } = useApiAction();
+  const { run, submit, error, setError, pending } = useApiAction();
   const [renaming, setRenaming] = useState(false);
   const param = { id: category.id };
 
@@ -113,6 +113,11 @@ function CategoryRow({ category }: { category: ListedCategory }) {
       getApiClient().api.v1.categories[":id"].$patch({ param, json }),
     );
     if (saved) setRenaming(false);
+  }
+
+  function cancel() {
+    setRenaming(false);
+    setError(undefined);
   }
 
   return (
@@ -129,7 +134,7 @@ function CategoryRow({ category }: { category: ListedCategory }) {
           <Button type="submit" size="sm" disabled={pending}>
             Save
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(false)}>
+          <Button type="button" size="sm" variant="ghost" onClick={cancel}>
             Cancel
           </Button>
         </form>

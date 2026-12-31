@@ -4,7 +4,7 @@ import type { TransferCreate, TransferFilter, TransferUpdate } from "@adulting/v
 import { and, desc, eq, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import type { BudgetFailure } from "./budget";
 import { householdRowsById } from "./household-rows-by-id";
-import { containing, monthRange } from "./list-filters";
+import { collectionAccountIds, containing, monthRange } from "./list-filters";
 
 /**
  * Money moved from one of the Household's cash Accounts to another of their Accounts on a calendar date
@@ -38,12 +38,7 @@ export function listTransfers(db: Database, householdId: string, filter: Transfe
   const { month, accountId, collectionId, q } = filter;
   const range = month === undefined ? undefined : monthRange(month);
   const collectionAccounts =
-    collectionId === undefined
-      ? undefined
-      : db
-          .select({ id: schema.account.id })
-          .from(schema.account)
-          .where(and(eq(schema.account.collectionId, collectionId), eq(schema.account.householdId, householdId)));
+    collectionId === undefined ? undefined : collectionAccountIds(db, householdId, collectionId);
   return db
     .select(transferColumns)
     .from(schema.transfer)

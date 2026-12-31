@@ -8,16 +8,15 @@ import {
   serviceRecordCreateSchema,
   serviceRecordUpdateSchema,
 } from "@adulting/validation";
-import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { useDraftDialog } from "@/components/forms/use-draft-dialog";
 import { FormMessage } from "@/components/forms/form-message";
 import { DeleteButton } from "@/components/forms/delete-button";
+import { TextField } from "@/components/forms/text-field";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiClient } from "@/lib/api-client";
 import { serviceRecordFields, type ServiceRecordDraft } from "./vehicle-text";
@@ -187,36 +186,39 @@ function RecordInputs({
   today: string;
   draft?: ServiceRecordDraft;
 }) {
-  const field = (name: string, label: string, props: React.ComponentProps<"input"> = {}) => (
-    <Field label={label}>
-      <Input name={name} {...props} />
-    </Field>
-  );
   const completed = new Set(record?.maintenanceItems.map((item) => item.id) ?? draft?.maintenanceItemIds);
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {field("date", "Date", { type: "date", defaultValue: record?.date ?? draft?.date ?? today, max: today })}
-      {field("mileage", "Mileage at service", {
-        defaultValue: record?.mileage ?? "",
-        inputMode: "numeric",
-        placeholder: "e.g. 43,760",
-      })}
-      {field("cost", "Cost (optional)", {
-        defaultValue: record?.costCents == null ? "" : textFromCents(record.costCents),
-        inputMode: "decimal",
-        placeholder: "e.g. 89.95",
-      })}
-      {field("shop", "Shop (optional)", {
-        defaultValue: record?.shop ?? draft?.shop ?? "",
-        maxLength: SERVICE_RECORD_SHOP_MAX_LENGTH,
-        placeholder: "e.g. Main St Auto",
-      })}
+      <TextField name="date" label="Date" type="date" defaultValue={record?.date ?? draft?.date ?? today} max={today} />
+      <TextField
+        name="mileage"
+        label="Mileage at service"
+        defaultValue={record?.mileage ?? ""}
+        inputMode="numeric"
+        placeholder="e.g. 43,760"
+      />
+      <TextField
+        name="cost"
+        label="Cost (optional)"
+        defaultValue={record?.costCents == null ? "" : textFromCents(record.costCents)}
+        inputMode="decimal"
+        placeholder="e.g. 89.95"
+      />
+      <TextField
+        name="shop"
+        label="Shop (optional)"
+        defaultValue={record?.shop ?? draft?.shop ?? ""}
+        maxLength={SERVICE_RECORD_SHOP_MAX_LENGTH}
+        placeholder="e.g. Main St Auto"
+      />
       <div className="sm:col-span-2">
-        {field("notes", "Notes (optional)", {
-          defaultValue: record?.notes ?? "",
-          maxLength: SERVICE_RECORD_NOTES_MAX_LENGTH,
-        })}
+        <TextField
+          name="notes"
+          label="Notes (optional)"
+          defaultValue={record?.notes ?? ""}
+          maxLength={SERVICE_RECORD_NOTES_MAX_LENGTH}
+        />
       </div>
       {items.length > 0 && (
         <fieldset className="flex flex-col gap-2 sm:col-span-2">

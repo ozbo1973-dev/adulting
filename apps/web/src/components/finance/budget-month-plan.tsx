@@ -310,7 +310,7 @@ function plannedRoute() {
 
 /** A Category with Transactions but no plan this month can be added to the plan. */
 function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
-  const { run, submit, error, pending } = useApiAction();
+  const { run, submit, error, setError, pending } = useApiAction();
   const [editing, setEditing] = useState(false);
   const param = { month, categoryId: line.id };
 
@@ -320,6 +320,11 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
       plannedRoute().$put({ param, json }),
     );
     if (saved) setEditing(false);
+  }
+
+  function cancel() {
+    setEditing(false);
+    setError(undefined);
   }
 
   const name = (
@@ -346,7 +351,7 @@ function ComparedRow({ month, line }: { month: string; line: ComparedLine }) {
             <Button type="submit" size="sm" disabled={pending}>
               Save
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+            <Button type="button" size="sm" variant="ghost" onClick={cancel}>
               Cancel
             </Button>
           </form>
