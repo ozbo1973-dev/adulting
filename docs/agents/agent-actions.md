@@ -5,7 +5,7 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
 ## One issue (no parent spec)
 
 1. **Check the issue is ready.** It needs a clear description and acceptance criteria. If it's a sub-issue of a `parent-spec`, follow the spec steps below instead.
-2. **Add `agent:implement` to the issue.** These jobs then run one after another without you:
+2. **Add `agent:implement` to the issue.** If GitHub lists an open blocker for it, [nothing starts](#when-an-issue-is-blocked). Otherwise these jobs run one after another without you:
    - **implement:** the issue gets `agent:running` and loses any `human:review` or `agent:error`. The job creates `agent/<n>` from `develop` and runs `/implement`, which explores the code and builds with `tdd`. It runs the full checks, then opens a draft PR into `develop`. It writes the PR body with the `/pr` skill: a Summary, Evidence naming each test (by its `it(...)` title) that failed before the change and passes after, since CI can't take screenshots, and Merge Danger. After those come `Closes #<n>` and a `## Deferred` section listing work left for a later issue. The PR gets `agent:running` and `agent:review`, and the issue loses `agent:running`.
    - **review:** runs `/code-review` in a fresh session and posts a report with numbered Standards and Spec findings.
    - **fix:** runs only if the report has findings marked `Change: yes`. It applies those and leaves the ones marked `Change: no`, using `tdd` for behaviour changes, runs the checks, pushes, and comments on each finding it was to change, leaving the PR body as implement wrote it. It's skipped when the report counts 0 findings.
@@ -51,7 +51,7 @@ Filter for PRs waiting on you with `label:human:review`.
 1. **Work out the ticket order** from the dependencies between tickets.
 2. **Add `agent:implement` to the first ticket.** On the first ticket, the job creates `spec/<parent>` from `develop`. The ticket shows `agent:running` while implement works. Its PR opens as a draft into `spec/<parent>`, and review and fix run on it automatically. The labels change as for one issue.
 3. **Once the PR has `human:review`, check it and merge it into `spec/<parent>`**, as in steps 3–5 above. A ticket or PR with `agent:error` needs you first. `close-ticket` closes the ticket.
-4. **Label the next ticket once the tickets it depends on have merged**, so it builds on their code. Tickets that don't depend on each other can be labelled at the same time.
+4. **Label the next ticket once the tickets it depends on have merged**, so it builds on their code. A ticket labelled while one of its blockers is open [is refused](#when-an-issue-is-blocked). Tickets that don't depend on each other can be labelled at the same time.
 5. **Open a PR from `spec/<parent>` into `develop`** once every ticket has merged. Collect each ticket PR's `## Deferred` section into one `needs-triage` issue, and link it from the spec PR. To review the whole spec, add `agent:review`. It reviews the spec, then fixes what it finds.
 6. **Merge into `develop`, then close the parent spec issue by hand.**
 
@@ -67,6 +67,15 @@ Filter for PRs waiting on you with `label:human:review`.
   gh api repos/ozbo1973-dev/adulting/merges -f base=develop -f head=main -f commit_message="Merge main into develop"
   ```
 - **After `agent.yml` changes, update any open agent PR before you label it:** `gh pr update-branch <n>`. Skip it and the label's job can go green without doing anything, because a PR runs the workflow file from its merge ref, which isn't rebuilt when the base branch moves.
+
+## When an issue is blocked
+
+`agent:implement` doesn't start on an issue while any issue in its **Blocked by** list on GitHub is open. The issue gets a comment naming the open blockers and loses `agent:implement`. No other label changes, no branch is touched and Claude doesn't run.
+
+- **To start it:** add `agent:implement` again once every blocker is closed, or remove the dependency if it no longer applies. There is no other override.
+- **What counts:** only the issue's own dependencies. Blockers on its parent spec, or written only as text in the issue, aren't checked. A blocker closed for any reason, "not planned" included, no longer blocks.
+- **If the lookup fails,** the run stops before Claude starts, and the issue gets `agent:error` and the "The agent run failed in the `implement` job:" comment.
+- **With a PR already open for the issue,** you get the "already open" comment described below instead, and blockers aren't checked.
 
 ## Adding `agent:implement` again
 
