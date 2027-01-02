@@ -80,9 +80,9 @@ Reminders are sent by a sweep that QStash calls every 15 minutes, so they can ar
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to a PR, including the release PR into `main`, but not on the push to `main` that merging makes. It checks formatting, types and lint, then runs the unit tests (`check`) and the e2e tests (`e2e`).
+`.github/workflows/ci.yml` runs on every push to a PR, including the release PR into `main`, but not on the push to `main` that merging makes. It lints the workflows with [actionlint](https://github.com/rhysd/actionlint) and checks formatting, types and lint, then runs the unit tests (`check`) and the e2e tests (`e2e`).
 
-A PR into `develop` or `main` that changes only docs or agent files skips the unit and e2e tests: Markdown anywhere, `docs/`, `.agents/`, the agent workflow (`.github/workflows/agent.yml`) and its `agent-*` actions (CI uses neither), and `.claude/` apart from `.claude/hooks/`, which is code with its own tests. `scripts/docs-only.mjs` decides, from the PR's whole diff against its base. A PR into any other branch always runs everything, because changing its base later wouldn't start a new run.
+A PR into `develop` or `main` that changes only docs or agent files skips the unit and e2e tests: Markdown anywhere, `docs/`, `.agents/`, the agent workflow (`.github/workflows/agent.yml`) and its `agent-*` actions (CI runs neither, and actionlint checks the workflow on every PR), and `.claude/` apart from `.claude/hooks/`, which is code with its own tests. `scripts/docs-only.mjs` decides, from the PR's whole diff against its base. A PR into any other branch always runs everything, because changing its base later wouldn't start a new run.
 
 ## Demo data
 

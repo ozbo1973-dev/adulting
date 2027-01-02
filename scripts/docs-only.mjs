@@ -8,8 +8,9 @@ import { execFileSync } from "node:child_process";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 
 /**
- * The Claude hooks are code with unit tests, so they don't count as agent files. CI uses neither the agent workflow nor
- * the `agent-*` actions: don't make it use one without changing this rule, and leave out any that gets unit tests.
+ * The Claude hooks are code with unit tests, so they don't count as agent files. CI runs neither the agent workflow nor
+ * the `agent-*` actions (actionlint checks the workflow on every PR): don't make it run one without changing this rule,
+ * and leave out any that gets unit tests.
  * @param {string} file
  */
 const isDocsOrAgentFile = (file) =>
