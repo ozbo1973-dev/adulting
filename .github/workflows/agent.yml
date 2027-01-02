@@ -328,7 +328,8 @@ jobs:
   # they are; the run already working settles it. Any other PR is locked as `running` and gets
   # `go=true`, then review, fix or claude start and finish settles it. No concurrency group, so it
   # never queues behind or cancels the PR's other jobs. An `agent:running` left by a run that died
-  # without settling is removed by hand (GOTCHAS.md); nothing checks the Actions API for it.
+  # without settling is removed by hand
+  # (.claude/skills/setup-agent-actions/GOTCHAS.md); nothing checks the Actions API for it.
   # The implement chain skips it: implement locks the PR it opens. Jobs after it test both
   # `needs.gate.result == 'success'` and `go == 'true'`.
   # Only claude re-checks for a fork: label and review-comment events on a fork PR run the fork's
@@ -684,7 +685,8 @@ jobs:
   # implement has found its PR. (Implement ending with no PR settles the issue itself, and a PR
   # the gate refused isn't touched.) It shares review/fix/claude's concurrency group, so a run
   # queued behind this one starts after it. The gate refuses a run while another has the PR
-  # (`agent:running`), except two started at almost the same moment (GOTCHAS.md).
+  # (`agent:running`), except two started at almost the same moment
+  # (.claude/skills/setup-agent-actions/GOTCHAS.md).
   finish:
     needs: [implement, gate, review, fix, claude]
     if: >-
