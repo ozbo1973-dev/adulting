@@ -1,4 +1,14 @@
 {
+  "permissions": { "deny": [ 
+    "Read(.env)", 
+    "Read(.env.*)",
+    "Read(!.env.example)",
+    "Read(**/secrets/*)", 
+    "Read(**/*credential*)", 
+    "Read(**/*.pem)", 
+    "Read(**/*.key)"
+    ]
+  },
   "env": { "PYTHONUTF8": "1" },
   "hooks": {
     "PreToolUse": [
