@@ -25,6 +25,7 @@
     "reminders:sweep": "pnpm --filter @adulting/api reminders:sweep",
     "admin:create": "pnpm --filter @adulting/api admin:create",
     "admin:reset-2fa": "pnpm --filter @adulting/api admin:reset-2fa",
+    "branch:done": "set /p B=\"Branch to delete: \" && git switch develop && git pull && call git branch -d %B%",
     "prepare": "husky"
   },
   "devDependencies": {
