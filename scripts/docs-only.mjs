@@ -8,16 +8,16 @@ import { execFileSync } from "node:child_process";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 
 /**
- * The Claude hooks are code with unit tests, so they don't count as agent files. CI runs neither the agent workflow nor
- * the `agent-*` actions (actionlint checks the workflow on every PR): don't make it run one without changing this rule,
- * and leave out any that gets unit tests.
+ * The Claude hooks and the `agent-report` action are code with unit tests, so they don't count as agent files. CI runs
+ * neither the agent workflow nor the other `agent-*` actions (actionlint checks the workflow on every PR): don't make it
+ * run one without changing this rule, and leave out any that gets unit tests.
  * @param {string} file
  */
 const isDocsOrAgentFile = (file) =>
   file.endsWith(".md") ||
   (/^(docs|\.claude|\.agents)\//.test(file) && !file.startsWith(".claude/hooks/")) ||
   file === ".github/workflows/agent.yml" ||
-  /^\.github\/actions\/agent-[^/]+\//.test(file);
+  /^\.github\/actions\/agent-(?!report\/)[^/]+\//.test(file);
 
 // Changing a PR's base starts no CI run, so a docs-only PR stacked on an application branch would keep its green checks
 // when moved to develop, where its diff can include that application code. Its tests have to run while it's stacked.

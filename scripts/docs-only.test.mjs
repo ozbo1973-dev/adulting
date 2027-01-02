@@ -60,7 +60,7 @@ describe("docs-only", () => {
     ".agents/skills/pr/SKILL.md",
     ".github/workflows/agent.yml",
     ".github/actions/agent-setup/action.yml",
-    ".github/actions/agent-report/report.sh",
+    ".github/actions/agent-report/README.md",
   ])("is true when a PR changes only %s", (file) => {
     commit(file);
     mergePr();
@@ -95,6 +95,8 @@ describe("docs-only", () => {
     ".github/actions/agent/action.yml",
     ".github/actions/setup-agent/action.yml",
     ".github/actions/agent-setup.yml",
+    ".github/actions/agent-report/report.mjs",
+    ".github/actions/agent-report/action.yml",
   ])("is false when a PR changes %s, alone or alongside agent files", (file) => {
     commit(file);
     mergePr();
