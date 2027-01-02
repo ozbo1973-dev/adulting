@@ -9,6 +9,7 @@ import {
   type CalendarScope,
 } from "@adulting/validation";
 import { useState } from "react";
+import { attempt } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
 import { useApiAction } from "@/components/forms/use-api-action";
 import { NotDuringSupportAccess } from "@/components/settings/not-during-support-access";
@@ -70,16 +71,20 @@ export function CalendarSettings({
   async function connect(provider: CalendarProviderId) {
     setConnecting(provider);
     setError(undefined);
-    // Navigates away to the provider; a failure comes back to /settings as ?error=, shown under Sign-in.
-    const { error } = await authClient.linkSocial({
-      provider,
-      scopes: [...CALENDAR_SCOPES[provider]],
-      callbackURL: "/settings?calendar=connected",
-      errorCallbackURL: "/settings",
-    });
-    if (error) {
+    // Navigates away to the provider; a failure there comes back to /settings as ?error=, shown under Sign-in.
+    const outcome = await attempt(
+      () =>
+        authClient.linkSocial({
+          provider,
+          scopes: [...CALENDAR_SCOPES[provider]],
+          callbackURL: "/settings?calendar=connected",
+          errorCallbackURL: "/settings",
+        }),
+      `Couldn't connect ${providerWords[provider].calendar}. Try again.`,
+    );
+    if (outcome.error !== undefined) {
       setConnecting(undefined);
-      setError(error.message ?? `Couldn't connect ${providerWords[provider].calendar}. Try again.`);
+      setError(outcome.error);
     }
   }
 

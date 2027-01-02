@@ -3,6 +3,7 @@
 import type { ConnectedAccountUse, SignInMethods as Methods, SocialProvider } from "@adulting/api";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { attempt } from "@/components/auth/use-auth-action";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,10 +36,13 @@ export function SignInMethods({
     setPending(accountId);
     setError(undefined);
     setNotice(undefined);
-    const { error } = await authClient.unlinkAccount({ accountId });
+    const outcome = await attempt(
+      () => authClient.unlinkAccount({ accountId }),
+      (error) => removeErrorMessage(error.code),
+    );
     setPending(undefined);
-    if (error) {
-      setError(removeErrorMessage(error.code));
+    if (outcome.error !== undefined) {
+      setError(outcome.error);
       return;
     }
     router.refresh();
@@ -47,15 +51,14 @@ export function SignInMethods({
   async function connect(provider: SocialProvider) {
     setPending(provider);
     setError(undefined);
-    // Navigates away to the provider; a failure comes back to /settings as ?error=.
-    const { error } = await authClient.linkSocial({
-      provider,
-      callbackURL: "/settings",
-      errorCallbackURL: "/settings",
-    });
-    if (error) {
+    // Navigates away to the provider; a failure there comes back to /settings as ?error=.
+    const outcome = await attempt(
+      () => authClient.linkSocial({ provider, callbackURL: "/settings", errorCallbackURL: "/settings" }),
+      "Couldn't connect that Google or Microsoft account. Try again.",
+    );
+    if (outcome.error !== undefined) {
       setPending(undefined);
-      setError(error.message ?? "Couldn't connect that Google or Microsoft account. Try again.");
+      setError(outcome.error);
     }
   }
 
@@ -63,10 +66,13 @@ export function SignInMethods({
     setPending("password");
     setError(undefined);
     // A reset link adds a password to an account that has none.
-    const { error } = await authClient.requestPasswordReset({ email, redirectTo: "/reset-password" });
+    const outcome = await attempt(
+      () => authClient.requestPasswordReset({ email, redirectTo: "/reset-password" }),
+      "Couldn't send the link. Try again.",
+    );
     setPending(undefined);
-    if (error) {
-      setError(error.message ?? "Couldn't send the link. Try again.");
+    if (outcome.error !== undefined) {
+      setError(outcome.error);
       return;
     }
     setNotice(`We've sent a link to ${email}. Open it to set your password.`);

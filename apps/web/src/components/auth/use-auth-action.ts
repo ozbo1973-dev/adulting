@@ -6,7 +6,7 @@ import type { Contract } from "@/components/forms/use-api-action";
 import { usePendingNavigation, type Navigation, type Outcome } from "@/components/forms/use-pending-navigation";
 
 /** A Better Auth client call's error, as far as choosing a message goes. Empty when the call threw. */
-type AuthError = { status?: number; message?: string };
+type AuthError = { status?: number; code?: string; message?: string };
 
 type AuthResult<T> = { data: T; error: null } | { data: null; error: AuthError };
 
