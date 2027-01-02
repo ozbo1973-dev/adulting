@@ -12,11 +12,12 @@ Sets up, on a GitHub repo, the agent workflow `ozbo1973-dev/adulting` runs:
 - merging closes the ticket
 - `main` is reached only by a PR from `develop`
 
-The **reference implementation** is five files in that repo:
+The **reference implementation** is six files in that repo:
 
 - `.github/workflows/agent.yml`
 - `.github/actions/agent-setup/action.yml`
 - `.github/actions/agent-report/action.yml`
+- `.github/actions/agent-report/report.mjs`, which that action runs
 - `.github/actions/agent-pr-state/action.yml`, which sets a PR's run state: labels and the draft lock
 - `docs/agents/agent-actions.md`, the user guide: running a single issue or a spec, releasing, syncing `develop`, and re-labelling
 
@@ -39,7 +40,7 @@ Done when you can name each of these:
 
 ## 2. Adapt the files
 
-On a branch from `origin/main`, copy the five files and change only what the survey says differs:
+On a branch from `origin/main`, copy the six files and change only what the survey says differs:
 
 - **agent-setup:** runtime, package manager, install command, and the e2e browser install.
 - **agent.yml:**
@@ -140,7 +141,7 @@ Done when all of these hold:
 - the review job posted a comment starting with `<!-- agent:code-review -->`
 - the fix job either ran, or was skipped because the report's findings line said 0
 - adding `agent:review` to that PR again makes it a draft with `agent:running` while the review runs (`gh pr view <n> --json isDraft,labels`), and the finish job leaves it ready as the first run did
-- each job summary's agent report lists the `implement` slash command or the `code-review` command, and `tdd` under Skills where behaviour changed
+- each job summary's agent report shows cost, turns and the tool calls in order, and lists `tdd` under Skills where behaviour changed
 - the agent report lists no permission denials, or you have explained each one
 
 ## 6. Hand over

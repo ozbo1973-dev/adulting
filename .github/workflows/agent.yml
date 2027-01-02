@@ -10,8 +10,8 @@ name: Agent
 #   fix job then applies them and pushes, each in a fresh session. Together they are /implement's
 #   code-review step, and Sandcastle's reviewer locally.
 # - `agent:fix` on a PR: applies the PR's latest `/code-review` report again and pushes the fixes.
-# - Each Claude job's summary has an agent report: the skills, subagents and tools it used, and
-#   any tool calls its permissions denied.
+# - Each Claude job's summary has an agent report: its cost and turns, the skills and subagents it
+#   used, its tool calls in order, and any its permissions denied.
 # - `@claude ...` in a PR comment: does what the comment asks on the PR's branch, e.g.
 #   "@claude fix Standards 1 and 3; ignore the Feature Envy note".
 # - Merging an `agent/<issue#>` PR closes the issue, which GitHub's `Closes #n` only does for PRs

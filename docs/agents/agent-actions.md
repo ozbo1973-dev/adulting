@@ -19,7 +19,7 @@ This guide covers the Claude agents in GitHub Actions that run when you add a la
 
    Whichever it is, add `agent:implement` again once it's fixed.
 
-3. **Wait for `human:review` on the PR, then check it.** Read the review and the fix summary, and make sure CI (`check`, `e2e`) is green; `e2e` shows as skipped on a PR that changes only docs or agent files. Each job's summary page has an **agent report**: the skills, subagents and tools it used, and any tool calls that were denied.
+3. **Wait for `human:review` on the PR, then check it.** Read the review and the fix summary, and make sure CI (`check`, `e2e`) is green; `e2e` shows as skipped on a PR that changes only docs or agent files. Each job's summary page has an **agent report**: its cost and turns, the skills and subagents it used, its tool calls in order, and any that were denied.
 4. **Adjust it if you need to:**
    - **A targeted change:** comment `@claude …` on the PR, for example `@claude revert the fix for Standards 2, it was right before`. It replies in a comment and leaves the PR body alone.
    - **A fresh review of the fixed code:** remove `agent:review` from the PR and add it again. It reviews the code, then fixes anything new it finds.
