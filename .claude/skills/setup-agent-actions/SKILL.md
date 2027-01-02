@@ -43,6 +43,7 @@ Done when you can name each of these:
 On a branch from `origin/main`, copy the six files and change only what the survey says differs:
 
 - **agent-setup:** runtime, package manager, install command, and the e2e browser install.
+- **agent-report:** in `report.mjs`, `SCRIPTS`, `BINARIES` and the package manager's subcommands. Add only fixed words, never anything that could be a secret.
 - **agent.yml:**
   - the workflow `env` block and each job's `services`, copied from CI
   - the check commands in the fix prompt and in the `@claude` job's `--append-system-prompt`

@@ -18,7 +18,6 @@ const bash = (command) => call("Bash", { command });
 const result = (fields = {}) => ({ type: "result", permission_denials: [], ...fields });
 const denial = (tool_name, tool_input) => ({ tool_name, tool_input });
 
-/** `null` leaves the file missing. */
 function runText(text) {
   const file = join(dir, "execution.json");
   const summaryFile = join(dir, "summary.md");
@@ -33,7 +32,6 @@ function runText(text) {
 
 const run = (...messages) => runText(JSON.stringify(messages));
 
-/** The lines inside the code block under a summary heading. */
 function section(summary, title) {
   const match = summary.match(new RegExp(`^### ${title}\\n\\n\`\`\`text\\n([\\s\\S]*?)\\n\`\`\`$`, "m"));
   return match?.[1].split("\n");
@@ -45,7 +43,7 @@ describe("denied calls", () => {
     const { log, summary } = run(bash(command), result({ permission_denials: [denial("Bash", { command })] }));
 
     expect(log).toContain("::warning::Claude was denied 1 tool call(s)");
-    expect(section(summary, "Permission denials")).toEqual(["1. Bash cd /tmp ls -la echo done"]);
+    expect(section(summary, "Permission denials")).toEqual(["1. Bash cd; ls; echo"]);
   });
 
   it("gives no warning when nothing was denied", () => {
@@ -88,15 +86,15 @@ describe("what the run did", () => {
   });
 
   it("cuts a long call to 120 characters", () => {
-    const { summary } = run(bash(`echo ${"x".repeat(500)}`));
+    const { summary } = run(call("Grep", { pattern: "x".repeat(500) }));
 
     const [line] = section(summary, "Tool calls");
-    expect(line).toBe(`1. Bash echo ${"x".repeat(109)}…`);
+    expect(line).toBe(`1. Grep ${"x".repeat(114)}…`);
     expect(line.length - "1. ".length).toBe(120);
   });
 
   it("keeps the grouped counts", () => {
-    const { summary } = run(bash("git status -s"), bash("git status"), call("Read", { file_path: "a" }));
+    const { summary } = run(bash("git status -s"), bash("cd /repo && git status"), call("Read", { file_path: "a" }));
 
     expect(section(summary, "Tool use")).toEqual(["2 Bash git status", "1 Read"]);
   });
@@ -146,7 +144,20 @@ describe("safety in a public repo", () => {
     ["a short token flag", `vercel deploy -t ${fake}`],
     ["a cookie", `curl -H "Cookie: session=${fake}" https://example.com`],
     ["a signed URL", `curl "https://example.com/file?sig=${fake}"`],
-  ])("masks %s in the log and the summary", (_name, command) => {
+    ["escaped JSON in double quotes", `curl -d "{\\"apiKey\\": \\"${fake}\\"}" https://example.com`],
+    ["a flag's value on the next line", `vercel deploy --token \\\n  ${fake}`],
+    ["a secret set after a flag", `gh -R o/r secret set X --body ${fake}`],
+    ["a value piped into a Vercel update", `echo ${fake} | vercel env update X production`],
+    ["an unlabelled value", `echo ${fake} >> .env`],
+    ["a value from backticks", `API_TOKEN=\`echo ${fake}\` run`],
+    ["a nested substitution", `API_TOKEN=$(echo $(date) ${fake}) run`],
+    ["a partly quoted value", `DB_PASSWORD=ab"${fake}" run`],
+    ["file contents from printf", `printf '%s' '${fake}' > a.ts`],
+    ["file contents in inline code", `python3 -c "open('a','w').write('${fake}')"`],
+    ["an unknown program", `${fake} --version`],
+    ["an unknown subcommand", `git ${fake}`],
+    ["an indented delimiter in a heredoc", `cat <<EOF\n  EOF\n${fake}\nEOF`],
+  ])("hides %s in the log and the summary", (_name, command) => {
     const { log, summary } = run(bash(command), result({ permission_denials: [denial("Bash", { command })] }));
 
     for (const output of [log, summary]) expect(output).not.toContain("FAKE");
@@ -167,43 +178,33 @@ describe("safety in a public repo", () => {
     expect(section(summary, "Permission denials")).toEqual(["1. Edit /repo/.env.example", "2. Write /repo/b.ts"]);
   });
 
-  it("leaves out the body of a heredoc, and keeps what follows it", () => {
-    const { summary } = run(bash("cat > a.ts <<'EOF'\nFILE CONTENTS\nEOF\npnpm test"));
-
-    expect(section(summary, "Tool calls")).toEqual(["1. Bash cat > a.ts <<'EOF' … pnpm test"]);
+  it.each([
+    ["a program and its subcommand", "git push origin main", "git push"],
+    ["a subcommand of a subcommand", "gh pr create --title x", "gh pr create"],
+    ["a subcommand after a flag with a value", "git -C push status", "git status"],
+    ["a command after an assignment", 'CI="a b" pnpm test', "pnpm test"],
+    ["each command in a list or a pipe", "cd /repo && git diff 2>&1 | head -5", "cd; git diff; head"],
+    ["the commands in a loop", "for f in a b; do cat $f; done", "cat"],
+    ["a command after a heredoc", "cat > a.ts <<'EOF'\ngit push\n  EOF\nrm -rf\nEOF\npnpm test", "cat; pnpm test"],
+    ["a command after a here-string", "grep a <<<word\npnpm test", "grep; pnpm test"],
+    ["a command after a shift in arithmetic", "echo $((1<<n))\npnpm test", "echo; (other); pnpm test"],
+    ["no command from a quoted string or a comment", "# don't\necho 'x; git push'", "echo"],
+    ["an unlisted program as other", "mytool run", "(other)"],
+  ])("shows %s", (_name, command, shown) => {
+    expect(section(run(bash(command)).summary, "Tool calls")).toEqual([`1. Bash ${shown}`]);
   });
 
   it.each([
-    ["a hyphenated delimiter", "cat <<'END-OF'\nFILE CONTENTS\nEND-OF"],
-    ["a delimiter with a space", 'cat <<"E F"\nFILE CONTENTS\nE F'],
-    ["two on one line", "cat <<A <<B\nFILE CONTENTS\nA\nMORE CONTENTS\nB"],
-    ["no closing delimiter", "cat <<EOF\nFILE CONTENTS"],
-  ])("leaves out the body of a heredoc with %s", (_name, command) => {
-    expect(run(bash(command)).summary).not.toContain("CONTENTS");
-  });
+    ["a known token prefix", "ghp_" + fake],
+    ["a named value", `API_KEY=${fake}`],
+    ["a JSON value", `"clientSecret": "${fake}"`],
+    ["a bearer token", `Bearer ${fake}`],
+    ["a password in a URL", `postgres://admin:${fake}@db.example.com`],
+    ["a token that the cut would split", `${"x".repeat(100)} ${"ghp_" + fake}`],
+  ])("masks %s in a search pattern and a subagent's description", (_name, text) => {
+    const { log, summary } = run(call("Grep", { pattern: text }), call("Agent", { description: text }));
 
-  it("shows only the name of a command that takes a secret", () => {
-    const { summary } = run(bash("echo value | gh secret set DEPLOY"));
-
-    expect(section(summary, "Tool calls")).toEqual(["1. Bash gh secret set ***"]);
-  });
-
-  it("does not take a flag-like part of a word for a flag", () => {
-    const { summary } = run(bash("ssh-keygen -y"));
-
-    expect(section(summary, "Tool calls")).toEqual(["1. Bash ssh-keygen -y"]);
-  });
-
-  it("does not take a shift in arithmetic for a heredoc", () => {
-    const { summary } = run(bash("echo $((1<<n))\npnpm test"));
-
-    expect(section(summary, "Tool calls")).toEqual(["1. Bash echo $((1<<n)) pnpm test"]);
-  });
-
-  it("keeps a here-string and the lines after it", () => {
-    const { summary } = run(bash("grep a <<<word\npnpm test"));
-
-    expect(section(summary, "Tool calls")).toEqual(["1. Bash grep a <<<word pnpm test"]);
+    for (const output of [log, summary]) expect(output).not.toContain("FAKE");
   });
 
   it("gives no text a line of its own, so none can start a workflow command or close the code block", () => {
@@ -238,6 +239,23 @@ describe("unusual execution files", () => {
     expect(status).toBe(0);
     expect(section(summary, "Run")).toEqual(["Cost: (unknown)", "Turns: (unknown)"]);
     expect(section(summary, "Tool calls")).toEqual(["1. Bash pnpm test"]);
+  });
+
+  it("lists a call whose input is null", () => {
+    const { status, summary } = run(
+      call("Agent", null),
+      result({ permission_denials: [denial("Bash", null), denial("Read", null)] }),
+    );
+
+    expect(status).toBe(0);
+    expect(section(summary, "Permission denials")).toEqual(["1. Bash", "2. Read"]);
+  });
+
+  it("copes with a huge input", () => {
+    const huge = "x".repeat(200_000);
+    const { status } = run(bash(huge), bash("<<a".repeat(50_000)), call("Grep", { pattern: huge }));
+
+    expect(status).toBe(0);
   });
 
   it("reads one message per line, skipping a line that was cut off", () => {

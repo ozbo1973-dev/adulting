@@ -2,8 +2,9 @@ name: Agent report
 description: >-
   Reports what a claude-code-action run did, in the log and the job summary: its cost and turns, the
   skills it ran, the subagents it started, how often it used each tool, every tool call in order, and
-  every call its permissions denied. The action itself only logs these when show_full_output is on,
-  which would also print everything the session read.
+  every call its permissions denied. A Bash command shows only its programs and subcommands, never
+  its arguments, which could hold a secret. The action itself only logs these when show_full_output
+  is on, which would also print everything the session read.
   The workflow uses this from `@main`, not `./`, because the jobs check out PR branches, which
   may predate it.
 

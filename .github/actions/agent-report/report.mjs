@@ -1,63 +1,116 @@
 // Summarises a claude-code-action execution file in the log and the job summary. Run by action.yml.
-// The repo is public, so both are too: a tool call is shown only by what identifies it, with anything
-// that looks like a credential masked. Built-ins only, as the job may not have installed anything.
+// The repo is public, so both are too: a tool call is shown only by what identifies it, and a Bash
+// command only by words listed here. Built-ins only, as the job may not have installed anything.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
 const MAX_LENGTH = 120;
+// The regexes below can take quadratic time, so a huge input is cut before they run.
+const MAX_TEXT = 1_000;
+const MAX_COMMAND = 20_000;
 
-const SECRET_NAME = String.raw`[\w-]*(?:token|secret|key|pass|pwd|cookie|signature|credential)[\w-]*`;
-// A quoted string or a substitution, else a bare word. A quote that never closes runs to the end.
-const VALUE = String.raw`(?:\$?"(?:\\[\s\S]|[^"\\])*"?|\$?'[^']*'?|\\"[\s\S]*?(?:\\"|$)|\$\([^)]*\)?|(?:\\.|[^\s"'&;|\\])+)`;
+const words = (list) => new Set(list.trim().split(/\s+/));
 
-/** A mask that keeps what introduces a value, its first group, and replaces the value. */
-const after = (introducer, flags = "gi") => new RegExp(`(${introducer})${VALUE}`, flags);
+const PROGRAMS = words(`
+  [ actionlint awk base64 basename bash cat cd chmod command cp curl cut date diff dirname docker du echo env eval
+  exit export false file find gh git grep head jq kill ln ls mkdir mktemp mv mysql node npm npx openssl pnpm printf ps
+  psql pwd python python3 read realpath redis-cli rg rm rmdir sed seq set sh shellcheck sleep sort source stat sudo
+  tail tar tee test timeout touch tr tree true uniq unzip vercel wc wget which xargs yarn
+`);
 
-const MASKS = [
-  // Known token prefixes: GitHub, Anthropic and OpenAI, Stripe, Resend, Vercel, npm, Slack, AWS, Google, JWTs.
-  /\b(?:gh[pousr]_|github_pat_|sk-|sk_live_|sk_test_|rk_live_|rk_test_|whsec_|vc[piarck]_|npm_|xox[abprs]-)[\w-]{10,}/g,
-  /\b(?:re_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)/g,
-  after(String.raw`\bbearer\s+`),
-  after(String.raw`\bauthorization:\s*(?:[a-z]+[ \t]+)?`),
-  // The user or password before a URL's host. A password may hold an unencoded slash.
-  /(?<=\b[a-z][\w+.-]*:\/\/)(?:[^\s/"']+|[^\s/"':@]*:[^\s"']+)(?=@)/gi,
-  after(String.raw`(?:\s-u|\s--user)[\s=]*["']?[^\s:"']+:`, "g"),
-  after(String.raw`\bmysql\w*\b[^\n;&|]*?\s-p`, "g"),
-  after(String.raw`\bredis-cli\b[^\n;&|]*?\s-a\s+`, "g"),
-  after(String.raw`\bvercel\b[^\n;&|]*?\s-t\s+`, "g"),
-  // NAME=value, NAME: value, "name": "value" and ?sig=value.
-  after(String.raw`(?:${SECRET_NAME}["']?\s*[=:]|[?&]sig=)\s*`),
-  after(String.raw`(?<![\w-])--?${SECRET_NAME}\s+`),
-  after(String.raw`\bconfig\s+set\s+\S*(?:token|auth|password)\S*\s+`),
-];
+const SCRIPTS = `
+  admin:create branch:done build db:down db:generate db:migrate db:seed db:setup db:up dev format format:check lint
+  lint:changed reminders:sweep sandbox:guide start test test:e2e test:watch typecheck
+`;
+const BINARIES = "actionlint drizzle-kit eslint next playwright prettier tsc tsx vitest";
 
-// These take a secret from anywhere in the command, such as a pipe into them, so only their name is shown.
-const SECRET_COMMAND = /\bgh\s+(?:secret|variable)\s+set\b|\bgh\s+auth\s+login\b|\bvercel\s+env\s+add\b/;
+/** What may follow a program, or a program and its subcommand. */
+const SUBCOMMANDS = {
+  git: words(`
+    add apply blame branch cat-file check-ignore checkout cherry-pick clean clone commit config describe diff fetch
+    grep init log ls-files ls-remote ls-tree merge merge-base mv pull push rebase reflog remote reset restore
+    rev-list rev-parse revert rm show show-ref stash status switch symbolic-ref tag update-ref worktree
+  `),
+  gh: words("api auth issue label pr release repo run secret variable workflow"),
+  "gh auth": words("login status token"),
+  "gh issue": words("close comment create edit list reopen view"),
+  "gh label": words("create delete edit list"),
+  "gh pr": words("checkout checks close comment create diff edit list merge ready reopen review update-branch view"),
+  "gh release": words("create delete edit list view"),
+  "gh repo": words("clone create edit list view"),
+  "gh run": words("cancel list rerun view watch"),
+  "gh secret": words("delete list set"),
+  "gh variable": words("delete get list set"),
+  "gh workflow": words("disable enable list run view"),
+  pnpm: words(`add audit dlx exec install list outdated remove run update why ${SCRIPTS} ${BINARIES}`),
+  "pnpm exec": words(BINARIES),
+  "pnpm run": words(SCRIPTS),
+  npm: words("audit ci config exec install publish run test view"),
+  npx: words(BINARIES),
+  vercel: words("deploy env link logs pull"),
+  "vercel env": words("add ls pull rm update"),
+};
 
-// `<<<` is a here-string, which has no body.
-const HEREDOC = /(?<!<)<<(?!<)-?[ \t]*(?:"([^"]*)"|'([^']*)'|\\?([^\s;&|<>()"']+))/g;
+const FLAGS_WITH_VALUE = words("-C -c -R --repo --filter -F --dir --git-dir --work-tree");
 
-/** A heredoc holds the text of a file or a comment, so its body is left out. */
-function withoutHeredocs(command) {
-  const kept = [];
-  const open = [];
-  for (const line of command.split("\n")) {
-    if (open.length) {
-      if (line.trim() === open[0]) open.shift();
-      continue;
+// These come before a command, or make up a whole part of a loop or a condition.
+const KEYWORDS = words("! { } case do done elif else esac fi for if select then time until while");
+
+// A heredoc's opener, the rest of its line, and its body up to the delimiter or the end. `1<<n` is a shift.
+const HEREDOC = /(?<![<\d])<<-?[ \t]*(["']?)([\w-]+)\1(.*)\n[\s\S]*?(?:(?<=\n)\t*\2(?![^\n])|$)/g;
+// An escape, a comment or a quoted string. A quote that never closes runs to the end.
+const OPAQUE = /\\[\s\S]|(?<!\S)#.*|"(?:\\[\s\S]?|[^"\\])*(?:"|$)|'[^']*(?:'|$)/g;
+const REDIRECT = /&?\d*[<>]+&?\d*/g;
+
+/** Every word returned comes from the lists above, so misreading the shell can't publish an argument. */
+function commandNames(command) {
+  const parts = String(command ?? "")
+    .slice(0, MAX_COMMAND)
+    .replace(/\r\n?/g, "\n")
+    .replace(HEREDOC, "$3")
+    .replace(OPAQUE, (match) => (match === "\\\n" || match.startsWith("#") ? " " : "_"))
+    .replace(REDIRECT, " ")
+    .split(/[;&|\n()`]+/);
+
+  return parts.flatMap((part) => {
+    const rest = part.trim().split(/\s+/);
+    if (/^(?:for|case|select)$/.test(rest[0])) return [];
+    while (rest.length && (KEYWORDS.has(rest[0]) || /^(?:\w+=.*|\$?)$/.test(rest[0]))) rest.shift();
+    if (!rest.length) return [];
+
+    let name = rest.shift();
+    if (!PROGRAMS.has(name)) return ["(other)"];
+    while (SUBCOMMANDS[name] && rest.length) {
+      const word = rest.shift();
+      if (FLAGS_WITH_VALUE.has(word)) rest.shift();
+      else if (SUBCOMMANDS[name].has(word)) name += ` ${word}`;
+      else if (!word.startsWith("-")) break;
     }
-    // `<<` inside `((…))` is a shift.
-    const openers = [...line.replace(/\(\(.*?\)\)/g, "").matchAll(HEREDOC)];
-    open.push(...openers.map((m) => m[1] ?? m[2] ?? m[3]));
-    kept.push(open.length ? `${line} …` : line);
-  }
-  return kept.join("\n");
+    return [name];
+  });
 }
 
-/** `text` as one line that is safe to publish. Masked before any cut, which could split a token. */
+const SECRET_NAME = String.raw`[\w-]*(?:token|secret|key|pass|pwd|cookie|signature|credential)[\w-]*`;
+// A quote that never closes runs to the end.
+const VALUE = String.raw`(?:\$?"(?:\\[\s\S]|[^"\\])*"?|\$?'[^']*'?|\\"[\s\S]*?(?:\\"|$)|\$\([^)]*\)?|(?:\\.|[^\s"'&;|\\])+)`;
+
+/** The first group is what the mask keeps. */
+const maskValueAfter = (introducer) => new RegExp(`(${introducer})${VALUE}`, "gi");
+
+// For text other than commands, such as a search pattern or a subagent's description.
+const MASKS = [
+  // Known token prefixes: GitHub, Anthropic and OpenAI, Stripe, Resend, Vercel, npm, Slack, AWS, Google, JWTs.
+  /\b(?:gh[pousr]_|github_pat_|sk-|sk_live_|sk_test_|rk_live_|rk_test_|whsec_|vc[piarck]_|npm_|xox[abprs]-)[\w.-]{10,}/g,
+  /\b(?:re_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)/g,
+  maskValueAfter(String.raw`\bbearer\s+`),
+  // The user or password before a URL's host. A password may hold an unencoded slash.
+  /(?<=\b[a-z][\w+.-]*:\/\/)(?:[^\s/"']+|[^\s/"':@]*:[^\s"']+)(?=@)/gi,
+  // NAME=value, NAME: value, "name": "value" and ?sig=value.
+  maskValueAfter(String.raw`(?:${SECRET_NAME}["']?\s*[=:]|[?&]sig=)\s*`),
+];
+
+/** `text` as one line that is safe to publish. Masked before the line is cut, which could split a token. */
 function clean(text) {
-  let safe = withoutHeredocs(String(text).replace(/\r\n?/g, "\n"));
-  const secretCommand = safe.match(SECRET_COMMAND);
-  if (secretCommand) safe = `${secretCommand[0]} ***`;
+  let safe = String(text).slice(0, MAX_TEXT);
   for (const mask of MASKS) {
     safe = safe.replace(mask, (_match, kept) => `${typeof kept === "string" ? kept : ""}***`);
   }
@@ -73,19 +126,25 @@ function clean(text) {
 
 const cut = (line) => (line.length > MAX_LENGTH ? `${line.slice(0, MAX_LENGTH - 1)}…` : line);
 
-const subagent = (input) => `${input.subagent_type || "general-purpose"}: ${input.description ?? ""}`;
+const subagent = (input) => `${input?.subagent_type || "general-purpose"}: ${input?.description ?? ""}`;
 
 /** Never an input as a whole: it can hold a file's contents. */
-function identify(name, input = {}) {
-  if (name === "Bash") return input.command;
-  if (name === "Skill") return input.skill ?? input.command;
+function identify(name, input) {
+  if (name === "Bash") return commandNames(input?.command).join("; ");
+  if (name === "Skill") return input?.skill ?? input?.command;
   if (name === "Agent" || name === "Task") return subagent(input);
-  return [input.pattern, input.file_path ?? input.notebook_path ?? input.path].filter(Boolean).join(" ");
+  return [input?.pattern, input?.file_path ?? input?.notebook_path ?? input?.path].filter(Boolean).join(" ");
 }
 
 const publish = (text) => cut(clean(text ?? ""));
-// The name is cleaned apart from the rest, which a secret command replaces as a whole.
-const describeCall = (name, input) => cut(`${clean(name)} ${clean(identify(name, input) ?? "")}`.trim());
+const describeCall = (name, input) => publish(`${name} ${identify(name, input) ?? ""}`);
+
+/** Most commands start with a `cd`, which says nothing about what they do. */
+function toolLabel({ name, input }) {
+  if (name !== "Bash") return publish(name);
+  const names = commandNames(input?.command);
+  return publish(`Bash ${names.find((n) => n !== "cd") ?? names[0] ?? ""}`);
+}
 
 function parse(text) {
   try {
@@ -128,19 +187,9 @@ function report(messages) {
       ...new Set(tools.filter((t) => t.name === "Skill").map((t) => publish(identify(t.name, t.input)))),
     ]),
     Subagents: listed(
-      tools.filter((t) => t.name === "Agent" || t.name === "Task").map((t) => publish(subagent(t.input ?? {}))),
+      tools.filter((t) => t.name === "Agent" || t.name === "Task").map((t) => publish(subagent(t.input))),
     ),
-    "Tool use": grouped(
-      tools.map((t) =>
-        publish(
-          t.name === "Bash"
-            ? `Bash ${clean(t.input?.command ?? "")
-                .split(" ", 2)
-                .join(" ")}`
-            : t.name,
-        ),
-      ),
-    ),
+    "Tool use": grouped(tools.map(toolLabel)),
     "Tool calls": numbered(tools.map((t) => describeCall(t.name, t.input))),
     "Permission denials": numbered(denials.map((d) => describeCall(d.tool_name, d.tool_input))),
   };
