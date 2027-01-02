@@ -35,6 +35,19 @@ jobs:
       - id: detect
         run: node scripts/docs-only.mjs >> "$GITHUB_OUTPUT"
         continue-on-error: true
+      # No `if`: a docs-only PR can still change a workflow, such as the agent one.
+      - name: actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          # actionlint silently skips the `run:` checks when shellcheck is missing, so fail here instead.
+          shellcheck --version
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/$archive"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

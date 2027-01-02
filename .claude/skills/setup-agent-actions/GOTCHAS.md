@@ -63,6 +63,10 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
   - If the PR is still open, the job comments and stops.
   - If `agent/<n>` is left over with no open PR, it's moved to `agent-old/<n>-<run id>` and the job starts fresh.
 
+- **`agent:implement` on a blocked issue builds on code that lacks its blocker's work.**
+  Cause: GitHub records issue dependencies but doesn't stop a label from starting a run.
+  Guard: "Check for earlier agent work" looks up the issue's own blockers after the open-PR check and before it moves a branch. With any open, it comments and sets `skip=true`, so the `always()` steps don't treat the refusal as a failure. A failed or unexpected lookup fails the job instead, and the issue gets `agent:error`.
+
 - **The label stays on after a failed run.**
   Guard: an `always()` step removes `agent:implement`, so adding it again is one click.
 
@@ -72,7 +76,7 @@ Why each guard in `agent.yml` exists. Each entry gives the symptom you see, its 
 
 - **An issue keeps `agent:running` after implement ended with no PR.**
   Cause: `finish` only settles a PR, so with no PR nothing settles the issue. With a PR, the issue's `agent:running` comes off and the PR's labels show the run.
-  Guard: an `always()` step sets the issue to `failed` when no PR was found. Its comment says whether Claude explained its stop when the Claude step succeeded, and that the job failed otherwise. The "PR already open" skip sets nothing, so it changes no labels.
+  Guard: an `always()` step sets the issue to `failed` when no PR was found. Its comment says whether Claude explained its stop when the Claude step succeeded, and that the job failed otherwise. The "PR already open" and open-blocker skips set nothing; only `agent:implement` comes off.
 
 - **Implement ends with no PR and the issue says Claude stopped on purpose, but Claude never said why in this run.**
   Cause: a successful Claude step without a PR only means Claude stopped; a `claude[bot]` comment from an earlier run still sits on the issue.

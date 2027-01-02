@@ -58,6 +58,9 @@ describe("docs-only", () => {
     "docs/résumé notes.txt",
     ".claude/skills/pr/run.sh",
     ".agents/skills/pr/SKILL.md",
+    ".github/workflows/agent.yml",
+    ".github/actions/agent-setup/action.yml",
+    ".github/actions/agent-report/README.md",
   ])("is true when a PR changes only %s", (file) => {
     commit(file);
     mergePr();
@@ -77,6 +80,30 @@ describe("docs-only", () => {
     ".claude/hooks/git-guard.test.mjs",
   ])("is false when a PR changes %s alongside docs", (file) => {
     commit("docs/guide.md", file);
+    mergePr();
+    expect(run()).toEqual({ code: 0, stdout: "docs_only=false" });
+  });
+
+  it.each([
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/agent.yaml",
+    ".github/workflows/agent-review.yml",
+    ".github/workflows/agent.yml.bak",
+    "apps/web/.github/workflows/agent.yml",
+    ".github/actions/setup/action.yml",
+    ".github/actions/agent/action.yml",
+    ".github/actions/setup-agent/action.yml",
+    ".github/actions/agent-setup.yml",
+    ".github/actions/agent-report/report.mjs",
+    ".github/actions/agent-report/action.yml",
+  ])("is false when a PR changes %s, alone or alongside agent files", (file) => {
+    commit(file);
+    mergePr();
+    expect(run()).toEqual({ code: 0, stdout: "docs_only=false" });
+
+    git("checkout", "pr");
+    commit(".github/workflows/agent.yml", ".github/actions/agent-setup/action.yml");
     mergePr();
     expect(run()).toEqual({ code: 0, stdout: "docs_only=false" });
   });
