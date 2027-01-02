@@ -23,7 +23,8 @@ name: Agent
 #   implement works. Claude opens the PR as a draft, and the PR takes the state over. Ending with
 #   no PR gives the issue `agent:error` and a comment: Claude stopped on purpose (it commented on
 #   the issue during this job, ambiguous or blocked), Claude finished without saying why (no such
-#   comment), or the job failed. A skip because a PR is already open changes no labels.
+#   comment), or the job failed. A skip, because a PR is already open or the issue has open
+#   blockers, only takes `agent:implement` off.
 # - Gate: every run started on a PR first passes the gate job. A fork PR gets the reply "Agent
 #   runs only work on this repository's branches." (only on a PR comment: a label or a review
 #   comment on a fork PR gets a read-only token, so the reply fails there) and nothing else
@@ -113,6 +114,9 @@ jobs:
 
       # Re-adding the label to an issue that already has agent work. An open PR is kept: the run
       # stops and points at it, since agent:fix or @claude change a PR without starting over.
+      # An issue with open blockers is refused next, before anything changes, since their work isn't
+      # in the base branch yet. Only the issue's own GitHub dependencies count, not its parent's. A
+      # failed lookup fails the step, so the issue ends with `agent:error`.
       # A leftover agent/<issue#> with no open PR (a failed run, or a closed PR) is moved to
       # agent-old/<issue#>-<run id>, not deleted, so this run starts fresh from the base branch.
       - name: Check for earlier agent work
@@ -126,6 +130,30 @@ jobs:
           if [ -n "$pr" ]; then
             gh issue comment "$ISSUE" --repo "$REPO" --body "#$pr is already open for this issue, so I didn't start again. To change it, add \`agent:fix\` to apply its review or comment \`@claude …\` on it. To start over, close #$pr and add \`agent:implement\` again."
             echo "::notice::#$pr is already open from $name; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # `gh api` prints an error's JSON body to stdout, so check its exit status and shape
+          # before trusting the output.
+          if ! pages=$(gh api --paginate --slurp "repos/$REPO/issues/$ISSUE/dependencies/blocked_by?per_page=100"); then
+            echo "::error::Couldn't look up what blocks #$ISSUE, so the run stops."
+            exit 1
+          fi
+          if ! blockers=$(jq -rs --arg repo "$REPO" '
+            [if length == 1 and (.[0] | type) == "array" then .[0][] else error("not a list of pages") end
+              | if type == "array" then .[] else error("a page is not a list") end
+              | if (.number | type) == "number" and (.state | IN("open", "closed")) and (.repository_url | type) == "string"
+                then . else error("an entry is not an issue") end
+              | select(.state == "open")
+              | (.repository_url | sub("^.*/repos/"; "")) as $from
+              | (if $from == $repo then "" else $from end) + "#\(.number)"]
+            | join(", ")' <<<"$pages"); then
+            echo "::error::The lookup of what blocks #$ISSUE returned something unexpected, so the run stops."
+            exit 1
+          fi
+          if [ -n "$blockers" ]; then
+            gh issue comment "$ISSUE" --repo "$REPO" --body "I didn't start: this issue is blocked by $blockers, still open. Add \`agent:implement\` again once every blocker is closed, or remove the dependency if it no longer applies."
+            echo "::notice::#$ISSUE is blocked by $blockers; nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
